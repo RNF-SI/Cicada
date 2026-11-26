@@ -39,6 +39,11 @@ Ouvrir la connexion aux comptes d'un GeoNature / UsersHub.
 Raccorder l'instance à un Matomo, sans cookie.
 </a>
 
+<a href="champs-additionnels/">
+<strong>Champs additionnels</strong>
+Champs qu'une instance ajoute au formulaire du plan : où ils sont rangés en base, reprise de l'ID Doc'Gestion FCEN, accès par l'API.
+</a>
+
 <a href="hub/" class="tile--green">
 <strong>Hub d'exploration fédérée</strong>
 Mise en production du hub, enrôlement d'une instance, publication nocturne des plans validés.

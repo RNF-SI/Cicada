@@ -16,6 +16,7 @@ Deux options de création sont proposées (Figure 25) :
 
 - Le nom du plan, ses années de début et de fin, son rang (n-ième plan de gestion du site : 1er PG = rang 1… à ne pas confondre avec la version) et s'il a été rédigé selon la méthode CT88 ;
 - Des informations facultatives : surface, date de l'avis du CSRPN, type et organisme rédacteur principal (un organisme absent peut être créé), noms des rédacteurs, relecteurs et autres contributeurs ;
+- Les **champs propres à votre structure**, si l'administrateur de l'instance en a défini (identifiant du plan dans un autre outil, programme de financement…). Ils s'affichent après la date de l'avis du CSRPN et peuvent être obligatoires. Certains se renseignent aussi une fois le plan validé, par le lien « Renseigner » de l'en-tête du plan ([§ 6.8](../admin-instance/champs-additionnels.md)) ;
 - **Les sites** couverts par le plan (vous pouvez en sélectionner plusieurs). Si votre site n'est pas dans la liste, il faut d'abord le créer ([§ 3.5, « Rejoindre ou créer un nouveau site »](../utilisateur/notice/rejoindre-creer-site.md)).
 
 **Le fil entre les rangs :** Lorsque les sites choisis ont déjà des plans de gestion, un encadré s'affiche :

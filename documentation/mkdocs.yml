@@ -140,6 +140,7 @@ nav:
           - Consulter les journaux d'erreurs et du serveur: admin-instance/journaux.md
           - Traiter les demandes RGPD: admin-instance/rgpd.md
           - Paramètres de l'instance et mise à jour: admin-instance/parametres.md
+          - Ajouter des champs au formulaire du plan: admin-instance/champs-additionnels.md
   - Administration technique:
       - administration/index.md
       - Installation: administration/installation.md
@@ -150,6 +151,7 @@ nav:
       - Connexion par GeoNature: administration/connexion-geonature.md
       - Mesure d'audience: administration/mesure-audience.md
       - Hub d'exploration fédérée: administration/hub.md
+      - Champs additionnels: administration/champs-additionnels.md
   - API:
       - api/index.md
       - Prise en main: api/prise-en-main.md

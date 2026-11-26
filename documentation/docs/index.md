@@ -124,6 +124,9 @@ Un index par besoin, qui renvoie vers la section concernée.
 <dt>Paramétrer mon instance, partager avec l'exploration nationale ou la mettre à jour</dt>
 <dd markdown>[Paramètres de l'instance et mise à jour](admin-instance/parametres.md).</dd>
 
+<dt>Ajouter au plan de gestion un champ propre à ma structure (identifiant, programme…)</dt>
+<dd markdown>[Champs additionnels](admin-instance/champs-additionnels.md).</dd>
+
 <dt>Installer, déployer ou exploiter une instance CICADA</dt>
 <dd markdown>[Administration technique](administration/index.md) — installation, infrastructure, hub d'exploration fédérée, releases.</dd>
 
