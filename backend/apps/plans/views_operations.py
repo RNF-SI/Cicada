@@ -31,6 +31,7 @@ from .access import (
     user_can_write_plan,
 )
 from .exploration import LectureExplorationMixin
+from .suivi_porte import SuppressionSansPerteDeSuiviMixin
 from .views_referentiel import ACTUALISER_TYPE_SCHEMA, ActualiserTypeSerializer
 from .reorder import do_reorder
 from .serializers_operations import (
@@ -99,7 +100,7 @@ def payload_operations_du_plan(plan, operations):
     }
 
 
-class OperationViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
+class OperationViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin, viewsets.ModelViewSet):
     """
     ViewSet pour les Opérations (Actions).
 

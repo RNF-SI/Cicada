@@ -30,7 +30,7 @@ notifications.ValidationRequest.target_plan -> plans.PlanGestion : CASCADE
 notifications.ValidationRequest.target_site -> users.Site : CASCADE
 notifications.ValidationRequest.target_user -> users.Role : CASCADE
 notifications.ValidationRequest.validator -> users.Role : SET_NULL
-plans.AjustementAnnuel.id_operation -> plans.Operation : CASCADE  # comme les années et le suivi : une action ne se supprime qu'en brouillon
+plans.AjustementAnnuel.id_operation -> plans.Operation : CASCADE  # du prévu (#794), comme la programmation : part avec l'action (#829 : seul le suivi réalisé bloque)
 plans.AjustementAnnuel.id_utilisateur_maj -> users.Role : SET_NULL
 plans.AjustementAnnuel.id_utilisateur_revue -> users.Role : SET_NULL
 plans.AjustementAnnuelFinanceur.id_ajustement_annuel -> plans.AjustementAnnuel : CASCADE
@@ -93,11 +93,11 @@ plans.Indicateur.id_ne -> plans.NiveauExigence : CASCADE
 plans.Indicateur.id_resultat_attendu -> plans.ResultatAttendu : CASCADE
 plans.Indicateur.id_utilisateur_maj -> users.Role : SET_NULL
 plans.Indicateur.type_indicateur -> core.Nomenclature : SET_NULL
-plans.IndicateurMesure.id_indicateur -> plans.Indicateur : CASCADE
+plans.IndicateurMesure.id_indicateur -> plans.Indicateur : CASCADE  # suivi : la suppression de l'arborescence qui l'emporterait est refusée (409, #829, suivi_porte.py)
 plans.IndicateurMesure.id_utilisateur_maj -> users.Role : SET_NULL
-plans.IndicateurRealisationGlobale.id_indicateur -> plans.Indicateur : CASCADE
+plans.IndicateurRealisationGlobale.id_indicateur -> plans.Indicateur : CASCADE  # suivi : la suppression de l'arborescence qui l'emporterait est refusée (409, #829, suivi_porte.py)
 plans.IndicateurRealisationGlobale.id_utilisateur_maj -> users.Role : SET_NULL
-plans.Mesure.id_metrique -> plans.Metrique : CASCADE
+plans.Mesure.id_metrique -> plans.Metrique : CASCADE  # suivi : la suppression de l'arborescence qui l'emporterait est refusée (409, #829, suivi_porte.py)
 plans.Mesure.id_utilisateur_maj -> users.Role : SET_NULL
 plans.Metrique.format_metrique -> core.Nomenclature : SET_NULL
 plans.Metrique.id_indicateur -> plans.Indicateur : CASCADE
@@ -122,7 +122,7 @@ plans.OperationAnneeRH.id_operation_annee -> plans.OperationAnnee : CASCADE
 plans.OperationAnneeRH.id_organisme -> users.BibOrganismes : SET_NULL
 plans.OperationAnneeRH.id_poste -> plans.Poste : SET_NULL
 plans.OperationRealisationGlobale.id_niveau_realisation -> core.Nomenclature : SET_NULL
-plans.OperationRealisationGlobale.id_operation -> plans.Operation : CASCADE
+plans.OperationRealisationGlobale.id_operation -> plans.Operation : CASCADE  # suivi : la suppression de l'arborescence qui l'emporterait est refusée (409, #829, suivi_porte.py)
 plans.OperationRealisationGlobale.id_utilisateur_maj -> users.Role : SET_NULL
 plans.PassageReferentielObjet.actualise_par -> users.Role : SET_NULL
 plans.PassageReferentielObjet.ancien_type -> core.Nomenclature : SET_NULL
@@ -146,9 +146,9 @@ plans.Protocole.id_utilisateur_maj -> users.Role : SET_NULL
 plans.RealisationFinanceur.id_financeur -> plans.Financeur : CASCADE  # suppression du financeur refusée (409) dès qu'il porte du suivi
 plans.RealisationFinanceur.id_realisation_operation_annee -> plans.RealisationOperationAnnee : CASCADE
 plans.RealisationOperationAnnee.id_niveau_realisation -> core.Nomenclature : SET_NULL
-plans.RealisationOperationAnnee.id_operation_annee -> plans.OperationAnnee : CASCADE
+plans.RealisationOperationAnnee.id_operation_annee -> plans.OperationAnnee : CASCADE  # suivi : la suppression de l'arborescence qui l'emporterait est refusée (409, #829, suivi_porte.py)
 plans.RealisationOperationAnnee.id_utilisateur_maj -> users.Role : SET_NULL
-plans.RealisationOperationAnneeOrganisme.id_operation_annee_organisme -> plans.OperationAnneeOrganisme : CASCADE
+plans.RealisationOperationAnneeOrganisme.id_operation_annee_organisme -> plans.OperationAnneeOrganisme : CASCADE  # suivi : la suppression de l'arborescence qui l'emporterait est refusée (409, #829, suivi_porte.py)
 plans.RealisationOperationAnneeRH.id_operation_annee_rh -> plans.OperationAnneeRH : SET_NULL
 plans.RealisationOperationAnneeRH.id_organisme -> users.BibOrganismes : SET_NULL
 plans.RealisationOperationAnneeRH.id_poste -> plans.Poste : SET_NULL  # poste portant du temps réalisé : suppression refusée (409)

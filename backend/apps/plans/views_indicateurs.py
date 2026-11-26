@@ -29,9 +29,10 @@ from .serializers_indicateurs import (
 )
 from .filters_indicateurs import IndicateurFilter, MetriqueFilter, MesureFilter
 from .exploration import LectureExplorationMixin
+from .suivi_porte import SuppressionSansPerteDeSuiviMixin
 
 
-class IndicateurViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
+class IndicateurViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin, viewsets.ModelViewSet):
     """
     ViewSet pour les Indicateurs.
 
@@ -621,7 +622,7 @@ class IndicateurViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         return new_ind
 
 
-class MetriqueViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
+class MetriqueViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin, viewsets.ModelViewSet):
     """
     ViewSet pour les Métriques.
 

@@ -1404,6 +1404,11 @@
     }
   },
   "modals": {
+    "suppressionRefusee": {
+      "title": "Suppression impossible : du suivi est saisi",
+      "aEffacer": "À effacer d'abord :",
+      "ou": "Où :"
+    },
     "deactivateUser": {
       "title": "Désactiver l'utilisateur",
       "warning": {

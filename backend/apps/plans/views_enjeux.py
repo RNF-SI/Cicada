@@ -39,6 +39,7 @@ from apps.users.permissions import IsReferent, IsSuperAdmin, IsAdminOrganisme
 from .permissions import CanModifyOnlyDraftPlan, IsReferentOrReadOnly, PeutEcrireLePlan, PeutGererLeSite
 from .access import assert_plan_access, plan_scope_q, scope_by_plan
 from .exploration import LectureExplorationMixin
+from .suivi_porte import SuppressionSansPerteDeSuiviMixin, refuser_si_suivi
 from .filters_enjeux import EnjeuFilter, ResponsabiliteFilter
 from .reorder import do_reorder
 
@@ -89,7 +90,7 @@ def payload_enjeux_du_plan(plan, enjeux, contexte_base=None):
     }
 
 
-class EnjeuViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
+class EnjeuViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin, viewsets.ModelViewSet):
     """
     ViewSet pour les Enjeux et FCR.
 
@@ -647,7 +648,7 @@ class ResponsabiliteViewSet(viewsets.ModelViewSet):
         })
 
 
-class FacteurInfluenceViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
+class FacteurInfluenceViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin, viewsets.ModelViewSet):
     """
     ViewSet pour les Facteurs d'Influence.
 
@@ -879,6 +880,13 @@ class FacteurInfluenceViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         if blocked:
             return blocked
 
+        # #829 — le dernier lien retiré, le facteur est supprimé (par le
+        # signal) : refusé s'il emporte du suivi, avant de toucher au lien.
+        if not CorFacteurEnjeu.objects.filter(
+            id_facteur_influence=facteur
+        ).exclude(id_enjeu_id=enjeu_id).exists():
+            refuser_si_suivi(facteur)
+
         with transaction.atomic():
             CorFacteurEnjeu.objects.filter(
                 id_facteur_influence=facteur, id_enjeu_id=enjeu_id
@@ -900,7 +908,7 @@ class FacteurInfluenceViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         )
 
 
-class PressionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
+class PressionViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin, viewsets.ModelViewSet):
     """
     ViewSet pour les Pressions.
 
@@ -1074,7 +1082,7 @@ class PressionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         })
 
 
-class ObjectifLongTermeViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
+class ObjectifLongTermeViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin, viewsets.ModelViewSet):
     """
     ViewSet pour les Objectifs à Long Terme.
 
@@ -1157,7 +1165,7 @@ class ObjectifLongTermeViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         })
 
 
-class NiveauExigenceViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
+class NiveauExigenceViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin, viewsets.ModelViewSet):
     """
     ViewSet pour les Niveaux d'Exigence.
 
@@ -1236,7 +1244,7 @@ class NiveauExigenceViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         })
 
 
-class ObjectifOperationnelViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
+class ObjectifOperationnelViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin, viewsets.ModelViewSet):
     """
     ViewSet pour les Objectifs Opérationnels.
 
@@ -1512,6 +1520,9 @@ class ObjectifOperationnelViewSet(LectureExplorationMixin, viewsets.ModelViewSet
         with transaction.atomic():
             oo.pressions.remove(pression_id)
             if not oo.pressions.exists() and not oo.id_enjeu_id:
+                # #829 — l'OO va être supprimé : refusé s'il emporte du suivi
+                # (l'exception annule aussi le retrait du lien).
+                refuser_si_suivi(oo)
                 oo.delete()
                 return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -1525,7 +1536,7 @@ class ObjectifOperationnelViewSet(LectureExplorationMixin, viewsets.ModelViewSet
         )
 
 
-class ResultatAttenduViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
+class ResultatAttenduViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin, viewsets.ModelViewSet):
     """
     ViewSet pour les Résultats Attendus.
 

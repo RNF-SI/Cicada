@@ -68,6 +68,7 @@ import {
 import { posteDisplayLabel, posteDisplayLabelById } from '../../../../shared/utils/poste-label';
 import { planEndYear } from '../../../../shared/utils/plan-periode';
 import { dateLocaleISO, dateDepuisISO } from '../../../../shared/utils/dates.utils';
+import { ouvrirSiSuppressionRefusee } from '../../../../shared/components/modals/suppression-refusee-dialog/suppression-refusee-dialog.component';
 
 /** Option de type de métrique brute (nomenclature TYPE_METRIQUE). */
 type TypeMetriqueNomenclature = { id_nomenclature: number; mnemonique?: string; label: string };
@@ -2041,6 +2042,8 @@ export class OperationFormComponent implements OnInit {
     };
     const onError = (err: unknown) => {
       if (this.handlePlanLocked(err)) return;
+      // #829 — indicateur de réponse dont la métrique porte des mesures.
+      if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
       this.snackBar.open(
         this.translate.instant('enjeux.operations.indicateursRemoveError'),
         this.translate.instant('common.actions.close'),

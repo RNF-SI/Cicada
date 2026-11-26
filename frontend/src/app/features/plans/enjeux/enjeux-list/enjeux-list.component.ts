@@ -88,6 +88,7 @@ type TabType = 'detail' | 'olt' | 'operations';
 
 import { SurlignerDirective } from '../../../../shared/directives/surligner.directive';
 import { PlanGenerateMenuComponent } from '../../exports/plan-generate-menu/plan-generate-menu.component';
+import { ouvrirSiSuppressionRefusee } from '../../../../shared/components/modals/suppression-refusee-dialog/suppression-refusee-dialog.component';
 
 @Component({
   selector: 'app-enjeux-list',
@@ -1525,7 +1526,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
             }
             this.loadPlanData(true);
           },
-          error: () => {
+          error: (err) => {
+            if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
             this.errorMessage.set(
               this.translate.instant('enjeux.messages.deleteError')
             );
@@ -1740,7 +1742,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         );
         this.loadPlanData(true);
       },
-      error: () => {
+      error: (err) => {
+        if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
         this.errorMessage.set(this.translate.instant('enjeux.messages.deleteError'));
       }
     });
@@ -1857,7 +1860,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
             );
             this.loadPlanData(true);
           },
-          error: () => {
+          error: (err) => {
+            if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
             this.errorMessage.set(this.translate.instant('enjeux.messages.deleteError'));
           }
         });
@@ -2715,7 +2719,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
               })));
             }
           },
-          error: () => {
+          error: (err) => {
+            if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
             this.errorMessage.set(this.translate.instant('enjeux.messages.deleteError'));
           }
         });
@@ -2819,7 +2824,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
             );
             this.loadPlanData(true);
           },
-          error: () => {
+          error: (err) => {
+            if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
             this.errorMessage.set(this.translate.instant('enjeux.messages.deleteError'));
           }
         });
@@ -4334,8 +4340,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
             this.isSavingIndicateur.set(false);
             this.loadPlanData(true);
           },
-          error: () => {
-            this.snackBar.open(
+          error: (err) => {
+            if (!ouvrirSiSuppressionRefusee(this.dialog, err)) this.snackBar.open(
               this.translate.instant('enjeux.metriques.partialError'),
               this.translate.instant('common.actions.close'),
               { duration: 5000 }
@@ -4385,6 +4391,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
           // Sans ce handler, toute erreur (403 plan verrouillé, contrainte, etc.)
           // échouait silencieusement → la suppression semblait « sans effet » (#444).
           error: (err) => {
+            if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
             const detail = err?.error?.detail;
             this.snackBar.open(
               detail || this.translate.instant('enjeux.indicateurs.deleteError'),
@@ -4517,6 +4524,15 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
               { duration: 3000 }
             );
             this.loadPlanData(true);
+          },
+          // #829 — refusée si la métrique porte des mesures.
+          error: (err) => {
+            if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
+            this.snackBar.open(
+              err?.error?.detail || this.translate.instant('enjeux.messages.deleteError'),
+              this.translate.instant('common.actions.close'),
+              { duration: 6000, panelClass: 'snackbar-error' }
+            );
           }
         });
       }
@@ -5473,6 +5489,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         this.loadPlanData(true);
       },
       error: (err) => {
+        if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
         const detail = err?.error?.detail || this.translate.instant('enjeux.messages.deleteError');
         this.snackBar.open(
           detail,
@@ -5653,7 +5670,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
             );
             this.loadPlanData(true);
           },
-          error: () => {
+          error: (err) => {
+            if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
             this.errorMessage.set(this.translate.instant('enjeux.messages.deleteError'));
           }
         });
@@ -5757,7 +5775,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
             );
             this.loadPlanData(true);
           },
-          error: () => {
+          error: (err) => {
+            if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
             this.errorMessage.set(this.translate.instant('enjeux.messages.deleteError'));
           }
         });
@@ -5997,8 +6016,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
             this.isSavingOoIndicateur.set(false);
             this.loadPlanData(true);
           },
-          error: () => {
-            this.snackBar.open(
+          error: (err) => {
+            if (!ouvrirSiSuppressionRefusee(this.dialog, err)) this.snackBar.open(
               this.translate.instant('enjeux.metriques.partialError'),
               this.translate.instant('common.actions.close'),
               { duration: 5000 }
@@ -6044,7 +6063,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
             );
             this.loadPlanData(true);
           },
-          error: () => {
+          error: (err) => {
+            if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
             this.errorMessage.set(this.translate.instant('enjeux.messages.deleteError'));
           }
         });

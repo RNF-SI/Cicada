@@ -873,32 +873,47 @@ class TestMesureResponseIndicatorScoping:
 @pytest.mark.django_db
 @pytest.mark.integration
 class TestCascadeDelete:
-    """Tests for cascade deletion across the full hierarchy."""
+    """Tests for cascade deletion across the full hierarchy.
+
+    #829 — une suppression qui emporterait des mesures (du suivi saisi) est
+    refusée (409) : les tests de cascade effacent d'abord les mesures, comme
+    l'utilisateur doit le faire."""
+
+    @staticmethod
+    def _effacer_mesures(indicateur_test_data):
+        Mesure.objects.filter(
+            id_metrique__id_indicateur=indicateur_test_data['indicateur1']).delete()
 
     def test_delete_indicateur_cascades_metriques(self, api_client, indicateur_test_data):
         """Test deleting indicateur cascades to metriques."""
         ind_id = indicateur_test_data['indicateur1'].id_indicateur
+        self._effacer_mesures(indicateur_test_data)
         api_client.force_authenticate(user=indicateur_test_data['super_admin'])
         response = api_client.delete(f'/api/plans/indicateurs/{ind_id}/')
         assert response.status_code == status.HTTP_204_NO_CONTENT
         assert not Metrique.objects.filter(id_indicateur_id=ind_id).exists()
 
-    def test_delete_indicateur_cascades_mesures(self, api_client, indicateur_test_data):
-        """Test deleting indicateur cascades through metriques to mesures."""
+    def test_delete_indicateur_with_mesures_refused(self, api_client, indicateur_test_data):
+        """#829 — un indicateur dont une métrique porte des mesures ne se
+        supprime pas : ses mesures resteraient perdues sans un mot."""
         ind_id = indicateur_test_data['indicateur1'].id_indicateur
         met_id = indicateur_test_data['metrique1'].id_metrique
         api_client.force_authenticate(user=indicateur_test_data['super_admin'])
         response = api_client.delete(f'/api/plans/indicateurs/{ind_id}/')
-        assert response.status_code == status.HTTP_204_NO_CONTENT
-        assert not Mesure.objects.filter(id_metrique_id=met_id).exists()
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.json()['code'] == 'porte_du_suivi'
+        assert Mesure.objects.filter(id_metrique_id=met_id).exists()
 
     def test_delete_metrique_cascades_mesures(self, api_client, indicateur_test_data):
         """Test deleting metrique cascades to mesures."""
         met_id = indicateur_test_data['metrique1'].id_metrique
         api_client.force_authenticate(user=indicateur_test_data['super_admin'])
+        # #829 — refusée tant que la métrique porte des mesures.
+        assert api_client.delete(f'/api/plans/metriques/{met_id}/').status_code == 409
+        self._effacer_mesures(indicateur_test_data)
         response = api_client.delete(f'/api/plans/metriques/{met_id}/')
         assert response.status_code == status.HTTP_204_NO_CONTENT
-        assert not Mesure.objects.filter(id_metrique_id=met_id).exists()
+        assert not Metrique.objects.filter(id_metrique=met_id).exists()
 
     def test_delete_metrique_keeps_indicateur(self, api_client, indicateur_test_data):
         """Test deleting metrique does not delete parent indicateur."""
@@ -923,6 +938,7 @@ class TestCascadeDelete:
         ne_id = indicateur_test_data['ne1'].id_ne
         ind_id = indicateur_test_data['indicateur1'].id_indicateur
         met_id = indicateur_test_data['metrique1'].id_metrique
+        self._effacer_mesures(indicateur_test_data)
         api_client.force_authenticate(user=indicateur_test_data['super_admin'])
         response = api_client.delete(f'/api/plans/niveaux-exigence/{ne_id}/')
         assert response.status_code == status.HTTP_204_NO_CONTENT

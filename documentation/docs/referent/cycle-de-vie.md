@@ -19,6 +19,9 @@ Des étiquettes peuvent s'ajouter au statut :
 
 **Lorsqu'un plan n'est pas en brouillon**, un bandeau de verrouillage s'affiche en haut de la page : **le contenu ne peut plus être modifié**. Pour le retravailler, il faut le repasser en brouillon ou créer une nouvelle version.
 
+!!! tip "Un plan repassé en brouillon garde son suivi"
+    Un élément de l'arborescence (enjeu, objectif, indicateur, métrique, action…) **ne peut pas être supprimé tant que son contenu porte du suivi saisi** : réalisations d'actions, mesures, scores d'indicateurs. Une fenêtre « Suppression impossible » liste alors chaque élément concerné, le suivi saisi (années, nombre de mesures) et l'écran où l'effacer — en général le bouton « Effacer la saisie de <année> » du suivi des actions ou de la saisie de l'indicateur. Une fois ce suivi effacé, la suppression passe. La programmation et les ajustements de la planification annuelle, eux, partent avec l'action.
+
 Selon le statut et vos droits, vous disposez d'**actions de cycle de vie** :
 
 - **Valider le plan** (depuis un brouillon). Si un autre plan précédant dans la chaîne est encore actif, il est proposé de le terminer ;
