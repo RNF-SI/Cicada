@@ -46,7 +46,6 @@ import base64
 import hashlib
 import json
 import logging
-import re
 import secrets
 from datetime import timedelta
 
@@ -54,10 +53,12 @@ import requests
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator, validate_email
+from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from .models import PublicationHub, RaccordementHub
+from . import identite
+from .models import ContenuIndexe, PublicationHub, RaccordementHub
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +67,7 @@ logger = logging.getLogger(__name__)
 DELAI = 5
 
 #: Même règle que l'installeur et le hub (`VALIDATEUR_IDENTIFIANT`).
-IDENTIFIANT_VALIDE = re.compile(r'^[a-z0-9][a-z0-9-]{0,49}$')
+IDENTIFIANT_VALIDE = identite.IDENTIFIANT_VALIDE
 
 #: Nombre de publications rendues dans l'état (le modèle en garde davantage).
 PUBLICATIONS_AFFICHEES = 10
@@ -258,14 +259,10 @@ def identite_valide():
 
     `local` est la valeur de repli d'une instance non configurée : elle ne
     désigne personne, et deux instances qui la partageraient écraseraient
-    mutuellement leurs plans sur le hub.
+    mutuellement leurs plans sur le hub. L'identité vient du `.env` ou de la
+    saisie dans les paramètres (`definir_identite()`).
     """
-    identifiant = settings.CICADA_INSTANCE_ID or ''
-    return bool(
-        identifiant != 'local'
-        and IDENTIFIANT_VALIDE.match(identifiant)
-        and (settings.CICADA_INSTANCE_LABEL or '').strip()
-    )
+    return identite.valide()
 
 
 # --------------------------------------------------------------------------- #
@@ -350,10 +347,48 @@ def actualiser_adhesion(ligne=None):
     if statut == RaccordementHub.STATUT_ACCEPTEE and corps.get('hub_url'):
         ligne.hub_url = url_hub_recue(corps['hub_url']) or ligne.hub_url
     ligne.adhesion_actualisee_le = timezone.now()
+    vient_d_etre_acceptee = (
+        statut == RaccordementHub.STATUT_ACCEPTEE and ancien != RaccordementHub.STATUT_ACCEPTEE
+    )
+    if vient_d_etre_acceptee:
+        _preparer_ouverture_du_relais(ligne)
     ligne.save()
     if statut != ancien:
         logger.info("Adhésion au hub : statut « %s » reçu du suivi.", statut)
+    if vient_d_etre_acceptee:
+        partage_accorde()
     return None
+
+
+def _preparer_ouverture_du_relais(ligne):
+    """
+    L'adhésion vient d'être acceptée : l'exploration nationale s'ouvrira à la
+    première publication réussie (`publication_reussie()`).
+
+    Une instance installée sans l'exploration fédérée a `local` dans son
+    `.env` : sans cela, elle publierait ses plans sans jamais voir ceux des
+    autres, à moins de trouver le réglage dans « Raccordement manuel ». Un
+    choix déjà fait dans l'interface est respecté.
+    """
+    ligne.relais_a_ouvrir = (
+        not ligne.exploration_source and settings.CICADA_EXPLORATION_SOURCE != 'hub'
+    )
+
+
+def publication_reussie():
+    """
+    Une publication vient d'être reçue par le hub : ouvrir l'exploration
+    nationale si l'adhésion l'attendait. Rend vrai si elle vient de s'ouvrir.
+    """
+    ligne = raccordement()
+    if not ligne.relais_a_ouvrir:
+        return False
+    ligne.relais_a_ouvrir = False
+    if not ligne.exploration_source:
+        ligne.exploration_source = 'hub'
+    ligne.save()
+    logger.info("Première publication reçue par le hub : l'exploration nationale est ouverte.")
+    return True
 
 
 def adhesion_possible(ligne=None):
@@ -429,12 +464,12 @@ def demander_adhesion(donnees=None):
         )
     if ligne.adhesion_statut == RaccordementHub.STATUT_ACCEPTEE:
         raise ErreurRaccordement('deja_acceptee', "L'adhésion est déjà acceptée.", 409)
-    if not identite_valide():
+    moi = identite.actuelle(frais=True)
+    if not identite.valide(moi):
         raise ErreurRaccordement(
             'identite_manquante',
-            "Renseignez CICADA_INSTANCE_ID et CICADA_INSTANCE_LABEL dans "
-            "/var/lib/cicada/.env (puis `rebuild_search_index --purge` si l'index "
-            "existe déjà) avant de demander l'adhésion.",
+            "Renseignez l'identifiant et le nom de l'instance dans Administration > "
+            "Paramètres > Exploration fédérée avant de demander l'adhésion.",
         )
     contact = valider_contact(donnees)
     url, jeton_suivi = _suivi()
@@ -447,9 +482,9 @@ def demander_adhesion(donnees=None):
             f"{url}/instances/adhesion-hub/",
             headers={'X-Instance-Token': jeton_suivi},
             json={
-                'instance_id': settings.CICADA_INSTANCE_ID,
-                'libelle': settings.CICADA_INSTANCE_LABEL.strip(),
-                'url_publique': settings.CICADA_PUBLIC_URL,
+                'instance_id': moi.instance_id,
+                'libelle': moi.libelle,
+                'url_publique': moi.url_publique,
                 'empreinte_depot': empreinte_depot,
                 'empreinte_lecture': empreinte_lecture,
                 **contact,
@@ -461,6 +496,16 @@ def demander_adhesion(donnees=None):
         raise ErreurRaccordement('suivi_indisponible', "L'API de suivi est injoignable.")
 
     if reponse.status_code == 409:
+        try:
+            cle = reponse.json().get('erreur')
+        except (ValueError, AttributeError):
+            cle = None
+        if cle == 'identifiant_pris':
+            raise ErreurRaccordement(
+                'identifiant_pris',
+                f"L'identifiant « {moi.instance_id} » est déjà celui d'une autre "
+                "structure : choisissez-en un autre.", 409,
+            )
         raise ErreurRaccordement(
             'erreur_inconnue',
             "L'API de suivi refuse la demande : adhésion déjà acceptée, ou "
@@ -472,7 +517,7 @@ def demander_adhesion(donnees=None):
     ligne.jeton_depot_chiffre = chiffrer(depot)
     ligne.jeton_lecture_chiffre = chiffrer(lecture)
     ligne.adhesion_statut = RaccordementHub.STATUT_EN_ATTENTE
-    ligne.adhesion_instance_id = settings.CICADA_INSTANCE_ID
+    ligne.adhesion_instance_id = moi.instance_id
     ligne.adhesion_demandee_le = timezone.now()
     ligne.adhesion_actualisee_le = ligne.adhesion_demandee_le
     ligne.adhesion_motif = ''
@@ -481,6 +526,7 @@ def demander_adhesion(donnees=None):
     ligne.adhesion_code_expire_le = None
     ligne.hub_url = ''
     ligne.retrait_en_attente = False
+    ligne.relais_a_ouvrir = False
     ligne.save()
     # Demander l'adhésion, c'est consentir au partage : rejoindre l'exploration
     # nationale n'a de sens qu'en y versant ses plans (réciprocité). Le
@@ -493,7 +539,7 @@ def demander_adhesion(donnees=None):
     if not configuration.federation_partage:
         configuration.federation_partage = True
         configuration.save(update_fields=['federation_partage', 'updated_at'])
-    logger.info("Demande d'adhésion au hub envoyée (instance « %s »).", settings.CICADA_INSTANCE_ID)
+    logger.info("Demande d'adhésion au hub envoyée (instance « %s »).", moi.instance_id)
     return ligne
 
 
@@ -548,8 +594,12 @@ def confirmer_adhesion(code):
         if corps.get('hub_url'):
             ligne.hub_url = url_hub_recue(corps['hub_url']) or ligne.hub_url
         ligne.adhesion_actualisee_le = timezone.now()
+        _preparer_ouverture_du_relais(ligne)
         ligne.save()
-        logger.info("Adhésion au hub confirmée par code (instance « %s »).", settings.CICADA_INSTANCE_ID)
+        logger.info("Adhésion au hub confirmée par code (instance « %s »).", identite.instance_id())
+        # Première publication sans attendre la nuit : le hub n'ouvre la
+        # lecture qu'à une instance qui a déposé ses plans.
+        partage_accorde()
         return ligne
 
     if reponse.status_code == 404:
@@ -725,6 +775,8 @@ def configurer(donnees):
         if source not in ('', *EXPLORATION_SOURCES):
             raise _invalide("Source de l'exploration invalide (local ou hub).")
         ligne.exploration_source = source
+        # Un choix fait à la main l'emporte sur l'ouverture automatique.
+        ligne.relais_a_ouvrir = False
         modifies.append('exploration_source')
 
     if donnees.get('effacer_jetons'):
@@ -735,6 +787,7 @@ def configurer(donnees):
         # redevient libre d'adhérer ou de saisir de nouveaux jetons.
         if ligne.adhesion_statut == RaccordementHub.STATUT_ACCEPTEE:
             ligne.adhesion_statut = RaccordementHub.STATUT_AUCUNE
+        ligne.relais_a_ouvrir = False
         modifies.append('effacer_jetons')
     else:
         jetons = {
@@ -751,6 +804,134 @@ def configurer(donnees):
 
     ligne.save()
     logger.info("Raccordement au hub modifié depuis les paramètres : %s.", ', '.join(modifies) or 'rien')
+    return ligne
+
+
+# --------------------------------------------------------------------------- #
+# Identité de l'instance saisie dans l'interface
+# --------------------------------------------------------------------------- #
+
+#: Statuts d'adhésion pendant lesquels l'identifiant ne se change plus : il a
+#: été transmis au suivi, et c'est sous lui que le hub enrôle l'instance.
+STATUTS_IDENTIFIANT_FIGE = (
+    RaccordementHub.STATUT_EN_ATTENTE,
+    RaccordementHub.STATUT_CODE_ENVOYE,
+    RaccordementHub.STATUT_ACCEPTEE,
+)
+
+LONGUEUR_LIBELLE_MAX = 200
+
+
+def identifiant_verrouille(ligne=None):
+    """L'identifiant a-t-il été engagé dans une adhésion (demandée ou acceptée) ?"""
+    ligne = ligne or raccordement()
+    return ligne.adhesion_statut in STATUTS_IDENTIFIANT_FIGE
+
+
+def _identite_invalide(message):
+    return ErreurRaccordement('identite_invalide', message)
+
+
+def _valider_url_publique(valeur):
+    if not isinstance(valeur, str):
+        raise _identite_invalide("Adresse publique invalide.")
+    valeur = valeur.strip().rstrip('/')
+    if not valeur:
+        return ''
+    if len(valeur) > 500:
+        raise _identite_invalide("Adresse publique trop longue.")
+    try:
+        URLValidator(schemes=['http', 'https'])(valeur)
+    except ValidationError:
+        raise _identite_invalide(
+            "L'adresse publique doit commencer par http:// ou https://.")
+    return valeur
+
+
+def definir_identite(donnees):
+    """
+    Enregistre l'identité de l'instance saisie par un super admin.
+
+    Champs, tous facultatifs : `instance_id` (minuscules, chiffres, tirets ;
+    jamais `local`), `instance_libelle` (le nom affiché chez les autres
+    structures) et `url_publique`.
+
+    Trois règles :
+
+    - une valeur fixée par le `.env` ne se modifie pas ici (409
+      `valeur_environnement`) — elle prime, la saisie n'aurait aucun effet ;
+    - l'identifiant ne change plus une fois engagé dans une adhésion (409
+      `identite_verrouillee`) : le hub connaît l'instance sous ce nom ;
+    - changer d'identifiant **ré-estampille l'index** dans la même
+      transaction. Chaque ligne d'index porte l'identifiant ; laissées sous
+      l'ancien, elles ne seraient plus retrouvées par aucune publication.
+      L'identité n'y figure nulle part ailleurs : une mise à jour de cette
+      colonne suffit, sans vider ni reconstruire l'index.
+
+    ⚠ L'identifiant entre dans la référence publique des plans
+    (`cicada:<instance>:<uuid>`, API des métadonnées #645) : le changer change
+    cette référence pour une application tierce qui l'aurait déjà enregistrée.
+    """
+    if not isinstance(donnees, dict):
+        raise _identite_invalide("Corps de requête invalide.")
+    avant = identite.actuelle(frais=True)
+    for champ, reglage in identite.REGLAGES.items():
+        if champ in donnees and avant.origines[champ] == identite.ORIGINE_ENVIRONNEMENT:
+            raise ErreurRaccordement(
+                'valeur_environnement',
+                f"« {champ} » est fourni par la configuration du serveur ({reglage}) : "
+                "retirez-le de /var/lib/cicada/.env et recréez les conteneurs pour le "
+                "régler ici.", 409,
+            )
+
+    with transaction.atomic():
+        ligne = (
+            RaccordementHub.objects.select_for_update().filter(pk=1).first()
+            or RaccordementHub(pk=1)
+        )
+        modifies = []
+        if 'instance_id' in donnees:
+            identifiant = donnees['instance_id']
+            identifiant = identifiant.strip() if isinstance(identifiant, str) else identifiant
+            if not identite.identifiant_valide(identifiant):
+                raise _identite_invalide(
+                    "Identifiant invalide : lettres minuscules sans accent, chiffres "
+                    "et tirets, 50 caractères au plus, et jamais « local ».")
+            if identifiant != ligne.instance_id:
+                if identifiant_verrouille(ligne):
+                    raise ErreurRaccordement(
+                        'identite_verrouillee',
+                        "L'identifiant est engagé dans l'adhésion au hub : il ne se "
+                        "modifie plus. Écrivez à RNF pour le changer.", 409,
+                    )
+                ligne.instance_id = identifiant
+                modifies.append('instance_id')
+        if 'instance_libelle' in donnees:
+            libelle = donnees['instance_libelle']
+            if (not isinstance(libelle, str) or not libelle.strip()
+                    or len(libelle.strip()) > LONGUEUR_LIBELLE_MAX):
+                raise _identite_invalide("Le nom de la structure est requis (200 caractères au plus).")
+            ligne.instance_libelle = libelle.strip()
+            modifies.append('instance_libelle')
+        if 'url_publique' in donnees:
+            ligne.url_publique = _valider_url_publique(donnees['url_publique'])
+            modifies.append('url_publique')
+        ligne.save()
+
+        if 'instance_id' in modifies and avant.instance_id != ligne.instance_id:
+            # Des lignes déjà sous le nouvel identifiant ne peuvent être que les
+            # restes d'une identité antérieure de cette même instance : elles
+            # doublonneraient celles qu'on ré-estampille.
+            ContenuIndexe.objects.filter(instance_id=ligne.instance_id).delete()
+            reestampillees = ContenuIndexe.objects.filter(
+                instance_id=avant.instance_id,
+            ).update(instance_id=ligne.instance_id)
+            logger.info(
+                "Identité de l'instance : « %s » → « %s », %s ligne(s) d'index ré-estampillée(s).",
+                avant.instance_id, ligne.instance_id, reestampillees,
+            )
+    identite.oublier()
+    logger.info("Identité de l'instance modifiée depuis les paramètres : %s.", ', '.join(modifies) or 'rien')
     return ligne
 
 
@@ -815,7 +996,7 @@ def verifier_hub():
 
     moi = next(
         (i for i in instances if isinstance(i, dict)
-         and i.get('instance_id') == settings.CICADA_INSTANCE_ID),
+         and i.get('instance_id') == identite.instance_id()),
         None,
     )
     if moi is None:
@@ -923,7 +1104,7 @@ def retirer_du_hub(origine=PublicationHub.ORIGINE_MANUELLE, hub=None, jeton=None
     PublicationHub.enregistrer(origine, PublicationHub.RESULTAT_RETRAIT, depublies=purges)
     logger.info(
         "Plans de l'instance « %s » retirés du hub : %s plan(s) dépublié(s).",
-        settings.CICADA_INSTANCE_ID, purges,
+        identite.instance_id(), purges,
     )
     return purges
 
@@ -1103,17 +1284,20 @@ def etat(actualiser=True):
 
     ligne = raccordement()
     erreur_suivi = actualiser_adhesion(ligne) if actualiser else None
+    moi = identite.actuelle(frais=True)
 
     configuration = {
-        'instance_id': settings.CICADA_INSTANCE_ID,
-        'instance_libelle': settings.CICADA_INSTANCE_LABEL,
-        'identite_valide': identite_valide(),
+        'instance_id': moi.instance_id,
+        'instance_libelle': moi.libelle,
+        'url_publique': moi.url_publique,
+        'identite_valide': identite.valide(moi),
+        'identifiant_verrouille': identifiant_verrouille(ligne),
         'hub_url': hub_url(ligne),
         'source_jetons': source_jetons(ligne),
         'jeton_depot_defini': bool(jeton_depot(ligne)),
         'jeton_lecture_defini': bool(jeton_lecture(ligne)),
         'hub_url_defaut': HUB_URL_RNF,
-        'origines': origines(ligne),
+        'origines': {**origines(ligne), **moi.origines},
         'exploration_source': exploration_source(ligne),
         'exploration_source_serveur': settings.CICADA_EXPLORATION_SOURCE,
         'relais_actif': relais_actif(),

@@ -15,7 +15,6 @@ indicateurs pour lesquels il y a un enjeu autour des limicoles ».
 
 import logging
 
-from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 
@@ -29,6 +28,7 @@ from apps.plans.models_indicateurs import Indicateur
 from apps.plans.models_operations import Operation
 from apps.users.models import CorOgSite
 
+from . import identite
 from .models import ContenuIndexe
 
 logger = logging.getLogger(__name__)
@@ -635,9 +635,12 @@ def construire_documents(plan):
     # extracteurs : un extracteur ajouté plus tard ne peut pas les oublier.
     # `index_version` permet de repérer un index resté à l'ancien format (#634),
     # `instance_id` identifie l'instance d'origine en fédération (#636).
+    # Relue en base à chaque indexation : une ligne écrite sous une identité
+    # périmée ne serait plus retrouvée par aucune publication.
+    instance_id = identite.instance_id(frais=True)
     for document in documents:
         document.index_version = INDEX_VERSION
-        document.instance_id = settings.CICADA_INSTANCE_ID
+        document.instance_id = instance_id
     return documents
 
 

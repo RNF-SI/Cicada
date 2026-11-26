@@ -382,6 +382,20 @@ class RaccordementHub(models.Model):
         (STATUT_REFUSEE, _("Refusée")),
     ]
 
+    # Identité de l'instance saisie dans Administration > Paramètres, pour une
+    # instance dont le `.env` ne la porte pas (installée sans la case
+    # « exploration fédérée »). Le `.env` prime s'il est renseigné ; toute
+    # lecture passe par `apps.search.identite`.
+    instance_id = models.CharField(
+        _("Identifiant de l'instance"), max_length=50, blank=True, default='',
+    )
+    instance_libelle = models.CharField(
+        _("Nom de la structure"), max_length=200, blank=True, default='',
+    )
+    url_publique = models.CharField(
+        _("Adresse publique de l'instance"), max_length=500, blank=True, default='',
+    )
+
     jeton_depot_chiffre = models.TextField(_("Jeton de dépôt (chiffré)"), blank=True, default='')
     jeton_lecture_chiffre = models.TextField(_("Jeton de lecture (chiffré)"), blank=True, default='')
 
@@ -429,6 +443,13 @@ class RaccordementHub(models.Model):
     exploration_source = models.CharField(
         _("Source de l'exploration"), max_length=10, blank=True, default='',
         choices=EXPLORATION_CHOICES,
+    )
+    # L'adhésion vient d'être acceptée sans que personne ait choisi la source
+    # de l'exploration : elle passera au hub à la première publication réussie.
+    # Pas avant — le hub ne sert pas une instance qui n'a encore rien déposé,
+    # l'exploration afficherait son refus.
+    relais_a_ouvrir = models.BooleanField(
+        _("Exploration nationale à ouvrir après la première publication"), default=False,
     )
     # Le consentement au partage a été retiré, mais le hub n'a pas encore
     # purgé les plans de l'instance (injoignable au moment du décochage). Le

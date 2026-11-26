@@ -17,7 +17,6 @@ figurent, jamais un brouillon — et les champs exposés, qui ne contiennent ni
 budget, ni RH, ni données empiriques.
 """
 
-from django.conf import settings
 from django.db.models import Count, Prefetch
 from django.http import Http404
 from django.shortcuts import get_object_or_404
@@ -28,6 +27,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.viewsets import ViewSet
 
+from . import identite
 from apps.plans.models import PlanGestion
 
 from .federation import (
@@ -188,7 +188,7 @@ class FederationDocumentViewSet(ViewSet):
     def list(self, request):
         documents = (
             ContenuIndexe.objects
-            .filter(instance_id=settings.CICADA_INSTANCE_ID)
+            .filter(instance_id=identite.instance_id())
             .order_by('id')
         )
 
@@ -216,8 +216,8 @@ class FederationDocumentViewSet(ViewSet):
                 for contenu in page
             ],
             format_version=FORMAT_VERSION,
-            instance_id=settings.CICADA_INSTANCE_ID,
-            instance_label=settings.CICADA_INSTANCE_LABEL,
+            instance_id=identite.instance_id(),
+            instance_label=identite.libelle(),
         )
 
 
@@ -275,7 +275,7 @@ class ExplorationPlanViewSet(ViewSet):
         # et silencieuse.
         if ':' in slug:
             instance, slug = slug.split(':', 1)
-            if instance != settings.CICADA_INSTANCE_ID:
+            if instance != identite.instance_id():
                 return Response({
                     'erreur': 'autre_structure',
                     'instance_id': instance,
@@ -383,15 +383,15 @@ class InstancesExplorationView(APIView):
         return Response({
             'count': 1,
             'instances': [{
-                'instance_id': settings.CICADA_INSTANCE_ID,
+                'instance_id': identite.instance_id(),
                 # #692 — jamais vide, comme la provenance des résultats.
                 'libelle': identite_locale()['instance_libelle'],
-                'url_publique': settings.CICADA_PUBLIC_URL,
+                'url_publique': identite.url_publique(),
                 'plans': PlanGestion.objects.filter(
                     statut__in=INDEXED_STATUSES
                 ).count(),
                 'contenus': ContenuIndexe.objects.filter(
-                    instance_id=settings.CICADA_INSTANCE_ID
+                    instance_id=identite.instance_id()
                 ).count(),
                 'derniere_publication': None,
             }],

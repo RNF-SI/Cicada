@@ -455,9 +455,9 @@ CELERY_TASK_TIME_LIMIT = 30 * 60  # 30 minutes
 # Celery Beat - Taches periodiques
 from celery.schedules import crontab
 
-from config.creneau import creneau_publication
+from config.creneau import creneau_publication, graine_creneau
 
-_CRENEAU_PUBLICATION = creneau_publication(CICADA_INSTANCE_ID)
+_CRENEAU_PUBLICATION = creneau_publication(graine_creneau(CICADA_INSTANCE_ID, SECRET_KEY))
 
 CELERY_BEAT_SCHEDULE = {
     # Jetons de rafraîchissement expirés (liste de révocation) : purge nocturne.

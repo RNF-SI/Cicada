@@ -48,18 +48,35 @@
     <dl class="raccordement-config">
       <dt>{{ 'admin.settings.federation.etat.configuration.identifiant' | translate }}</dt>
       <dd>
-        @if (e.configuration.instance_id) {
-          <code>{{ e.configuration.instance_id }}</code>
+        @if (e.configuration.instance_id && e.configuration.instance_id !== 'local') {
+          <code data-testid="identite-valeur">{{ e.configuration.instance_id }}</code>
         } @else {
           <span class="text-mention">{{ 'admin.settings.federation.etat.commun.nonRenseigne' | translate }}</span>
         }
         @if (!e.configuration.identite_valide) {
           <app-tag variant="error" size="sm" [label]="'admin.settings.federation.etat.configuration.identiteInvalide' | translate"></app-tag>
         }
+        <!-- Un seul bouton à la fois : le bouton principal de l'adhésion quand
+             l'identité manque, « Modifier » ici sinon. -->
+        @if (identiteModifiable(e.configuration) && !identiteARenseigner(e)) {
+          <button mat-button type="button" class="btn-sm" data-testid="bouton-identite-modifier" (click)="modifierIdentite()">
+            <i class="fi fi-rr-pencil"></i>
+            {{ (e.configuration.identite_valide ? 'common.actions.edit' : 'admin.settings.federation.etat.identite.renseigner') | translate }}
+          </button>
+        }
       </dd>
 
       <dt>{{ 'admin.settings.federation.etat.configuration.nom' | translate }}</dt>
       <dd>{{ e.configuration.instance_libelle || ('admin.settings.federation.etat.commun.nonRenseigne' | translate) }}</dd>
+
+      <dt>{{ 'admin.settings.federation.etat.configuration.urlPublique' | translate }}</dt>
+      <dd>
+        @if (e.configuration.url_publique) {
+          <code>{{ e.configuration.url_publique }}</code>
+        } @else {
+          <span class="text-mention">{{ 'admin.settings.federation.etat.commun.nonRenseigne' | translate }}</span>
+        }
+      </dd>
 
       <dt>{{ 'admin.settings.federation.etat.configuration.hubUrl' | translate }}</dt>
       <dd>
@@ -208,7 +225,20 @@
         <p>{{ 'admin.settings.federation.etat.adhesion.explication' | translate }}</p>
       }
 
+      <!-- Sans identité, pas d'adhésion : on la saisit ici, sans passer par le serveur. -->
+      @if (identiteARenseigner(e)) {
+        <p data-testid="adhesion-identite-requise">{{ 'admin.settings.federation.etat.identite.requise' | translate }}</p>
+      }
+
       <div class="raccordement-adhesion-actions">
+        @if (identiteARenseigner(e)) {
+          <button mat-flat-button color="primary" type="button"
+                  data-testid="bouton-identite"
+                  (click)="modifierIdentite()">
+            <i class="fi fi-rr-id-badge"></i>
+            {{ 'admin.settings.federation.etat.identite.renseigner' | translate }}
+          </button>
+        }
         @if (e.adhesion.possible) {
           <button mat-flat-button color="primary" type="button"
                   data-testid="bouton-adhesion"

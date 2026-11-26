@@ -57,6 +57,19 @@ def clear_cache():
     cache.clear()
 
 
+@pytest.fixture(autouse=True)
+def identite_instance_non_gardee():
+    """
+    L'identité de l'instance lue en base est gardée quelques secondes par
+    processus (`apps.search.identite`) : sans cet oubli, celle d'un test
+    (annulée avec sa transaction) serait encore servie au suivant.
+    """
+    from apps.search import identite
+    identite.oublier()
+    yield
+    identite.oublier()
+
+
 @pytest.fixture
 def api_client():
     """Return an unauthenticated DRF API client."""

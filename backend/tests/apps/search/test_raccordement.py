@@ -228,6 +228,7 @@ class TestDemandeAdhesion:
         }
         assert set(corps['configuration']) == {
             'instance_id', 'instance_libelle', 'identite_valide', 'hub_url',
+            'url_publique', 'identifiant_verrouille',
             'source_jetons', 'jeton_depot_defini', 'jeton_lecture_defini',
             'exploration_source', 'relais_actif', 'publication_auto', 'partage',
             'suivi_disponible', 'hub_url_defaut', 'origines',
@@ -302,7 +303,8 @@ class TestDemandeAdhesion:
         rep = admin_client.post(URL_RACCORDEMENT + 'adhesion/', CONTACT, format='json')
         assert rep.status_code == 400
         assert rep.json()['erreur'] == 'identite_manquante'
-        assert 'rebuild_search_index' in rep.json()['detail']
+        # L'identité se saisit à l'écran : plus de renvoi vers le serveur.
+        assert 'Paramètres' in rep.json()['detail']
 
     def test_sans_jeton_de_suivi(self, admin_client, monkeypatch):
         monkeypatch.delenv('CICADA_TRACKING_TOKEN')
@@ -921,6 +923,8 @@ class TestSaisieManuelle:
         assert configuration['origines'] == {
             'hub_url': None, 'jeton_depot': None, 'jeton_lecture': None,
             'exploration_source': 'environnement',
+            'instance_id': 'environnement', 'instance_libelle': 'environnement',
+            'url_publique': 'environnement',
         }
 
     def test_saisie_rend_les_jetons_effectifs_sans_redemarrage(self, admin_client):

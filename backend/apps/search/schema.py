@@ -267,6 +267,8 @@ ERREUR_RACCORDEMENT = inline_serializer('RaccordementErreur', fields={
                   "`non_raccorde`, `jetons_environnement`, `deja_acceptee`, "
                   "`contact_invalide`, `pas_de_code`, `code_invalide`, "
                   "`jeton_suivi_absent`, `suivi_indisponible`, `hub_injoignable`, "
+                  "`identite_invalide`, `identite_verrouillee`, `identifiant_pris`, "
+                  "`valeur_environnement`, "
                   "`erreur_inconnue`."),
     'detail': serializers.CharField(help_text="Message lisible."),
 })
@@ -275,7 +277,11 @@ ETAT_RACCORDEMENT = inline_serializer('RaccordementEtat', fields={
     'configuration': inline_serializer('RaccordementConfiguration', fields={
         'instance_id': serializers.CharField(),
         'instance_libelle': serializers.CharField(),
+        'url_publique': serializers.CharField(
+            help_text="Adresse publique de l'instance, ou chaîne vide."),
         'identite_valide': serializers.BooleanField(),
+        'identifiant_verrouille': serializers.BooleanField(
+            help_text="L'identifiant est engagé dans une adhésion : il ne se modifie plus."),
         'hub_url': serializers.CharField(allow_null=True),
         'source_jetons': serializers.ChoiceField(
             choices=['environnement', 'adhesion'], allow_null=True,
@@ -351,6 +357,16 @@ REQUETE_CONTACT = inline_serializer('RaccordementContactRequete', fields={
 })
 
 #: #695 — saisie du raccordement depuis l'interface ; tout est facultatif.
+REQUETE_IDENTITE = inline_serializer('RaccordementIdentiteRequete', fields={
+    'instance_id': serializers.CharField(
+        required=False,
+        help_text="Lettres minuscules, chiffres et tirets (50 au plus), jamais `local`."),
+    'instance_libelle': serializers.CharField(
+        required=False, help_text="Nom de la structure, affiché chez les autres."),
+    'url_publique': serializers.CharField(
+        required=False, allow_blank=True, help_text="Adresse publique de l'instance."),
+})
+
 REQUETE_CONFIGURATION = inline_serializer('RaccordementConfigurationRequete', fields={
     'hub_url': serializers.URLField(required=False, allow_blank=True),
     'jeton_depot': serializers.CharField(required=False, allow_blank=True, write_only=True),

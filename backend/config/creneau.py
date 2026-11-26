@@ -28,3 +28,18 @@ def creneau_publication(instance_id: str) -> tuple[int, int]:
     decalage = int.from_bytes(empreinte[:4], 'big') % (FENETRE_FIN - FENETRE_DEBUT)
     minutes = FENETRE_DEBUT + decalage
     return minutes // 60, minutes % 60
+
+
+def graine_creneau(instance_id: str, secret: str) -> str:
+    """Ce dont le créneau d'une instance est dérivé.
+
+    Son identifiant s'il vient de l'environnement. Une instance dont l'identité
+    est saisie dans l'interface garde ``local`` dans ses réglages (la base n'est
+    pas lisible ici) : toutes partiraient alors à la même minute. On dérive
+    donc son créneau de sa clé secrète — propre à chaque instance, stable d'un
+    redémarrage à l'autre, et connue de beat comme des autres conteneurs. Seule
+    son empreinte est utilisée.
+    """
+    if instance_id and instance_id != 'local':
+        return instance_id
+    return 'local:' + hashlib.sha256((secret or '').encode('utf-8')).hexdigest()

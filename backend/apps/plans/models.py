@@ -3,7 +3,6 @@ Modèles pour la gestion des Plans de Gestion.
 """
 import uuid
 
-from django.conf import settings
 from django.contrib.gis.db import models
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.db.models import F, Q
@@ -426,7 +425,9 @@ class PlanGestion(models.Model):
         l'instance suit, parce qu'un déploiement CEN et un déploiement RNF sont
         deux bases distinctes qui peuvent alimenter la même GED.
         """
-        return f"cicada:{settings.CICADA_INSTANCE_ID}:{self.uuid_plan}"
+        from apps.search import identite
+
+        return f"cicada:{identite.instance_id()}:{self.uuid_plan}"
 
     def save(self, *args, **kwargs):
         """Override save pour mettre à jour automatiquement certains champs."""

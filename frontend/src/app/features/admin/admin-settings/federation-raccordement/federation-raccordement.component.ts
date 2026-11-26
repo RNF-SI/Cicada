@@ -26,6 +26,7 @@ import { FormFieldComponent } from '../../../../shared/components/form-field/for
 import { SettingsService } from '../../../../core/services/settings.service';
 import { AdhesionDialogComponent, AdhesionDialogData } from './adhesion-dialog/adhesion-dialog.component';
 import { ContactRnfDialogComponent } from './contact-rnf-dialog/contact-rnf-dialog.component';
+import { IdentiteDialogComponent, IdentiteDialogData } from './identite-dialog/identite-dialog.component';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 
 /** Relais de l'exploration tel que choisi : vide = suivre le `.env` du serveur. */
@@ -247,6 +248,47 @@ export class FederationRaccordementComponent implements OnInit {
           // coché la case. On relit les paramètres pour que la page la montre
           // cochée sans rechargement — sinon elle contredirait la demande.
           this.settingsService.loadSettings().subscribe({ error: () => undefined });
+        }
+      });
+  }
+
+  /**
+   * L'identité peut-elle se saisir ici ? Non si le serveur la fixe en entier
+   * par sa configuration.
+   */
+  identiteModifiable(c: EtatRaccordement['configuration']): boolean {
+    const o = c.origines;
+    return [o.instance_id, o.instance_libelle, o.url_publique].some(origine => origine !== 'environnement');
+  }
+
+  /**
+   * L'identité manque et rien d'autre ne raccorde l'instance : la renseigner
+   * est le prochain geste, proposé à la place de la demande d'adhésion.
+   */
+  identiteARenseigner(e: EtatRaccordement): boolean {
+    return !e.configuration.identite_valide
+      && this.identiteModifiable(e.configuration)
+      && !e.configuration.source_jetons
+      && (e.adhesion.statut === '' || e.adhesion.statut === 'refusee');
+  }
+
+  /** Ouvre la saisie de l'identité (identifiant, nom, adresse publique). */
+  modifierIdentite(): void {
+    const etat = this.etat();
+    if (!etat || !this.identiteModifiable(etat.configuration)) {
+      return;
+    }
+    const data: IdentiteDialogData = {
+      configuration: etat.configuration,
+      url_proposee: window.location.origin,
+    };
+    this.dialog
+      .open<IdentiteDialogComponent, IdentiteDialogData, EtatRaccordement>(IdentiteDialogComponent, { ...DIALOGUE, data })
+      .afterClosed()
+      .subscribe(nouvelEtat => {
+        if (nouvelEtat) {
+          this.appliquerEtat(nouvelEtat);
+          this.notifier('identite.enregistree');
         }
       });
   }

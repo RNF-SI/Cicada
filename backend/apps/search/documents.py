@@ -24,6 +24,7 @@ import os
 from django.conf import settings
 from django.http import FileResponse, Http404
 
+from . import identite
 from apps.core.models import SiteConfiguration
 from apps.plans.models import CorPgFichier
 from apps.plans.models_enjeux import CorEnjeuFichier
@@ -50,7 +51,7 @@ def url_document(uuid_public):
     depuis une autre instance, où une adresse relative pointerait chez le
     lecteur et non chez l'instance d'origine.
     """
-    racine = (settings.CICADA_PUBLIC_URL or '').rstrip('/')
+    racine = (identite.url_publique() or '').rstrip('/')
     return f'{racine}{chemin_document(uuid_public)}'
 
 

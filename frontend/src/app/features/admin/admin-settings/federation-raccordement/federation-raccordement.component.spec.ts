@@ -8,6 +8,7 @@ import { of, throwError } from 'rxjs';
 
 import { FederationRaccordementComponent } from './federation-raccordement.component';
 import { AdhesionDialogComponent } from './adhesion-dialog/adhesion-dialog.component';
+import { IdentiteDialogComponent } from './identite-dialog/identite-dialog.component';
 import { ContactRnfDialogComponent } from './contact-rnf-dialog/contact-rnf-dialog.component';
 import { AuthService } from '../../../../core/services/auth.service';
 import { SettingsService } from '../../../../core/services/settings.service';
@@ -45,6 +46,7 @@ const TRADUCTIONS = {
           },
           confirmation: { reussie: 'Code accepté' },
           contact: { bouton: 'Contacter RNF', envoye: 'Message envoyé' },
+          identite: { renseigner: 'Renseigner l’identité', requise: 'Identité requise', enregistree: 'Identité enregistrée' },
           erreurs: {
             suivi_indisponible: 'Suivi indisponible',
             erreur_inconnue: 'Erreur inconnue',
@@ -56,6 +58,19 @@ const TRADUCTIONS = {
         },
       },
     },
+  },
+};
+
+/** Identité fixée par la configuration du serveur : le cas des instances déjà raccordées. */
+const IDENTITE_SERVEUR = {
+  instance_id: 'environnement', instance_libelle: 'environnement', url_publique: 'environnement',
+} as const;
+/** Instance installée sans l'exploration fédérée : rien n'est renseigné. */
+const SANS_IDENTITE = {
+  instance_id: 'local', instance_libelle: '', url_publique: '', identite_valide: false,
+  origines: {
+    hub_url: null, jeton_depot: null, jeton_lecture: null, exploration_source: 'environnement' as const,
+    instance_id: null, instance_libelle: null, url_publique: null,
   },
 };
 
@@ -75,7 +90,9 @@ function etatFactice(surcharge: {
     configuration: {
       instance_id: 'cen-aura',
       instance_libelle: 'CEN Auvergne-Rhône-Alpes',
+      url_publique: 'https://cicada.cen-aura.org',
       identite_valide: true,
+      identifiant_verrouille: false,
       hub_url: 'https://hub.example.org',
       source_jetons: null,
       jeton_depot_defini: false,
@@ -83,7 +100,7 @@ function etatFactice(surcharge: {
       exploration_source: 'local',
       exploration_source_serveur: 'local',
       hub_url_defaut: 'https://hub.rnf.example',
-      origines: { hub_url: 'base', jeton_depot: null, jeton_lecture: null, exploration_source: 'environnement' },
+      origines: { hub_url: 'base', jeton_depot: null, jeton_lecture: null, exploration_source: 'environnement', ...IDENTITE_SERVEUR },
       relais_actif: false,
       publication_auto: true,
       partage: true,
@@ -176,7 +193,7 @@ describe('FederationRaccordementComponent', () => {
     const champ = (id: string): HTMLInputElement => el().querySelector(`[data-testid="${id}"]`) as HTMLInputElement;
 
     it('pré-remplit l’URL avec le hub RNF quand aucune n’est définie', async () => {
-      await creer(etatFactice({ configuration: { hub_url: '', origines: { hub_url: null, jeton_depot: null, jeton_lecture: null, exploration_source: 'environnement' } } }));
+      await creer(etatFactice({ configuration: { hub_url: '', origines: { hub_url: null, jeton_depot: null, jeton_lecture: null, exploration_source: 'environnement', ...IDENTITE_SERVEUR } } }));
       expect(component.saisieHubUrl).toBe('https://hub.rnf.example');
     });
 
@@ -208,7 +225,7 @@ describe('FederationRaccordementComponent', () => {
       await creer(etatFactice({
         configuration: {
           source_jetons: 'environnement',
-          origines: { hub_url: 'environnement', jeton_depot: 'environnement', jeton_lecture: null, exploration_source: 'environnement' },
+          origines: { hub_url: 'environnement', jeton_depot: 'environnement', jeton_lecture: null, exploration_source: 'environnement', ...IDENTITE_SERVEUR },
         },
       }));
       expect(el().querySelector('[data-testid="raccordement-migration"]')).not.toBeNull();
@@ -228,7 +245,7 @@ describe('FederationRaccordementComponent', () => {
       await creer(etatFactice({
         configuration: {
           exploration_source: 'hub',
-          origines: { hub_url: 'base', jeton_depot: null, jeton_lecture: null, exploration_source: 'base' },
+          origines: { hub_url: 'base', jeton_depot: null, jeton_lecture: null, exploration_source: 'base', ...IDENTITE_SERVEUR },
         },
       }));
       expect(component.saisieExploration).toBe('hub');
@@ -357,6 +374,69 @@ describe('FederationRaccordementComponent', () => {
     await creer(etatFactice({ adhesion: { possible: false } }));
     component.demanderAdhesion();
     expect(dialog.open).not.toHaveBeenCalled();
+  });
+
+  describe('identité de l’instance saisie à l’écran', () => {
+    const sansIdentite = () => etatFactice({
+      configuration: SANS_IDENTITE,
+      adhesion: { possible: false },
+      diagnostic: { niveau: 'erreur', cle: 'identite_manquante' },
+    });
+
+    it('sans identité : propose de la renseigner, pas de demander l’adhésion', async () => {
+      await creer(sansIdentite());
+      expect(el().querySelector('[data-testid="bouton-identite"]')!.textContent).toContain('Renseigner');
+      expect(el().querySelector('[data-testid="adhesion-identite-requise"]')).not.toBeNull();
+      expect(el().querySelector('[data-testid="bouton-adhesion"]')).toBeNull();
+      // Un seul bouton : pas de second « Renseigner » à côté de l'identifiant.
+      expect(el().querySelector('[data-testid="bouton-identite-modifier"]')).toBeNull();
+      // « local » n'est pas une identité : il ne s'affiche pas comme telle.
+      expect(el().querySelector('[data-testid="identite-valeur"]')).toBeNull();
+    });
+
+    it('ouvre la saisie avec l’adresse du navigateur comme proposition', async () => {
+      await creer(sansIdentite());
+      dialog.open.mockReturnValue({ afterClosed: () => of(undefined) });
+
+      component.modifierIdentite();
+
+      expect(dialog.open).toHaveBeenCalledWith(IdentiteDialogComponent, expect.objectContaining({
+        data: { configuration: expect.objectContaining({ instance_id: 'local' }), url_proposee: window.location.origin },
+      }));
+      expect(snackBar.open).not.toHaveBeenCalled();
+    });
+
+    it('identité enregistrée : l’adhésion devient possible sans recharger', async () => {
+      await creer(sansIdentite());
+      const apres = etatFactice({
+        configuration: { ...SANS_IDENTITE, instance_id: 'fcen', instance_libelle: 'FCEN', identite_valide: true,
+          origines: { ...SANS_IDENTITE.origines, instance_id: 'base', instance_libelle: 'base' } },
+      });
+      dialog.open.mockReturnValue({ afterClosed: () => of(apres) });
+
+      component.modifierIdentite();
+      fixture.detectChanges();
+
+      expect(el().querySelector('[data-testid="identite-valeur"]')!.textContent).toContain('fcen');
+      expect(el().querySelector('[data-testid="bouton-identite"]')).toBeNull();
+      expect(el().querySelector('[data-testid="bouton-adhesion"]')).not.toBeNull();
+      expect(snackBar.open).toHaveBeenCalledWith('Identité enregistrée', expect.anything(), expect.anything());
+    });
+
+    it('identité fixée par le serveur : rien à modifier ici', async () => {
+      await creer(etatFactice());
+      expect(el().querySelector('[data-testid="bouton-identite-modifier"]')).toBeNull();
+      component.modifierIdentite();
+      expect(dialog.open).not.toHaveBeenCalled();
+    });
+
+    it('identité saisie ici : elle reste modifiable', async () => {
+      await creer(etatFactice({
+        configuration: { origines: { ...SANS_IDENTITE.origines, instance_id: 'base', instance_libelle: 'base' } },
+      }));
+      expect(el().querySelector('[data-testid="bouton-identite-modifier"]')).not.toBeNull();
+      expect(el().querySelector('[data-testid="bouton-identite"]')).toBeNull();
+    });
   });
 
   describe('actualisation pendant une adhésion en cours', () => {

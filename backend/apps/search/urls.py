@@ -6,7 +6,7 @@ from rest_framework.routers import DefaultRouter
 from .distant import EcransDistantsView
 from .views_raccordement import (
     RaccordementAdhesionView, RaccordementConfigurationView, RaccordementConfirmationView,
-    RaccordementContactView,
+    RaccordementContactView, RaccordementIdentiteView,
     RaccordementVerifierView, RaccordementView,
 )
 from .views import (
@@ -48,6 +48,8 @@ federation_urlpatterns = [
          name='federation-raccordement-confirmation'),
     path('raccordement/configuration/', RaccordementConfigurationView.as_view(),
          name='federation-raccordement-configuration'),
+    path('raccordement/identite/', RaccordementIdentiteView.as_view(),
+         name='federation-raccordement-identite'),
     path('raccordement/contact/', RaccordementContactView.as_view(),
          name='federation-raccordement-contact'),
 ]

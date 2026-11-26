@@ -946,7 +946,7 @@
             "erreur": "Action requise"
           },
           "diagnostic": {
-            "identite_manquante": "L'identifiant ou le nom de l'instance n'est pas renseigné. Un administrateur système doit les définir (CICADA_INSTANCE_ID et CICADA_INSTANCE_LABEL dans /var/lib/cicada/.env), puis lancer « rebuild_search_index --purge » si l'index de recherche existe déjà.",
+            "identite_manquante": "L'identifiant ou le nom de l'instance n'est pas renseigné : sans eux, elle ne peut pas rejoindre l'exploration nationale. Renseignez-les avec le bouton « Renseigner l'identité de l'instance » ci-dessous.",
             "adhesion_refusee": "RNF a refusé la demande d'adhésion. Motif : {{motif}}",
             "adhesion_code_envoye": "RNF vous a envoyé un code de confirmation par e-mail. Saisissez-le ci-dessous avant le {{expire_le}} pour finaliser l'adhésion.",
             "adhesion_en_attente": "Demande envoyée à RNF. RNF va prendre contact avec vous, puis vous enverra un code de confirmation par e-mail.",
@@ -963,6 +963,7 @@
             "titre": "Configuration",
             "identifiant": "Identifiant de l'instance",
             "identiteInvalide": "Invalide",
+            "urlPublique": "Adresse publique de l'instance",
             "nom": "Nom de la structure",
             "hubUrl": "Adresse du hub",
             "jetonDepot": "Jeton de dépôt",
@@ -996,7 +997,7 @@
             "explication": "RNF (Réserves Naturelles de France) prendra contact avec la personne indiquée dans la demande, puis lui enverra un code de confirmation par e-mail. Saisir ce code sur cette page valide l'adhésion.",
             "demander": "Demander l'adhésion à l'exploration nationale",
             "redemander": "Refaire une demande",
-            "accepteeTexte": "Cette instance peut publier sur le hub et explorer les plans des autres structures.",
+            "accepteeTexte": "Cette instance peut publier sur le hub et explorer les plans des autres structures. Ses plans validés partent dès l'acceptation ; l'exploration nationale s'ouvre dès que le hub les a reçus.",
             "motif": "Motif :",
             "motifAbsent": "aucun motif indiqué.",
             "erreurSuivi": "Le service de suivi RNF n'a pas pu être interrogé : le statut affiché est peut-être périmé.",
@@ -1044,6 +1045,28 @@
           "formulaire": {
             "requis": "Ce champ est obligatoire.",
             "emailInvalide": "Adresse e-mail invalide."
+          },
+          "identite": {
+            "titre": "Identité de l'instance",
+            "intro": "Ces informations disent aux autres structures d'où viennent vos plans dans l'exploration nationale. Elles sont nécessaires pour la rejoindre.",
+            "renseigner": "Renseigner l'identité de l'instance",
+            "requise": "Avant de demander l'adhésion, donnez un identifiant et un nom à cette instance.",
+            "identifiant": "Identifiant",
+            "identifiantAide": "Court et propre à votre structure : lettres minuscules sans accent, chiffres et tirets. Exemple : cen-occitanie.",
+            "identifiantVerrouille": "Engagé dans l'adhésion au hub : il ne se modifie plus. Écrivez à RNF pour le changer.",
+            "nom": "Nom de la structure",
+            "nomAide": "Tel qu'il s'affiche chez les autres structures. Exemple : CEN Occitanie.",
+            "url": "Adresse publique de l'instance",
+            "urlAide": "L'adresse à laquelle vos utilisateurs ouvrent CICADA. Elle sert aux liens vers vos plans et vos documents.",
+            "figeServeur": "Fixé par la configuration du serveur : non modifiable ici.",
+            "avertissementTitre": "Choisissez l'identifiant avec soin",
+            "avertissement": "Il ne se modifie plus une fois la demande d'adhésion envoyée. Il entre aussi dans la référence publique de vos plans (API des métadonnées des plans) : si une application tierce lit déjà cette API, prévenez-la avant de le changer.",
+            "enregistree": "Identité de l'instance enregistrée.",
+            "erreurs": {
+              "instance_id": "Lettres minuscules sans accent, chiffres et tirets, 50 caractères au plus ; « local » n'est pas accepté.",
+              "instance_libelle": "200 caractères au plus.",
+              "url_publique": "L'adresse commence par http:// ou https://."
+            }
           },
           "saisie": {
             "titre": "Raccordement manuel",
@@ -1115,6 +1138,9 @@
           },
           "erreurs": {
             "identite_manquante": "L'identifiant ou le nom de l'instance n'est pas renseigné : la demande ne peut pas être envoyée.",
+            "identite_invalide": "L'identité saisie n'est pas valide. Identifiant : lettres minuscules sans accent, chiffres et tirets (50 au plus), jamais « local ». Nom : requis. Adresse : elle commence par http:// ou https://.",
+            "identite_verrouillee": "L'identifiant est engagé dans l'adhésion au hub : il ne se modifie plus. Écrivez à RNF pour le changer.",
+            "identifiant_pris": "Cet identifiant est déjà celui d'une autre structure. Choisissez-en un autre (« Modifier » à côté de l'identifiant), puis renvoyez la demande.",
             "suivi_indisponible": "Le service de suivi RNF est injoignable. Réessayez plus tard.",
             "jeton_suivi_absent": "Cette instance n'a pas de jeton de suivi RNF (/etc/cicada/instance_token) : la demande ne peut pas être envoyée.",
             "deja_acceptee": "L'adhésion de cette instance a déjà été acceptée.",

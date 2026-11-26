@@ -29,6 +29,9 @@ Elle est **fermée par défaut**. Un super administrateur l'ouvre depuis les par
 
 Chaque plan porte un identifiant **`uuid_plan`**, stable dans le temps et entre instances, et une référence lisible `cicada:<instance>:<uuid>`. Ni l'identifiant numérique interne ni le *slug* ne conviennent à une application tierce : le premier est une séquence locale à l'instance, le second suit le nom du plan et change avec lui.
 
+!!! warning "Rapprocher les plans sur `uuid_plan`, pas sur la référence entière"
+    La partie `<instance>` est l'identifiant de l'instance. Une instance qui n'en a pas encore se dit `local` (`cicada:local:<uuid>`) ; le jour où elle pose son identité — pour rejoindre l'exploration nationale, par exemple — ses références deviennent `cicada:<identifiant>:<uuid>`. Le `uuid_plan`, lui, ne change jamais : c'est lui qu'il faut garder comme clé.
+
 ```bash
 curl https://<instance>/api/public/plans/
 ```

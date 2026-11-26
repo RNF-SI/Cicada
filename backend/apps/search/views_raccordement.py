@@ -1,7 +1,7 @@
 """
 Raccordement de l'instance au hub, vu par un super administrateur (#696, #698).
 
-Six endpoints sous `/api/federation/raccordement/`, alimentant l'encart
+Sept endpoints sous `/api/federation/raccordement/`, alimentant l'encart
 « Exploration fédérée » de Administration > Paramètres :
 
 - `GET` — l'état complet : configuration effective, adhésion, dernières
@@ -11,7 +11,8 @@ Six endpoints sous `/api/federation/raccordement/`, alimentant l'encart
 - `POST confirmation/` — relaie au suivi le code de confirmation que RNF a
   envoyé par e-mail ; code juste ⇒ adhésion acceptée et enrôlement sur le hub ;
 - `POST contact/` — message de l'administrateur connecté à RNF ;
-- `PATCH configuration/` — URL du hub, jetons et relais saisis à la main (#695).
+- `PATCH configuration/` — URL du hub, jetons et relais saisis à la main (#695) ;
+- `PATCH identite/` — identifiant, nom et adresse publique de l'instance.
 
 Le code de confirmation ne transite que dans la requête `confirmation/` : il
 n'est ni stocké, ni journalisé, ni renvoyé.
@@ -104,7 +105,9 @@ class RaccordementAdhesionView(APIView):
             "et transmet leurs empreintes au suivi RNF avec le contact de "
             "l'administrateur. Refusé (409) si des jetons viennent déjà de "
             "l'environnement ou si l'adhésion est acceptée ; 400 si l'identité de "
-            "l'instance (`CICADA_INSTANCE_ID`/`LABEL`) manque. Renvoie l'état complet."
+            "l'instance manque (à saisir par `PATCH identite/`) ; 409 "
+            "`identifiant_pris` si une autre structure porte déjà cet identifiant. "
+            "Renvoie l'état complet."
         ),
         request=schema.REQUETE_ADHESION,
         responses={200: schema.ETAT_RACCORDEMENT, **schema.REPONSES_RACCORDEMENT_ERREURS},
@@ -210,4 +213,40 @@ class RaccordementConfigurationView(APIView):
         except Exception:  # noqa: BLE001
             # Pile seule, jamais le corps : il porte les jetons.
             return _inattendue("Saisie du raccordement au hub")
+        return Response(raccordement.etat(actualiser=False))
+
+
+class RaccordementIdentiteView(APIView):
+    """
+    `PATCH /api/federation/raccordement/identite/`.
+
+    Corps : `instance_id`, `instance_libelle`, `url_publique` — tous
+    facultatifs. Rend l'état complet.
+    """
+
+    permission_classes = [IsSuperAdmin]
+
+    @extend_schema(
+        operation_id='federation_raccordement_identite',
+        summary="Saisir l'identité de l'instance",
+        description=(
+            "Identifiant, nom de la structure et adresse publique, pour une instance "
+            "dont le `.env` ne les porte pas. Une valeur fixée par le `.env` ne se "
+            "modifie pas ici (409 `valeur_environnement`) ; l'identifiant ne change "
+            "plus une fois engagé dans une adhésion (409 `identite_verrouillee`). "
+            "Changer d'identifiant ré-estampille l'index de recherche dans la même "
+            "transaction, et change la référence publique des plans "
+            "(`cicada:<instance>:<uuid>`). Rend l'état complet."
+        ),
+        request=schema.REQUETE_IDENTITE,
+        responses={200: schema.ETAT_RACCORDEMENT, **schema.REPONSES_RACCORDEMENT_ERREURS},
+        tags=[schema.TAG_FEDERATION],
+    )
+    def patch(self, request):
+        try:
+            raccordement.definir_identite(request.data)
+        except raccordement.ErreurRaccordement as erreur:
+            return _erreur(erreur)
+        except Exception:  # noqa: BLE001
+            return _inattendue("Saisie de l'identité de l'instance")
         return Response(raccordement.etat(actualiser=False))

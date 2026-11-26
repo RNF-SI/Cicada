@@ -13,10 +13,10 @@ passent jamais par ici : une GED documente des documents, elle n'a pas besoin
 de leur substance, et l'endpoint est ouvert.
 """
 
-from django.conf import settings
 from django.db.models import Prefetch
 from rest_framework import serializers
 
+from apps.search import identite
 from apps.users.models import CorOgSite
 
 from .models import CorSitePg, PlanGestion
@@ -135,7 +135,7 @@ class PlanPublicSerializer(serializers.ModelSerializer):
         ]
 
     def get_instance_id(self, plan) -> str:
-        return settings.CICADA_INSTANCE_ID
+        return identite.instance_id()
 
     def get_url(self, plan) -> str | None:
         """
@@ -146,7 +146,7 @@ class PlanPublicSerializer(serializers.ModelSerializer):
         souvent l'adresse interne du conteneur, et la GED enregistrerait un
         lien mort sans que rien ne le signale.
         """
-        base = (settings.CICADA_PUBLIC_URL or '').rstrip('/')
+        base = (identite.url_publique() or '').rstrip('/')
         if not base:
             return None
         return f"{base}/plans/{plan.slug}"

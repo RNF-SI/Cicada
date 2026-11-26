@@ -20,6 +20,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from apps.search import identite
 from apps.search.federation import FORMAT_VERSION, contenu_depuis_document
 from apps.search.models import ContenuIndexe
 
@@ -62,11 +63,11 @@ class Command(BaseCommand):
 
         instance_source, documents = self._recuperer(source, jeton, options['page_size'])
 
-        if instance_source == settings.CICADA_INSTANCE_ID:
+        if instance_source == identite.instance_id():
             raise CommandError(
                 f"La source se déclare comme « {instance_source} », qui est "
                 f"l'identifiant de cette instance. Deux instances ne peuvent pas "
-                f"partager le même CICADA_INSTANCE_ID : leurs documents "
+                f"partager le même identifiant d'instance : leurs documents "
                 f"s'écraseraient mutuellement."
             )
 

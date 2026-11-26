@@ -39,6 +39,14 @@ plusieurs sources et doit le reconnaître sans table de correspondance.
 L'identité de l'instance suit, parce que deux déploiements sont deux bases
 distinctes qui peuvent alimenter la même GED.
 
+L'identité est celle de l'instance (`CICADA_INSTANCE_ID`, ou saisie dans
+*Administration › Paramètres › Exploration fédérée*). ⚠ Une instance qui n'en a
+pas se dit `local` : ses références valent `cicada:local:<uuid>` et **changent
+le jour où elle pose son identité** (pour rejoindre l'exploration nationale,
+par exemple). Une application qui rapproche les plans d'un passage à l'autre
+doit le faire sur l'**UUID**, qui ne bouge jamais, et non sur la référence
+entière.
+
 **Ni `id_pg` ni `slug` ne conviennent** : `id_pg` est une séquence tirée
 localement (deux instances produisent couramment le même numéro) et le `slug`
 suit le nom, donc change quand le plan est renommé. L'UUID, lui, ne bouge jamais.

@@ -25,9 +25,9 @@ Usage :
     python manage.py retrait_federation --confirmer
 """
 
-from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
+from apps.search import identite
 from apps.search.push import partage_active
 from apps.search.raccordement import ErreurRaccordement, hub_url, jeton_depot, retirer_du_hub
 
@@ -46,7 +46,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         self.stdout.write(self.style.MIGRATE_HEADING(
             f"=== RETRAIT DE L'EXPLORATION NATIONALE — « "
-            f"{settings.CICADA_INSTANCE_ID} » ==="
+            f"{identite.instance_id()} » ==="
         ))
 
         hub = (options['hub'] or hub_url()).rstrip('/')

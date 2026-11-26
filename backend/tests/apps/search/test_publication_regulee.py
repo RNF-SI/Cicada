@@ -16,7 +16,7 @@ from django.utils import timezone
 
 from apps.search.models import PublicationHub
 from apps.search.tasks import publier_vers_le_hub
-from config.creneau import FENETRE_DEBUT, FENETRE_FIN, creneau_publication
+from config.creneau import FENETRE_DEBUT, FENETRE_FIN, creneau_publication, graine_creneau
 
 
 @pytest.fixture(autouse=True)
@@ -66,8 +66,21 @@ class TestCreneau:
     def test_la_planification_utilise_le_creneau_de_l_instance(self, settings):
         from django.conf import settings as reglages
         tache = reglages.CELERY_BEAT_SCHEDULE['push-federation']['schedule']
-        heure, minute = creneau_publication(reglages.CICADA_INSTANCE_ID)
+        heure, minute = creneau_publication(
+            graine_creneau(reglages.CICADA_INSTANCE_ID, reglages.SECRET_KEY))
         assert tache.hour == {heure} and tache.minute == {minute}
+
+    def test_identite_de_l_environnement_le_creneau_ne_change_pas(self):
+        assert graine_creneau('rnf', 'secret') == 'rnf'
+
+    def test_identite_saisie_a_l_ecran_chaque_instance_garde_son_creneau(self):
+        """Sans identité dans l'environnement, les réglages disent `local` pour
+        toutes : le créneau vient alors de la clé secrète, propre à chacune."""
+        graines = {graine_creneau('local', f'secret-{i}') for i in range(40)}
+        assert len(graines) == 40
+        assert all('secret' not in graine for graine in graines)
+        assert graine_creneau('', 'a') == graine_creneau('local', 'a')
+        assert len({creneau_publication(g) for g in graines}) > 30
 
 
 @pytest.mark.django_db

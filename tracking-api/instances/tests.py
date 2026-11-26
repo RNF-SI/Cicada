@@ -364,14 +364,20 @@ class AdhesionHubApiTest(TestCase):
     def test_conflit_si_deja_acceptee(self):
         self.demander()
         AdhesionHub.objects.update(statut=AdhesionHub.ACCEPTEE)
-        self.assertEqual(self.demander(libelle='Autre').status_code, 409)
+        reponse = self.demander(libelle='Autre')
+        self.assertEqual(reponse.status_code, 409)
+        self.assertEqual(reponse.json()['erreur'], 'deja_acceptee')
         self.assertEqual(AdhesionHub.objects.get().libelle, 'CEN Auvergne-Rhône-Alpes')
 
     def test_conflit_si_identifiant_pris_par_une_autre_instance(self):
         autre = nouvelle_instance(version='0.1.52')
         self.demander(token=str(autre.jeton))
         AdhesionHub.objects.update(statut=AdhesionHub.ACCEPTEE)
-        self.assertEqual(self.demander().status_code, 409)
+        reponse = self.demander()
+        self.assertEqual(reponse.status_code, 409)
+        # Clé lue par l'instance : son administrateur choisit l'identifiant à l'écran,
+        # il faut pouvoir lui dire d'en prendre un autre.
+        self.assertEqual(reponse.json()['erreur'], 'identifiant_pris')
         # Un identifiant seulement *demandé* ailleurs ne bloque pas : c'est RNF qui tranche.
         AdhesionHub.objects.update(statut=AdhesionHub.EN_ATTENTE)
         self.assertEqual(self.demander().status_code, 201)

@@ -231,13 +231,17 @@ def adhesion_hub(request):
     if existante and existante.statut == AdhesionHub.ACCEPTEE:
         # L'instance est enrôlée : une nouvelle demande changerait des empreintes
         # que le hub ne connaît pas, et la demande « acceptée » mentirait.
-        return Response({'detail': "Adhésion déjà acceptée : contactez RNF pour la modifier."},
+        return Response({'erreur': 'deja_acceptee',
+                         'detail': "Adhésion déjà acceptée : contactez RNF pour la modifier."},
                         status=409)
     if AdhesionHub.objects.filter(instance_id_demande=donnees['instance_id'],
                                   statut=AdhesionHub.ACCEPTEE).exclude(instance=instance).exists():
         # Le hub refuserait de toute façon (409) ; le dire dès la demande évite à
         # RNF d'appeler une structure pour un identifiant déjà pris.
-        return Response({'detail': "Cet identifiant est déjà utilisé par une autre instance enrôlée."},
+        # `erreur` : clé lue par l'instance, qui dit alors à l'administrateur de
+        # choisir un autre identifiant (il le saisit lui-même à l'écran).
+        return Response({'erreur': 'identifiant_pris',
+                         'detail': "Cet identifiant est déjà utilisé par une autre instance enrôlée."},
                         status=409)
 
     adhesion = existante or AdhesionHub(instance=instance)

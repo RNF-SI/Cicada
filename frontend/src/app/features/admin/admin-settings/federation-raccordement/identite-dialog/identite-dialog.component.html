@@ -1,0 +1,79 @@
+<h2 mat-dialog-title class="raccordement-dialog-titre">
+  <i class="fi fi-rr-id-badge"></i>
+  {{ 'admin.settings.federation.etat.identite.titre' | translate }}
+</h2>
+
+<form [formGroup]="form" (ngSubmit)="enregistrer()" novalidate>
+  <mat-dialog-content class="raccordement-dialog-contenu">
+    <p>{{ 'admin.settings.federation.etat.identite.intro' | translate }}</p>
+
+    <div class="form-row-aligned">
+      <app-form-field
+        [label]="'admin.settings.federation.etat.identite.identifiant' | translate"
+        [helpText]="(fige.instance_id
+          ? 'admin.settings.federation.etat.identite.figeServeur'
+          : identifiantVerrouille
+            ? 'admin.settings.federation.etat.identite.identifiantVerrouille'
+            : 'admin.settings.federation.etat.identite.identifiantAide') | translate"
+        [required]="true"
+        [error]="erreurChamp('instance_id') ? (erreurChamp('instance_id')! | translate) : null">
+        <input type="text" formControlName="instance_id" autocomplete="off" autocapitalize="none"
+               spellcheck="false" maxlength="50" data-testid="identite-identifiant" />
+      </app-form-field>
+
+      <app-form-field
+        [label]="'admin.settings.federation.etat.identite.nom' | translate"
+        [helpText]="(fige.instance_libelle
+          ? 'admin.settings.federation.etat.identite.figeServeur'
+          : 'admin.settings.federation.etat.identite.nomAide') | translate"
+        [required]="true"
+        [error]="erreurChamp('instance_libelle') ? (erreurChamp('instance_libelle')! | translate) : null">
+        <input type="text" formControlName="instance_libelle" autocomplete="organization"
+               maxlength="200" data-testid="identite-nom" />
+      </app-form-field>
+    </div>
+
+    <div>
+      <app-form-field
+        [label]="'admin.settings.federation.etat.identite.url' | translate"
+        [helpText]="(fige.url_publique
+          ? 'admin.settings.federation.etat.identite.figeServeur'
+          : 'admin.settings.federation.etat.identite.urlAide') | translate"
+        [error]="erreurChamp('url_publique') ? (erreurChamp('url_publique')! | translate) : null">
+        <input type="url" formControlName="url_publique" autocomplete="url"
+               maxlength="500" data-testid="identite-url" />
+      </app-form-field>
+    </div>
+
+    @if (!fige.instance_id && !identifiantVerrouille) {
+      <div class="info-block info-block-warning" data-testid="identite-avertissement">
+        <div class="info-block-icon"></div>
+        <div class="info-block-content">
+          <p class="info-block-content-title">{{ 'admin.settings.federation.etat.identite.avertissementTitre' | translate }}</p>
+          <p class="info-block-content-text">{{ 'admin.settings.federation.etat.identite.avertissement' | translate }}</p>
+        </div>
+      </div>
+    }
+
+    @if (erreur(); as cle) {
+      <div class="info-block info-block-error" role="alert" data-testid="identite-erreur">
+        <div class="info-block-icon"></div>
+        <div class="info-block-content">
+          <p class="info-block-content-text">{{ 'admin.settings.federation.etat.erreurs.' + cle | translate }}</p>
+        </div>
+      </div>
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-stroked-button type="button" (click)="annuler()">
+      {{ 'common.actions.cancel' | translate }}
+    </button>
+    <button mat-flat-button color="primary" type="submit" data-testid="identite-enregistrer" [disabled]="envoiEnCours()">
+      @if (envoiEnCours()) {
+        <mat-spinner diameter="18" class="bouton-spinner"></mat-spinner>
+      }
+      {{ 'common.actions.save' | translate }}
+    </button>
+  </mat-dialog-actions>
+</form>

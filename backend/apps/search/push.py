@@ -37,8 +37,8 @@ re-résoudre. Les organismes n'ayant aucune clé nationale tranchée, seul leur
 
 import logging
 
-from django.conf import settings
 
+from . import identite
 from .ecrans import ecrans_du_plan
 from .fiche import construire_fiche
 from .indexing import INDEX_VERSION, INDEXED_STATUSES, facettes_du_plan
@@ -166,7 +166,7 @@ def charge_utile(plan, avec_fiche=True):
 
     documents = list(
         ContenuIndexe.objects
-        .filter(id_pg=plan, instance_id=settings.CICADA_INSTANCE_ID)
+        .filter(id_pg=plan, instance_id=identite.instance_id())
         .order_by('type_contenu', 'id_objet')
     )
 
@@ -185,7 +185,7 @@ def charge_utile(plan, avec_fiche=True):
         'type_document': (
             plan.id_type_document.label if plan.id_type_document_id else None
         ),
-        'url_instance': settings.CICADA_PUBLIC_URL,
+        'url_instance': identite.url_publique(),
         'sites': SiteResumeSerializer(sites, many=True).data,
         'gestionnaire_principal': _gestionnaire_principal(sites),
         'site_inpn_codes': _codes_sites(site_ids),

@@ -294,12 +294,56 @@ CICADA_EXPLORATION_SOURCE=hub
 CICADA_HUB_PUSH_AUTO=true
 ```
 
-> ⚠️ **`CICADA_INSTANCE_ID` est immuable.** Il s'écrit dans chaque ligne d'index
-> et entre dans toutes les clés d'unicité. Le changer périme tout l'index publié
-> sous l'ancienne valeur : il faut alors `rebuild_search_index --purge` côté
-> instance puis republier. Le choisir court et lisible (`rnf`, `cen-aura`) : il
-> apparaît dans la référence d'un plan (`rnf:camargue`). L'identifiant donné à
-> `enroler_instance` et celui de l'instance **doivent être le même**.
+> ⚠️ **L'identifiant ne change plus une fois l'instance raccordée.** Il s'écrit
+> dans chaque ligne d'index, entre dans toutes les clés d'unicité, et le hub
+> connaît l'instance sous ce nom. Le choisir court et lisible (`rnf`,
+> `cen-aura`) : il apparaît dans la référence d'un plan (`rnf:camargue`).
+> L'identifiant donné à `enroler_instance` et celui de l'instance **doivent
+> être le même**.
+
+#### Identité saisie dans l'interface
+
+Une instance installée **sans** la section « Exploration fédérée » de
+l'installeur (ou avant qu'elle existe) n'a ni identifiant ni nom dans son
+`.env` : elle se dit `local` et ne peut pas rejoindre le hub. Son super
+administrateur les saisit dans *Administration › Paramètres › Exploration
+fédérée*, bouton **« Renseigner l'identité de l'instance »** — identifiant,
+nom de la structure, adresse publique. Aucun accès au serveur n'est nécessaire.
+
+| | |
+|---|---|
+| Où c'est gardé | en base (`ccd_search.t_raccordement_hub`), lu sans redémarrage, Celery compris |
+| Précédence | champ par champ, **le `.env` prime** s'il est renseigné (champ affiché, non modifiable) |
+| Index de recherche | ré-estampillé sous le nouvel identifiant dans la même transaction — ni purge, ni reconstruction |
+| Identifiant | modifiable tant qu'aucune adhésion n'est demandée ; figé ensuite (écrire à RNF) |
+| Nom, adresse | modifiables à tout moment |
+
+Deux conséquences à connaître :
+
+- l'identifiant entre dans la **référence publique des plans**
+  (`cicada:<instance>:<uuid>`, [API des métadonnées des plans](../api/api-publique-plans.md)).
+  Une instance restée `local` qui pose son identité change cette référence :
+  prévenir l'application tierce qui la lirait déjà (l'UUID, lui, ne bouge pas) ;
+- l'heure de la publication de nuit d'une telle instance est dérivée de sa clé
+  secrète et non de son identifiant (la base n'est pas lisible au chargement
+  des réglages) — propre à chaque instance, stable d'un redémarrage à l'autre.
+
+#### Une structure qui rejoint l'exploration après coup
+
+Une structure qui avait décliné le partage à l'installation et change d'avis
+fait tout depuis l'écran, dans cet ordre :
+
+1. **Renseigner l'identité de l'instance** (ci-dessus) ;
+2. **Demander l'adhésion** — ce qui vaut consentement au partage (la case des
+   paramètres se coche) ; RNF la contacte puis lui envoie un code par e-mail ;
+3. **Saisir le code**. L'instance est alors enrôlée sur le hub, ses plans
+   validés partent **aussitôt** (sans attendre la nuit), et l'exploration
+   devient **nationale dès que le hub les a reçus** — pas avant : le hub ne
+   sert pas une instance qui n'a rien déposé. Un choix fait à la main dans
+   « Raccordement manuel » (rester en local) est respecté.
+
+Si le worker Celery est arrêté, la publication de nuit prend le relais et
+l'exploration nationale s'ouvre le lendemain.
 
 À l'installation par paquet Debian, l'installeur web propose une section
 **« Exploration fédérée »** qui écrit ces lignes. Elle est facultative et refuse
@@ -308,8 +352,9 @@ conséquence. L'URL du hub y est **pré-remplie** : il n'y a qu'un hub, héberg�
 par RNF, dont l'adresse est gravée dans le paquet à sa construction
 (`HUB_URL` de `/etc/cicada/cicada.conf`, injectée par `build-deb.sh`, comme
 l'URL de l'API de suivi). On ne la change dans le formulaire que pour raccorder
-un hub de test. Après l'installation, ces valeurs ne se modifient encore que
-dans le `.env` (#695).
+un hub de test. Après l'installation, l'identité se saisit dans l'interface
+(ci-dessus) tant que le `.env` ne la porte pas ; l'adresse du hub et les jetons
+aussi (« Raccordement manuel », #695).
 
 ### Suivre l'état de la fédération
 
@@ -333,7 +378,8 @@ structure, pas un effet de bord d'une mise à jour.
 
 Une fois le partage activé, la publication est **automatique chaque nuit**
 (tâche Celery `apps.search.tasks.publier_vers_le_hub`), à une heure **propre à
-chaque instance** entre 1h00 et 5h00, dérivée de `CICADA_INSTANCE_ID` (#701) :
+chaque instance** entre 1h00 et 5h00, dérivée de `CICADA_INSTANCE_ID` (#701 ; de
+la clé secrète de l'instance quand son identité est saisie dans l'interface) :
 toutes les instances à la même heure satureraient le hub. Elle ne fait rien
 tant que les trois conditions ne sont pas réunies — hub et jeton configurés,
 `CICADA_HUB_PUSH_AUTO` vrai, partage consenti — ce qui permet de la laisser

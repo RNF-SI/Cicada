@@ -9,12 +9,12 @@ jointures côté `PlanGestion`.
 
 import datetime
 
-from django.conf import settings
 from django.contrib.postgres.search import (
     SearchHeadline, SearchQuery, SearchRank, SearchVector, SearchVectorField,
 )
 from django.db.models import BooleanField, Case, F, Func, Q, Value, When
 
+from . import identite
 from .models import SEARCH_CONFIG, ContenuIndexe
 from . import equivalences
 
@@ -118,7 +118,7 @@ def instance_exclue(params):
     instance. La question se réduit donc à « suis-je dans la liste ? ».
     """
     instances = liste(params, 'instances')
-    return bool(instances) and settings.CICADA_INSTANCE_ID not in instances
+    return bool(instances) and identite.instance_id() not in instances
 
 
 # --------------------------------------------------------------------------- #

@@ -26,9 +26,9 @@ Administration > Paramètres affiche. Un `--dry-run` n'en laisse aucune.
 import json
 
 import requests
-from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
+from apps.search import identite
 from apps.search.models import PublicationHub
 from apps.search.push import (
     FORMAT_VERSION, charge_utile, partage_active, plans_a_publier,
@@ -101,6 +101,8 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         self.origine = options['origine']
         self.dry_run = options['dry_run']
+        # Une publication part sous l'identité du moment, relue en base.
+        identite.oublier()
         try:
             self._publier(options)
         except Exception as erreur:
@@ -117,7 +119,7 @@ class Command(BaseCommand):
 
     def _publier(self, options):
         self.stdout.write(self.style.MIGRATE_HEADING(
-            f"=== DÉPÔT VERS LE HUB — instance « {settings.CICADA_INSTANCE_ID} » ==="
+            f"=== DÉPÔT VERS LE HUB — instance « {identite.instance_id()} » ==="
         ))
 
         if not partage_active():
@@ -139,11 +141,12 @@ class Command(BaseCommand):
         # Le nom de l'instance accompagne chaque plan publié : c'est lui, et
         # non l'identifiant technique, qui s'affiche chez les autres structures
         # comme provenance. Sans nom, rien ne part.
-        if not (settings.CICADA_INSTANCE_LABEL or '').strip():
+        if not (identite.libelle() or '').strip():
             raise CommandError(
-                "Cette instance n'a pas de nom (CICADA_INSTANCE_LABEL vide) : "
-                "c'est ce nom qui s'affiche chez les autres structures comme "
-                "provenance de vos plans. Renseignez-le avant de publier."
+                "Cette instance n'a pas de nom : c'est ce nom qui s'affiche chez "
+                "les autres structures comme provenance de vos plans. "
+                "Renseignez-le dans Administration > Paramètres > Exploration "
+                "fédérée (ou CICADA_INSTANCE_LABEL) avant de publier."
             )
 
         if not self.dry_run:
@@ -212,6 +215,10 @@ class Command(BaseCommand):
             documents=resultat.get('contenus_recus', 0),
             depublies=resultat.get('plans_purges', 0),
         )
+        from apps.search.raccordement import publication_reussie
+
+        if publication_reussie():
+            self.stdout.write("  Première publication : l'exploration nationale est ouverte.")
         self.stdout.write(self.style.SUCCESS(
             f"  {resultat['plans_recus']} plan(s) et "
             f"{resultat['contenus_recus']} document(s) publiés, "
@@ -234,7 +241,7 @@ class Command(BaseCommand):
         """
         from apps.search.models import ContenuIndexe
 
-        moi = settings.CICADA_INSTANCE_ID
+        moi = identite.instance_id()
         if ContenuIndexe.objects.filter(instance_id=moi).exists():
             return
 
@@ -306,8 +313,8 @@ class Command(BaseCommand):
         corps = self._appel(
             'POST', '/api/federation/lots/', {
                 'format_version': FORMAT_VERSION,
-                'libelle': settings.CICADA_INSTANCE_LABEL,
-                'url_publique': settings.CICADA_PUBLIC_URL,
+                'libelle': identite.libelle(),
+                'url_publique': identite.url_publique(),
             }
         )
         self.stdout.write(f"  Lot {corps['lot_id']} ouvert.")

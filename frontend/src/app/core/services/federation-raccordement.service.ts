@@ -34,6 +34,9 @@ export type CleDiagnostic =
 /** Clés d'erreur renvoyées par le backend (ou déduites côté client). */
 export const CLES_ERREUR_RACCORDEMENT = [
   'identite_manquante',
+  'identite_invalide',
+  'identite_verrouillee',
+  'identifiant_pris',
   'suivi_indisponible',
   'jeton_suivi_absent',
   'deja_acceptee',
@@ -55,7 +58,11 @@ export type CleErreurRaccordement = (typeof CLES_ERREUR_RACCORDEMENT)[number];
 export interface ConfigurationRaccordement {
   instance_id: string;
   instance_libelle: string;
+  /** Adresse publique de l'instance, ou chaîne vide. */
+  url_publique: string;
   identite_valide: boolean;
+  /** L'identifiant est engagé dans une adhésion : il ne se modifie plus. */
+  identifiant_verrouille: boolean;
   hub_url: string;
   source_jetons: SourceJetons;
   jeton_depot_defini: boolean;
@@ -71,6 +78,9 @@ export interface ConfigurationRaccordement {
     jeton_depot: OrigineValeur;
     jeton_lecture: OrigineValeur;
     exploration_source: 'environnement' | 'base';
+    instance_id: OrigineValeur;
+    instance_libelle: OrigineValeur;
+    url_publique: OrigineValeur;
   };
   relais_actif: boolean;
   publication_auto: boolean;
@@ -141,6 +151,16 @@ export interface SaisieRaccordement {
   jeton_lecture?: string;
   effacer_jetons?: boolean;
   exploration_source?: '' | 'local' | 'hub';
+}
+
+/**
+ * Corps de `PATCH /api/federation/raccordement/identite/`. Seuls les champs
+ * envoyés sont modifiés ; un champ fixé par le `.env` du serveur est refusé.
+ */
+export interface SaisieIdentite {
+  instance_id?: string;
+  instance_libelle?: string;
+  url_publique?: string;
 }
 
 /** Résultat de `POST /api/federation/raccordement/verifier/`. */
@@ -231,6 +251,13 @@ export class FederationRaccordementService {
     return this.http.patch<EtatRaccordement>(`${this.apiUrl}configuration/`, saisie)
       // #703 — le relais a pu basculer : l'exploration ne doit pas garder la
       // liste des structures de l'ancien mode.
+      .pipe(tap(() => this.exploration.oublierInstances()));
+  }
+
+  /** Identifiant, nom et adresse publique de l'instance ; renvoie l'état. */
+  definirIdentite(saisie: SaisieIdentite): Observable<EtatRaccordement> {
+    return this.http.patch<EtatRaccordement>(`${this.apiUrl}identite/`, saisie)
+      // Le nom de la structure s'affiche dans l'exploration (provenance, filtre).
       .pipe(tap(() => this.exploration.oublierInstances()));
   }
 

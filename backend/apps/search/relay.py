@@ -28,10 +28,10 @@ réponse incomplète qui se fait passer pour complète.
 import logging
 
 import requests
-from django.conf import settings
 from rest_framework import status
 from rest_framework.response import Response
 
+from . import identite
 from .raccordement import exploration_source, hub_url, jeton_lecture, raccordement
 
 logger = logging.getLogger(__name__)
@@ -134,7 +134,7 @@ def marquer_acces_direct(corps):
     for tuile in resultats:
         if isinstance(tuile, dict) and 'acces_direct' in tuile:
             tuile['acces_direct'] = (
-                tuile.get('instance_id') == settings.CICADA_INSTANCE_ID
+                tuile.get('instance_id') == identite.instance_id()
             )
     return corps
 
@@ -153,4 +153,4 @@ def reference_plan(identifiant):
     """
     if ':' in identifiant:
         return identifiant
-    return f"{settings.CICADA_INSTANCE_ID}:{identifiant}"
+    return f"{identite.instance_id()}:{identifiant}"

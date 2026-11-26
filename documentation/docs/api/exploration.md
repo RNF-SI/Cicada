@@ -27,6 +27,7 @@ Paramètres communs : `q` (mot-clé, fautes de frappe tolérées), `type` (type 
 | `GET /api/exploration/federation/documents/` | L'index local tel qu'il serait publié vers le hub (diagnostic) |
 | `GET /api/federation/raccordement/` | État du raccordement de l'instance au hub (jetons, dernière publication, retrait en attente) |
 | `POST /api/federation/raccordement/verifier/` | Teste la liaison avec le hub |
+| `PATCH /api/federation/raccordement/identite/` | Identifiant, nom et adresse publique de l'instance, quand son `.env` ne les porte pas (préalable à l'adhésion) |
 | `POST /api/federation/raccordement/adhesion/`, `…/confirmation/`, `…/contact/` | Demande d'adhésion (qui vaut consentement au partage), saisie du code reçu, contact du gestionnaire du hub |
 
 La publication elle-même (lot, pages, bascule) est faite par l'instance vers l'API du hub chaque nuit, ou à la demande par la commande `push_federation` ; elle n'est pas exposée ici. Ce qui sort : enjeux, facteurs, pressions, objectifs, indicateurs, actions avec période, suivis, protocoles, et l'**adresse** des documents du plan et des enjeux (`documents` de la fiche : titre, type, format, taille, `url`). Ce qui ne sort jamais : budget, financements, ressources humaines, mesures, réalisations, auteurs, dates, et les fichiers eux-mêmes.

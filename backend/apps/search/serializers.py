@@ -10,13 +10,13 @@ donnée jointe ne peut pas devenir obsolète, contrairement à une copie.
 from django.db.models import Prefetch
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
-from django.conf import settings
 from rest_framework import serializers
 
 from apps.geo.models import LArea
 from apps.plans.models import CorSitePg, PlanGestion
 from apps.users.models import CorOgSite
 
+from . import identite
 from .filters import CHAMPS_CORRESPONDANCE, CHAMPS_EXTRAITS
 from .models import ContenuIndexe
 from .surlignage import extrait_autour, mots_proches
@@ -74,10 +74,11 @@ def identite_locale():
     jamais vide — à défaut l'identifiant, mieux vaut une provenance laide
     qu'une provenance absente — et l'adresse publique de l'instance.
     """
+    actuelle = identite.actuelle()
     return {
-        'instance_id': settings.CICADA_INSTANCE_ID,
-        'instance_libelle': settings.CICADA_INSTANCE_LABEL or settings.CICADA_INSTANCE_ID,
-        'url_instance': settings.CICADA_PUBLIC_URL or '',
+        'instance_id': actuelle.instance_id,
+        'instance_libelle': actuelle.libelle or actuelle.instance_id,
+        'url_instance': actuelle.url_publique.rstrip('/'),
     }
 
 
