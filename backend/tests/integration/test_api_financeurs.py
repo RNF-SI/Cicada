@@ -161,6 +161,20 @@ class TestMontantsRealises:
         assert r.status_code == 400
         assert not RealisationFinanceur.objects.exists()
 
+    def test_financeur_ajoute_sans_montant_est_garde(self, api_client, donnees):
+        """Retour 13/11 : ajouter un financeur au suivi de l'année suffit à
+        l'inscrire parmi les financeurs de l'année, montant ou non."""
+        oa = OperationAnnee.objects.create(id_operation=donnees["op1"], annee=2024)
+        api_client.force_authenticate(user=donnees["referent"])
+        r = api_client.post("/api/plans/realisations/upsert/", {
+            "id_operation_annee": oa.id_operation_annee,
+            "financeurs": [{"id_financeur": donnees["region"].id_financeur, "montant": None}],
+        }, format="json")
+        assert r.status_code in (200, 201), r.content[:300]
+        (ligne,) = RealisationFinanceur.objects.all()
+        assert (ligne.id_financeur_id, ligne.montant) == (donnees["region"].id_financeur, None)
+        assert [f["nom"] for f in r.json()["financeurs"]] == ["Région"]
+
     def test_effacer_le_suivi_efface_les_montants(self, api_client, donnees):
         oa = OperationAnnee.objects.create(id_operation=donnees["op1"], annee=2024)
         api_client.force_authenticate(user=donnees["referent"])
@@ -237,6 +251,38 @@ class TestExports:
                 if cells and cells[0] == "Financeurs":
                     valeurs.append(cells[1:])
         assert valeurs == [["Agence RMC, Région"]], valeurs
+
+    def test_fiche_de_suivi_ligne_financeurs_prevus_et_ajoutes_sans_montant(self, donnees, op):
+        """Retour 13/11 : la saisie libre des financeurs réalisés est retirée du
+        suivi. La ligne « Financeurs » liste les financeurs prévus par l'action
+        puis ceux ajoutés au suivi de l'année, même sans montant."""
+        from apps.plans.models_operations import RealisationOperationAnnee
+        from apps.plans.services_export_fiche_suivi import build_fiche_suivi_workbook
+        real = RealisationOperationAnnee.objects.get(id_operation_annee__id_operation=op)
+        real.financeurs.all().delete()
+        RealisationFinanceur.objects.create(id_realisation_operation_annee=real,
+                                            id_financeur=donnees["region"], montant=None)
+        wb, _ = self._textes(build_fiche_suivi_workbook(donnees["plan"], self.annee))
+        valeurs = [[c.value for c in row if c.value is not None][1:]
+                   for ws in wb for row in ws.iter_rows()
+                   if [c.value for c in row if c.value is not None][:1] == ["Financeurs"]]
+        assert valeurs == [["Agence RMC, Région"]], valeurs
+
+    def test_fiche_de_suivi_financeur_d_une_autre_annee_non_liste(self, donnees, op):
+        """Un financeur non prévu ajouté au suivi d'une autre année n'est pas
+        un financeur de l'année exportée."""
+        from apps.plans.models_operations import RealisationOperationAnnee
+        from apps.plans.services_export_fiche_suivi import build_fiche_suivi_workbook
+        RealisationFinanceur.objects.filter(id_financeur=donnees["region"]).delete()
+        autre = OperationAnnee.objects.create(id_operation=op, annee=self.annee + 1, periodicite=True)
+        RealisationFinanceur.objects.create(
+            id_realisation_operation_annee=RealisationOperationAnnee.objects.create(id_operation_annee=autre),
+            id_financeur=donnees["region"], montant=Decimal("10"))
+        wb, _ = self._textes(build_fiche_suivi_workbook(donnees["plan"], self.annee))
+        valeurs = [[c.value for c in row if c.value is not None][1:]
+                   for ws in wb for row in ws.iter_rows()
+                   if [c.value for c in row if c.value is not None][:1] == ["Financeurs"]]
+        assert valeurs == [["Agence RMC"]], valeurs
 
     def test_fiche_de_suivi_ligne_financeurs_reprend_la_saisie_libre(self, donnees, op):
         """Le texte libre « financeurs réalisés » (saisie antérieure à #790)

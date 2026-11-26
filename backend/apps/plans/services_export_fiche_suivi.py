@@ -215,13 +215,16 @@ def _cmp3(w, label, pg, ajuste, realise, *, total=False):
 
 
 def _financeurs_de_l_annee(real, bilan) -> str:
-    """Ligne « Financeurs » de la rubrique « Réalisation » : les financeurs
-    saisis au suivi de l'année (#790), dans l'ordre du bilan (prévus d'abord),
-    puis la saisie libre « financeurs réalisés » antérieure, sans doublon."""
+    """Ligne « Financeurs » de la rubrique « Réalisation » (#790, retour 13/11) :
+    les financeurs prévus par l'action, puis ceux ajoutés au suivi de l'année
+    (même sans montant), dans l'ordre du bilan. La saisie libre « financeurs
+    réalisés », retirée du suivi, n'est plus lue que pour les suivis saisis
+    avant : elle suit, sans doublon."""
     if real is None:
         return ""
     saisis = {r.id_financeur_id for r in real.financeurs.all()}
-    noms = [fa._txt(l["nom"]) for l in bilan["lignes"] if l["id_financeur"] in saisis]
+    noms = [fa._txt(l["nom"]) for l in bilan["lignes"]
+            if l["prevu_par_action"] or l["id_financeur"] in saisis]
     vus = {n.casefold() for n in noms}
     for part in re.split(r"[,;\n]", fa._txt(getattr(real, "financeurs_realises", "")) or ""):
         part = part.strip()
@@ -368,9 +371,9 @@ def _render(ws, plan, op, annee, code):
     # #727 (retour 30/10) — opérateurs et financeurs : le réalisé seul, la
     # colonne « Prévu » est retirée (le prévu reste sur la fiche action).
     w.kv("Opérateurs", fa._txt(getattr(real, "operateurs_realises", "")) or "—")
-    # #790 (retour 09/11) — les financeurs saisis au suivi de l'année (non
-    # prévus compris), dans l'ordre du bilan ; les montants suivent dans
-    # « Financement par financeur ».
+    # #790 (retours 09/11 et 13/11) — les financeurs prévus par l'action et
+    # ceux ajoutés au suivi de l'année, dans l'ordre du bilan ; les montants
+    # suivent dans « Financement par financeur ».
     from .financeurs import bilan_financeurs
     bilan = bilan_financeurs(op)
     w.kv("Financeurs", _financeurs_de_l_annee(real, bilan) or "—")

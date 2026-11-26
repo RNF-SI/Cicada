@@ -243,9 +243,9 @@ export class SuiviSaisieComponent implements OnInit {
     cout_prestataire_invest_realise: [null],
     autre_cout_invest_realise: [null],
     autre_cout_invest_commentaire_realise: [''],
-    // #541 — opérateur(s)/financeur(s) réalisés (par année).
+    // #541 — opérateur(s) réalisé(s) (par année). Les financeurs de l'année
+    // sont ceux du tableau des montants (#790).
     operateurs_realises: [''],
-    financeurs_realises: [''],
     commentaires: [''],
     /** Une ligne par organisme quand ventilation_mode ∈ {by_org, by_org_type}. */
     organismes: this.fb.array<FormGroup>([]),
@@ -1494,7 +1494,6 @@ export class SuiviSaisieComponent implements OnInit {
       autre_cout_invest_realise: r?.autre_cout_invest_realise ?? null,
       autre_cout_invest_commentaire_realise: r?.autre_cout_invest_commentaire_realise ?? '',
       operateurs_realises: r?.operateurs_realises ?? '',
-      financeurs_realises: r?.financeurs_realises ?? '',
       commentaires: r?.commentaires ?? '',
     });
     this.hydrateOrganismesArray(oa);
@@ -2027,9 +2026,10 @@ export class SuiviSaisieComponent implements OnInit {
       // #609 — périodicité dérivée du niveau (le backend la recalcule aussi).
       periodicite_realisee: this.periodiciteFromNiveau(v.id_niveau_realisation),
       commentaires: v.commentaires || null,
-      // #541 — opérateur(s)/financeur(s) réalisés (niveau année, tous modes).
+      // #541 — opérateur(s) réalisé(s) (niveau année, tous modes). La saisie
+      // libre des financeurs n'est plus envoyée (#790) : celle d'un suivi
+      // antérieur reste telle quelle en base.
       operateurs_realises: v.operateurs_realises || '',
-      financeurs_realises: v.financeurs_realises || '',
     };
     if (!orgVentilation) {
       annualPayload.etp_realise = v.etp_realise ?? null;

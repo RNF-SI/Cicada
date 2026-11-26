@@ -1343,7 +1343,9 @@ class VentilationPlansSeeder(BaseSeeder):
             'periodicite_mensuelle_realisee': action['mens'] if mnemo == 'TERMINE' else {},
             'commentaires': f"Suivi {year} (seed ventilation) — {mnemo.lower()}.",
             'operateurs_realises': action['operateurs'],
-            'financeurs_realises': action['financeurs'],
+            # #790 (retour 13/11) : plus de saisie libre des financeurs réalisés,
+            # les financeurs de l'année sont ceux du tableau des montants.
+            'financeurs_realises': '',
             'id_utilisateur_maj': admin,
             # Emprise réalisée distincte de la prévue (carte de la fiche de suivi, #727).
             'geom_realisee': make_realised_geom(op.geom, float(ratio)),

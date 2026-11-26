@@ -1131,7 +1131,7 @@ describe('SuiviSaisieComponent — bouton Effacer après enregistrement (#758)',
     const c = Object.create(SuiviSaisieComponent.prototype) as any;
     c.fb = new FormBuilder();
     c.form = c.fb.group({
-      id_niveau_realisation: [7], commentaires: [''], operateurs_realises: [''], financeurs_realises: [''],
+      id_niveau_realisation: [7], commentaires: [''], operateurs_realises: [''],
       organismes: c.fb.array([]), indicateurs: c.fb.array([]), rhLignes: c.fb.array([]),
     });
     c.operation = signal<any>({ operation_annees: oa ? [oa] : [] });
@@ -1177,6 +1177,23 @@ describe('SuiviSaisieComponent — bouton Effacer après enregistrement (#758)',
     expect(c.currentOperationAnnee().realisation.id_niveau_realisation).toBe(7);    // #762 — l'année enregistrée passe en lecture.
     expect(c.enLecture()).toBe(true);
     expect(c.form.disabled).toBe(true);
+  });
+
+  it('la saisie libre des financeurs réalisés n\'est plus proposée ni envoyée (#790, retour 13/11)', () => {
+    const oa = { id_operation_annee: 42, annee: 2025, periodicite: true, organismes: [], realisation: null };
+    const c = setup(oa, { id_operation_annee: 42, id_niveau_realisation: 7 });
+    c.financeursAnnee.set([
+      { id_financeur: 3, nom: 'Région', categorie: '', prevu: null, prevuParAction: false, montant: null },
+    ]);
+    c.submit();
+    const envoye = c.realisationService.upsert.mock.calls[0][0];
+    expect(envoye).not.toHaveProperty('financeurs_realises');
+    expect(envoye).toHaveProperty('operateurs_realises');
+    // Un financeur ajouté en bas de page part même sans montant.
+    expect(envoye.financeurs).toEqual([{ id_financeur: 3, montant: null }]);
+    const gabarit = readFileSync(join(__dirname, 'suivi-saisie.component.html'), 'utf8');
+    expect(gabarit).not.toContain('financeurs_realises');
+    expect(gabarit).not.toContain('fields.financeurs');
   });
 
   it('ventilation par organisme : la réalisation par organisme suffit à afficher le bouton', () => {
@@ -1742,7 +1759,7 @@ describe('SuiviSaisieComponent — planification annuelle ajustée (#794)', () =
     const c = Object.create(SuiviSaisieComponent.prototype) as any;
     c.fb = new FormBuilder();
     c.form = c.fb.group({
-      id_niveau_realisation: [1], commentaires: [''], operateurs_realises: [''], financeurs_realises: [''],
+      id_niveau_realisation: [1], commentaires: [''], operateurs_realises: [''],
       organismes: c.fb.array([]), indicateurs: c.fb.array([]), rhLignes: c.fb.array([]),
     });
     const oa = { annee: 2027, periodicite: true, ajustee: true, realisation: null,

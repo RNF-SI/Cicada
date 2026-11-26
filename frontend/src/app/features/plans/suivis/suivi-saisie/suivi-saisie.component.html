@@ -168,8 +168,10 @@
           </div>
         }
 
-        <!-- Opérateurs / Financeurs : valeur PRÉVUE (lecture seule) + valeur
-             RÉALISÉE saisissable pour l'année active (#541). -->
+        <!-- Opérateurs : valeur PRÉVUE (lecture seule) + valeur RÉALISÉE
+             saisissable pour l'année active (#541). Les financeurs de l'année
+             se saisissent dans le tableau « Montants par financeur » (#790,
+             retour 13/11 : plus de saisie libre en double). -->
         <section class="saisie-card">
           <div class="acteurs-grid">
             <div class="card-field">
@@ -180,17 +182,6 @@
               [label]="('plans.suivis.saisie.fields.operateursRealises' | translate) + ' (' + selectedYear() + ')'">
               <input type="text" formControlName="operateurs_realises"
                      [placeholder]="'plans.suivis.saisie.fields.operateursRealisesPlaceholder' | translate" />
-            </app-form-field>
-          </div>
-          <div class="acteurs-grid">
-            <div class="card-field">
-              <label class="text-mention">{{ 'plans.suivis.saisie.fields.financeurs' | translate }}</label>
-              <div class="readonly-value">{{ operation()?.financeurs || '—' }}</div>
-            </div>
-            <app-form-field
-              [label]="('plans.suivis.saisie.fields.financeursRealises' | translate) + ' (' + selectedYear() + ')'">
-              <input type="text" formControlName="financeurs_realises"
-                     [placeholder]="'plans.suivis.saisie.fields.financeursRealisesPlaceholder' | translate" />
             </app-form-field>
           </div>
         </section>
