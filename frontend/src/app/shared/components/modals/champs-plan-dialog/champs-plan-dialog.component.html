@@ -1,0 +1,29 @@
+<h2 mat-dialog-title>{{ 'champsAdditionnels.plan.titre' | translate }}</h2>
+
+<mat-dialog-content>
+  <p class="text-mention">{{ 'champsAdditionnels.plan.intro' | translate }}</p>
+  <app-champs-additionnels-form
+    [definitions]="data.definitions"
+    [valeurs]="data.valeurs"
+    [erreurs]="erreurs()"></app-champs-additionnels-form>
+
+  @if (erreurGenerale()) {
+    <div class="info-block info-block-error" role="alert" data-testid="champs-plan-erreur">
+      <div class="info-block-icon"></div>
+      <div class="info-block-content">
+        <p class="info-block-content-text">{{ 'champsAdditionnels.plan.erreur' | translate }}</p>
+      </div>
+    </div>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-stroked-button type="button" (click)="annuler()">{{ 'common.actions.cancel' | translate }}</button>
+  <button mat-flat-button color="primary" type="button" data-testid="champs-plan-enregistrer"
+          [disabled]="envoiEnCours()" (click)="enregistrer()">
+    @if (envoiEnCours()) {
+      <mat-spinner diameter="18" style="display: inline-block; margin-right: 8px;"></mat-spinner>
+    }
+    {{ 'common.actions.save' | translate }}
+  </button>
+</mat-dialog-actions>

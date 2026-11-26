@@ -761,7 +761,8 @@
         "exports": "Exports",
         "fonctionnalites": "Fonctionnalités",
         "exploration": "Exploration fédérée",
-        "connexion": "Connexion"
+        "connexion": "Connexion",
+        "champsAdditionnels": "Champs additionnels"
       },
       "connexion": {
         "titre": "Connexion par GeoNature / UsersHub",
@@ -884,12 +885,6 @@
         "upload": "Changer le logo",
         "remove": "Retirer le logo",
         "none": "Aucun logo"
-      },
-      "instance": {
-        "title": "Paramètres de l'instance",
-        "description": "Fonctionnalités activables spécifiquement sur cette instance.",
-        "docGestionFcen": "Afficher le champ ID Doc'Gestion FCEN",
-        "docGestionFcenHint": "Ajoute le champ ID_Doc'Gestion FCEN aux formulaires des plans de gestion uniquement (pas aux autres documents). À n'activer que sur l'instance de la FCEN."
       },
       "homepage": {
         "title": "Image de la page d'accueil",
@@ -1242,6 +1237,96 @@
         "confirmMessage": "Tous les utilisateurs devront accepter la nouvelle version avant de continuer à utiliser CICADA.",
         "confirmer": "Publier",
         "publiees": "Nouvelle version des CGU publiée."
+      },
+      "champsAdditionnels": {
+        "titre": "Champs additionnels",
+        "description": "Ajoutez au formulaire du plan de gestion les informations propres à votre structure : l'identifiant du plan dans votre gestion documentaire, un programme de financement, un état d'avancement… Ces champs n'existent que sur cette instance et ne sont jamais partagés avec l'exploration des données.",
+        "ajouter": "Ajouter un champ",
+        "vide": "Aucun champ additionnel n'est défini.",
+        "recharger": "Recharger",
+        "activer": "Activer",
+        "desactiver": "Désactiver",
+        "colonnes": {
+          "libelle": "Champ",
+          "type": "Type",
+          "reglages": "Réglages",
+          "valeurs": "Plans renseignés",
+          "etat": "État",
+          "actions": "Actions"
+        },
+        "etat": {
+          "actif": "Actif",
+          "inactif": "Désactivé"
+        },
+        "types": {
+          "texte": "Texte",
+          "texte_long": "Texte long",
+          "nombre": "Nombre",
+          "date": "Date",
+          "booleen": "Oui / non",
+          "liste": "Liste de choix",
+          "lien": "Lien"
+        },
+        "resume": {
+          "obligatoire": "Obligatoire",
+          "nonRepris": "Propre à chaque version du plan",
+          "modifiableValide": "Modifiable sur un plan validé",
+          "apiPublique": "Servi par l'API publique"
+        },
+        "suppression": {
+          "titre": "Supprimer ce champ ?",
+          "message": "Le champ « {{libelle}} » ne porte aucune valeur : il sera supprimé définitivement."
+        },
+        "messages": {
+          "cree": "Champ ajouté.",
+          "modifie": "Champ modifié.",
+          "active": "Champ activé.",
+          "desactive": "Champ désactivé : ses valeurs sont conservées.",
+          "supprime": "Champ supprimé.",
+          "porteDesValeurs": "Ce champ porte des valeurs : désactivez-le plutôt que de le supprimer.",
+          "erreur": "L'enregistrement a échoué. Réessayez.",
+          "erreurChargement": "Les champs additionnels n'ont pas pu être chargés."
+        },
+        "formulaire": {
+          "titreCreer": "Ajouter un champ",
+          "titreModifier": "Modifier le champ",
+          "libelle": "Libellé",
+          "libelleAide": "Tel qu'il s'affiche dans le formulaire du plan.",
+          "code": "Nom technique",
+          "codeAide": "Proposé à partir du libellé. Lettres minuscules, chiffres et tirets bas. Il ne se modifie plus ensuite.",
+          "codeFige": "Ne se modifie plus : les valeurs déjà enregistrées en dépendent.",
+          "type": "Type",
+          "typeAide": "Il ne se modifie plus ensuite.",
+          "typeFige": "Ne se modifie plus : les valeurs déjà enregistrées en dépendent.",
+          "ordre": "Ordre d'affichage",
+          "ordreAide": "Les champs s'affichent du plus petit au plus grand.",
+          "aide": "Texte d'aide",
+          "aideAide": "Affiché sous le libellé, pour dire quoi saisir.",
+          "choix": "Choix proposés",
+          "choixAide": "Le libellé est affiché, le code est enregistré. Un choix déjà utilisé par un plan ne se retire pas.",
+          "choixLibelle": "Libellé du choix",
+          "choixCode": "Code",
+          "choixAjouter": "Ajouter un choix",
+          "choixRetirer": "Retirer ce choix",
+          "obligatoire": "Obligatoire",
+          "obligatoireAide": "Le plan ne s'enregistre pas sans ce champ.",
+          "repris": "Repris dans une nouvelle version du plan",
+          "reprisAide": "À décocher pour un identifiant propre à chaque document.",
+          "modifiableValide": "Modifiable sur un plan validé",
+          "modifiableValideAide": "À cocher si la valeur n'est connue qu'après la validation du plan.",
+          "apiPublique": "Servi par l'API publique des plans",
+          "apiPubliqueAide": "Lisible par une application tierce, si l'API publique est ouverte.",
+          "erreurs": {
+            "requis": "Ce champ est obligatoire.",
+            "libelle": "100 caractères au plus.",
+            "code": "Lettres minuscules sans accent, chiffres et tirets bas ; commence par une lettre (50 caractères au plus).",
+            "ordre": "Nombre entier positif.",
+            "aide": "500 caractères au plus.",
+            "choixVide": "Une liste a besoin d'au moins un choix.",
+            "choixDoublon": "Deux choix portent le même code.",
+            "choixIncomplet": "Chaque choix a un libellé et un code."
+          }
+        }
       }
     },
     "update": {
@@ -1828,7 +1913,6 @@
         "startYear": "Année de début",
         "endYear": "Année de fin",
         "cspnDate": "Date de l'avis du CSRPN",
-        "docGestion": "ID_Doc'Gestion FCEN",
         "editorType": "Type d'organisme rédacteur principal",
         "editorName": "Organisme rédacteur principal",
         "otherEditors": "Autres organismes rédacteurs",
@@ -1850,8 +1934,7 @@
         "otherEditorsExterne": "Organisme d'un rédacteur externe rattaché au plan. Le retirer ne lui retire pas l'accès au plan.",
         "redacteurs": "Si plusieurs, séparez les noms par une virgule",
         "relecteurs": "Si plusieurs, séparez les noms par une virgule",
-        "organismesRedacteurs": "Organismes ayant le droit de rédaction sur ce plan (distincts des organismes gestionnaires)",
-        "docGestion": "Identifiant de ce document dans Doc'Gestion FCEN. Chaque version (plan révisé, évaluation mi-parcours…) a le sien : il n'est pas repris d'une version à l'autre."
+        "organismesRedacteurs": "Organismes ayant le droit de rédaction sur ce plan (distincts des organismes gestionnaires)"
       },
       "createOrganisme": "Créer un organisme",
       "createOrganismePrompt": "Nom du nouvel organisme :",
@@ -5752,5 +5835,21 @@
     "source": "Source officielle (INPN)",
     "erreur": "Les référentiels n'ont pas pu être chargés.",
     "erreurTelechargement": "Le téléchargement n'a pas abouti."
+  },
+  "champsAdditionnels": {
+    "nonRenseigne": "— Non renseigné —",
+    "oui": "Oui",
+    "non": "Non",
+    "erreurs": {
+      "requis": "Ce champ est obligatoire.",
+      "lien": "L'adresse commence par http:// ou https://."
+    },
+    "plan": {
+      "titre": "Informations complémentaires du plan",
+      "intro": "Ce plan est validé : seuls ces champs peuvent encore y être renseignés.",
+      "renseigner": "Renseigner",
+      "enregistre": "Informations enregistrées.",
+      "erreur": "L'enregistrement a échoué. Réessayez."
+    }
   }
 }

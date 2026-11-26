@@ -388,18 +388,6 @@ class SiteConfiguration(models.Model):
             "au format hexadécimal #RRGGBB. Par défaut la couleur de CICADA."
         )
     )
-    # #458 — L'ID Doc'Gestion FCEN n'a de sens que sur l'instance de la FCEN.
-    # Il devient donc un paramètre d'instance, désactivé par défaut : le champ
-    # disparaît des formulaires de plan (création et édition) tant qu'un
-    # super_admin ne l'a pas activé pour son instance.
-    enable_docgestion_fcen = models.BooleanField(
-        _("Champ ID Doc'Gestion FCEN"),
-        default=False,
-        help_text=_(
-            "Affiche le champ ID Doc'Gestion FCEN dans les formulaires de plan "
-            "de gestion. À n'activer que sur l'instance de la FCEN."
-        )
-    )
     # #636 — Participation à l'exploration fédérée.
     #
     # Ce que le partage fait sortir de l'instance : la **structure** des plans
@@ -734,3 +722,103 @@ class ActivityLog(models.Model):
 
     def __str__(self):
         return f"[{self.action}] {self.entity_type}:{self.entity_name} par {self.actor_name}"
+
+class ChampAdditionnel(models.Model):
+    """
+    Champ qu'une instance ajoute elle-même à un formulaire (#126).
+
+    Certaines informations n'ont de sens que pour une structure — l'identifiant
+    d'un plan dans la gestion documentaire de la FCEN, par exemple. Plutôt
+    qu'un champ en dur par besoin, le super administrateur de l'instance
+    définit ses champs ici ; les **valeurs** sont gardées sur l'objet
+    (`champs_additionnels`, JSON indexé par `code`).
+
+    Trois règles tirées des limites du mécanisme équivalent de GeoNature :
+
+    - `code` est **unique et ne change plus** : c'est la clé des valeurs
+      enregistrées, le renommer les rendrait orphelines ;
+    - le type ne change plus non plus, pour la même raison ;
+    - un champ qui porte des valeurs se **désactive**, il ne se supprime pas.
+
+    Toute lecture et tout contrôle passent par `apps.core.champs_additionnels`.
+    """
+
+    EMPLACEMENT_PLAN = 'plan'
+    #: Formulaires qui accueillent des champs additionnels. Prévu pour
+    #: s'étendre (documents joints d'un plan) : l'emplacement entre dans la
+    #: clé d'unicité.
+    EMPLACEMENTS = [
+        (EMPLACEMENT_PLAN, _("Plan de gestion")),
+    ]
+
+    TYPE_TEXTE = 'texte'
+    TYPE_TEXTE_LONG = 'texte_long'
+    TYPE_NOMBRE = 'nombre'
+    TYPE_DATE = 'date'
+    TYPE_BOOLEEN = 'booleen'
+    TYPE_LISTE = 'liste'
+    TYPE_LIEN = 'lien'
+    TYPES = [
+        (TYPE_TEXTE, _("Texte")),
+        (TYPE_TEXTE_LONG, _("Texte long")),
+        (TYPE_NOMBRE, _("Nombre")),
+        (TYPE_DATE, _("Date")),
+        (TYPE_BOOLEEN, _("Oui / non")),
+        (TYPE_LISTE, _("Liste de choix")),
+        (TYPE_LIEN, _("Lien")),
+    ]
+
+    code = models.CharField(
+        _("Nom technique"), max_length=50,
+        validators=[RegexValidator(
+            r'^[a-z][a-z0-9_]{0,49}$',
+            _("Lettres minuscules sans accent, chiffres et tirets bas ; commence par une lettre."),
+        )],
+        help_text=_("Clé des valeurs enregistrées et de l'API : ne change plus après la création."),
+    )
+    emplacement = models.CharField(
+        _("Formulaire"), max_length=20, choices=EMPLACEMENTS, default=EMPLACEMENT_PLAN,
+    )
+    libelle = models.CharField(_("Libellé"), max_length=100)
+    aide = models.CharField(_("Texte d'aide"), max_length=500, blank=True, default='')
+    type_champ = models.CharField(_("Type"), max_length=20, choices=TYPES, default=TYPE_TEXTE)
+    choix = models.JSONField(
+        _("Choix proposés"), default=list, blank=True,
+        help_text=_("Pour une liste : [{\"code\": \"…\", \"libelle\": \"…\"}]. Le code est enregistré, le libellé affiché."),
+    )
+    obligatoire = models.BooleanField(_("Obligatoire"), default=False)
+    ordre = models.PositiveIntegerField(_("Ordre d'affichage"), default=0)
+    actif = models.BooleanField(
+        _("Actif"), default=True,
+        help_text=_("Désactivé, le champ disparaît des formulaires ; ses valeurs sont conservées."),
+    )
+    repris_nouvelle_version = models.BooleanField(
+        _("Repris dans une nouvelle version"), default=True,
+        help_text=_("Décoché, la valeur n'est pas recopiée quand une nouvelle version du plan est créée "
+                    "(identifiant propre à chaque document, par exemple)."),
+    )
+    api_publique = models.BooleanField(
+        _("Servi par l'API publique des plans"), default=False,
+    )
+    modifiable_plan_valide = models.BooleanField(
+        _("Modifiable sur un plan validé"), default=False,
+        help_text=_("Coché, le champ se renseigne aussi une fois le plan validé "
+                    "(identifiant attribué après coup par un outil tiers, par exemple)."),
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = '"ccd_commons"."t_champs_additionnels"'
+        db_table_comment = "Champs additionnels définis par l'instance (#126)"
+        ordering = ['emplacement', 'ordre', 'id']
+        verbose_name = _("Champ additionnel")
+        verbose_name_plural = _("Champs additionnels")
+        constraints = [
+            models.UniqueConstraint(
+                fields=['emplacement', 'code'], name='uq_champ_additionnel_code',
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.libelle} ({self.emplacement}:{self.code})"

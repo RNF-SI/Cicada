@@ -401,7 +401,7 @@ Cette section apparaît uniquement si l'utilisateur a des demandes d'accès en c
 |-------|------|-------------|
 | `surface` | Décimal | Surface en hectares |
 | `date_validation_cspn` | Date | Date de validation CSPN |
-| `id_docgestion_fcen` | Texte | Identifiant Doc'Gestion FCEN |
+| `champs_additionnels` | Objet | Valeurs des champs additionnels définis par l'instance (#126), par nom technique — l'ancien `id_docgestion_fcen` en est un |
 | `id_redacteur_type` | ID | Type d'organisme rédacteur (nomenclature) |
 | `redacteur_nom` | Texte | Nom de l'organisme rédacteur |
 | `redacteurs` | JSON | Liste des rédacteurs |

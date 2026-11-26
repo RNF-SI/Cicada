@@ -1,0 +1,88 @@
+<!-- #126 — Champs additionnels définis par l'instance. -->
+<section class="settings-section" data-testid="champs-additionnels-admin">
+  <div class="section-header">
+    <h2 class="section-title">
+      <i class="fi fi-rr-list-check"></i>
+      {{ 'admin.settings.champsAdditionnels.titre' | translate }}
+    </h2>
+    <p class="section-description">{{ 'admin.settings.champsAdditionnels.description' | translate }}</p>
+  </div>
+
+  @if (chargement() && !champs().length) {
+    <div class="champs-chargement"><mat-spinner diameter="28"></mat-spinner></div>
+  } @else if (erreurChargement()) {
+    <div class="info-block info-block-error">
+      <div class="info-block-icon"></div>
+      <div class="info-block-content">
+        <p class="info-block-content-text">{{ 'admin.settings.champsAdditionnels.messages.erreurChargement' | translate }}</p>
+      </div>
+      <button mat-button type="button" (click)="charger()">{{ 'admin.settings.champsAdditionnels.recharger' | translate }}</button>
+    </div>
+  } @else {
+    @if (champs().length) {
+      <div class="champs-tableau-cadre">
+        <table class="champs-tableau">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'admin.settings.champsAdditionnels.colonnes.libelle' | translate }}</th>
+              <th scope="col">{{ 'admin.settings.champsAdditionnels.colonnes.reglages' | translate }}</th>
+              <th scope="col" class="nombre">{{ 'admin.settings.champsAdditionnels.colonnes.valeurs' | translate }}</th>
+              <th scope="col">{{ 'admin.settings.champsAdditionnels.colonnes.etat' | translate }}</th>
+              <th scope="col"><span class="sr-only">{{ 'admin.settings.champsAdditionnels.colonnes.actions' | translate }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (champ of champs(); track champ.id) {
+              <tr [class.inactif]="!champ.actif" [attr.data-testid]="'ligne-champ-' + champ.code">
+                <td>
+                  <span class="text-bold">{{ champ.libelle }}</span>
+                  @if (champ.obligatoire) { <span class="obligatoire" aria-hidden="true">*</span> }
+                  <br>
+                  <span class="champ-detail">
+                    {{ 'admin.settings.champsAdditionnels.types.' + champ.type_champ | translate }} · <code>{{ champ.code }}</code>
+                  </span>
+                </td>
+                <td class="reglages">
+                  @if (champ.obligatoire) { <span>{{ 'admin.settings.champsAdditionnels.resume.obligatoire' | translate }}</span> }
+                  @if (!champ.repris_nouvelle_version) { <span>{{ 'admin.settings.champsAdditionnels.resume.nonRepris' | translate }}</span> }
+                  @if (champ.modifiable_plan_valide) { <span>{{ 'admin.settings.champsAdditionnels.resume.modifiableValide' | translate }}</span> }
+                  @if (champ.api_publique) { <span>{{ 'admin.settings.champsAdditionnels.resume.apiPublique' | translate }}</span> }
+                </td>
+                <td class="nombre">{{ champ.nb_valeurs }}</td>
+                <td>
+                  <app-tag size="sm"
+                           [variant]="champ.actif ? 'success' : 'muted'"
+                           [label]="(champ.actif ? 'admin.settings.champsAdditionnels.etat.actif' : 'admin.settings.champsAdditionnels.etat.inactif') | translate"></app-tag>
+                </td>
+                <td class="actions">
+                  <button mat-button type="button" class="btn-sm" (click)="ouvrir(champ)"
+                          [attr.data-testid]="'modifier-champ-' + champ.code">
+                    {{ 'common.actions.edit' | translate }}
+                  </button>
+                  <button mat-button type="button" class="btn-sm" (click)="basculer(champ)"
+                          [attr.data-testid]="'basculer-champ-' + champ.code">
+                    {{ (champ.actif ? 'admin.settings.champsAdditionnels.desactiver' : 'admin.settings.champsAdditionnels.activer') | translate }}
+                  </button>
+                  <!-- Un champ qui porte des valeurs se désactive, il ne se supprime pas. -->
+                  @if (!champ.nb_valeurs) {
+                    <button mat-button type="button" class="btn-sm" (click)="supprimer(champ)"
+                            [attr.data-testid]="'supprimer-champ-' + champ.code">
+                      {{ 'common.actions.delete' | translate }}
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="text-mention" data-testid="champs-vide">{{ 'admin.settings.champsAdditionnels.vide' | translate }}</p>
+    }
+
+    <button mat-flat-button color="primary" type="button" (click)="ouvrir()" data-testid="ajouter-champ">
+      <i class="fi fi-rr-plus"></i>
+      {{ 'admin.settings.champsAdditionnels.ajouter' | translate }}
+    </button>
+  }
+</section>

@@ -10,6 +10,7 @@ import { PlanFormModalComponent, PlanFormModalData } from './plan-form-modal.com
 import { AdminService } from '../../../../core/services/admin.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { SettingsService } from '../../../../core/services/settings.service';
+import { ChampsAdditionnelsService } from '../../../../core/services/champs-additionnels.service';
 import { AdminPlan, AdminSite, AdminUser } from '../../../../core/models/admin.model';
 
 // Fake translate loader for testing
@@ -37,6 +38,11 @@ describe('PlanFormModalComponent', () => {
   let currentUserSignal: WritableSignal<any>;
   /** #458 — Config d'instance pilotable (champ ID Doc'Gestion FCEN). */
   let siteConfigSignal: WritableSignal<any>;
+  // #126 — recréé avant chaque test : un test y pose ses définitions avant de monter le composant.
+  let champsAdditionnelsMock: { definitions: jest.Mock };
+  beforeEach(() => {
+    champsAdditionnelsMock = { definitions: jest.fn().mockReturnValue(of([])) };
+  });
 
   const mockEvaluationTypes = [
     { id_nomenclature: 1, cd_nomenclature: 'EVAL1', label: 'Evaluation 1' },
@@ -97,7 +103,7 @@ describe('PlanFormModalComponent', () => {
     isSuperAdminSignal = signal(isSuperAdmin);
     currentUserSignal = signal(mockCurrentUser);
     // #458 — Par défaut le champ ID Doc'Gestion FCEN est désactivé sur l'instance.
-    siteConfigSignal = signal({ enable_docgestion_fcen: false });
+    siteConfigSignal = signal({});
 
     const adminServiceMock = {
       getEvaluationTypes: getEvaluationTypesMock,
@@ -137,6 +143,7 @@ describe('PlanFormModalComponent', () => {
         { provide: AdminService, useValue: adminServiceMock },
         { provide: AuthService, useValue: authServiceMock },
         { provide: SettingsService, useValue: settingsServiceMock },
+        { provide: ChampsAdditionnelsService, useValue: champsAdditionnelsMock },
         { provide: ActivatedRoute, useValue: { snapshot: { params: {} } } }
       ]
     }).compileComponents();
@@ -909,36 +916,37 @@ describe('PlanFormModalComponent', () => {
     });
   });
 
-  // ==================== #458 — ID DOC'GESTION FCEN ====================
+  // ==================== #126 — CHAMPS ADDITIONNELS ====================
 
-  describe("ID Doc'Gestion FCEN (#458)", () => {
-    const docGestionInput = () =>
-      fixture.nativeElement.querySelector('input[formControlName="id_docgestion_fcen"]');
+  describe('champs additionnels (#126)', () => {
+    const CHAMPS = [
+      { id: 1, code: 'id_ged', emplacement: 'plan', libelle: 'Identifiant GED', aide: '', type_champ: 'texte',
+        choix: [], obligatoire: false, ordre: 1, actif: true, repris_nouvelle_version: false,
+        api_publique: true, modifiable_plan_valide: false, nb_valeurs: 0 },
+    ];
+    const champ = () => fixture.nativeElement.querySelector('[data-testid="champ-id_ged"]') as HTMLInputElement | null;
 
-    it('hides the field when the instance parameter is disabled', async () => {
+    it('sans champ défini, rien ne s’ajoute au formulaire', async () => {
       await setupTestBed();
       fixture.detectChanges();
-
-      expect(component.showDocGestionFcen()).toBe(false);
-      expect(docGestionInput()).toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-testid="champs-additionnels"]')).toBeNull();
     });
 
-    it('shows the field when the instance parameter is enabled', async () => {
-      await setupTestBed();
-      siteConfigSignal.set({ enable_docgestion_fcen: true });
+    it('reprend la valeur enregistrée sur le plan', async () => {
+      champsAdditionnelsMock.definitions.mockReturnValue(of(CHAMPS));
+      await setupTestBed({ plan: { ...mockPlan, champs_additionnels: { id_ged: 'DG-42' } } });
       fixture.detectChanges();
-
-      expect(component.showDocGestionFcen()).toBe(true);
-      expect(docGestionInput()).not.toBeNull();
+      expect(champ()!.value).toBe('DG-42');
     });
 
-    it('stays hidden when the site configuration is unavailable', async () => {
-      await setupTestBed();
-      siteConfigSignal.set(null);
+    it('valeurs non chargées avec le plan : ni affichées ni envoyées (rien n’est effacé)', async () => {
+      champsAdditionnelsMock.definitions.mockReturnValue(of(CHAMPS));
+      // Plan venu d'une liste : ses champs additionnels n'ont pas été chargés.
+      const { champs_additionnels: _nonCharges, ...sansValeurs } = mockPlan;
+      await setupTestBed({ plan: sansValeurs as AdminPlan });
       fixture.detectChanges();
-
-      expect(component.showDocGestionFcen()).toBe(false);
-      expect(docGestionInput()).toBeNull();
+      expect(component.champsAdditionnelsEditables).toBe(false);
+      expect(champ()).toBeNull();
     });
   });
 });

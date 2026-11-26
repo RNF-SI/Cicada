@@ -14,8 +14,10 @@ de leur substance, et l'endpoint est ouvert.
 """
 
 from django.db.models import Prefetch
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.core import champs_additionnels
 from apps.search import identite
 from apps.users.models import CorOgSite
 
@@ -95,6 +97,12 @@ class PlanPublicSerializer(serializers.ModelSerializer):
     instance_id = serializers.SerializerMethodField()
     url = serializers.SerializerMethodField()
 
+    # #126 — Champs additionnels que l'instance a choisi de servir ici.
+    # `id_docgestion_fcen` garde sa clé d'origine (#645) : DOCenCEN la lit
+    # depuis avant que ce champ ne devienne un champ additionnel.
+    champs_additionnels = serializers.SerializerMethodField()
+    id_docgestion_fcen = serializers.SerializerMethodField()
+
     type_document = serializers.SerializerMethodField()
     type_evaluation = serializers.SerializerMethodField()
     type_redacteur = serializers.SerializerMethodField()
@@ -120,7 +128,7 @@ class PlanPublicSerializer(serializers.ModelSerializer):
             'redacteurs', 'relecteurs', 'autres_contributeurs',
             'commentaire',
             # Identifiants d'autres outils déjà portés par le plan
-            'id_docgestion_fcen', 'id_cdr',
+            'id_docgestion_fcen', 'id_cdr', 'champs_additionnels',
             # Cycle de vie
             'statut', 'validation_step', 'is_mi_parcours', 'en_revision',
             'annees_extension', 'type_document',
@@ -133,6 +141,20 @@ class PlanPublicSerializer(serializers.ModelSerializer):
             # incrémental (`modifie_depuis`).
             'date_creation', 'date_modification',
         ]
+
+    def _champs_publics(self, plan):
+        """Définitions lues une fois par réponse, pas une fois par plan."""
+        if '_champs_additionnels' not in self.context:
+            self.context['_champs_additionnels'] = champs_additionnels.definitions('plan')
+        return champs_additionnels.publiques(
+            'plan', plan.champs_additionnels, self.context['_champs_additionnels'])
+
+    @extend_schema_field(serializers.DictField())
+    def get_champs_additionnels(self, plan):
+        return self._champs_publics(plan)
+
+    def get_id_docgestion_fcen(self, plan) -> str | None:
+        return self._champs_publics(plan).get('id_docgestion_fcen')
 
     def get_instance_id(self, plan) -> str:
         return identite.instance_id()

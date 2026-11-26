@@ -53,7 +53,6 @@ class SiteConfigurationSerializer(serializers.ModelSerializer):
             # #710 — Textes de la page d'accueil (vides = textes par défaut).
             'accueil_titre',
             'accueil_sous_titre',
-            'enable_docgestion_fcen',
             # #636 — Participation à l'exploration fédérée.
             'federation_partage',
             # #645 — API ouverte des métadonnées des plans.
@@ -138,8 +137,6 @@ class SiteConfigurationUpdateSerializer(serializers.ModelSerializer):
             # #710 — Textes de la page d'accueil.
             'accueil_titre',
             'accueil_sous_titre',
-            # #458 — Paramètre d'instance : affichage du champ ID Doc'Gestion FCEN.
-            'enable_docgestion_fcen',
             # #636 — Engagement de partage de la structure, pas réglage technique.
             'federation_partage',
             # #645 — Ouverture de l'API publique des métadonnées des plans.

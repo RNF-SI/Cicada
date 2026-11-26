@@ -13,6 +13,7 @@ import { SitePlanSummary } from '../../core/models/admin.model';
 import { AdminService } from '../../core/services/admin.service';
 import { AuthService } from '../../core/services/auth.service';
 import { SettingsService } from '../../core/services/settings.service';
+import { ChampsAdditionnelsService } from '../../core/services/champs-additionnels.service';
 import { ImpersonationGuardService } from '../../core/services/impersonation-guard.service';
 import { ModuleService } from '../../core/services/module.service';
 import { NotificationService } from '../../core/services/notification.service';
@@ -35,7 +36,6 @@ class FakeTranslateLoader implements TranslateLoader {
             startYear: 'Année début',
             endYear: 'Année fin',
             cspnDate: 'Date CSPN',
-            docGestion: 'Doc Gestion',
             editorType: 'Type rédacteur',
             editorName: 'Organisme rédacteur',
             redacteurs: 'Rédacteurs',
@@ -112,6 +112,11 @@ describe('PlanCreateComponent', () => {
   let canAccessAdminSignal: WritableSignal<boolean>;
   /** #458 — Config d'instance pilotable (champ ID Doc'Gestion FCEN). */
   let siteConfigSignal: WritableSignal<any>;
+  // #126 — recréé avant chaque test : un test y pose ses définitions avant de monter le composant.
+  let champsAdditionnelsMock: { definitions: jest.Mock };
+  beforeEach(() => {
+    champsAdditionnelsMock = { definitions: jest.fn().mockReturnValue(of([])) };
+  });
 
   function setup(opts: { isSuperAdmin?: boolean } = {}): void {
     const isSuperAdmin = opts.isSuperAdmin ?? true;
@@ -160,8 +165,7 @@ describe('PlanCreateComponent', () => {
     });
     canAccessAdminSignal = signal(true);
 
-    // #458 — Par défaut le champ ID Doc'Gestion FCEN est désactivé sur l'instance.
-    siteConfigSignal = signal({ enable_docgestion_fcen: false });
+    siteConfigSignal = signal({});
 
     const settingsServiceMock = {
       config: siteConfigSignal.asReadonly(),
@@ -219,6 +223,7 @@ describe('PlanCreateComponent', () => {
         { provide: AdminService, useValue: mockAdminService },
         { provide: AuthService, useValue: authServiceMock },
         { provide: SettingsService, useValue: settingsServiceMock },
+        { provide: ChampsAdditionnelsService, useValue: champsAdditionnelsMock },
         { provide: ImpersonationGuardService, useValue: impersonationGuardMock },
         { provide: ModuleService, useValue: moduleServiceMock },
         { provide: NotificationService, useValue: notificationServiceMock },
@@ -742,25 +747,48 @@ describe('PlanCreateComponent', () => {
     });
   });
 
-  // #458 — L'ID Doc'Gestion FCEN est un paramètre d'instance : le champ n'est
-  // affiché que sur une instance qui l'a explicitement activé (FCEN).
-  describe("ID Doc'Gestion FCEN (#458)", () => {
-    beforeEach(() => setup());
+  // #126 — Les champs que l'instance ajoute au formulaire du plan (l'ancien
+  // « ID Doc'Gestion FCEN » en est devenu un).
+  describe('champs additionnels (#126)', () => {
+    const CHAMPS = [
+      { id: 1, code: 'id_ged', emplacement: 'plan', libelle: 'Identifiant GED', aide: '', type_champ: 'texte',
+        choix: [], obligatoire: true, ordre: 1, actif: true, repris_nouvelle_version: false,
+        api_publique: true, modifiable_plan_valide: false, nb_valeurs: 0 },
+    ];
+    const champ = () => fixture.nativeElement.querySelector('[data-testid="champ-id_ged"]') as HTMLInputElement | null;
 
-    const docGestionInput = () =>
-      fixture.nativeElement.querySelector('input[formControlName="id_docgestion_fcen"]');
-
-    it('hides the field when the instance has not enabled it', () => {
-      expect(component.showDocGestionFcen()).toBe(false);
-      expect(docGestionInput()).toBeNull();
+    it('sans champ défini, le formulaire reste tel quel', () => {
+      setup();
+      expect(fixture.nativeElement.querySelector('[data-testid="champs-additionnels"]')).toBeNull();
     });
 
-    it('shows the field once the instance enables it', () => {
-      siteConfigSignal.set({ enable_docgestion_fcen: true });
-      fixture.detectChanges();
+    it('affiche les champs définis par l’instance', () => {
+      champsAdditionnelsMock.definitions.mockReturnValue(of(CHAMPS));
+      setup();
+      expect(champ()).not.toBeNull();
+      expect(fixture.nativeElement.textContent).toContain('Identifiant GED');
+    });
 
-      expect(component.showDocGestionFcen()).toBe(true);
-      expect(docGestionInput()).not.toBeNull();
+    it('un champ obligatoire vide empêche l’enregistrement', () => {
+      champsAdditionnelsMock.definitions.mockReturnValue(of(CHAMPS));
+      setup();
+      component.form.patchValue({ nom: 'Plan', rang: 1 });
+      component.selectedSiteIds.set([1]);
+      component.onSubmit();
+      expect(mockAdminService.createPlan).not.toHaveBeenCalled();
+    });
+
+    it('envoie les valeurs saisies avec le plan', () => {
+      champsAdditionnelsMock.definitions.mockReturnValue(of(CHAMPS));
+      setup();
+      component.form.patchValue({ nom: 'Plan', rang: 1 });
+      component.selectedSiteIds.set([1]);
+      const saisie = champ()!;
+      saisie.value = ' DG-42 ';
+      saisie.dispatchEvent(new Event('input'));
+      component.onSubmit();
+      expect(mockAdminService.createPlan).toHaveBeenCalled();
+      expect(mockAdminService.createPlan.mock.calls[0][0].champs_additionnels).toEqual({ id_ged: 'DG-42' });
     });
   });
 });

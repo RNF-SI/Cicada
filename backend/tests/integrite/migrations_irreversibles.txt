@@ -88,3 +88,8 @@ search.0007_ascendance_portees : RemoveField contenuindexe.search_full
 # #803 — le suivi des versions d'un même rang est déplacé sur la dernière
 # validée ; au retour il y reste (rien n'est perdu, seules ses pages changent).
 plans.0153_suivi_version_rattrapage : RunPython au retour vide
+# #126 — l'« ID Doc'Gestion FCEN » et son interrupteur deviennent un champ
+# additionnel : rien n'est perdu, les valeurs sont reprises par plans.0154 avant
+# le retrait de la colonne, et son retour (`rendre_id_fcen`) les y remet.
+plans.0155_retire_id_docgestion_fcen : RemoveField plangestion.id_docgestion_fcen
+core.0022_retire_enable_docgestion_fcen : RemoveField siteconfiguration.enable_docgestion_fcen

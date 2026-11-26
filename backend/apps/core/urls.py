@@ -16,10 +16,14 @@ from .views import (
     AdminLogsView,
 )
 
+from .views_champs import ChampAdditionnelViewSet
+
 router = DefaultRouter()
 router.register(r'modules', ModuleViewSet, basename='module')
 router.register(r'activity', ActivityLogViewSet, basename='activity')
 router.register(r'nomenclatures', NomenclatureViewSet, basename='nomenclature')
+# #126 — champs additionnels définis par l'instance
+router.register(r'champs-additionnels', ChampAdditionnelViewSet, basename='champ-additionnel')
 
 # Router pour les endpoints admin (sous /api/admin/)
 admin_router = DefaultRouter()

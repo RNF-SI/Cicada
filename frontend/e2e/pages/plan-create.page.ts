@@ -20,7 +20,8 @@ export class PlanCreatePage {
   // Form fields — optional
   readonly surfaceInput: Locator;
   readonly dateAvisCsrpnInput: Locator;
-  readonly docGestionInput: Locator;
+  /** #126 — bloc des champs additionnels définis par l'instance (absent s'il n'y en a aucun). */
+  readonly champsAdditionnels: Locator;
   readonly redacteurTypeSelect: Locator;
 
   // Sites selection
@@ -85,7 +86,7 @@ export class PlanCreatePage {
     // Optional fields
     this.surfaceInput = page.locator('input[formControlName="surface"]');
     this.dateAvisCsrpnInput = page.locator('input[formControlName="date_avis_csrpn"]');
-    this.docGestionInput = page.locator('input[formControlName="id_docgestion_fcen"]');
+    this.champsAdditionnels = page.locator('[data-testid="champs-additionnels"]');
     this.redacteurTypeSelect = page.locator('mat-select[formControlName="id_redacteur_type"]');
 
     // Sites selection
@@ -149,7 +150,6 @@ export class PlanCreatePage {
     anneeFin?: number;
     surface?: number;
     ct88?: boolean;
-    docGestion?: string;
   }) {
     if (data.nom !== undefined) {
       await this.nomInput.fill(data.nom);
@@ -172,9 +172,6 @@ export class PlanCreatePage {
       } else {
         await this.ct88No.click();
       }
-    }
-    if (data.docGestion !== undefined) {
-      await this.docGestionInput.fill(data.docGestion);
     }
   }
 

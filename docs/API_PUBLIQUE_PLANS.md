@@ -110,6 +110,7 @@ leur substance, et l'endpoint est ouvert. Le cloisonnement est verrouillé par
   "redacteur_nom": "…", "redacteurs": "…", "relecteurs": "…",
   "autres_contributeurs": null, "commentaire": null,
   "id_docgestion_fcen": "DG-42", "id_cdr": null,
+  "champs_additionnels": {"id_docgestion_fcen": "DG-42"},
 
   "statut": "valide", "validation_step": null,
   "is_mi_parcours": false, "en_revision": false, "annees_extension": 0,
@@ -135,7 +136,9 @@ leur substance, et l'endpoint est ouvert. Le cloisonnement est verrouillé par
 }
 ```
 
-`id_docgestion_fcen` est l'identifiant du document dans Doc'Gestion FCEN (#458). Il est propre à **chaque** version : un plan révisé ou une évaluation mi-parcours est un autre document, et l'identifiant n'est pas recopié à la création d'une version (il vaut `null` tant que le gestionnaire ne l'a pas saisi).
+`champs_additionnels` porte les champs que l'instance a définis elle-même (#126, *Administration › Paramètres › Champs additionnels*) **et choisi de servir ici**, sous la forme `{nom technique: valeur}` — un texte, un nombre, un booléen, une date `AAAA-MM-JJ` ou, pour une liste, le code du choix. Un champ non servi, désactivé ou non renseigné n'y figure pas ; l'objet est vide sur une instance sans champ additionnel.
+
+`id_docgestion_fcen` est l'identifiant du document dans Doc'Gestion FCEN (#458). C'est aujourd'hui un champ additionnel comme les autres ; **sa clé d'origine est conservée** à la racine de la réponse pour ne rien changer à une application qui la lit déjà (elle vaut `null` si l'instance ne sert pas ce champ). Il est propre à **chaque** version : un plan révisé ou une évaluation mi-parcours est un autre document, et l'identifiant n'est pas recopié à la création d'une version (il vaut `null` tant que le gestionnaire ne l'a pas saisi).
 
 `url` vaut `null` si l'instance n'a pas déclaré `CICADA_PUBLIC_URL` : derrière un
 reverse proxy, une URL reconstruite depuis l'hôte de la requête serait souvent

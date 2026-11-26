@@ -54,6 +54,9 @@ CLES_SENSIBLES = frozenset({
     # adresse publique) — mais ni leur auteur, ni leur chemin sur le serveur,
     # ni leur date de dépôt.
     'commentaire', 'auteur', 'chemin_fichier', 'date_upload',
+    # #126 — Champs additionnels : informations de gestion propres à la
+    # structure (identifiant dans sa GED…), jamais vers un autre organisme.
+    'champs_additionnels', 'champs_additionnels_affiches',
     # Mesures et évaluations d'indicateurs
     'mesures', 'nb_mesures', 'score_overrides', 'global_score_override',
     'annual_mesures',

@@ -19,13 +19,14 @@ import { CheckboxComponent } from '../../../shared/components/checkbox/checkbox.
 import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
 import { FederationRaccordementComponent } from './federation-raccordement/federation-raccordement.component';
 import { ConnexionGeoNatureComponent } from './connexion-geonature/connexion-geonature.component';
+import { ChampsAdditionnelsAdminComponent } from './champs-additionnels-admin/champs-additionnels-admin.component';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 
 /**
  * Onglets thématiques de la page, dans l'ordre d'affichage. La valeur est
  * celle du paramètre d'URL `?onglet=` : un lien partagé rouvre le bon onglet.
  */
-export const ONGLETS_PARAMETRES = ['apparence', 'exports', 'fonctionnalites', 'exploration', 'connexion'] as const;
+export const ONGLETS_PARAMETRES = ['apparence', 'exports', 'fonctionnalites', 'exploration', 'champs', 'connexion'] as const;
 export type OngletParametres = (typeof ONGLETS_PARAMETRES)[number];
 
 import { ExplorationService } from '../../../core/services/exploration.service';
@@ -47,7 +48,8 @@ import { ExplorationService } from '../../../core/services/exploration.service';
     CheckboxComponent,
     FormFieldComponent,
     FederationRaccordementComponent,
-    ConnexionGeoNatureComponent
+    ConnexionGeoNatureComponent,
+    ChampsAdditionnelsAdminComponent
 ],
   templateUrl: './admin-settings.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -83,11 +85,6 @@ export class AdminSettingsComponent implements OnInit {
   // Image position
   selectedPosition = signal<ImagePosition>('center');
 
-  /**
-   * #458 — Le champ ID Doc'Gestion FCEN est un paramètre d'instance : il n'a de
-   * sens que sur l'instance de la FCEN et reste désactivé partout ailleurs.
-   */
-  readonly docGestionFcenEnabled = signal<boolean>(false);
   /** #636 — Participation à l'exploration nationale. Faux par défaut. */
   readonly federationPartage = signal<boolean>(false);
   /** Encart du raccordement : rechargé après un changement de consentement. */
@@ -155,8 +152,6 @@ export class AdminSettingsComponent implements OnInit {
       }
       this.accueilTitre.set(config?.accueil_titre ?? '');
       this.accueilSousTitre.set(config?.accueil_sous_titre ?? '');
-      // #458 — Paramètre d'instance : champ ID Doc'Gestion FCEN.
-      this.docGestionFcenEnabled.set(config?.enable_docgestion_fcen === true);
       // #636 — L'absence de valeur ne vaut pas consentement.
       this.federationPartage.set(config?.federation_partage === true);
       // #645 — Idem pour l'ouverture de l'API publique des métadonnées.
@@ -639,33 +634,6 @@ export class AdminSettingsComponent implements OnInit {
           : undefined;
         this.tailleMaxError.set(detail || this.translate.instant('admin.settings.messages.error'));
       },
-    });
-  }
-
-  onDocGestionFcenToggle(enabled: boolean): void {
-    this.docGestionFcenEnabled.set(enabled);
-    this.isSaving.set(true);
-    const formData = new FormData();
-    formData.append('enable_docgestion_fcen', String(enabled));
-    this.settingsService.updateSettings(formData).subscribe({
-      next: () => {
-        this.isSaving.set(false);
-        this.snackBar.open(
-          this.translate.instant('admin.settings.messages.saved'),
-          this.translate.instant('common.actions.close'),
-          { duration: 3000 }
-        );
-      },
-      error: () => {
-        this.isSaving.set(false);
-        // Rétablir l'état précédent : la sauvegarde a échoué.
-        this.docGestionFcenEnabled.set(!enabled);
-        this.snackBar.open(
-          this.translate.instant('admin.settings.messages.error'),
-          this.translate.instant('common.actions.close'),
-          { duration: 3000 }
-        );
-      }
     });
   }
 

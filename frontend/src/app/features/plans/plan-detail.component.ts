@@ -31,6 +31,9 @@ import {
   PlanFormModalComponent,
   PlanFormModalData,
 } from '../../shared/components/modals/plan-form-modal/plan-form-modal.component';
+import { ChampsAdditionnelsService } from '../../core/services/champs-additionnels.service';
+import { ChampAdditionnel } from '../../core/models/champ-additionnel.model';
+import { ChampsPlanDialogComponent, ChampsPlanDialogData } from '../../shared/components/modals/champs-plan-dialog/champs-plan-dialog.component';
 import {
   UploadDocumentModalComponent,
   UploadDocumentDialogData,
@@ -161,6 +164,7 @@ export class PlanDetailComponent implements OnInit, OnDestroy {
   private readonly enjeuService = inject(EnjeuService);
   private readonly validationService = inject(ValidationService);
   private readonly dialog = inject(MatDialog);
+  private readonly champsAdditionnelsService = inject(ChampsAdditionnelsService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly translate = inject(TranslateService);
   private readonly referentielActions = inject(ReferentielActionsService);
@@ -320,6 +324,42 @@ export class PlanDetailComponent implements OnInit, OnDestroy {
     return p?.instance_libelle ? p : null;
   });
 
+  /**
+   * #126 — Champs additionnels que l'instance permet de renseigner sur un plan
+   * validé (les autres se saisissent dans le formulaire du plan, en brouillon).
+   */
+  readonly champsModifiablesValide = signal<ChampAdditionnel[]>([]);
+
+  /** Plan verrouillé, mais l'instance a déclaré des champs qui s'y renseignent. */
+  peutRenseignerChamps = computed(() =>
+    !this.isPlanDraft() && this.canManageLifecycle() && this.champsModifiablesValide().length > 0
+  );
+
+  renseignerChamps(): void {
+    const p = this.plan();
+    if (!p || !this.peutRenseignerChamps()) return;
+    const data: ChampsPlanDialogData = {
+      planId: p.id_pg,
+      definitions: this.champsModifiablesValide(),
+      valeurs: p.champs_additionnels,
+    };
+    this.dialog
+      .open<ChampsPlanDialogComponent, ChampsPlanDialogData, boolean>(ChampsPlanDialogComponent, {
+        width: '1300px', maxWidth: '95vw', maxHeight: '90vh', data,
+      })
+      .afterClosed()
+      .subscribe(enregistre => {
+        if (enregistre) {
+          this.snackBar.open(
+            this.translate.instant('champsAdditionnels.plan.enregistre'),
+            this.translate.instant('common.actions.close'),
+            { duration: 3000 },
+          );
+          this.loadPlan();
+        }
+      });
+  }
+
   // Permissions cycle de vie (#346) : référent du plan, admin_og, super_admin OU rédacteur principal.
   canManageLifecycle = computed(() => {
     // #683 — un lecteur d'exploration n'a aucun droit sur ce plan, quel que
@@ -398,6 +438,12 @@ export class PlanDetailComponent implements OnInit, OnDestroy {
   ]);
 
   ngOnInit(): void {
+    // #126 — champs additionnels qui se renseignent sur un plan validé.
+    this.champsAdditionnelsService.definitions('plan').subscribe({
+      next: champs => this.champsModifiablesValide.set(champs.filter(c => c.modifiable_plan_valide)),
+      error: () => this.champsModifiablesValide.set([]),
+    });
+
     // S'abonner aux changements de paramètre slug (gère aussi la navigation intra-composant)
     this.routeSub = this.route.paramMap.subscribe(params => {
       const slug = params.get('slug');

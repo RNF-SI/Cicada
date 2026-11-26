@@ -23,6 +23,14 @@ from tests.factories.users import SiteFactory
 URL_LISTE = '/api/public/plans/'
 
 
+def champ_id_fcen(**reglages):
+    """Le champ additionnel qui a repris l'« ID Doc'Gestion FCEN » (#126)."""
+    from apps.core.models import ChampAdditionnel
+    return ChampAdditionnel.objects.create(
+        code='id_docgestion_fcen', libelle="ID_Doc'Gestion FCEN",
+        **{'repris_nouvelle_version': False, 'api_publique': True, **reglages})
+
+
 @pytest.fixture
 def api_client():
     return APIClient()
@@ -135,14 +143,15 @@ class TestIdentifiantStable:
         from apps.plans.services import PlanDuplicationService
         from tests.factories.users import RoleFactory
 
-        source = PlanGestionValideFactory(id_docgestion_fcen='DG-42')
+        champ_id_fcen()
+        source = PlanGestionValideFactory(champs_additionnels={'id_docgestion_fcen': 'DG-42'})
         nouvelle = PlanDuplicationService.build_version_plan(
             source, RoleFactory(), nom='Version dérivée FCEN',
         )
         nouvelle.save()
         source.refresh_from_db()
-        assert nouvelle.id_docgestion_fcen is None
-        assert source.id_docgestion_fcen == 'DG-42'
+        assert 'id_docgestion_fcen' not in nouvelle.champs_additionnels
+        assert source.champs_additionnels == {'id_docgestion_fcen': 'DG-42'}
 
     def test_uuid_inconnu_donne_404(self, api_client, api_ouverte):
         reponse = api_client.get(f'{URL_LISTE}{uuid_lib.uuid4()}/')
@@ -183,6 +192,7 @@ class TestPerimetreExpose:
         assert interdits.isdisjoint(fiche.keys())
 
     def test_metadonnees_du_formulaire_de_creation(self, api_client, api_ouverte):
+        champ_id_fcen()
         plan = PlanGestionValideFactory(
             nom='Plan métadonnées',
             rang=2,
@@ -191,7 +201,7 @@ class TestPerimetreExpose:
             ct88=True,
             redacteurs='Bureau d\'études Alpha',
             relecteurs='CSRPN',
-            id_docgestion_fcen='DG-42',
+            champs_additionnels={'id_docgestion_fcen': 'DG-42'},
         )
         fiche = api_client.get(f'{URL_LISTE}{plan.uuid_plan}/').data
         assert fiche['nom'] == 'Plan métadonnées'

@@ -25,7 +25,7 @@ Chaque instance règle elle-même son apparence et ses engagements, sans redépl
 | **Mesure d'audience** (#670) | `matomo_enabled`, `matomo_url`, `matomo_site_id` | Matomo sans cookie, désactivé par défaut |
 | **API publique** (#645) | `api_publique_plans` | Ouvre `/api/public/plans/` (métadonnées des plans validés), coupée par défaut |
 | **Fédération** (#636) | `federation_partage` | Consentement à publier vers le hub, faux par défaut — voir [21. Fédération](21-federation.md) |
-| **Doc'Gestion FCEN** | `enable_docgestion_fcen` | Affiche le champ d'identifiant Doc'Gestion sur les plans |
+| **Champs additionnels** (#126) | table `ChampAdditionnel` | Champs que l'instance ajoute au formulaire du plan (l'ancien interrupteur « Doc'Gestion FCEN » en est devenu un) — onglet dédié des paramètres |
 
 `updated_at` et `updated_by` gardent la trace de la dernière modification.
 

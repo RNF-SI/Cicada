@@ -1,0 +1,119 @@
+<h2 mat-dialog-title class="champ-dialog-titre">
+  <i class="fi fi-rr-list-check"></i>
+  {{ (champ ? 'admin.settings.champsAdditionnels.formulaire.titreModifier' : 'admin.settings.champsAdditionnels.formulaire.titreCreer') | translate }}
+</h2>
+
+<form [formGroup]="form" (ngSubmit)="enregistrer()" novalidate>
+  <mat-dialog-content class="champ-dialog-contenu">
+    <div class="form-row-aligned">
+      <app-form-field
+        [label]="'admin.settings.champsAdditionnels.formulaire.libelle' | translate"
+        [helpText]="'admin.settings.champsAdditionnels.formulaire.libelleAide' | translate"
+        [required]="true"
+        [error]="erreur('libelle') ? (erreur('libelle')! | translate) : null">
+        <input type="text" formControlName="libelle" maxlength="100" (input)="libelleSaisi()" data-testid="champ-libelle" />
+      </app-form-field>
+
+      <app-form-field
+        [label]="'admin.settings.champsAdditionnels.formulaire.code' | translate"
+        [helpText]="(champ ? 'admin.settings.champsAdditionnels.formulaire.codeFige' : 'admin.settings.champsAdditionnels.formulaire.codeAide') | translate"
+        [required]="true"
+        [error]="erreur('code') ? (erreur('code')! | translate) : null">
+        <input type="text" formControlName="code" maxlength="50" autocapitalize="none" spellcheck="false"
+               (input)="codeSaisi()" data-testid="champ-code" />
+      </app-form-field>
+    </div>
+
+    <div class="form-row-aligned">
+      <app-form-field
+        [label]="'admin.settings.champsAdditionnels.formulaire.type' | translate"
+        [helpText]="(champ ? 'admin.settings.champsAdditionnels.formulaire.typeFige' : 'admin.settings.champsAdditionnels.formulaire.typeAide') | translate"
+        [required]="true">
+        <select formControlName="type_champ" data-testid="champ-type">
+          @for (type of types; track type) {
+            <option [value]="type">{{ 'admin.settings.champsAdditionnels.types.' + type | translate }}</option>
+          }
+        </select>
+      </app-form-field>
+
+      <app-form-field
+        [label]="'admin.settings.champsAdditionnels.formulaire.ordre' | translate"
+        [helpText]="'admin.settings.champsAdditionnels.formulaire.ordreAide' | translate"
+        [required]="true"
+        [error]="erreur('ordre') ? (erreur('ordre')! | translate) : null">
+        <input type="number" formControlName="ordre" min="0" step="1" data-testid="champ-ordre" />
+      </app-form-field>
+    </div>
+
+    <app-form-field
+      [label]="'admin.settings.champsAdditionnels.formulaire.aide' | translate"
+      [helpText]="'admin.settings.champsAdditionnels.formulaire.aideAide' | translate"
+      [error]="erreur('aide') ? (erreur('aide')! | translate) : null">
+      <input type="text" formControlName="aide" maxlength="500" data-testid="champ-aide" />
+    </app-form-field>
+
+    @if (estListe) {
+      <fieldset class="champ-dialog-choix" formArrayName="choix" data-testid="champ-choix">
+        <legend class="text-bold">{{ 'admin.settings.champsAdditionnels.formulaire.choix' | translate }}</legend>
+        <p class="text-mention">{{ 'admin.settings.champsAdditionnels.formulaire.choixAide' | translate }}</p>
+        @for (ligne of choix.controls; track ligne; let i = $index) {
+          <div class="champ-dialog-choix-ligne" [formGroupName]="i">
+            <input type="text" formControlName="libelle" maxlength="100" (input)="libelleChoixSaisi(i)"
+                   [attr.aria-label]="'admin.settings.champsAdditionnels.formulaire.choixLibelle' | translate"
+                   [placeholder]="'admin.settings.champsAdditionnels.formulaire.choixLibelle' | translate"
+                   [attr.data-testid]="'choix-libelle-' + i" />
+            <input type="text" formControlName="code" maxlength="100" autocapitalize="none" spellcheck="false"
+                   [attr.aria-label]="'admin.settings.champsAdditionnels.formulaire.choixCode' | translate"
+                   [placeholder]="'admin.settings.champsAdditionnels.formulaire.choixCode' | translate"
+                   [attr.data-testid]="'choix-code-' + i" />
+            <button mat-button type="button" class="btn-sm" (click)="retirerChoix(i)"
+                    [attr.aria-label]="'admin.settings.champsAdditionnels.formulaire.choixRetirer' | translate">
+              <i class="fi fi-rr-trash"></i>
+            </button>
+          </div>
+        }
+        <button mat-stroked-button type="button" class="btn-sm" (click)="ajouterChoix()" data-testid="choix-ajouter">
+          <i class="fi fi-rr-plus"></i>
+          {{ 'admin.settings.champsAdditionnels.formulaire.choixAjouter' | translate }}
+        </button>
+        @if (erreurChoix(); as message) {
+          <p class="champ-dialog-erreur" role="alert" data-testid="champ-choix-erreur">{{ message | translate }}</p>
+        }
+      </fieldset>
+    }
+
+    <div class="champ-dialog-cases">
+      <app-checkbox formControlName="obligatoire"
+                    [label]="'admin.settings.champsAdditionnels.formulaire.obligatoire' | translate"
+                    [mention]="'admin.settings.champsAdditionnels.formulaire.obligatoireAide' | translate"></app-checkbox>
+      <app-checkbox formControlName="repris_nouvelle_version"
+                    [label]="'admin.settings.champsAdditionnels.formulaire.repris' | translate"
+                    [mention]="'admin.settings.champsAdditionnels.formulaire.reprisAide' | translate"></app-checkbox>
+      <app-checkbox formControlName="modifiable_plan_valide"
+                    [label]="'admin.settings.champsAdditionnels.formulaire.modifiableValide' | translate"
+                    [mention]="'admin.settings.champsAdditionnels.formulaire.modifiableValideAide' | translate"></app-checkbox>
+      <app-checkbox formControlName="api_publique"
+                    [label]="'admin.settings.champsAdditionnels.formulaire.apiPublique' | translate"
+                    [mention]="'admin.settings.champsAdditionnels.formulaire.apiPubliqueAide' | translate"></app-checkbox>
+    </div>
+
+    @if (erreursServeur()['general']; as message) {
+      <div class="info-block info-block-error" role="alert">
+        <div class="info-block-icon"></div>
+        <div class="info-block-content">
+          <p class="info-block-content-text">{{ message | translate }}</p>
+        </div>
+      </div>
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-stroked-button type="button" (click)="annuler()">{{ 'common.actions.cancel' | translate }}</button>
+    <button mat-flat-button color="primary" type="submit" data-testid="champ-enregistrer" [disabled]="envoiEnCours()">
+      @if (envoiEnCours()) {
+        <mat-spinner diameter="18" class="bouton-spinner"></mat-spinner>
+      }
+      {{ 'common.actions.save' | translate }}
+    </button>
+  </mat-dialog-actions>
+</form>

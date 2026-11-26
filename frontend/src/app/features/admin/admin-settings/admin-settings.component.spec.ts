@@ -60,7 +60,6 @@ describe('AdminSettingsComponent', () => {
     structure_logo_url: null,
     accueil_titre: '',
     accueil_sous_titre: '',
-    enable_docgestion_fcen: false,
     federation_partage: false,
     api_publique_plans: false,
     matomo_enabled: false,
@@ -710,11 +709,11 @@ describe('AdminSettingsComponent', () => {
     const raccordement = (): Element | null =>
       fixture.nativeElement.querySelector('app-federation-raccordement');
 
-    it('affiche cinq onglets (dont « Connexion », #769) et ouvre « Apparence » par défaut', async () => {
+    it('affiche six onglets (dont « Connexion », #769, et « Champs additionnels », #126) et ouvre « Apparence » par défaut', async () => {
       fixture.detectChanges();
       await fixture.whenStable();
 
-      expect(libellesOnglets().length).toBe(5);
+      expect(libellesOnglets().length).toBe(6);
       expect(component.ongletIndex()).toBe(0);
       expect(fixture.nativeElement.textContent).toContain('Image de la page d\'accueil');
     });

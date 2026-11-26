@@ -61,6 +61,7 @@ export class AdminService {
    * déjà explicite, ex. erreurs de géométrie).
    */
   private static readonly FIELD_LABELS: Record<string, string> = {
+    champs_additionnels: 'Champs additionnels',
     nom_site: 'Nom du site',
     id_inpn: 'Code INPN',
     id_local: 'Identifiant local',
@@ -1472,7 +1473,12 @@ export class AdminService {
           const errors: string[] = [];
           Object.keys(error.error).forEach(key => {
             const fieldErrors = error.error[key];
-            const message = Array.isArray(fieldErrors) ? fieldErrors.join(', ') : `${fieldErrors}`;
+            // #126 — erreurs par champ additionnel : `{code: message}`, pas une liste.
+            const message = Array.isArray(fieldErrors)
+              ? fieldErrors.join(', ')
+              : fieldErrors && typeof fieldErrors === 'object'
+                ? Object.values(fieldErrors as Record<string, unknown>).join(' ')
+                : `${fieldErrors}`;
             const label = AdminService.FIELD_LABELS[key];
             // Pas de préfixe pour les erreurs non-champ ou les champs « géométrie »
             // dont le message est déjà explicite (ex. « La géométrie fournie est invalide… »).

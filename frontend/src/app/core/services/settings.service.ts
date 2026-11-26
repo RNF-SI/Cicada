@@ -21,11 +21,6 @@ export interface SiteConfiguration {
   /** #710 — Sous-titre de la page d'accueil (visiteur). Vide = texte par défaut. */
   accueil_sous_titre: string;
   /**
-   * #458 — Paramètre d'instance : affiche le champ ID Doc'Gestion FCEN dans les
-   * formulaires de plan. Désactivé par défaut (n'a de sens que sur l'instance FCEN).
-   */
-  enable_docgestion_fcen: boolean;
-  /**
    * #636 — Participation à l'exploration nationale.
    *
    * Publie la structure des plans validés et donne en retour accès à ceux des
@@ -113,14 +108,6 @@ export class SettingsService {
   }
 
   /**
-   * #458 — Le champ ID Doc'Gestion FCEN est-il activé sur cette instance ?
-   * Faux tant que la configuration n'est pas chargée (le champ reste masqué).
-   */
-  isDocGestionFcenEnabled(): boolean {
-    return this.configSignal()?.enable_docgestion_fcen === true;
-  }
-
-  /**
    * #636 — Cette instance partage-t-elle ses plans avec l'exploration nationale ?
    *
    * Faux tant que la configuration n'est pas chargée : en cas de doute on
@@ -180,7 +167,6 @@ export class SettingsService {
           structure_logo_url: null,
           accueil_titre: '',
           accueil_sous_titre: '',
-          enable_docgestion_fcen: false,
           federation_partage: false,
           api_publique_plans: false,
           matomo_enabled: false,

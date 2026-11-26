@@ -21,7 +21,9 @@ import { Observable, map, startWith, debounceTime } from 'rxjs';
 import { AdminService } from '../../../../core/services/admin.service';
 import { OrganismeFormModalComponent } from '../organisme-form-modal/organisme-form-modal.component';
 import { AuthService } from '../../../../core/services/auth.service';
-import { SettingsService } from '../../../../core/services/settings.service';
+import { ChampsAdditionnelsService } from '../../../../core/services/champs-additionnels.service';
+import { ChampAdditionnel } from '../../../../core/models/champ-additionnel.model';
+import { ChampsAdditionnelsFormComponent } from '../../champs-additionnels-form/champs-additionnels-form.component';
 import { ViewScopeToggleComponent, ViewScope } from '../../view-scope-toggle/view-scope-toggle.component';
 import { CheckboxComponent } from '../../checkbox/checkbox.component';
 import { FormFieldComponent } from '../../form-field/form-field.component';
@@ -82,6 +84,7 @@ interface OrganismeEntry {
     ReactiveFormsModule,
     FormsModule,
     MatDialogModule,
+    ChampsAdditionnelsFormComponent,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
@@ -110,7 +113,7 @@ export class PlanFormModalComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly adminService = inject(AdminService);
   private readonly authService = inject(AuthService);
-  private readonly settingsService = inject(SettingsService);
+  private readonly champsAdditionnelsService = inject(ChampsAdditionnelsService);
   readonly dialogRef = inject(MatDialogRef<PlanFormModalComponent>);
   private readonly translate = inject(TranslateService);
   private readonly snackBar = inject(MatSnackBar);
@@ -274,16 +277,19 @@ export class PlanFormModalComponent implements OnInit {
   });
 
   /**
-   * #458 — Affichage du champ ID Doc'Gestion FCEN.
-   *
-   * Auparavant déduit de la présence d'un organisme CEN parmi les sites
-   * sélectionnés. C'est désormais un paramètre d'instance (`SiteConfiguration`) :
-   * le champ n'a de sens que sur l'instance de la FCEN et reste masqué partout
-   * ailleurs (dont l'instance RNF), quel que soit l'organisme des sites.
+   * #126 — Champs que l'instance ajoute elle-même au formulaire du plan.
    */
-  showDocGestionFcen = computed(
-    () => this.settingsService.config()?.enable_docgestion_fcen === true
-  );
+  readonly champsAdditionnels = signal<ChampAdditionnel[]>([]);
+  @ViewChild(ChampsAdditionnelsFormComponent) private champsAdditionnelsForm?: ChampsAdditionnelsFormComponent;
+
+  /**
+   * En modification, les valeurs enregistrées doivent avoir été chargées avec
+   * le plan : sans elles, enregistrer le formulaire les effacerait. Les champs
+   * ne sont alors ni affichés ni envoyés (le serveur n'y touche pas).
+   */
+  get champsAdditionnelsEditables(): boolean {
+    return !this.data?.plan || this.data.plan.champs_additionnels !== undefined;
+  }
 
   // Current year for validation
   currentYear = new Date().getFullYear();
@@ -307,6 +313,10 @@ export class PlanFormModalComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.champsAdditionnelsService.definitions('plan').subscribe({
+      next: champs => this.champsAdditionnels.set(champs),
+      error: () => this.champsAdditionnels.set([]),
+    });
     this.initForm();
     this.loadData();
     this.setupAutocomplete();
@@ -358,7 +368,6 @@ export class PlanFormModalComponent implements OnInit {
       // Champs optionnels
       surface: [plan?.surface || null],
       date_avis_csrpn: [dateDepuisISO(plan?.date_avis_csrpn)],
-      id_docgestion_fcen: [plan?.id_docgestion_fcen || ''],
       id_redacteur_type: [plan?.id_redacteur_type || null],
       redacteur_nom: [plan?.redacteur_nom || '', Validators.maxLength(255)],
       redacteurs: [plan?.redacteurs || ''],
@@ -649,7 +658,9 @@ export class PlanFormModalComponent implements OnInit {
   }
 
   onSubmit(): void {
-    if (this.form.invalid) {
+    // #126 — contrôlés avec le reste, pour montrer toutes les erreurs d'un coup.
+    const champsValides = this.champsAdditionnelsForm?.valide() ?? true;
+    if (this.form.invalid || !champsValides) {
       this.form.markAllAsTouched();
       return;
     }
@@ -684,7 +695,9 @@ export class PlanFormModalComponent implements OnInit {
       // Champs optionnels
       surface: formValue.surface || undefined,
       date_avis_csrpn: dateValidationCspn,
-      id_docgestion_fcen: formValue.id_docgestion_fcen || undefined,
+      champs_additionnels: this.champsAdditionnelsEditables
+        ? this.champsAdditionnelsForm?.valeursSaisies()
+        : undefined,
       id_redacteur_type: formValue.id_redacteur_type || undefined,
       redacteur_nom: this.selectedOrganisme()?.displayName || formValue.redacteur_nom || undefined,
       redacteurs: formValue.redacteurs || undefined,

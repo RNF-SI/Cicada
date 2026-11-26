@@ -371,12 +371,43 @@ class PlanGestionListSerializer(serializers.ModelSerializer):
         ]
 
 
+def valider_champs_additionnels(serializer, data):
+    """
+    Contrôle les champs additionnels d'un plan (#126) et range dans `data` le
+    JSON complet à enregistrer.
+
+    À la création, ils sont toujours contrôlés (un champ obligatoire l'est même
+    si le client n'envoie rien). En modification, seulement s'ils sont
+    envoyés : un PATCH d'un autre champ ne doit pas échouer sur un champ
+    obligatoire ajouté depuis.
+    """
+    from apps.core import champs_additionnels as regles
+
+    plan = serializer.instance
+    if plan is not None and 'champs_additionnels' not in data:
+        return data
+    try:
+        data['champs_additionnels'] = regles.valider(
+            'plan', data.get('champs_additionnels'),
+            plan.champs_additionnels if plan is not None else None,
+        )
+    except regles.ErreursChamps as erreur:
+        raise serializers.ValidationError({'champs_additionnels': erreur.erreurs})
+    return data
+
+
 class PlanGestionDetailSerializer(serializers.ModelSerializer):
     """Serializer détaillé pour les Plans de Gestion."""
 
     # #645 — Référence transmise aux applications tierces (GED). Calculée,
     # donc déclarée explicitement : ce n'est pas un champ du modèle.
     reference = serializers.CharField(read_only=True)
+
+    # #126 — Valeurs des champs additionnels définis par l'instance, contrôlées
+    # par `valider_champs_additionnels`, et les mêmes prêtes à afficher
+    # (libellé du champ, libellé du choix d'une liste, date en clair).
+    champs_additionnels = serializers.JSONField(required=False)
+    champs_additionnels_affiches = serializers.SerializerMethodField()
 
     # Relations - use simplified serializers for frontend compatibility
     sites = PlanSiteListSerializer(many=True, read_only=True)
@@ -451,6 +482,11 @@ class PlanGestionDetailSerializer(serializers.ModelSerializer):
         return user_can_access_suivi(user, obj, lecture=lecture)
 
     @extend_schema_field(OpenApiTypes.BOOL)
+    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
+    def get_champs_additionnels_affiches(self, obj):
+        from apps.core import champs_additionnels as regles
+        return regles.presenter('plan', obj.champs_additionnels)
+
     def get_peut_voir_suivis(self, obj):
         """#740 — l'utilisateur consulte le volet Suivis (bilan, suivi des actions, tableau de bord)."""
         return self._suivi_access(obj, lecture=True)
@@ -622,7 +658,7 @@ class PlanGestionDetailSerializer(serializers.ModelSerializer):
             'peut_voir_suivis', 'peut_saisir_suivis', 'peut_exporter', 'suivi_poursuivi_dans',
             'next_rang_plan_id', 'next_rang_plan_nom', 'next_rang_plan_slug',
             'surface', 'gestion_partagee', 'ct88', 'risque_incendie',
-            'date_avis_csrpn', 'id_docgestion_fcen',
+            'date_avis_csrpn', 'champs_additionnels', 'champs_additionnels_affiches',
             'id_evaluation', 'evaluation_display', 'id_redacteur_type', 'redacteur_type_display',
             'redacteur_nom', 'redacteurs', 'relecteurs', 'autres_contributeurs',
             'commentaire', 'statut', 'statut_display', 'version',
@@ -653,7 +689,7 @@ class PlanGestionDetailSerializer(serializers.ModelSerializer):
         """Validation spécifique à la création (sites obligatoires)."""
         if not self.instance and not data.get('sites_ids'):
             raise serializers.ValidationError({'sites_ids': _("Au moins un site est requis.")})
-        return data
+        return valider_champs_additionnels(self, data)
 
     def validate_sites_ids(self, value):
         """Rejette un site inconnu en 400 (sinon ``Site.objects.get`` lève une 500)."""
@@ -811,6 +847,7 @@ class PlanGestionGeoJSONSerializer(serializers.ModelSerializer):
 class PlanGestionCreateSerializer(serializers.ModelSerializer):
     """Serializer pour la création simplifiée de Plans de Gestion."""
 
+    champs_additionnels = serializers.JSONField(required=False)
     sites_ids = serializers.ListField(child=serializers.IntegerField(), write_only=True, required=True, min_length=1)
     referents_ids = serializers.ListField(child=serializers.IntegerField(), write_only=True, required=False)
     organismes_redacteurs_ids = serializers.ListField(child=serializers.IntegerField(), write_only=True, required=False)
@@ -821,7 +858,7 @@ class PlanGestionCreateSerializer(serializers.ModelSerializer):
         fields = [
             'id_pg', 'nom', 'slug', 'id_cdr', 'rang', 'annee_debut', 'annee_fin',
             'surface', 'gestion_partagee', 'ct88', 'risque_incendie',
-            'date_avis_csrpn', 'id_docgestion_fcen',
+            'date_avis_csrpn', 'champs_additionnels',
             'id_evaluation', 'id_redacteur_type', 'redacteur_nom',
             'redacteurs', 'relecteurs', 'autres_contributeurs',
             'commentaire', 'statut', 'version', 'geometrie',
@@ -834,6 +871,9 @@ class PlanGestionCreateSerializer(serializers.ModelSerializer):
             'annee_debut': {'required': True},
             'annee_fin': {'required': True},
         }
+
+    def validate(self, data):
+        return valider_champs_additionnels(self, data)
 
     @transaction.atomic
     def create(self, validated_data):

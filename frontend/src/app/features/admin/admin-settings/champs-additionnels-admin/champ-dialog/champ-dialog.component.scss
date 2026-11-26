@@ -1,0 +1,68 @@
+@import 'variables';
+
+.champ-dialog-titre {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  color: $primary-color;
+}
+
+.champ-dialog-contenu {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  color: $black;
+}
+
+.champ-dialog-choix {
+  border: 1px solid $gray-light;
+  border-radius: $border-radius-sm;
+  padding: $spacing-md;
+  margin: 0;
+
+  legend {
+    padding: 0 $spacing-xs;
+    color: $primary-color;
+  }
+
+  p {
+    margin: 0 0 $spacing-sm;
+  }
+}
+
+.champ-dialog-choix-ligne {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: $spacing-sm;
+  align-items: center;
+  margin-bottom: $spacing-sm;
+
+  input {
+    width: 100%;
+    padding: $spacing-xs $spacing-sm;
+    border: 1px solid $gray;
+    border-radius: $border-radius-sm;
+    font: inherit;
+    color: $black;
+  }
+}
+
+.champ-dialog-cases {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $spacing-md;
+
+  @media (max-width: $breakpoint-tablet) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.champ-dialog-erreur {
+  color: $error-color;
+  margin: $spacing-sm 0 0;
+}
+
+.bouton-spinner {
+  display: inline-block;
+  margin-right: $spacing-xs;
+}

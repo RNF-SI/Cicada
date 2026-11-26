@@ -1,0 +1,108 @@
+@import 'variables';
+
+// Mêmes sections que le reste des paramètres (styles propres à chaque composant).
+.settings-section {
+  background: $white;
+  border-radius: 11px;
+  padding: $spacing-lg;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.section-header {
+  margin-bottom: $spacing-lg;
+}
+
+.section-title {
+  font-family: $font-family;
+  font-size: $font-size-h4;
+  font-weight: 700;
+  color: $primary-color;
+  margin: 0 0 $spacing-xs;
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+
+  i {
+    font-size: $font-size-h3;
+    color: $secondary-yellow;
+  }
+}
+
+.section-description {
+  font-family: $font-family;
+  font-size: $font-size-small;
+  color: $gray-dark;
+  margin: 0;
+}
+
+.champs-chargement {
+  display: flex;
+  justify-content: center;
+  padding: $spacing-lg;
+}
+
+.champs-tableau-cadre {
+  overflow-x: auto;
+  margin-bottom: $spacing-md;
+}
+
+.champs-tableau {
+  width: 100%;
+  border-collapse: collapse;
+  color: $black;
+
+  th,
+  td {
+    padding: $spacing-sm $spacing-md;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid $gray-light;
+  }
+
+  th {
+    color: $primary-color;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .nombre {
+    text-align: right;
+  }
+
+  .actions {
+    text-align: right;
+  }
+
+  // Un réglage par ligne, sans puce : la colonne reste étroite.
+  .reglages span {
+    display: block;
+    font-size: $font-size-small;
+  }
+
+  .champ-detail {
+    font-size: $font-size-small;
+    color: $gray-dark;
+  }
+
+  code {
+    color: $gray-dark;
+  }
+
+  tr.inactif td:not(.actions) {
+    color: $gray-dark;
+  }
+}
+
+.obligatoire {
+  color: $error-color;
+  margin-left: $spacing-xxs;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}

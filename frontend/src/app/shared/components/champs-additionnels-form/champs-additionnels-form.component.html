@@ -1,0 +1,49 @@
+@if (definitions.length) {
+  <div class="champs-additionnels" [formGroup]="form" data-testid="champs-additionnels">
+    @for (champ of definitions; track champ.code) {
+      <app-form-field
+        [label]="champ.libelle"
+        [helpText]="champ.aide || undefined"
+        [required]="champ.obligatoire"
+        [error]="erreur(champ) ? (erreur(champ)! | translate) : null">
+        @switch (champ.type_champ) {
+          @case ('texte_long') {
+            <textarea rows="3" maxlength="5000" [formControlName]="champ.code"
+                      [attr.data-testid]="'champ-' + champ.code"></textarea>
+          }
+          @case ('nombre') {
+            <input type="number" step="any" [formControlName]="champ.code"
+                   [attr.data-testid]="'champ-' + champ.code" />
+          }
+          @case ('date') {
+            <input type="date" [formControlName]="champ.code"
+                   [attr.data-testid]="'champ-' + champ.code" />
+          }
+          @case ('lien') {
+            <input type="url" maxlength="500" placeholder="https://" [formControlName]="champ.code"
+                   [attr.data-testid]="'champ-' + champ.code" />
+          }
+          @case ('booleen') {
+            <select [formControlName]="champ.code" [attr.data-testid]="'champ-' + champ.code">
+              <option value="">{{ 'champsAdditionnels.nonRenseigne' | translate }}</option>
+              <option value="oui">{{ 'champsAdditionnels.oui' | translate }}</option>
+              <option value="non">{{ 'champsAdditionnels.non' | translate }}</option>
+            </select>
+          }
+          @case ('liste') {
+            <select [formControlName]="champ.code" [attr.data-testid]="'champ-' + champ.code">
+              <option value="">{{ 'champsAdditionnels.nonRenseigne' | translate }}</option>
+              @for (choix of champ.choix; track choix.code) {
+                <option [value]="choix.code">{{ choix.libelle }}</option>
+              }
+            </select>
+          }
+          @default {
+            <input type="text" maxlength="500" [formControlName]="champ.code"
+                   [attr.data-testid]="'champ-' + champ.code" />
+          }
+        }
+      </app-form-field>
+    }
+  </div>
+}

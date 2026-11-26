@@ -31,7 +31,7 @@ DOMAINES = [
     ("plans", r"^/api/plans/"),
     ("referentiels", r"^/api/(taxref|habref|inpg|campanule|nomenclatures)/"),
     ("notifications", r"^/api/(notifications|validations|activity|modules)/"),
-    ("administration", r"^/api/(admin|settings|system)/"),
+    ("administration", r"^/api/(admin|settings|system|champs-additionnels)/"),
 ]
 
 

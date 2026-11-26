@@ -26,6 +26,7 @@ Les statuts : `draft` (seul statut modifiable), `avis_csrpn`, `comite_consultati
 
 | Endpoint | Rôle |
 |----------|------|
+| `PATCH …/{id_pg}/champs-additionnels/` | `{ "valeurs": { code: valeur } }` — renseigne les champs additionnels du plan (#126). Sur un brouillon, tous les champs actifs ; sur un plan validé, seuls ceux que l'instance a déclarés « modifiables sur un plan validé » (409 `plan_verrouille` s'il n'y en a aucun). Réservé à qui peut écrire dans ce plan. Dans le formulaire du plan, ces valeurs passent par le champ `champs_additionnels` du plan lui-même |
 | `POST …/{id_pg}/change-status/` | `{ "new_status": "valide" \| "draft" \| "archive" \| …, "is_mi_parcours"?: bool }`. `draft → valide` est routé automatiquement vers `modifie` quand le parent est validé. À la validation d'une version, le suivi des versions antérieures du même rang y est déplacé ; la réponse porte `suivi_repris` (actions, années, ajustements, mesures repris) (#803) |
 | `POST …/{id_pg}/csrpn-step/`, `…/admin-validation/` | Étapes CSRPN (avis, comité, arrêté) et validations administratives indépendantes |
 | `POST …/{id_pg}/duplicate/` | Nouvelle version en brouillon, copie sélective du contenu |

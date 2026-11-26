@@ -28,7 +28,9 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Observable, map, startWith, debounceTime } from 'rxjs';
 import { AdminService } from '../../core/services/admin.service';
 import { AuthService } from '../../core/services/auth.service';
-import { SettingsService } from '../../core/services/settings.service';
+import { ChampsAdditionnelsService } from '../../core/services/champs-additionnels.service';
+import { ChampAdditionnel } from '../../core/models/champ-additionnel.model';
+import { ChampsAdditionnelsFormComponent } from '../../shared/components/champs-additionnels-form/champs-additionnels-form.component';
 import { HeaderComponent } from '../../shared/components/header/header.component';
 import { SearchBarComponent } from '../../shared/components/search-bar/search-bar.component';
 import { CheckboxComponent } from '../../shared/components/checkbox/checkbox.component';
@@ -96,6 +98,7 @@ interface OrganismeEntry {
     CheckboxComponent,
     FormFieldComponent,
     TagComponent,
+    ChampsAdditionnelsFormComponent,
   ],
   templateUrl: './plan-create.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -109,15 +112,14 @@ export class PlanCreateComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly adminService = inject(AdminService);
   private readonly authService = inject(AuthService);
-  private readonly settingsService = inject(SettingsService);
+  private readonly champsAdditionnelsService = inject(ChampsAdditionnelsService);
 
   /**
-   * #458 — Le champ ID Doc'Gestion FCEN n'a de sens que sur l'instance de la
-   * FCEN : c'est un paramètre d'instance, désactivé par défaut.
+   * #126 — Champs que l'instance ajoute elle-même au formulaire du plan
+   * (l'identifiant du plan dans sa gestion documentaire, par exemple).
    */
-  readonly showDocGestionFcen = computed(
-    () => this.settingsService.config()?.enable_docgestion_fcen === true
-  );
+  readonly champsAdditionnels = signal<ChampAdditionnel[]>([]);
+  @ViewChild(ChampsAdditionnelsFormComponent) private champsAdditionnelsForm?: ChampsAdditionnelsFormComponent;
   private readonly translate = inject(TranslateService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
@@ -248,6 +250,12 @@ export class PlanCreateComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    // #126 — sans champ défini (ou en cas d'échec), le formulaire reste tel quel.
+    this.champsAdditionnelsService.definitions('plan').subscribe({
+      next: champs => this.champsAdditionnels.set(champs),
+      error: () => this.champsAdditionnels.set([]),
+    });
+
     // Super admin defaults to 'all' scope to see every site
     if (this.authService.isSuperAdmin()) {
       this.siteScope.set('all');
@@ -300,7 +308,6 @@ export class PlanCreateComponent implements OnInit {
       // Champs optionnels
       surface: [null],
       date_avis_csrpn: [null],
-      id_docgestion_fcen: [''],
       id_redacteur_type: [null],
       redacteurs: [''],
       relecteurs: [''],
@@ -545,7 +552,10 @@ export class PlanCreateComponent implements OnInit {
   // ==================== SOUMISSION ====================
 
   onSubmit(): void {
-    if (this.form.invalid) {
+    // #126 — les champs additionnels ont leur propre formulaire : contrôlés
+    // avec le reste, pour montrer toutes les erreurs d'un coup.
+    const champsValides = this.champsAdditionnelsForm?.valide() ?? true;
+    if (this.form.invalid || !champsValides) {
       this.form.markAllAsTouched();
       this.scrollToError();
       return;
@@ -589,7 +599,7 @@ export class PlanCreateComponent implements OnInit {
       // Champs optionnels
       surface: formValue.surface || undefined,
       date_avis_csrpn: dateValidationCspn,
-      id_docgestion_fcen: formValue.id_docgestion_fcen || undefined,
+      champs_additionnels: this.champsAdditionnelsForm?.valeursSaisies(),
       id_redacteur_type: formValue.id_redacteur_type || undefined,
       redacteur_nom: redacteurNom,
       redacteurs: formValue.redacteurs || undefined,

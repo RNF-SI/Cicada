@@ -5,7 +5,9 @@ Endpoints réservés au super administrateur (sauf mention), qui correspondent a
 | Endpoint | Rôle |
 |----------|------|
 | `GET /api/settings/` | Configuration de l'instance (**public** : image d'accueil, couleur du bandeau, logo, mode de connexion, options activées) |
-| `PATCH /api/settings/` | Modification : apparence, couleur des exports, champ « ID Doc'Gestion FCEN », mesure d'audience Matomo, `api_publique_plans`, `federation_partage` (décocher retire immédiatement les plans du hub) |
+| `PATCH /api/settings/` | Modification : apparence, couleur des exports, mesure d'audience Matomo, `api_publique_plans`, `federation_partage` (décocher retire immédiatement les plans du hub) |
+| `GET /api/champs-additionnels/?emplacement=plan` | Champs additionnels **actifs** d'un formulaire (tout utilisateur connecté) ; `?tous=true` pour le super administrateur : champs désactivés compris, avec `nb_valeurs` |
+| `POST /api/champs-additionnels/`, `PATCH`/`DELETE …/{id}/` | Définition des champs additionnels (super administrateur). `code` et `type_champ` ne se modifient plus après la création ; un champ qui porte des valeurs ne se supprime pas (409 `porte_des_valeurs`), il se désactive |
 | `GET /api/settings/homepage-image/`, `…/structure-logo/` | Image d'accueil et logo de la structure (binaires) |
 | `GET /api/admin/orphans/`, `…/counts/` | Sites sans utilisateur et plans sans site (administrateur d'organisme et plus, scopé à l'organisme) |
 | `GET /api/admin/error-logs/`, `…/{id}/`, `…/stats/`, `…/unacknowledged_count/` | Journal des erreurs applicatives |

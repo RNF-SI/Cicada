@@ -355,25 +355,6 @@
       </ng-template>
       <ng-template matTabContent>
         <div class="tab-panel">
-        <!-- #458 — Paramètres spécifiques à l'instance -->
-        <section class="settings-section">
-          <div class="section-header">
-            <h2 class="section-title">
-              <i class="fi fi-rr-settings-sliders"></i>
-              {{ 'admin.settings.instance.title' | translate }}
-            </h2>
-            <p class="section-description">{{ 'admin.settings.instance.description' | translate }}</p>
-          </div>
-
-          <app-checkbox
-            [checked]="docGestionFcenEnabled()"
-            (checkedChange)="onDocGestionFcenToggle($event)"
-            [disabled]="isSaving()"
-            [label]="'admin.settings.instance.docGestionFcen' | translate"
-            [mention]="'admin.settings.instance.docGestionFcenHint' | translate"
-          ></app-checkbox>
-        </section>
-
         <!-- #724 — Inscription confiée à une plateforme externe. -->
         <section class="settings-section" data-testid="settings-inscription">
           <div class="section-header">
@@ -633,6 +614,20 @@
           <!-- #696 / #698 — État du raccordement au hub et demande d'adhésion. -->
           <app-federation-raccordement></app-federation-raccordement>
         </section>
+        </div>
+      </ng-template>
+    </mat-tab>
+    <mat-tab>
+      <ng-template mat-tab-label>
+        <span class="tab-label">
+          <i class="fi fi-rr-list-check" aria-hidden="true"></i>
+          <span>{{ 'admin.settings.onglets.champsAdditionnels' | translate }}</span>
+        </span>
+      </ng-template>
+      <ng-template matTabContent>
+        <div class="tab-panel">
+          <!-- #126 — champs que la structure ajoute elle-même au formulaire du plan. -->
+          <app-champs-additionnels-admin></app-champs-additionnels-admin>
         </div>
       </ng-template>
     </mat-tab>

@@ -354,6 +354,30 @@
   opacity: 0.5;
 }
 
+// #126 — action discrète dans le bandeau du plan (fond bleu-vert : texte blanc).
+// Le lien d'un champ additionnel de type « lien » y prend la même couleur.
+.meta-action,
+.meta-row a.meta-value {
+  color: $white;
+  text-decoration: underline;
+}
+
+.meta-action {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xxs;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration-thickness: 2px;
+  }
+}
+
 .plan-actions {
   display: flex;
   align-items: center;

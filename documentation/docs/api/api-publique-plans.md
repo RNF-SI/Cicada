@@ -14,6 +14,7 @@ Elle est **fermée par défaut**. Un super administrateur l'ouvre depuis les par
 | Sites couverts (nom, type, code INPN) et organisme rédacteur principal | Budget, financements, ressources humaines |
 | Rédacteurs, relecteurs, dates de validation administrative | Suivi, mesures, réalisations |
 | Identifiant stable `uuid_plan` et référence `cicada:<instance>:<uuid>` | Plans en **brouillon** |
+| Champs additionnels que l'instance a choisi de servir (`champs_additionnels`) | Champs additionnels non servis ou désactivés |
 
 ## Endpoints
 

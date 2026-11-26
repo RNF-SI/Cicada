@@ -1061,6 +1061,62 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
             return Response({'error': 'Utilisateur non trouvé'},
                           status=status.HTTP_404_NOT_FOUND)
 
+    @extend_schema(
+        summary="Renseigner les champs additionnels d'un plan",
+        description=(
+            "Corps : `{\"valeurs\": {code: valeur}}`. Sur un brouillon, tous les champs "
+            "actifs ; sur un plan validé, seuls ceux que l'instance a déclarés "
+            "« modifiables sur un plan validé » (409 `plan_verrouille` s'il n'y en a "
+            "aucun). Réservé à qui peut écrire dans ce plan. Rend les valeurs "
+            "enregistrées et leur forme affichable."
+        ),
+        request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT},
+    )
+    @action(detail=True, methods=['patch'], url_path='champs-additionnels',
+            permission_classes=[permissions.IsAuthenticated])
+    def champs_additionnels(self, request, pk=None):
+        """
+        #126 — Champs additionnels du plan, y compris après sa validation.
+
+        Le verrou hors brouillon (#248) protège le contenu du plan. Certains
+        champs additionnels n'en font pas partie : l'identifiant qu'un outil
+        tiers attribue au document une fois celui-ci validé ne peut, par
+        construction, se saisir qu'après. L'instance décide lesquels
+        (`ChampAdditionnel.modifiable_plan_valide`).
+        """
+        from apps.core import champs_additionnels as regles
+
+        plan = self.get_object()
+        if not user_can_write_plan(request.user, plan):
+            return Response({'error': 'Vous devez être référent de ce plan ou administrateur.'},
+                            status=status.HTTP_403_FORBIDDEN)
+        valeurs = request.data.get('valeurs') if isinstance(request.data, dict) else None
+        if not isinstance(valeurs, dict):
+            return Response({'valeurs': "Un objet {code: valeur} est attendu."},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        seulement = None
+        if plan.statut != 'draft':
+            seulement = regles.modifiables_hors_brouillon('plan')
+            if not seulement:
+                return Response(
+                    {'erreur': 'plan_verrouille',
+                     'detail': "Aucun champ additionnel ne se modifie sur un plan validé."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+        try:
+            plan.champs_additionnels = regles.valider(
+                'plan', valeurs, plan.champs_additionnels, seulement=seulement)
+        except regles.ErreursChamps as erreur:
+            return Response({'champs_additionnels': erreur.erreurs},
+                            status=status.HTTP_400_BAD_REQUEST)
+        plan.id_utilisateur_maj = request.user
+        plan.save(update_fields=['champs_additionnels', 'id_utilisateur_maj', 'date_maj'])
+        return Response({
+            'champs_additionnels': plan.champs_additionnels,
+            'champs_additionnels_affiches': regles.presenter('plan', plan.champs_additionnels),
+        })
+
     @action(detail=True, methods=['post'],
             permission_classes=[permissions.IsAuthenticated])
     def assign_member(self, request, pk=None):

@@ -10,6 +10,7 @@ import uuid
 from django.db import transaction
 from django.utils.text import slugify
 
+from apps.core import champs_additionnels
 from apps.core.services import ActivityService
 
 logger = logging.getLogger(__name__)
@@ -320,8 +321,8 @@ class PlanDuplicationService:
         validations administratives CSRPN (`date_avis_csrpn`,
         `date_validation_comite`, `date_arrete_pref`, `numero_arrete_pref`,
         `validation_step`) — puis réinitialise les champs de contrôle et de
-        cycle de vie. Le statut repart à `draft` ; les identifiants propres au
-        document (`uuid_plan`, `id_docgestion_fcen`) ne sont pas recopiés.
+        cycle de vie. Le statut repart à `draft` ; ce qui désigne ce document-là
+        (`uuid_plan`, champs additionnels « non repris ») n'est pas recopié.
 
         Les `overrides` fixent les champs propres au flux appelant (nom,
         version, id_type_document, rang, années…). #377 / copie des métadonnées.
@@ -334,14 +335,15 @@ class PlanDuplicationService:
             # l'unicité — et, s'il passait, une GED tierce verrait la nouvelle
             # version écraser la précédente, les deux portant la même clé.
             uuid_plan=uuid.uuid4(),
-            # #458 — L'ID Doc'Gestion FCEN désigne UN document (plan initial,
-            # révision, évaluation mi-parcours…) dans la GED de la FCEN : deux
-            # documents, deux identifiants. Le recopier ferait pointer la
+            # #458 / #126 — Un champ additionnel « non repris » désigne UN
+            # document (son identifiant dans la GED de la FCEN, par exemple) :
+            # deux documents, deux identifiants. Le recopier ferait pointer la
             # nouvelle version sur la fiche GED de la précédente ; il reste à
             # saisir sur la nouvelle version.
-            id_docgestion_fcen=None,
+            champs_additionnels=champs_additionnels.reprendre(
+                'plan', source_plan.champs_additionnels),
             plan_parent=source_plan,
-            statut='draft',          # métadonnée NON copiée (avec l'ID FCEN)
+            statut='draft',          # métadonnée NON copiée
             geometrie=None,          # recalculée depuis les sites
             # Attributs de cycle de vie (non métadonnées) : repartent à zéro
             is_mi_parcours=False,

@@ -8,13 +8,32 @@ La page s'ouvre depuis Administration > Paramètres, ou directement par « Param
 - Personnaliser l'image d'accueil de l'application et sa position (haut, centre, bas). « Rétablir l'image par défaut » (comme le retrait du logo) **supprime définitivement** l'image déposée : une confirmation est demandée ;
 - Choisir la couleur du bandeau (couleurs proposées ou personnalisée, avec aperçu) et ajouter le logo de la structure, affiché en haut à gauche ;
 - Choisir la couleur des exports Excel et Word (les couleurs des scores ne changent pas) ;
-- Afficher le champ « ID Doc'Gestion FCEN » dans les plans (instance de la FCEN), mesure d'audience et raccordement manuel au hub ;
+- Mesure d'audience et raccordement manuel au hub ;
+- **Ajouter vos propres champs au formulaire du plan** (onglet « Champs additionnels ») : voir ci-dessous ;
 - **Confier l'inscription à une plateforme externe** (onglet « Fonctionnalités ») : si votre structure gère les comptes ailleurs (annuaire, portail…), indiquez son adresse. Les boutons « Créer un compte » de l'accueil et de la page de connexion l'ouvrent alors dans un nouvel onglet, et le formulaire de demande de compte de CICADA est fermé. Laisser le champ vide pour garder l'inscription dans CICADA ;
 - **Rédiger les conditions générales d'utilisation** (onglet « Fonctionnalités », section « Conditions générales d'utilisation ») : des CGU par défaut sont fournies, à adapter (format Markdown : `# Titre`, `## Sous-titre`, `- liste`, `**gras**`, `[lien](https://…)`). Chaque utilisateur doit les accepter à sa connexion. **Enregistrer un texte modifié publie une nouvelle version** (confirmation demandée) : tous les utilisateurs devront l'accepter de nouveau. La page publique `/cgu` affiche la version en vigueur ;
 - **Fixer la taille maximale d'un document** (onglet « Fonctionnalités », section « Documents des plans de gestion ») : de 1 à 1024 Mo, 20 Mo par défaut. Elle vaut pour les fichiers joints au plan et aux enjeux ; un fichier plus lourd est refusé ;
 - **Ouvrir l'API publique des métadonnées des plans** : permet à une application tierce de gestion documentaire de lire les métadonnées des plans (jamais leur contenu, leur budget ni les brouillons) ;
 - **Brancher la connexion sur GeoNature / UsersHub** (onglet « Connexion ») : les utilisateurs se connectent alors avec leur compte GeoNature, et seuls ceux qui ont un profil sur l'application CICADA dans UsersHub entrent. Voir ci-dessous ;
 - **Partager les plans avec l'exploration nationale** : voir ci-dessous.
+
+<p class="lead">Champs additionnels :</p>
+
+L'onglet « Champs additionnels » sert à ajouter au formulaire du plan de gestion les informations propres à votre structure : l'identifiant du plan dans votre gestion documentaire, un programme de financement, un état d'avancement… Ces champs n'existent que sur votre instance et ne sont **jamais partagés** avec l'exploration des données.
+
+« Ajouter un champ » demande :
+
+- un **libellé** (ce que voit la personne qui saisit le plan) et un **nom technique**, proposé à partir du libellé ;
+- un **type** : texte, texte long, nombre, date, oui / non, liste de choix ou lien. Pour une liste, vous saisissez les choix proposés ;
+- un texte d'aide et un ordre d'affichage (facultatifs) ;
+- quatre réglages : **obligatoire** (le plan ne s'enregistre pas sans lui), **repris dans une nouvelle version du plan** (à décocher pour un identifiant propre à chaque document), **modifiable sur un plan validé** (à cocher si la valeur n'est connue qu'après la validation) et **servi par l'API publique des plans**.
+
+Le champ apparaît aussitôt dans « Créer un plan de gestion » et dans la modification d'un plan ; ses valeurs s'affichent dans l'en-tête de la page du plan. Sur un plan validé, le lien « Renseigner » de cet en-tête ouvre les seuls champs déclarés modifiables après validation.
+
+!!! tip "Ce qui ne change plus, et ce qui ne se supprime pas"
+    Le **nom technique** et le **type** se choisissent à la création et ne se modifient plus : les valeurs déjà saisies en dépendent. Un champ dont des plans portent une valeur ne se supprime pas : **désactivez-le**. Il disparaît alors des formulaires, ses valeurs sont conservées, et elles réapparaissent si vous le réactivez. De même, un choix de liste déjà utilisé par un plan ne se retire pas.
+
+Sur l'instance de la FCEN, l'ancien champ « ID_Doc'Gestion FCEN » est devenu un champ additionnel à la mise à jour, avec ses valeurs : il se règle désormais ici.
 
 <p class="lead">Connexion par GeoNature / UsersHub :</p>
 

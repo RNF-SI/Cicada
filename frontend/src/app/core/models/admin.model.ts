@@ -1,3 +1,4 @@
+import { ValeurAffichee, ValeursChamps } from './champ-additionnel.model';
 /**
  * Models for administration features
  */
@@ -525,7 +526,10 @@ export interface AdminPlan {
   date_arrete_pref?: string;
   /** #277 — Numéro de référence de l'arrêté préfectoral. */
   numero_arrete_pref?: string;
-  id_docgestion_fcen?: string;
+  /** #126 — Valeurs des champs additionnels de l'instance, par code de champ. */
+  champs_additionnels?: ValeursChamps;
+  /** #126 — Les mêmes, renseignées et prêtes à afficher. */
+  champs_additionnels_affiches?: ValeurAffichee[];
   id_evaluation?: number;
   evaluation_display?: string;
   id_redacteur_type?: number;
@@ -577,7 +581,8 @@ export interface PlanCreatePayload {
   gestion_partagee?: boolean;
   risque_incendie?: boolean;
   date_avis_csrpn?: string;
-  id_docgestion_fcen?: string;
+  /** #126 — Valeurs des champs additionnels de l'instance, par code de champ. */
+  champs_additionnels?: ValeursChamps;
   id_evaluation?: number;
   id_redacteur_type?: number;
   redacteur_nom?: string;

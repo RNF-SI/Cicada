@@ -211,11 +211,13 @@ class PlanGestion(models.Model):
         help_text=_("Numéro de référence de l'arrêté préfectoral.")
     )
 
-    # Identifiant Doc'Gestion FCEN
-    id_docgestion_fcen = models.CharField(
-        _("ID Doc'Gestion FCEN"),
-        max_length=100,
-        null=True, blank=True
+    # #126 — Valeurs des champs additionnels définis par l'instance
+    # (`apps.core.models.ChampAdditionnel`), indexées par le code du champ.
+    # L'ancien champ en dur « ID Doc'Gestion FCEN » y a été repris (migration
+    # 0154). Contrôle et lecture : `apps.core.champs_additionnels`.
+    champs_additionnels = models.JSONField(
+        _("Champs additionnels"),
+        default=dict, blank=True,
     )
 
     # Rédacteurs et relecteurs
