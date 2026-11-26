@@ -368,7 +368,8 @@ class ReglagesAnnuelsView(_AjustementBase):
             "Rend la saisie en cours réécrite selon le réglage demandé (déclinaison par "
             "type de coût, par type de poste, coût salarial calculé ou saisi), total "
             "conservé autant que possible : enveloppe ↔ « autres coûts », coût salarial "
-            "calculé → saisi, temps par poste regroupé. Rien n'est enregistré : la saisie "
+            "calculé → saisi, temps par poste regroupé. Passer au temps par poste retire le "
+            "temps saisi sans poste. Rien n'est enregistré : la saisie "
             "s'enregistre ensuite par `PUT`. Les déclinaisons de la fiche action "
             "s'imposent."),
         request=ConversionDemandeSerializer, responses=ConversionSerializer,

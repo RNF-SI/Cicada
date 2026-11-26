@@ -2611,7 +2611,7 @@
             "salaireAuto": "Saisie automatique du coût salarial",
             "salaireAutoAide": "Calcule le coût salarial de l'année à partir des jours et du coût jour des postes. Décochée, il se saisit : le montant calculé est repris comme point de départ.",
             "declinaisonPoste": "Déclinaison par type de poste",
-            "declinaisonPosteAide": "Cochée, le temps de l'année se saisit poste par poste. Décochée, il se saisit en un temps total, ou par organisme si le budget est ventilé par organisme ; les jours déjà saisis par poste y sont regroupés.",
+            "declinaisonPosteAide": "Cochée, le temps de l'année se saisit poste par poste : le temps total saisi jusque-là n'est plus compté. Décochée, il se saisit en un temps total, ou par organisme si le budget est ventilé par organisme ; les jours déjà saisis par poste y sont regroupés.",
             "imposeParLePlan": "La fiche action l'impose : l'ajustement de l'année le fait aussi."
           }
         },

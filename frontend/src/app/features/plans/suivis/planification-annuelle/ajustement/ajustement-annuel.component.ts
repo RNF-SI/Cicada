@@ -99,6 +99,10 @@ export class AjustementAnnuelComponent implements OnInit {
   contenu: ContenuAnnuel = { statut: 'planifiee' };
   private reference = '';
 
+  /** Temps saisi sans poste, retiré quand l'année passe « par poste » (retour
+   *  17/11) : rendu si la case est décochée sans qu'aucun poste ait été saisi. */
+  private tempsSansPoste: RhAjuste[] = [];
+
   /** Actions du plan dans l'ordre du tableau, pour passer à la suivante. */
   ordre = signal<number[]>([]);
   /** #857 — lecture en cours : annulée quand l'adresse change avant sa réponse. */
@@ -199,6 +203,7 @@ export class AjustementAnnuelComponent implements OnInit {
     this.majReglages();
     this.completerTemps();
     this.reference = JSON.stringify(this.contenu);
+    this.tempsSansPoste = [];
     this.editionDemandee.set(false);
     this.isLoading.set(false);
   }
@@ -274,12 +279,20 @@ export class AjustementAnnuelComponent implements OnInit {
    * Change un réglage de l'année : le serveur réécrit la saisie en cours
    * (enveloppe ↔ autres coûts, coût salarial calculé → saisi, temps par poste
    * regroupé), total conservé. Rien n'est enregistré avant « Enregistrer ».
+   *
+   * Retour 17/11 : passer « par poste » retire le temps saisi sans poste (il
+   * ne s'affiche ni ne se compte plus) ; il est gardé de côté et rendu si la
+   * case est décochée avant qu'un poste ait été saisi.
    */
   changerReglage(nom: keyof ReglagesAnnee, valeur: boolean): void {
     const op = this.operationId(), annee = this.annee();
     if (!op || !annee || this.verrouille() || this.reglageImpose(nom)) return;
+    const envoye = this.contenuAEnvoyer();
+    if (nom === 'declinaison_par_poste' && valeur) {
+      this.tempsSansPoste = (envoye.rh_lignes ?? []).filter(l => l.id_poste == null);
+    }
     this.conversion.set(true);
-    this.service.convertir(op, annee, this.contenuAEnvoyer(), { [nom]: valeur }).subscribe({
+    this.service.convertir(op, annee, envoye, { [nom]: valeur }).subscribe({
       next: (r) => {
         this.conversion.set(false);
         const contenu = copie(r.contenu);
@@ -287,6 +300,10 @@ export class AjustementAnnuelComponent implements OnInit {
         contenu.rh_lignes ??= [];
         contenu.financeurs ??= [];
         contenu.periodicite_mensuelle ??= {};
+        if (nom === 'declinaison_par_poste' && !valeur) {
+          if (!contenu.rh_lignes.length) contenu.rh_lignes = copie(this.tempsSansPoste);
+          this.tempsSansPoste = [];
+        }
         this.contenu = contenu;
         this.majReglages();
         this.completerTemps();
@@ -376,6 +393,19 @@ export class AjustementAnnuelComponent implements OnInit {
       : (pg.organismes?.find(o => o.id_organisme === organisme) as unknown as Record<string, string | null>);
     const v = source?.[champ];
     return v == null || v === '' ? null : Number(v);
+  }
+
+  /**
+   * Montant du plan de gestion pour une ligne du budget, lu avec les réglages
+   * du PLAN et non ceux de l'année (retour 17/11) : son coût salarial reste
+   * calculé ou saisi comme la fiche action le règle, quelle que soit la case
+   * de l'année. `null` : le plan ne porte pas cette ligne (coûts détaillés
+   * pour la seule année) — seul son total se compare.
+   */
+  montantPg(ligne: LigneBudget, organisme?: number): number | null {
+    const auPlan = this.dispositionPg()?.lignes.find(l => l.champ === ligne.champ);
+    if (!auPlan) return null;
+    return auPlan.calcule ? this.salairePg(ligne, organisme) : (this.valeurPg(ligne.champ, organisme) ?? 0);
   }
 
   /** Coût salarial calculé (jours × coût jour), affiché à la place du champ. */

@@ -399,6 +399,44 @@ class TestReglagesDeLAnnee:
         assert lignes == [(None, Decimal('2'), 'benevolat_partenariat'),
                           (None, Decimal('4'), 'fonctionnement')]
 
+    def test_cocher_par_poste_retire_le_temps_total(self, monde):
+        """Retour 17/11 : l'année passe « par poste », le temps total saisi
+        sans poste disparaît de la saisie (il n'est plus compté)."""
+        pg = monde.client.get(monde.url(Y)).json()['pg']
+        reponse = monde.client.post(monde.url(Y, 'reglages/'), {
+            'contenu': pg, 'reglages': {'declinaison_par_poste': True}}, format='json').json()
+        assert reponse['contenu']['declinaison_par_poste'] is True
+        assert reponse['contenu']['rh_lignes'] == []
+        assert Decimal(reponse['resume']['jours']) == Decimal('0')
+        # Le budget, lui, ne bouge pas.
+        assert Decimal(reponse['resume']['budget']) == Decimal('1000')
+
+    def test_temps_a_repartir_et_temps_par_poste_s_enregistrent(self, monde):
+        """Retour 17/11 : une ligne sans poste à côté d'une ligne par poste
+        (ajustement antérieur, report reçu) ne fait plus échouer l'enregistrement."""
+        poste = self._poste(monde)
+        reponse = monde.client.put(monde.url(Y), {
+            'statut': 'planifiee', 'declinaison_par_poste': True, 'budget': '1000.00',
+            'rh_lignes': [{'id_poste': poste.pk, 'jours': '4.00'}, {'jours': '5.00'}]},
+            format='json')
+        assert reponse.status_code == 200, reponse.content[:300]
+        assert Decimal(reponse.json()['effectif_resume']['jours']) == Decimal('9')
+        assert monde.ligne(Y)['diverge'] is True
+
+    def test_report_partiel_vers_une_annee_par_poste(self, monde):
+        """Le reste à faire d'une année sans poste rejoint une année déclinée
+        par poste : ses jours y restent, à répartir (rien ne se perd au report)."""
+        poste = self._poste(monde)
+        assert monde.client.put(monde.url(Y + 1), {
+            'statut': 'planifiee', 'declinaison_par_poste': True, 'budget': '2000.00',
+            'rh_lignes': [{'id_poste': poste.pk, 'jours': '8.00'}]}, format='json').status_code == 200
+        monde.realiser(Y, niveau='EN_COURS')
+        assert monde.reporter(Y, Y + 1, partiel=True).status_code == 200
+        cible = monde.client.get(monde.url(Y + 1)).json()
+        assert Decimal(cible['effectif_resume']['jours']) == Decimal('13')
+        lignes = sorted(((l['id_poste'] or 0), Decimal(l['jours'])) for l in cible['effectif']['rh_lignes'])
+        assert lignes == [(0, Decimal('5')), (poste.pk, Decimal('8'))]
+
     def test_le_bilan_lit_le_detail_de_l_annee(self, monde):
         monde.realiser(Y, budget_realise=Decimal('600'))
         monde.client.put(monde.url(Y), {

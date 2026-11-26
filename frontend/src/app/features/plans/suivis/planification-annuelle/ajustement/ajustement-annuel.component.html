@@ -360,13 +360,17 @@
                             <td class="col-saisie">
                               @if (ligne.calcule) {
                                 <span class="calcule">{{ salaire(ligne, org.id_organisme) | number:'1.0-0':'fr-FR' }} €</span>
-                                <span class="pg">{{ 'plans.suivis.planificationAnnuelle.ajustement.pgCourt' | translate }} {{ salairePg(ligne, org.id_organisme) | number:'1.0-0':'fr-FR' }} €</span>
                               } @else {
                                 <input type="number" min="0" step="0.01" [name]="ligne.champ + '-' + org.id_organisme"
                                        [(ngModel)]="$any(org)[ligne.champ]" [disabled]="verrouille()">
-                                <span class="pg">{{ 'plans.suivis.planificationAnnuelle.ajustement.pgCourt' | translate }}
-                                  {{ (valeurPg(ligne.champ, org.id_organisme) ?? 0) | number:'1.0-0':'fr-FR' }} €</span>
                               }
+                              <span class="pg">{{ 'plans.suivis.planificationAnnuelle.ajustement.pgCourt' | translate }}
+                                @if (montantPg(ligne, org.id_organisme); as pgOrg) {
+                                  {{ pgOrg | number:'1.0-0':'fr-FR' }} €
+                                } @else {
+                                  {{ montantPg(ligne, org.id_organisme) === null ? '—' : '0 €' }}
+                                }
+                              </span>
                             </td>
                           }
                           @if ((contenu.organismes?.length ?? 0) > 1) {
@@ -432,7 +436,11 @@
                       <tr>
                         <td class="col-libelle">{{ 'plans.suivis.planificationAnnuelle.ajustement.budget.' + ligne.libelle | translate }}</td>
                         <td class="col-pg">
-                          {{ (ligne.calcule ? salairePg(ligne) : (valeurPg(ligne.champ) ?? 0)) | number:'1.0-0':'fr-FR' }} €
+                          @if (montantPg(ligne); as pgLigne) {
+                            {{ pgLigne | number:'1.0-0':'fr-FR' }} €
+                          } @else {
+                            {{ montantPg(ligne) === null ? '—' : '0 €' }}
+                          }
                         </td>
                         <td class="col-saisie">
                           @if (ligne.calcule) {

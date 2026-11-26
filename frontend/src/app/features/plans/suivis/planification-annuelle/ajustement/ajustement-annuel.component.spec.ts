@@ -211,6 +211,94 @@ describe('AjustementAnnuelComponent (#794)', () => {
     expect(el.querySelector('[data-testid="champ-budget"]')).toBeNull();
   });
 
+  describe('retour 17/11', () => {
+    /** Action à coûts détaillés et temps par poste, coût salarial calculé :
+     *  2 j × 200 € = 400 € de coût salarial au plan de gestion. */
+    function detailParPoste(effectif: Record<string, unknown> = {}): DetailAnnuel {
+      const pg = {
+        statut: 'planifiee' as const, cout_stage: '300.00', periodicite_mensuelle: {},
+        organismes: [], rh_lignes: [{ id_poste: 7, id_organisme: null, jours: '2.00', finance: true,
+          categorie_depense: 'fonctionnement' as const }], financeurs: [], commentaire: '',
+      };
+      return detail({
+        reglages: {
+          ventilation_mode: 'none', declinaison_par_poste: true, declinaison_par_type_cout: true,
+          cout_salarial_auto: true, programmation_globale: false, temps_par_poste: true,
+        },
+        pg, effectif: { ...pg, ...effectif },
+        choix: {
+          organismes: [], financeurs: [],
+          postes: [{ id_poste: 7, libelle: 'Garde', id_organisme: null, cout_jour: '200.00', finance_par_defaut: true }],
+        },
+      });
+    }
+
+    const lignePg = (el: HTMLElement, libelle: string) => {
+      const ligne = Array.from(el.querySelectorAll('[data-testid="ajustement-budget"] tbody tr'))
+        .find(tr => texte(tr.querySelector('.col-libelle')) === libelle);
+      return texte(ligne?.querySelector('.col-pg') ?? null);
+    };
+
+    it('décocher le coût salarial automatique ne change pas le coût salarial du plan de gestion', async () => {
+      const el = await rendre(detailParPoste({ cout_salarial_auto: false, cout_salarial: '450.00' }));
+      expect(el.querySelector('[data-testid="champ-cout_salarial"]')).not.toBeNull();
+      // Le plan, lui, calcule toujours son coût salarial : 2 j × 200 €.
+      expect(lignePg(el, 'Coût salarial')).toBe('400 €');
+      expect(lignePg(el, 'Coût stage')).toBe('300 €');
+    });
+
+    it('budget par organisme : le rappel du plan de gestion garde son coût salarial calculé', async () => {
+      const base = detailParPoste();
+      const organismes = [{ id_organisme: 4, cout_stage: '300.00' }];
+      const pg = { ...base.pg, cout_stage: null, organismes };
+      const el = await rendre({
+        ...base,
+        reglages: { ...base.reglages, ventilation_mode: 'by_org_type_poste' },
+        pg,
+        effectif: { ...pg, cout_salarial_auto: false, organismes: [{ id_organisme: 4, cout_stage: '300.00', cout_salarial: '450.00' }] },
+        choix: {
+          organismes: [{ id_organisme: 4, nom: 'RNF' }], financeurs: [],
+          postes: [{ id_poste: 7, libelle: 'Garde', id_organisme: 4, cout_jour: '200.00', finance_par_defaut: true }],
+        },
+      } as DetailAnnuel);
+      const ligne = Array.from(el.querySelectorAll('[data-testid="ajustement-budget"] tbody tr'))
+        .find(tr => texte(tr.querySelector('.col-libelle')) === 'Coût salarial')!;
+      expect(ligne.querySelector('input')).not.toBeNull();
+      expect(texte(ligne.querySelector('.pg'))).toBe('Plan : 400 €');
+    });
+
+    it('un coût détaillé pour la seule année n\'a pas de montant au plan de gestion', async () => {
+      const el = await rendre(detail({
+        effectif: { ...detail().pg, budget: null, autre_cout: '1000.00', declinaison_par_type_cout: true },
+      }));
+      expect(lignePg(el, 'Autres coûts')).toBe('—');
+      expect(texte(el.querySelector('[data-testid="budget-total"] .col-pg'))).toBe('1 000 €');
+    });
+
+    it('cocher la déclinaison par poste retire le temps total ; la décocher aussitôt le rend', async () => {
+      const el = await rendre(detail());
+      const c = fixture.componentInstance;
+      service.convertir.mockReturnValue(of({
+        contenu: { ...detail().effectif, rh_lignes: [], declinaison_par_poste: true },
+        reglages: { declinaison_par_type_cout: false, cout_salarial_auto: true, declinaison_par_poste: true },
+        resume: resume({ budget: '1000.00' }),
+      }));
+      c.changerReglage('declinaison_par_poste', true);
+      fixture.detectChanges();
+      expect(texte(el.querySelector('[data-testid="ajustement-temps"] tbody'))).toBe('');
+      expect(texte(el.querySelector('[data-testid="temps-total"]'))).toBe('Total5 j0 j');
+
+      service.convertir.mockReturnValue(of({
+        contenu: { ...detail().effectif, rh_lignes: [], declinaison_par_poste: null },
+        reglages: { declinaison_par_type_cout: false, cout_salarial_auto: true, declinaison_par_poste: false },
+        resume: resume({ budget: '1000.00' }),
+      }));
+      c.changerReglage('declinaison_par_poste', false);
+      fixture.detectChanges();
+      expect(c.contenu.rh_lignes).toEqual([expect.objectContaining({ id_poste: null, jours: '5.00' })]);
+    });
+  });
+
   it('consultation seule : rien ne se saisit', async () => {
     const el = await rendre(detail({ peut_saisir: false }));
     expect(el.querySelector('[data-testid="ajustement-lecture-seule"]')).not.toBeNull();

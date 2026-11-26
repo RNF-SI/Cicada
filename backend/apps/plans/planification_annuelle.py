@@ -194,13 +194,19 @@ def _cle_rh(ligne):
     return (ligne['id_poste'], ligne['id_organisme'], ligne.get('categorie_depense') or '')
 
 
+def _ordre_rh(cle):
+    """Clé de tri d'une ligne de temps : une ligne sans poste (ou sans
+    organisme) se range à côté d'une ligne qui en a un."""
+    return (cle[0] or 0, cle[1] or 0, cle[2])
+
+
 def additionner(base, ajout, op=None, postes=None):
     """Prévu ``base`` augmenté de ``ajout`` (report partiel reçu).
 
     Le total garde les réglages de ``base`` : saisi autrement (``op`` fourni),
     ``ajout`` y est d'abord converti."""
     if op is not None and reglages_annee(op, ajout) != reglages_annee(op, base):
-        ajout = convertir(op, ajout, reglages_annee(op, base), postes or {})
+        ajout = convertir(op, ajout, reglages_annee(op, base), postes or {}, a_repartir=True)
     total = deepcopy(base)
     for champ in CHAMPS_COUTS_ANNEE:
         total[champ] = _somme(base[champ], ajout[champ])
@@ -339,7 +345,7 @@ def _regrouper_temps(contenu, postes, par_organisme):
     contenu['rh_lignes'] = [lignes[cle] for cle in ordre]
 
 
-def convertir(op, contenu, vers, postes):
+def convertir(op, contenu, vers, postes, a_repartir=False):
     """``contenu`` réécrit selon d'autres réglages de l'année (``vers``, même
     partiels), en conservant son total autant que possible :
 
@@ -352,7 +358,9 @@ def convertir(op, contenu, vers, postes):
       saisi → calculé : la saisie s'efface ;
     - temps par poste → sans poste : les jours se regroupent par organisme
       (ventilation par organisme) ou en un total, par catégorie de dépense ;
-      sans poste → par poste : les lignes restent, à répartir par poste.
+      sans poste → par poste : le temps saisi sans poste est retiré, l'année
+      se saisit poste par poste (retour 17/11). ``a_repartir`` le garde, à
+      répartir : un report reçu ne perd pas son reste à faire.
 
     Un réglage égal à celui de l'action est rangé à ``None``."""
     de = reglages_annee(op, contenu)
@@ -387,6 +395,9 @@ def convertir(op, contenu, vers, postes):
 
     if de['declinaison_par_poste'] and not vers['declinaison_par_poste']:
         _regrouper_temps(resultat, postes, par_organisme)
+    elif vers['declinaison_par_poste'] and not de['declinaison_par_poste'] and not a_repartir:
+        resultat['rh_lignes'] = [
+            ligne for ligne in resultat['rh_lignes'] if ligne.get('id_poste') is not None]
 
     if de['declinaison_par_type_cout'] and not vers['declinaison_par_type_cout']:
         # Composants (salaire compris) repliés dans l'enveloppe.
@@ -469,8 +480,8 @@ def _comparable(contenu):
         tuple(sorted(
             (o['id_organisme'],) + tuple(_num(o[c]) for c in CHAMPS_COUTS_ORGANISME)
             for o in contenu['organismes'])),
-        tuple(sorted((_cle_rh(x), _num(x['jours'])) for x in contenu['rh_lignes']
-                     if _num(x['jours']))),
+        tuple(sorted(((_cle_rh(x), _num(x['jours'])) for x in contenu['rh_lignes']
+                      if _num(x['jours'])), key=lambda ligne: _ordre_rh(ligne[0]))),
     )
 
 
