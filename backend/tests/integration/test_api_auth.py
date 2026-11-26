@@ -940,3 +940,28 @@ class TestNotificationPremiereConnexion:
         self._connecter(api_client, admin)
 
         assert not Notification.objects.filter(recipient=admin).exists()
+
+
+class TestEcheanceDeSession:
+    """#856 — le jeton dit à l'interface quand la session se termine, pour
+    qu'elle prévienne avant (saisie en cours) au lieu de couper sans un mot."""
+
+    @staticmethod
+    def _claims(jeton):
+        from rest_framework_simplejwt.tokens import UntypedToken
+        return UntypedToken(jeton).payload
+
+    def test_fin_de_session_dans_les_jetons_et_gardee_au_rafraichissement(
+            self, api_client, user_with_password, settings):
+        settings.JWT_SESSION_DUREE_MAX_JOURS = 7
+        reponse = api_client.post('/api/auth/login/', {
+            'username': user_with_password.email, 'password': 'TestPassword123!'}, format='json')
+        assert reponse.status_code == 200, reponse.content[:300]
+        acces = self._claims(reponse.data['access'])
+        assert acces['session_fin'] == acces['session_debut'] + 7 * 86400
+        renouvele = api_client.post('/api/auth/refresh/', {'refresh': reponse.data['refresh']},
+                                    format='json')
+        assert renouvele.status_code == 200, renouvele.content[:300]
+        # La rotation ne repousse pas l'échéance : elle est absolue.
+        assert self._claims(renouvele.data['access'])['session_fin'] == acces['session_fin']
+        assert self._claims(renouvele.data['refresh'])['session_fin'] == acces['session_fin']

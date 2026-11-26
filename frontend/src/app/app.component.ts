@@ -6,6 +6,7 @@ import { TranslationService } from './core/services/translation.service';
 import { SettingsService } from './core/services/settings.service';
 import { MatomoService } from './core/services/matomo.service';
 import { ExplorationRetourService } from './core/services/exploration-retour.service';
+import { SessionEcheanceService } from './core/services/session-echeance.service';
 import { CguGateComponent } from './shared/components/cgu-gate/cgu-gate.component';
 
 @Component({
@@ -26,11 +27,15 @@ export class AppComponent implements OnInit, OnDestroy {
   /** #683 — Instancié ici pour retenir la dernière recherche d'exploration, quel que soit l'écran. */
   private readonly explorationRetour = inject(ExplorationRetourService);
 
+  /** #856 — prévient avant la fin de la session. */
+  private readonly sessionEcheance = inject(SessionEcheanceService);
+
   private routerSubscription?: Subscription;
   title = 'CICADA';
 
   ngOnInit(): void {
     this.translationService.initialize();
+    this.sessionEcheance.demarrer();
 
     // #670 — La mesure d'audience dépend des réglages de l'instance : ils
     // doivent être chargés sur toutes les pages, y compris celles sans bandeau.

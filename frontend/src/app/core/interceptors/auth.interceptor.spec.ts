@@ -120,7 +120,9 @@ describe('AuthInterceptor', () => {
       retryReq.flush({ data: 'success' });
     });
 
-    it('should logout if refresh fails', () => {
+    it('rafraîchissement en échec : l\'erreur remonte, sans déconnexion forcée (#856)', () => {
+      // La session n'est close que par le service, et seulement sur un refus
+      // (401/403) : une coupure réseau ou un 5xx la laisse en place.
       mockAuthService.getAccessToken.mockReturnValue(mockAccessToken);
       mockAuthService.refreshToken.mockReturnValue(throwError(() => new Error('Refresh failed')));
       mockAuthService.logout.mockReturnValue(of(undefined));
@@ -133,7 +135,7 @@ describe('AuthInterceptor', () => {
       const req = httpMock.expectOne('/api/users/');
       req.flush({}, { status: 401, statusText: 'Unauthorized' });
 
-      expect(mockAuthService.logout).toHaveBeenCalled();
+      expect(mockAuthService.logout).not.toHaveBeenCalled();
       expect(error).toBeDefined();
     });
 

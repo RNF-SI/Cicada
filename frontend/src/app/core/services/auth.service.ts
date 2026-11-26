@@ -17,6 +17,16 @@ import {
   StopImpersonationResponse
 } from '../models/user.model';
 
+/**
+ * #856 — Le serveur refuse la session (jeton expiré, révoqué, compte
+ * désactivé) : 400 / 401 / 403. Tout le reste (statut 0 = réseau, 5xx) est
+ * transitoire et ne doit jamais déconnecter.
+ */
+export function sessionRefusee(err: unknown): boolean {
+  const statut = (err as { status?: number } | null)?.status;
+  return statut === 400 || statut === 401 || statut === 403;
+}
+
 const TOKEN_KEY = 'auth_tokens';
 const USER_KEY = 'current_user';
 const TOKEN_TIMESTAMP_KEY = 'auth_token_timestamp';
@@ -161,8 +171,12 @@ export class AuthService {
             this.updateVerificationTimestamp();
           }),
           map(user => user as User | null),
-          catchError(() => {
-            this.clearAuthData();
+          catchError((err) => {
+            // #856 — coupure réseau ou serveur indisponible : la session reste.
+            if (!sessionRefusee(err)) {
+              return of(this.currentUserSignal());
+            }
+            this.clearAuthData('expiree');
             return of(null);
           })
         );
@@ -322,7 +336,13 @@ export class AuthService {
         if (actuels?.refresh && actuels.refresh !== tokens.refresh && actuels.access) {
           return of(actuels.access);
         }
-        this.clearAuthData();
+        // #856 — seul un refus du serveur clôt la session (échéance, compte
+        // désactivé, mot de passe changé). Une coupure réseau ou une erreur
+        // 5xx (redémarrage, mise à jour) laisse l'utilisateur sur sa page,
+        // sa saisie intacte : la requête d'origine échoue, sans plus.
+        if (sessionRefusee(error)) {
+          this.clearAuthData('expiree');
+        }
         return throwError(() => error);
       }),
       finalize(() => { this.refreshInFlight$ = null; }),
@@ -393,14 +413,45 @@ export class AuthService {
     return user ? JSON.parse(user) : null;
   }
 
-  private clearAuthData(): void {
+  /**
+   * Efface la session locale. `expiree` (#856) : la session a été refusée par
+   * le serveur — retour à la connexion avec la page quittée (`returnUrl`) et
+   * le motif, affiché par la page de connexion. Sinon (déconnexion voulue) :
+   * l'accueil.
+   */
+  private clearAuthData(raison?: 'expiree'): void {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     localStorage.removeItem(TOKEN_TIMESTAMP_KEY);
     this.clearImpersonationData();
     this.impersonationInfoSignal.set(null);
     this.currentUserSignal.set(null);
+    const quittee = this.router.url;
+    if (raison === 'expiree' && quittee && !quittee.startsWith('/auth/')) {
+      this.router.navigate(['/auth/login'], {
+        queryParams: { returnUrl: quittee, raison: 'session-expiree' },
+      });
+      return;
+    }
     this.router.navigate(['/accueil']);
+  }
+
+  /**
+   * #856 — Échéance absolue de la session (ms depuis l'epoch), lue dans le
+   * claim `session_fin` du jeton d'accès ; `null` si inconnue (jeton ancien,
+   * illisible, ou pas de session).
+   */
+  finDeSession(): number | null {
+    const acces = this.getStoredTokens()?.access;
+    const charge = acces?.split('.')[1];
+    if (!charge) return null;
+    try {
+      const json = atob(charge.replace(/-/g, '+').replace(/_/g, '/'));
+      const fin = Number(JSON.parse(json)?.session_fin);
+      return Number.isFinite(fin) && fin > 0 ? fin * 1000 : null;
+    } catch {
+      return null;
+    }
   }
 
   private handleError(error: HttpErrorResponse): Observable<never> {

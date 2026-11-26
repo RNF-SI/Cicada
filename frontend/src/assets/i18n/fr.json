@@ -129,6 +129,7 @@
       "password": "Mot de passe",
       "passwordPlaceholder": "Votre mot de passe",
       "submit": "Se connecter",
+      "sessionExpiree": "Votre session a expiré. Reconnectez-vous : vous reviendrez sur la page que vous quittiez.",
       "loading": "Connexion en cours...",
       "showPassword": "Afficher le mot de passe",
       "hidePassword": "Masquer le mot de passe",
@@ -1402,6 +1403,9 @@
       "erreur": "L'opération n'a pas abouti.",
       "erreurChargement": "Les référentiels n'ont pas pu être chargés."
     }
+  },
+  "session": {
+    "echeance": "Votre session se termine dans {{minutes}} min. Enregistrez votre saisie : il faudra ensuite vous reconnecter."
   },
   "modals": {
     "suppressionRefusee": {

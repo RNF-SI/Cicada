@@ -26,6 +26,9 @@ from rest_framework_simplejwt.settings import api_settings
 logger = logging.getLogger('apps')
 
 CLAIM_DEBUT = 'session_debut'
+#: #856 — échéance absolue de la session (epoch), lue par l'interface pour
+#: prévenir avant la fin ; recopiée par la rotation comme ``session_debut``.
+CLAIM_FIN = 'session_fin'
 DUREE_IMPERSONATION = timedelta(hours=1)
 
 
@@ -34,8 +37,10 @@ def duree_max():
 
 
 def ouvrir(jeton, debut=None):
-    """Pose le début de la session sur un jeton neuf (connexion, impersonation)."""
+    """Pose le début de la session sur un jeton neuf (connexion, impersonation),
+    et son échéance (#856)."""
     jeton[CLAIM_DEBUT] = int(debut if debut is not None else time.time())
+    jeton[CLAIM_FIN] = jeton[CLAIM_DEBUT] + int(duree_max().total_seconds())
     return jeton
 
 

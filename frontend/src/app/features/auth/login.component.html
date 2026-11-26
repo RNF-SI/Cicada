@@ -20,6 +20,12 @@
     }
 
     <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="login-form">
+      @if (sessionExpiree() && !errorMessage()) {
+        <div class="info-block info-block-warning" role="status" data-testid="session-expiree">
+          <i class="fi fi-rr-time-past"></i>
+          <span>{{ 'auth.login.sessionExpiree' | translate }}</span>
+        </div>
+      }
       @if (errorMessage()) {
         <div class="error-banner">
           <i class="fi fi-rr-exclamation"></i>

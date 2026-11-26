@@ -57,7 +57,8 @@ describe('AuthService', () => {
         {
           provide: Router,
           useValue: {
-            navigate: jest.fn()
+            navigate: jest.fn(),
+            url: '/plans/demo/enjeux'
           }
         }
       ]
@@ -226,6 +227,36 @@ describe('AuthService', () => {
 
       expect(jeton).toBe('acces-autre-onglet');
       expect(service.getAccessToken()).toBe('acces-autre-onglet');
+    }));
+
+    it('coupure réseau : la session est gardée, sans redirection (#856)', fakeAsync(() => {
+      let error: unknown;
+      service.refreshToken().subscribe({ error: (e) => { error = e; } });
+      httpMock.expectOne('/api/auth/refresh/').error(new ProgressEvent('error'));
+      tick();
+      expect(error).toBeDefined();
+      expect(service.getAccessToken()).toBe(mockTokens.access);
+      expect(router.navigate).not.toHaveBeenCalled();
+    }));
+
+    it('serveur indisponible (503) : la session est gardée (#856)', fakeAsync(() => {
+      let error: unknown;
+      service.refreshToken().subscribe({ error: (e) => { error = e; } });
+      httpMock.expectOne('/api/auth/refresh/').flush({}, { status: 503, statusText: 'Service Unavailable' });
+      tick();
+      expect(error).toBeDefined();
+      expect(service.getAccessToken()).toBe(mockTokens.access);
+      expect(router.navigate).not.toHaveBeenCalled();
+    }));
+
+    it('session refusée (401) : retour à la connexion, avec la page quittée et le motif (#856)', fakeAsync(() => {
+      service.refreshToken().subscribe({ error: () => undefined });
+      httpMock.expectOne('/api/auth/refresh/').flush({}, { status: 401, statusText: 'Unauthorized' });
+      tick();
+      expect(service.isAuthenticated()).toBe(false);
+      expect(router.navigate).toHaveBeenCalledWith(['/auth/login'], {
+        queryParams: { returnUrl: '/plans/demo/enjeux', raison: 'session-expiree' },
+      });
     }));
 
     it('should throw error if no refresh token available', fakeAsync(() => {
@@ -568,6 +599,16 @@ describe('AuthService', () => {
       expect(service.currentUser()).toEqual(mockUser);
     }));
 
+    it('vérification explicite, serveur indisponible au rafraîchissement : la session est gardée (#856)', fakeAsync(() => {
+      service.verifyToken().subscribe();
+      httpMock.expectOne('/api/auth/me/').flush({}, { status: 401, statusText: 'Unauthorized' });
+      tick();
+      httpMock.expectOne('/api/auth/refresh/').flush({}, { status: 502, statusText: 'Bad Gateway' });
+      tick();
+      expect(service.getAccessToken()).toBe(mockTokens.access);
+      expect(router.navigate).not.toHaveBeenCalled();
+    }));
+
     it('background mode: keeps cached session on failure, no refresh, no redirect (#364)', fakeAsync(() => {
       // Établir une session connectée
       service.login({ username: 'test@example.com', password: 'x' }).subscribe();
@@ -588,4 +629,22 @@ describe('AuthService', () => {
       expect(service.currentUser()).toEqual(mockUser);
     }));
   });
+
+  describe('échéance de la session (#856)', () => {
+    const jeton = (claims: object) =>
+      `x.${btoa(JSON.stringify(claims)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')}.y`;
+
+    it('lit la fin de session dans le jeton d\'accès', () => {
+      localStorage.setItem('auth_tokens', JSON.stringify({ access: jeton({ session_fin: 1_900_000_000 }), refresh: 'r' }));
+      expect(service.finDeSession()).toBe(1_900_000_000_000);
+    });
+
+    it('rien de lisible : pas d\'échéance', () => {
+      localStorage.setItem('auth_tokens', JSON.stringify({ access: 'pas-un-jwt', refresh: 'r' }));
+      expect(service.finDeSession()).toBeNull();
+      localStorage.clear();
+      expect(service.finDeSession()).toBeNull();
+    });
+  });
 });
+

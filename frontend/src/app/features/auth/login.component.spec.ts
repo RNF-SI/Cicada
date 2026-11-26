@@ -41,7 +41,8 @@ describe('LoginComponent', () => {
 
   const setupTestBed = async (
     returnUrl: string | null = null,
-    loginMode: LoginMode = { mode: 'local' }
+    loginMode: LoginMode = { mode: 'local' },
+    autresParametres: Record<string, string> = {}
   ) => {
     loginMock = jest.fn().mockReturnValue(of({ access: 'token', refresh: 'refresh' }));
     isLoadingSignal = signal(false);
@@ -54,7 +55,7 @@ describe('LoginComponent', () => {
 
     const activatedRouteMock = {
       snapshot: {
-        queryParams: returnUrl ? { returnUrl } : {}
+        queryParams: { ...(returnUrl ? { returnUrl } : {}), ...autresParametres }
       }
     };
 
@@ -98,6 +99,22 @@ describe('LoginComponent', () => {
   });
 
   // ==================== BASIC TESTS ====================
+
+  describe('session expirée (#856)', () => {
+    it('annonce la session expirée et ramène à la page quittée', async () => {
+      await setupTestBed('/plans/demo/enjeux', { mode: 'local' }, { raison: 'session-expiree' });
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelector('[data-testid="session-expiree"]')).not.toBeNull();
+      component.loginForm.patchValue({ username: 'u@test.fr', password: 'x' });
+      component.onSubmit();
+      expect(router.navigateByUrl).toHaveBeenCalledWith('/plans/demo/enjeux');
+    });
+
+    it('sans motif, pas de message', async () => {
+      await setupTestBed();
+      expect(fixture.nativeElement.querySelector('[data-testid="session-expiree"]')).toBeNull();
+    });
+  });
 
   describe('Basic Operations', () => {
     beforeEach(async () => {

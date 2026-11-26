@@ -36,11 +36,10 @@ export const authInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, ne
             // Retry the original request with new token
             return next(addTokenToRequest(req, newToken));
           }),
-          catchError(refreshError => {
-            // Refresh failed, logout user
-            authService.logout().subscribe();
-            return throwError(() => refreshError);
-          })
+          // #856 — un échec du rafraîchissement remonte tel quel : le service
+          // clôt lui-même la session sur un refus (et renvoie à la connexion
+          // avec la page quittée) ; une coupure réseau ou un 5xx la laisse.
+          catchError(refreshError => throwError(() => refreshError))
         );
       }
 

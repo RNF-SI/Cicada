@@ -35,6 +35,8 @@ export class LoginComponent {
   loginForm: FormGroup;
   hidePassword = signal(true);
   errorMessage = signal<string | null>(null);
+  /** #856 — arrivée ici parce que la session a expiré (page quittée en returnUrl). */
+  sessionExpiree = signal(false);
   isLoading = this.authService.isLoading;
   /** #710 — Logo de la structure (paramètres de l'instance, chargés par AppComponent). */
   readonly structureLogoUrl = computed(() => this.settingsService.getStructureLogoUrl());
@@ -53,10 +55,16 @@ export class LoginComponent {
     });
 
     this.authService.getLoginMode().subscribe(mode => this.loginMode.set(mode));
+    this.lireMotif();
   }
 
   togglePasswordVisibility(): void {
     this.hidePassword.update(value => !value);
+  }
+
+  /** Motif d'arrivée sur la page (#856). */
+  private lireMotif(): void {
+    this.sessionExpiree.set(this.route.snapshot.queryParams['raison'] === 'session-expiree');
   }
 
   onSubmit(): void {
