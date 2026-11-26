@@ -210,33 +210,45 @@ def operations_retenues(plan, enjeu_ids=(), organisme_ids=()) -> set[int] | None
     return op_ids
 
 
-def budget_rh_organismes(annees_suivies, organisme_ids, *, avec_globale, ajustements=None):
-    """Budget et temps de travail de la seule part des organismes choisis.
+def _finances_suivies(annees_suivies, ajustements):
+    """``ActionFinance`` des actions qui portent un suivi dans la portée."""
+    from collections import defaultdict
 
-    Mêmes cellules que les exports budget / RH (`build_action_finance`).
+    from .models_operations import Operation
+    from .services_export_finance import build_action_finance, poste_entry_factory
+
+    op_ids = {op_id for op_id, _a in annees_suivies}
+    for op in Operation.objects.filter(pk__in=op_ids).select_related("realisation_globale"):
+        yield op, build_action_finance(
+            op, {}, defaultdict(poste_entry_factory), ajustements=ajustements)
+
+
+def budget_rh(annees_suivies, organisme_ids=None, *, avec_globale, ajustements=None):
+    """Budget et temps de travail du Bilan (#865), prévu et réalisé.
+
+    Mêmes cellules que les exports budget / RH (`build_action_finance`) : une
+    seule règle de coût par mode de ventilation (enveloppes, coûts détaillés,
+    coût salarial calculé ou saisi), programmation globale et planification
+    annuelle ajustée comprises. Ne pas recalculer ces montants dans une vue.
+
     `annees_suivies` : {(id_operation, année)} ayant un suivi dans la portée —
-    comme le bilan non filtré, le prévu ne compte que pour ces années ;
-    `avec_globale` ajoute la programmation globale de ces actions (#735, hors
-    vue annuelle). Retourne un dict de Decimal :
-    prev_fonct, prev_invest, real_fonct, real_invest, prev_fin, prev_non_fin,
-    real_fin, real_non_fin. #794 — ``ajustements`` : prévu de la planification
-    annuelle ajustée (cf. ``build_action_finance``).
+    le prévu ne compte que pour ces années ; `avec_globale` ajoute la
+    programmation globale de ces actions (#735, hors vue annuelle).
+    `organisme_ids` (#753) : la seule part de ces organismes ; vide = tout.
+    Retourne un dict de Decimal : prev_fonct, prev_invest, real_fonct,
+    real_invest, prev_fin, prev_non_fin, real_fin, real_non_fin. #794 —
+    ``ajustements`` : prévu de la planification annuelle ajustée.
     """
     from collections import defaultdict
     from decimal import Decimal
 
-    from .models_operations import Operation
-    from .services_export_finance import (
-        GLOBAL_YEAR, build_action_finance, poste_entry_factory,
-    )
+    from .services_export_finance import GLOBAL_YEAR
 
     tot = defaultdict(lambda: Decimal(0))
-    wanted = set(organisme_ids)
-    op_ids = {op_id for op_id, _a in annees_suivies}
-    for op in Operation.objects.filter(pk__in=op_ids):
-        af = build_action_finance(op, {}, defaultdict(poste_entry_factory), ajustements=ajustements)
+    wanted = set(organisme_ids or ())
+    for op, af in _finances_suivies(annees_suivies, ajustements):
         for (org_id, annee), c in af.cells.items():
-            if org_id not in wanted:
+            if wanted and org_id not in wanted:
                 continue
             if annee is GLOBAL_YEAR:
                 if not avec_globale:
@@ -254,23 +266,20 @@ def budget_rh_organismes(annees_suivies, organisme_ids, *, avec_globale, ajustem
     return tot
 
 
-def rh_organismes_par_annee(annees_suivies, organisme_ids, ajustements=None) -> dict:
-    """{année: (jours prévus, jours réalisés)} de la part des organismes choisis,
-    sur les {(id_operation, année)} suivies (programmation globale exclue :
-    elle n'a pas d'année)."""
+def rh_par_annee(annees_suivies, organisme_ids=None, ajustements=None) -> dict:
+    """{année: (jours prévus, jours réalisés)} sur les {(id_operation, année)}
+    suivies (programmation globale exclue : elle n'a pas d'année) ;
+    `organisme_ids` : la seule part de ces organismes, vide = tout."""
     from collections import defaultdict
     from decimal import Decimal
 
-    from .models_operations import Operation
-    from .services_export_finance import build_action_finance, poste_entry_factory
-
     out = defaultdict(lambda: [Decimal(0), Decimal(0)])
-    wanted = set(organisme_ids)
-    op_ids = {op_id for op_id, _a in annees_suivies}
-    for op in Operation.objects.filter(pk__in=op_ids):
-        af = build_action_finance(op, {}, defaultdict(poste_entry_factory), ajustements=ajustements)
+    wanted = set(organisme_ids or ())
+    for op, af in _finances_suivies(annees_suivies, ajustements):
         for (org_id, annee), c in af.cells.items():
-            if org_id in wanted and (op.pk, annee) in annees_suivies:
+            if wanted and org_id not in wanted:
+                continue
+            if (op.pk, annee) in annees_suivies:
                 out[annee][0] += c.jours + c.j_benevole
                 out[annee][1] += c.rjours + c.rj_benevole
     return out

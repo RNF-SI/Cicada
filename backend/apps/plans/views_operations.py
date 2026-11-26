@@ -13,7 +13,6 @@ from rest_framework.filters import SearchFilter, OrderingFilter
 
 from collections import defaultdict
 from datetime import date
-from decimal import Decimal
 
 from .models_operations import (
     Operation, CorOperationMetrique, OperationAnnee, OperationAnneeOrganisme,
@@ -1314,42 +1313,6 @@ class RealisationOperationAnneeViewSet(viewsets.ModelViewSet):
             ),
         )
 
-    @staticmethod
-    def _prev_budget(op, oa):
-        """Budget (fonct, invest) et jours (financés, non financés) prévus d'une ligne."""
-        from .models_planification import AjustementAnnuel
-        fonct = invest = Decimal('0')
-        # #794 — l'ajustement d'une action globale, lui, a un prévu annuel.
-        if op.programmation_globale and oa.annee is not None and not isinstance(oa, AjustementAnnuel):
-            return fonct, invest, Decimal('0'), Decimal('0')
-        if isinstance(oa, AjustementAnnuel):
-            # #794 (retour 13/11) — l'année a ses propres réglages (coûts
-            # détaillés, coût salarial saisi) : calcul de la planification.
-            from .planification_annuelle import contenu_ajuste, couts
-            postes = {l.id_poste_id: l.id_poste for l in oa.rh_lignes.all() if l.id_poste_id}
-            cellule = couts(op, contenu_ajuste(oa), postes, bool(oa.organismes.all()))
-            fonct, invest = cellule.tot_fonct, cellule.tot_invest
-        mode = None if isinstance(oa, AjustementAnnuel) else op.ventilation_mode
-        if mode is None:
-            pass
-        elif mode == 'none':
-            fonct += (oa.budget or 0)
-        elif mode == 'by_type':
-            fonct += (oa.budget_fonctionnement or 0)
-            invest += (oa.budget_investissement or 0)
-        else:  # by_org / by_org_type
-            for oao in oa.organismes.all():
-                fonct += (oao.budget_fonctionnement or 0)
-                invest += (oao.budget_investissement or 0)
-        # #560 — travail prévisionnel = somme des lignes RH (financé + non)
-        j_fin = j_non = Decimal('0')
-        for rh in oa.rh_lignes.all():
-            if rh.finance:
-                j_fin += rh.jours or 0
-            else:
-                j_non += rh.jours or 0
-        return fonct, invest, j_fin, j_non
-
     @action(detail=False, methods=['get'], url_path=r'bilan-indicateurs/(?P<plan_id>\d+)')
     def bilan_indicateurs(self, request, plan_id=None):
         """
@@ -1493,7 +1456,6 @@ class RealisationOperationAnneeViewSet(viewsets.ModelViewSet):
         Granularité de comptage : par (operation, année) — soit une ligne RealisationOperationAnnee.
         Le scoping suit le get_queryset standard (référent / admin_og / super_admin / rédacteur principal).
         """
-        from decimal import Decimal
         from collections import defaultdict
 
         plan = get_object_or_404(PlanGestion, pk=plan_id)
@@ -1528,12 +1490,7 @@ class RealisationOperationAnneeViewSet(viewsets.ModelViewSet):
             'id_operation_annee__id_operation__id_type_action',
             'id_niveau_realisation',
         ).prefetch_related(
-            'id_operation_annee__organismes',
-            'id_operation_annee__organismes__realisation',
             *(f'id_operation_annee__id_operation__{p}' for p in bf.OPERATION_PREFETCH),
-            # #560 — lignes RH prévisionnelles / réalisées pour l'agrégation du travail
-            'id_operation_annee__rh_lignes',
-            'rh_lignes',
         ).distinct()
 
         if retenues is not None:
@@ -1547,7 +1504,7 @@ class RealisationOperationAnneeViewSet(viewsets.ModelViewSet):
 
         # #794 — prévu et années planifiées : planification annuelle ajustée.
         from .access import plan_operation_ids as _ops_du_plan
-        from .planification_annuelle import ajustements_par_annee, est_planifiee, prevu_de
+        from .planification_annuelle import ajustements_par_annee, est_planifiee
         ajust = ajustements_par_annee(_ops_du_plan(plan))
 
         # Helper : initialise un compteur par niveau de réalisation
@@ -1571,18 +1528,6 @@ class RealisationOperationAnneeViewSet(viewsets.ModelViewSet):
             return eids & set(enjeu_ids) if enjeu_ids else eids
         taux_global = _empty_counts()
 
-        budget_previsionnel_fonct = Decimal('0')
-        budget_previsionnel_invest = Decimal('0')
-        budget_realise_fonct = Decimal('0')
-        budget_realise_invest = Decimal('0')
-        # #560 — ventilation RH financé / non financé (prévisionnel + réalisé)
-        rh_prev_finance = Decimal('0')
-        rh_prev_non_finance = Decimal('0')
-        rh_reel_finance = Decimal('0')
-        rh_reel_non_finance = Decimal('0')
-
-        # Set des operation_annees vues pour ne pas double-compter les budgets prévisionnels.
-        seen_op_annees = set()
         # #355 — opérations vues (pour le comptage global après la boucle).
         seen_op_ids = set()
 
@@ -1631,61 +1576,6 @@ class RealisationOperationAnneeViewSet(viewsets.ModelViewSet):
                 taux_global['total'] += 1
                 if skey:
                     taux_global[skey] += 1
-
-            # --- Budgets / ETP ---
-            mode = op.ventilation_mode
-
-            # Prévisionnel : on ne le compte qu'une fois par OperationAnnee
-            # #735 — une action globale n'a pas de prévu annuel : son prévu
-            # (ligne globale) est ajouté une fois, après la boucle.
-            if oa.id_operation_annee not in seen_op_annees:
-                seen_op_annees.add(oa.id_operation_annee)
-                # #794 — prévu de la planification ajustée (rien si reportée).
-                cible = prevu_de(oa, ajust)
-                fonct, invest, j_fin, j_non = (
-                    self._prev_budget(op, cible) if cible is not None
-                    else (Decimal('0'),) * 4)
-                budget_previsionnel_fonct += fonct
-                budget_previsionnel_invest += invest
-                rh_prev_finance += j_fin
-                rh_prev_non_finance += j_non
-
-            # Réalisé
-            if mode in ('none',):
-                budget_realise_fonct += (r.budget_realise or 0)
-            elif mode == 'by_type':
-                budget_realise_fonct += (r.budget_fonctionnement_realise or 0)
-                budget_realise_invest += (r.budget_investissement_realise or 0)
-            else:  # by_org / by_org_type
-                for oao in oa.organismes.all():
-                    real_oao = getattr(oao, 'realisation', None)
-                    if real_oao:
-                        budget_realise_fonct += (real_oao.budget_fonctionnement_realise or 0)
-                        budget_realise_invest += (real_oao.budget_investissement_realise or 0)
-            # #560 — travail réalisé = somme des lignes RH réalisées (financé + non)
-            for rh in r.rh_lignes.all():
-                jours = rh.jours or 0
-                if rh.finance:
-                    rh_reel_finance += jours
-                else:
-                    rh_reel_non_finance += jours
-
-        # #735 — prévu des actions programmées globalement : il porte sur toute
-        # leur période, il ne compte donc que hors de la vue annuelle.
-        if is_global_view and seen_op_ids:
-            # #794 — une action globale ajustée a ses prévus annuels : son prévu
-            # « sur la période » ne compte plus.
-            ajustees = {op_id for (op_id, _a), aj in ajust.items() if aj.statut == 'planifiee'}
-            globales = OperationAnnee.tous.filter(
-                id_operation__in=seen_op_ids - ajustees, annee__isnull=True,
-                id_operation__programmation_globale=True,
-            ).select_related('id_operation').prefetch_related('organismes', 'rh_lignes')
-            for oa in globales:
-                fonct, invest, j_fin, j_non = self._prev_budget(oa.id_operation, oa)
-                budget_previsionnel_fonct += fonct
-                budget_previsionnel_invest += invest
-                rh_prev_finance += j_fin
-                rh_prev_non_finance += j_non
 
         # #355 — Vue globale : comptage du niveau UNE fois par opération via son
         # statut global (surcharge sinon calcul sur les années programmées).
@@ -1763,15 +1653,17 @@ class RealisationOperationAnneeViewSet(viewsets.ModelViewSet):
             for e in enjeux_plan if e['enjeu_id'] in by_enjeu
         ]
 
-        # #753 — filtre organismes : budget et temps de travail de leur seule
-        # part, lus dans les cellules des exports budget / RH.
-        if organisme_ids:
-            part = bf.budget_rh_organismes(
-                annees_suivies, organisme_ids, avec_globale=is_global_view, ajustements=ajust)
-            budget_previsionnel_fonct, budget_previsionnel_invest = part['prev_fonct'], part['prev_invest']
-            budget_realise_fonct, budget_realise_invest = part['real_fonct'], part['real_invest']
-            rh_prev_finance, rh_prev_non_finance = part['prev_fin'], part['prev_non_fin']
-            rh_reel_finance, rh_reel_non_finance = part['real_fin'], part['real_non_fin']
+        # #865 — budget et temps de travail lus dans les cellules des exports
+        # budget / RH (une seule règle de coût par mode de ventilation) ; le
+        # prévu ne compte que pour les années suivies, plus la programmation
+        # globale hors vue annuelle (#735) ; #753 — part des organismes choisis.
+        part = bf.budget_rh(
+            annees_suivies, organisme_ids, avec_globale=is_global_view, ajustements=ajust)
+        budget_previsionnel_fonct, budget_previsionnel_invest = part['prev_fonct'], part['prev_invest']
+        budget_realise_fonct, budget_realise_invest = part['real_fonct'], part['real_invest']
+        # #560 — temps financé / non financé (bénévolat, partenariat).
+        rh_prev_finance, rh_prev_non_finance = part['prev_fin'], part['prev_non_fin']
+        rh_reel_finance, rh_reel_non_finance = part['real_fin'], part['real_non_fin']
 
         budget_total_prev = budget_previsionnel_fonct + budget_previsionnel_invest
         budget_total_real = budget_realise_fonct + budget_realise_invest
@@ -1841,8 +1733,8 @@ class RealisationOperationAnneeViewSet(viewsets.ModelViewSet):
         la portée (?annee_min=&annee_max=) — en portée « Mi-parcours », les
         séries s'arrêtent au milieu du plan au lieu de couvrir toute sa durée.
         Le scoping suit get_queryset.
-        Cohérence avec /bilan/ : le prévisionnel (RH) n'est compté que pour les
-        OperationAnnee ayant une réalisation, une seule fois par OperationAnnee.
+        Cohérence avec /bilan/ (#865) : temps lu dans les cellules des exports RH
+        (`bilan_filtres.rh_par_annee`), prévu compté pour les seules années suivies.
         """
         import statistics
         from collections import defaultdict
@@ -1909,8 +1801,6 @@ class RealisationOperationAnneeViewSet(viewsets.ModelViewSet):
         # ------------------------------------------------------------------
         realisations_qs = self._plan_realisations(plan).select_related(
             'id_operation_annee', 'id_operation_annee__id_operation', 'id_niveau_realisation',
-        ).prefetch_related(
-            'id_operation_annee__rh_lignes', 'rh_lignes',
         )
         retenues = bf.operations_retenues(plan, enjeu_ids, organisme_ids)
         if retenues is not None:
@@ -1919,7 +1809,7 @@ class RealisationOperationAnneeViewSet(viewsets.ModelViewSet):
 
         # #794 — prévu et années planifiées : planification annuelle ajustée.
         from .access import plan_operation_ids as _ops_du_plan
-        from .planification_annuelle import ajustements_par_annee, est_planifiee, prevu_de
+        from .planification_annuelle import ajustements_par_annee, est_planifiee
         ajust = ajustements_par_annee(_ops_du_plan(plan))
 
         niveau_map = {
@@ -1930,9 +1820,6 @@ class RealisationOperationAnneeViewSet(viewsets.ModelViewSet):
         niveau_keys = ['termine', 'partiel', 'en_cours', 'reporte', 'non_demarre', 'abandonne', 'inconnu']
         actions_by_year = {k: [0] * n for k in niveau_keys}
         statuts_by_year = {k: [0] * n for k in self.STATUT_KEYS}
-        rh_prev = [0.0] * n
-        rh_real = [0.0] * n
-        seen_oa = set()
         annees_suivies = set()   # #753 — (action, année) suivies, filtre organismes
 
         for r in realisations_qs:
@@ -1948,20 +1835,11 @@ class RealisationOperationAnneeViewSet(viewsets.ModelViewSet):
             if skey:
                 statuts_by_year[skey][i] += 1
 
-            if oa.id_operation_annee not in seen_oa:
-                seen_oa.add(oa.id_operation_annee)
-                # #794 — temps prévu de la planification ajustée.
-                cible = prevu_de(oa, ajust)
-                for rh in (cible.rh_lignes.all() if cible is not None else []):
-                    rh_prev[i] += float(rh.jours or 0)
-            for rh in r.rh_lignes.all():
-                rh_real[i] += float(rh.jours or 0)
-
-        # #753 — filtre organismes : temps de travail de leur seule part.
-        if organisme_ids:
-            par_annee = bf.rh_organismes_par_annee(annees_suivies, organisme_ids, ajustements=ajust)
-            rh_prev = [float(par_annee[y][0]) if y in par_annee else 0.0 for y in years]
-            rh_real = [float(par_annee[y][1]) if y in par_annee else 0.0 for y in years]
+        # #865 — temps de travail lu dans les cellules des exports RH (prévu de
+        # la planification ajustée, #794) ; #753 — part des organismes choisis.
+        par_annee = bf.rh_par_annee(annees_suivies, organisme_ids, ajustements=ajust)
+        rh_prev = [float(par_annee[y][0]) if y in par_annee else 0.0 for y in years]
+        rh_real = [float(par_annee[y][1]) if y in par_annee else 0.0 for y in years]
 
         return Response({
             'plan_id': int(plan_id),
