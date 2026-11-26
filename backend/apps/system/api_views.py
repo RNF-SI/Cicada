@@ -51,6 +51,45 @@ def _version_key(version):
         return None
 
 
+#: #845 — au-delà, la page signale qu'aucune sauvegarde n'a réussi.
+SAUVEGARDE_ALERTE_HEURES = 48
+
+
+def _date(valeur):
+    from datetime import datetime
+    try:
+        d = datetime.fromisoformat(valeur)
+    except (TypeError, ValueError):
+        return None
+    return d if d.tzinfo else d.astimezone()
+
+
+def alerte_sauvegarde(sauvegardes, maintenant=None):
+    """#845 — Alerte de la page d'administration sur les sauvegardes, ou None.
+
+    ``echec`` : la dernière tentative (de nuit, d'avant mise à jour ou manuelle)
+    a échoué — sa cause est rendue. ``ancienne`` : la dernière sauvegarde
+    réussie date de plus de 48 h, ce que rien d'autre ne trahit quand la
+    sauvegarde a été tuée sans rien écrire. Rien tant qu'aucune sauvegarde
+    n'est connue (instance de développement, pas encore installée).
+    """
+    from datetime import datetime
+    if not sauvegardes:
+        return None
+    tentative = sauvegardes.get('derniere_tentative') or {}
+    derniere = _date((sauvegardes.get('derniere') or {}).get('date'))
+    if tentative.get('ok') is False:
+        return {'code': 'echec', 'date': tentative.get('date'), 'erreur': tentative.get('erreur'),
+                'derniere_reussie': derniere.isoformat() if derniere else None}
+    if derniere is None:
+        return None
+    maintenant = maintenant or datetime.now().astimezone()
+    heures = int((maintenant - derniere).total_seconds() // 3600)
+    if heures >= SAUVEGARDE_ALERTE_HEURES:
+        return {'code': 'ancienne', 'heures': heures, 'derniere_reussie': derniere.isoformat()}
+    return None
+
+
 def get_update_info():
     """
     État de la mise à jour, vu par la page d'administration.
@@ -87,7 +126,9 @@ def get_update_info():
         # sauvegarde, journal, commande
         'last_update': _read_json(UPDATE_RESULT_FILE),
         # Dernière sauvegarde de l'instance et nombre conservé (#796)
-        'last_backup': _read_json(BACKUPS_FILE),
+        'last_backup': (sauvegardes := _read_json(BACKUPS_FILE)),
+        # #845 — échec de la dernière sauvegarde, ou plus de 48 h sans réussite
+        'backup_alert': alerte_sauvegarde(sauvegardes),
     }
 
 
@@ -129,7 +170,13 @@ ETAT_MISE_A_JOUR = inline_serializer('SystemVersion', fields={
     'last_backup': serializers.DictField(
         allow_null=True,
         help_text="Sauvegardes de l'instance (`nombre`, `dossier`, `derniere` : `nom`, `date`, "
-                  "`raison`, `version`, `taille`), ou nul si aucune n'est connue."),
+                  "`raison`, `version`, `taille` ; `derniere_tentative` : `date`, `raison`, `ok`, "
+                  "`erreur`), ou nul si aucune n'est connue."),
+    'backup_alert': serializers.DictField(
+        allow_null=True,
+        help_text="#845 — alerte sur les sauvegardes, ou nul : `code` `echec` (dernière tentative "
+                  "en échec, `date`, `erreur`) ou `ancienne` (dernière réussie il y a `heures` ≥ 48 h) ; "
+                  "`derniere_reussie`."),
 })
 
 

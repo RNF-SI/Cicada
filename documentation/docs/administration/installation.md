@@ -383,6 +383,8 @@ Une sauvegarde contient **la base** (celle que l'application utilise réellement
 
 Elle est faite **chaque nuit** vers 0 h 45 (`cicada-backup.timer`) et **avant chaque mise à jour**. Les sauvegardes sont dans `/var/backups/cicada/`, un dossier par sauvegarde, lisible par root seulement.
 
+**Surveillance (#845)** : chaque tentative, réussie ou non, est notée et lue par la page *Administration › Mise à jour*, qui affiche une **alerte** quand la dernière sauvegarde a échoué (avec sa cause) ou quand aucune n'a réussi depuis plus de 48 h. Avant d'écrire, la sauvegarde vérifie qu'il reste assez de place (deux fois la précédente, 1 Go au moins) : sinon elle s'arrête proprement, sans dossier à moitié écrit. Un dossier laissé sans manifeste par une sauvegarde interrompue (redémarrage, mémoire) est supprimé au bout de 24 h.
+
 | Réglage (`/var/lib/cicada/.env`) | Défaut | Rôle |
 |---|---|---|
 | `CICADA_SAUVEGARDES_A_GARDER` | `7` | nombre de sauvegardes récentes conservées ; s'y ajoutent la plus récente de chacune des 4 dernières semaines et des 6 derniers mois (celle de la dernière mise à jour l'est toujours) |

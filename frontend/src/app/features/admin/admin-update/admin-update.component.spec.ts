@@ -145,6 +145,30 @@ describe('AdminUpdateComponent', () => {
     expect(ligne).toContain('3 conservée(s)');
   });
 
+  it("alerte : la dernière sauvegarde a échoué, avec sa cause (#845)", () => {
+    const page = creer(info({
+      backup_alert: { code: 'echec', date: '2026-11-25T02:30:00+01:00',
+                      erreur: 'Espace disque insuffisant pour la sauvegarde',
+                      derniere_reussie: '2026-11-23T02:30:00+01:00' },
+    }));
+    const bloc = page.querySelector('[data-testid="update-backup-alert"]')?.textContent ?? '';
+    expect(bloc).toContain('a échoué');
+    expect(bloc).toContain('Espace disque insuffisant');
+    expect(bloc).toContain('23/11/2026');
+  });
+
+  it("alerte : plus de 48 h sans sauvegarde réussie (#845)", () => {
+    const page = creer(info({
+      backup_alert: { code: 'ancienne', heures: 60, derniere_reussie: '2026-11-23T02:30:00+01:00' },
+    }));
+    expect(page.querySelector('[data-testid="update-backup-alert"]')?.textContent).toContain('60 h');
+  });
+
+  it("pas d'alerte quand les sauvegardes sont à jour (#845)", () => {
+    const page = creer(info({ backup_alert: null }));
+    expect(page.querySelector('[data-testid="update-backup-alert"]')).toBeNull();
+  });
+
   it("sans sauvegarde connue, le dit", () => {
     const page = creer(info({}));
     expect(page.querySelector('[data-testid="update-last-backup"]')?.textContent).toContain("aucune pour l'instant");

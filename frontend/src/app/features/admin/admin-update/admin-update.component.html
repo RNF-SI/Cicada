@@ -35,6 +35,22 @@
             {{ 'admin.update.backup.none' | translate }}
           }
         </p>
+        @if (versionInfo()?.backup_alert; as alerte) {
+          <div class="info-block info-block-error" role="alert" data-testid="update-backup-alert">
+            <i class="fi fi-rr-exclamation"></i>
+            <div>
+              @if (alerte.code === 'echec') {
+                <p>{{ 'admin.update.backup.alerteEchec' | translate:{
+                  date: formatDate(alerte.date ?? null), erreur: alerte.erreur ?? '—' } }}</p>
+              } @else {
+                <p>{{ 'admin.update.backup.alerteAncienne' | translate:{ heures: alerte.heures } }}</p>
+              }
+              <p>{{ 'admin.update.backup.alerteDerniereReussie' | translate:{
+                date: formatDate(alerte.derniere_reussie ?? null) } }}</p>
+              <p class="text-small">{{ 'admin.update.backup.alerteQuoiFaire' | translate }}</p>
+            </div>
+          </div>
+        }
         <p class="backup-hint">{{ 'admin.update.backup.hint' | translate }}</p>
 
         @if (phase() === 'idle') {

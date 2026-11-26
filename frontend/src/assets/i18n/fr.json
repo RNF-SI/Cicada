@@ -1262,7 +1262,11 @@
         "title": "Dernière sauvegarde :",
         "last": "{{date}} ({{taille}}) — {{nombre}} conservée(s) sur le serveur",
         "none": "aucune pour l'instant",
-        "hint": "La base, les fichiers déposés et la configuration sont sauvegardés et vérifiés chaque nuit et avant chaque mise à jour. Copiez-les régulièrement hors du serveur."
+        "hint": "La base, les fichiers déposés et la configuration sont sauvegardés et vérifiés chaque nuit et avant chaque mise à jour. Copiez-les régulièrement hors du serveur.",
+        "alerteEchec": "La dernière sauvegarde a échoué le {{date}} : {{erreur}}",
+        "alerteAncienne": "Aucune sauvegarde n'a réussi depuis {{heures}} h.",
+        "alerteDerniereReussie": "Dernière sauvegarde réussie : {{date}}.",
+        "alerteQuoiFaire": "Sur le serveur : « sudo cicada-backup » relance une sauvegarde et affiche la cause d'un échec ; « sudo cicada-backup --liste » liste celles qui sont gardées."
       }
     },
     "rgpd": {

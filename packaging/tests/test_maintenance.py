@@ -854,3 +854,62 @@ def test_le_paquet_deroule_la_mise_a_jour_et_ses_services():
     unites = RACINE_PAQUET / 'etc/systemd/system'
     assert 'cicada-update resume' in (unites / 'cicada-reprise.service').read_text()
     assert 'cicada-backup' in (unites / 'cicada-backup.service').read_text()
+
+
+# ---------------------------------------------------------------------------
+# #845 — Sauvegarde de nuit : échec visible, espace contrôlé, restes purgés
+# ---------------------------------------------------------------------------
+
+def _publie(i):
+    return json.loads((i.racine / 'var/lib/cicada/updates/backups.json').read_text())
+
+
+def test_sauvegarde_de_nuit_en_echec_lisible_par_la_page(instance):
+    instance.sauvegarder('quotidienne')  # une réussite la veille
+    instance.serveur.outil_en_echec['sauvegarder'] = 'base externe injoignable'
+
+    assert cm.main_backup(['--raison', 'quotidienne'], instance=instance) == 1
+
+    publie = _publie(instance)
+    tentative = publie['derniere_tentative']
+    assert tentative['ok'] is False and tentative['raison'] == 'quotidienne'
+    assert 'base externe injoignable' in tentative['erreur'] and tentative['date']
+    # La dernière sauvegarde réussie reste connue (la page compare les deux).
+    assert publie['derniere'] is not None and publie['nombre'] == 1
+
+    del instance.serveur.outil_en_echec['sauvegarder']
+    assert cm.main_backup(['--raison', 'quotidienne'], instance=instance) == 0
+    tentative = _publie(instance)['derniere_tentative']
+    assert tentative['ok'] is True and tentative['erreur'] is None
+
+
+def test_sauvegarde_de_nuit_disque_insuffisant_refus_avant_d_ecrire(instance):
+    instance.sauvegarder('quotidienne')
+    avant = sorted(p.name for p in instance.dossier_sauvegardes().iterdir())
+    instance.espace_libre = lambda chemin: 1024 ** 2  # 1 Mio
+
+    assert cm.main_backup(['--raison', 'quotidienne'], instance=instance) == 1
+
+    assert sorted(p.name for p in instance.dossier_sauvegardes().iterdir()) == avant
+    tentative = _publie(instance)['derniere_tentative']
+    assert tentative['ok'] is False and 'Espace disque insuffisant' in tentative['erreur']
+
+
+def test_sauvegarde_interrompue_purgee_apres_24_h(instance):
+    import os
+    import time
+    racine = instance.dossier_sauvegardes()
+    racine.mkdir(parents=True, exist_ok=True)
+    ancienne = racine / '20260101-020000-quotidienne'   # tuée : pas de manifeste
+    ancienne.mkdir()
+    (ancienne / 'base.dump').write_text('à moitié')
+    deux_jours = time.time() - 2 * 86400
+    os.utime(ancienne, (deux_jours, deux_jours))
+    en_cours = racine / '20260102-020000-quotidienne'    # récente : peut-être en cours
+    en_cours.mkdir()
+
+    instance.sauvegarder('quotidienne')
+
+    assert not ancienne.exists()
+    assert en_cours.exists()
+    assert len(instance.sauvegardes()) == 1

@@ -440,8 +440,26 @@ class Instance:
             self.dormir(3)
 
     def sauvegarder(self, raison, version_outil=None, fichiers=True):
-        """Sauvegarde vérifiée dans un nouveau dossier. Renvoie son chemin."""
+        """Sauvegarde vérifiée dans un nouveau dossier. Renvoie son chemin.
+
+        #845 — chaque tentative, réussie ou non, est publiée pour la page
+        d'administration (``derniere_tentative`` de ``backups.json``) : un
+        échec de nuit ne passe plus inaperçu."""
+        try:
+            dossier = self._sauvegarder(raison, version_outil, fichiers)
+        except Exception as e:
+            self.publier_sauvegardes(tentative={
+                'date': horodatage(), 'raison': raison, 'ok': False,
+                'erreur': str(e) or e.__class__.__name__})
+            raise
+        self.publier_sauvegardes(tentative={
+            'date': horodatage(), 'raison': raison, 'ok': True, 'erreur': None})
+        return dossier
+
+    def _sauvegarder(self, raison, version_outil, fichiers):
         version_outil = version_outil or self.version_paquet()
+        # #845 — refus propre, avant d'écrire, si le disque ne peut pas la contenir.
+        self.controler_espace_sauvegarde()
         racine = self.dossier_sauvegardes()
         racine.mkdir(parents=True, exist_ok=True)
         os.chmod(racine, 0o700)
@@ -532,7 +550,31 @@ class Instance:
             if m['nom'] not in gardees and m['nom'] != protegee:
                 shutil.rmtree(m['chemin'], ignore_errors=True)
                 self.dire(f"  sauvegarde ancienne supprimée : {m['nom']}")
+        self.purger_sauvegardes_interrompues()
         self.publier_sauvegardes()
+
+    #: Âge au-delà duquel un dossier sans manifeste est une sauvegarde tuée
+    #: (redémarrage, mémoire), pas une sauvegarde en cours.
+    AGE_SAUVEGARDE_INTERROMPUE = 24 * 3600
+
+    def purger_sauvegardes_interrompues(self):
+        """#845 — Une sauvegarde tuée laisse un dossier sans ``sauvegarde.json`` :
+        ignoré par ``sauvegardes()``, il n'était jamais supprimé et remplissait
+        le disque (archive complète des fichiers déposés)."""
+        racine = self.dossier_sauvegardes()
+        if not racine.is_dir():
+            return
+        limite = time.time() - self.AGE_SAUVEGARDE_INTERROMPUE
+        for d in racine.iterdir():
+            if not d.is_dir() or (d / 'sauvegarde.json').exists():
+                continue
+            try:
+                if d.stat().st_mtime > limite:
+                    continue
+            except OSError:
+                continue
+            shutil.rmtree(d, ignore_errors=True)
+            self.dire(f"  sauvegarde interrompue supprimée : {d.name}")
 
     @staticmethod
     def _jour_sauvegarde(m):
@@ -541,12 +583,20 @@ class Instance:
         except (KeyError, ValueError):
             return None
 
-    def publier_sauvegardes(self):
+    def publier_sauvegardes(self, tentative=None):
         """Résumé lu par l'application (aucun secret, aucun chemin de fichier
-        de données) : dernière sauvegarde et nombre conservé."""
+        de données) : dernière sauvegarde réussie, nombre conservé et (#845)
+        dernière tentative — ``tentative`` la remplace, sinon elle est gardée."""
         liste = self.sauvegardes()
         derniere = liste[0] if liste else None
+        fichier = self.c.echanges / 'backups.json'
+        if tentative is None:
+            try:
+                tentative = json.loads(fichier.read_text()).get('derniere_tentative')
+            except (OSError, ValueError, AttributeError):
+                tentative = None
         resume = {
+            'derniere_tentative': tentative,
             'nombre': len(liste),
             'dossier': str(self.dossier_sauvegardes()),
             'derniere': {
@@ -557,7 +607,7 @@ class Instance:
         }
         try:
             self.c.echanges.mkdir(parents=True, exist_ok=True)
-            ecrire_echange(self.c.echanges / 'backups.json', json.dumps(resume, ensure_ascii=False))
+            ecrire_echange(fichier, json.dumps(resume, ensure_ascii=False))
         except OSError:
             pass
 
@@ -728,6 +778,11 @@ class Instance:
             raise ErreurMaintenance(
                 f"Espace disque insuffisant pour les images ({libre:.1f} Go libres dans {racine}, {minimum} Go demandés). "
                 "Faire de la place (anciennes images : sudo docker image prune -a) puis relancer : sudo cicada-update retry")
+        self.controler_espace_sauvegarde()
+
+    def controler_espace_sauvegarde(self):
+        """Assez de place pour une sauvegarde : deux fois la précédente, 1 Go au
+        moins (#845 : contrôlé aussi avant la sauvegarde de nuit)."""
         precedente = self.sauvegardes()[:1]
         besoin = 1024 ** 3
         if precedente:

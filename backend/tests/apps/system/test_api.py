@@ -237,6 +237,43 @@ class TestSystemVersionEndpoint:
         monkeypatch.setattr(api_views, 'BACKUPS_FILE', tmp_path / 'absent.json')
         api_client.force_authenticate(user=SuperAdminFactory())
         assert api_client.get('/api/system/version/').json()['last_backup'] is None
+        assert api_client.get('/api/system/version/').json()['backup_alert'] is None
+
+    def _alerte(self, api_client, tmp_path, monkeypatch, sauvegardes):
+        from apps.system import api_views
+        (tmp_path / 'backups.json').write_text(json.dumps(sauvegardes))
+        monkeypatch.setattr(api_views, 'BACKUPS_FILE', tmp_path / 'backups.json')
+        api_client.force_authenticate(user=SuperAdminFactory())
+        return api_client.get('/api/system/version/').json()['backup_alert']
+
+    @staticmethod
+    def _il_y_a(heures):
+        from datetime import datetime, timedelta
+        return (datetime.now().astimezone() - timedelta(hours=heures)).isoformat(timespec='seconds')
+
+    def test_alerte_derniere_tentative_en_echec(self, api_client, tmp_path, monkeypatch):
+        """#845 — la sauvegarde de nuit a échoué : la page le dit, avec la cause."""
+        alerte = self._alerte(api_client, tmp_path, monkeypatch, {
+            'nombre': 2, 'derniere': {'nom': 'x', 'date': self._il_y_a(26)},
+            'derniere_tentative': {'date': self._il_y_a(2), 'raison': 'quotidienne', 'ok': False,
+                                   'erreur': 'Espace disque insuffisant pour la sauvegarde'}})
+        assert alerte['code'] == 'echec'
+        assert 'Espace disque' in alerte['erreur']
+
+    def test_alerte_plus_de_48_h_sans_reussite(self, api_client, tmp_path, monkeypatch):
+        """#845 — sauvegarde tuée sans rien écrire : seule l'ancienneté la trahit."""
+        alerte = self._alerte(api_client, tmp_path, monkeypatch, {
+            'nombre': 2, 'derniere': {'nom': 'x', 'date': self._il_y_a(60)},
+            'derniere_tentative': {'date': self._il_y_a(60), 'raison': 'quotidienne', 'ok': True,
+                                   'erreur': None}})
+        assert alerte['code'] == 'ancienne'
+        assert alerte['heures'] >= 48
+
+    def test_pas_d_alerte_sauvegarde_recente(self, api_client, tmp_path, monkeypatch):
+        assert self._alerte(api_client, tmp_path, monkeypatch, {
+            'nombre': 2, 'derniere': {'nom': 'x', 'date': self._il_y_a(20)},
+            'derniere_tentative': {'date': self._il_y_a(20), 'raison': 'quotidienne', 'ok': True,
+                                   'erreur': None}}) is None
 
 
 # =============================================================================

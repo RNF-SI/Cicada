@@ -42,6 +42,22 @@ export interface SystemBackupInfo {
     version?: string | null;
     taille: number;
   } | null;
+  /** #845 — dernière tentative, réussie ou non (nuit, avant mise à jour, manuelle). */
+  derniere_tentative?: {
+    date: string;
+    raison?: string | null;
+    ok: boolean;
+    erreur?: string | null;
+  } | null;
+}
+
+/** #845 — alerte sur les sauvegardes : dernière tentative en échec, ou plus de 48 h sans réussite. */
+export interface SystemBackupAlert {
+  code: 'echec' | 'ancienne';
+  date?: string | null;
+  erreur?: string | null;
+  heures?: number;
+  derniere_reussie?: string | null;
 }
 
 export interface SystemVersionInfo {
@@ -59,6 +75,8 @@ export interface SystemVersionInfo {
   last_update?: SystemUpdateResult | null;
   /** Dernière sauvegarde connue (#796) */
   last_backup?: SystemBackupInfo | null;
+  /** #845 — alerte sur les sauvegardes, ou nul */
+  backup_alert?: SystemBackupAlert | null;
 }
 
 export interface TriggerUpdateResponse {
