@@ -531,6 +531,9 @@ EXPORT_MAP_ATTRIBUTION = os.environ.get('EXPORT_MAP_ATTRIBUTION', '© OpenStreet
 # Email backend (sera configure differemment en dev/prod)
 EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'noreply@outil-plan-gestion.fr')
+# #831 — délai (s) de chaque appel SMTP : un serveur qui accepte la connexion
+# puis se tait ne tient plus un processus du worker jusqu'à sa limite dure.
+EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', 15))
 
 # =============================================================================
 # LOGGING CONFIGURATION

@@ -57,16 +57,11 @@ class NotificationService:
             action_url=action_url,
         )
 
-        # Envoyer email si demande et priorite haute/critique
+        # Envoyer email si demande et priorite haute/critique — #831 : après le
+        # commit, sinon le worker ne trouve pas encore la notification.
         if send_email or priority in ['high', 'critical']:
-            try:
-                from .tasks import send_notification_email
-                send_notification_email.delay(notification.id)
-            except Exception as e:
-                # Celery non disponible - log et continue sans bloquer
-                import logging
-                logger = logging.getLogger(__name__)
-                logger.warning(f"Impossible d'envoyer l'email (Celery indisponible): {e}")
+            from .tasks import mettre_en_file_apres_commit, send_notification_email
+            mettre_en_file_apres_commit(send_notification_email, notification.id)
 
         return notification
 
@@ -2323,15 +2318,9 @@ class ValidationService:
         if validation_request.request_type == 'user_registration':
             if hasattr(validation_request, 'pending_user'):
                 pending = validation_request.pending_user
-                # Envoyer email de rejet
-                try:
-                    from .tasks import send_registration_rejected_email
-                    send_registration_rejected_email.delay(pending.email, comment)
-                except Exception as e:
-                    # Celery non disponible - log et continue
-                    import logging
-                    logger = logging.getLogger(__name__)
-                    logger.warning(f"Impossible d'envoyer l'email de rejet (Celery indisponible): {e}")
+                # Envoyer email de rejet — #831 : seulement si le rejet est validé.
+                from .tasks import mettre_en_file_apres_commit, send_registration_rejected_email
+                mettre_en_file_apres_commit(send_registration_rejected_email, pending.email, comment)
 
                 # NOTE: On garde le PendingUser pour les rejets (pas de Role a lier)
                 # Ceci permet d'acceder au nom via validation_request.pending_user

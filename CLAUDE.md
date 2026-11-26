@@ -1710,6 +1710,8 @@ class UsersConfig(AppConfig):
 | `system_alert` | Alerte système | Notifications système (maintenance, etc.) |
 | `info` | Information | Informations générales |
 
+**Envoi des e-mails (#831)** : toute mise en file d'un e-mail passe par `mettre_en_file_apres_commit(tache, *args)` (`apps/notifications/tasks.py`, `transaction.on_commit`) — jamais `.delay()` directement dans une transaction : le worker ne verrait pas encore la notification. Tâches d'envoi : `OPTIONS_TACHE_EMAIL` (8 relances, `delai_relance_email()` : 1, 5, 15, 30 min puis 50 min, sous la visibilité Redis ; limite 120 s), `EMAIL_TIMEOUT` 15 s (`base.py`). Notification introuvable : relancée 3 fois. Tests : `tests/apps/notifications/test_envoi_apres_commit.py`.
+
 **Signaux de notifications automatiques** (`apps/notifications/signals.py`):
 - `notify_user_site_association`: Notifie lors de l'ajout à un site
 - `notify_user_removed_from_site`: Notifie lors du retrait d'un site

@@ -59,9 +59,16 @@ class TestSendNotificationEmail:
 
     @patch('apps.notifications.tasks.send_mail')
     def test_send_notification_email_not_found(self, mock_send_mail):
-        """Test task handles missing notification gracefully."""
-        # Should not raise, just log and return
-        send_notification_email(99999)
+        """Notification introuvable : relancée quelques fois (#831 — elle peut
+        venir d'une transaction pas encore validée), puis abandonnée sans erreur."""
+        from celery.exceptions import Retry
+        with patch.object(send_notification_email, 'retry', side_effect=Retry()) as retry:
+            with pytest.raises(Retry):
+                send_notification_email(99999)
+        retry.assert_called_once()
+        # Après les relances : simple trace, aucune exception.
+        with patch('apps.notifications.tasks.RELANCES_NOTIFICATION_INTROUVABLE', 0):
+            send_notification_email(99999)
         mock_send_mail.assert_not_called()
 
     @patch('apps.notifications.tasks.send_mail')

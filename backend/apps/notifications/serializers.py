@@ -677,17 +677,13 @@ class PublicRegistrationSerializer(serializers.Serializer):
         # Notifier les validateurs de l'inscription
         NotificationService.notify_validators(validation_request)
 
-        # Envoyer un email de confirmation au demandeur
-        try:
-            from .tasks import send_registration_pending_email
-            # Aucun texte saisi dans ce courriel : l'adresse est libre et non
-            # vérifiée, le nom aussi — sinon l'inscription servait à écrire
-            # n'importe quoi, au nom de l'instance, à n'importe qui.
-            send_registration_pending_email.delay(pending_user.email)
-        except Exception as e:
-            import logging
-            logger = logging.getLogger(__name__)
-            logger.warning(f"Could not send registration pending email: {e}")
+        # Envoyer un email de confirmation au demandeur — #831 : après le
+        # commit de l'inscription.
+        from .tasks import mettre_en_file_apres_commit, send_registration_pending_email
+        # Aucun texte saisi dans ce courriel : l'adresse est libre et non
+        # vérifiée, le nom aussi — sinon l'inscription servait à écrire
+        # n'importe quoi, au nom de l'instance, à n'importe qui.
+        mettre_en_file_apres_commit(send_registration_pending_email, pending_user.email)
 
         return pending_user
 

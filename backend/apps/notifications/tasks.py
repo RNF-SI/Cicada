@@ -11,8 +11,55 @@ from django.utils.html import strip_tags
 
 logger = logging.getLogger(__name__)
 
+# ---------------------------------------------------------------------------
+# #831 — Relances et mise en file des e-mails
+# ---------------------------------------------------------------------------
 
-@shared_task(bind=True, max_retries=3)
+#: Délais avant chaque relance d'un envoi en échec (SMTP en panne) : une
+#: minute, puis 5, 15, 30 min, puis toutes les 50 min — environ 4 h en tout.
+#: Une panne d'une heure ne perd plus rien (trois relances en 7 min avant).
+_DELAIS_RELANCE_EMAIL = (60, 300, 900, 1800)
+#: Plafond d'un délai : sous la visibilité du broker Redis (1 h), au-delà de
+#: laquelle une tâche programmée est redistribuée et l'e-mail part deux fois.
+DELAI_RELANCE_EMAIL_PLAFOND = 3000
+RELANCES_EMAIL = 8
+#: Une notification introuvable n'est relancée que quelques fois : la ligne
+#: peut venir d'une transaction pas encore validée ; au-delà, elle a été supprimée.
+RELANCES_NOTIFICATION_INTROUVABLE = 3
+
+#: Options communes des tâches d'envoi. ``EMAIL_TIMEOUT`` borne chaque appel
+#: SMTP ; la limite de temps borne la tâche entière (rendu compris).
+OPTIONS_TACHE_EMAIL = dict(
+    bind=True, max_retries=RELANCES_EMAIL, soft_time_limit=120, time_limit=180)
+
+
+def delai_relance_email(tentative):
+    """Délai avant la relance n° ``tentative`` (0 = première)."""
+    if tentative < len(_DELAIS_RELANCE_EMAIL):
+        return _DELAIS_RELANCE_EMAIL[tentative]
+    return DELAI_RELANCE_EMAIL_PLAFOND
+
+
+def mettre_en_file_apres_commit(tache, *args):
+    """Met un envoi en file une fois la transaction en cours validée (#831).
+
+    Avant le commit, un worker ne voit pas encore la notification (ou le compte)
+    que l'e-mail décrit ; une transaction annulée n'envoie rien. Hors
+    transaction, l'envoi part tout de suite. Une file injoignable ne fait
+    jamais échouer la requête : l'échec est consigné.
+    """
+    from django.db import transaction
+
+    def lancer():
+        try:
+            tache.delay(*args)
+        except Exception:
+            logger.exception("Mise en file de l'e-mail impossible (%s)", tache.name)
+
+    transaction.on_commit(lancer)
+
+
+@shared_task(**OPTIONS_TACHE_EMAIL)
 def send_notification_email(self, notification_id):
     """
     Envoie un email pour une notification.
@@ -28,6 +75,10 @@ def send_notification_email(self, notification_id):
             id=notification_id
         )
     except Notification.DoesNotExist:
+        # #831 — peut-être pas encore validée par la transaction qui la crée.
+        if self.request.retries < RELANCES_NOTIFICATION_INTROUVABLE:
+            logger.warning(f"Notification {notification_id} not found, retrying")
+            raise self.retry(countdown=30 * (self.request.retries + 1))
         logger.error(f"Notification {notification_id} not found")
         return
 
@@ -73,10 +124,10 @@ def send_notification_email(self, notification_id):
     except Exception as e:
         logger.error(f"Failed to send email for notification {notification_id}: {e}")
         # Retry avec backoff exponentiel
-        raise self.retry(exc=e, countdown=60 * (2 ** self.request.retries))
+        raise self.retry(exc=e, countdown=delai_relance_email(self.request.retries))
 
 
-@shared_task(bind=True, max_retries=3)
+@shared_task(**OPTIONS_TACHE_EMAIL)
 def send_registration_pending_email(self, email, nom_complet=None):
     """
     Envoie un email de confirmation d'inscription en attente.
@@ -111,10 +162,10 @@ def send_registration_pending_email(self, email, nom_complet=None):
 
     except Exception as e:
         logger.error(f"Failed to send registration pending email to {email}: {e}")
-        raise self.retry(exc=e, countdown=60 * (2 ** self.request.retries))
+        raise self.retry(exc=e, countdown=delai_relance_email(self.request.retries))
 
 
-@shared_task(bind=True, max_retries=3)
+@shared_task(**OPTIONS_TACHE_EMAIL)
 def send_registration_approved_email(self, email, nom_complet=None):
     """
     Envoie un email de confirmation d'inscription approuvee.
@@ -149,10 +200,10 @@ def send_registration_approved_email(self, email, nom_complet=None):
 
     except Exception as e:
         logger.error(f"Failed to send registration approved email to {email}: {e}")
-        raise self.retry(exc=e, countdown=60 * (2 ** self.request.retries))
+        raise self.retry(exc=e, countdown=delai_relance_email(self.request.retries))
 
 
-@shared_task(bind=True, max_retries=3)
+@shared_task(**OPTIONS_TACHE_EMAIL)
 def send_registration_rejected_email(self, email, reason=None):
     """
     Envoie un email de notification de rejet d'inscription.
@@ -187,10 +238,10 @@ def send_registration_rejected_email(self, email, reason=None):
 
     except Exception as e:
         logger.error(f"Failed to send registration rejected email to {email}: {e}")
-        raise self.retry(exc=e, countdown=60 * (2 ** self.request.retries))
+        raise self.retry(exc=e, countdown=delai_relance_email(self.request.retries))
 
 
-@shared_task(bind=True, max_retries=3)
+@shared_task(**OPTIONS_TACHE_EMAIL)
 def send_password_reset_email(self, email, reset_url, nom_complet=None):
     """
     Envoie l'email de réinitialisation de mot de passe (#329).
@@ -224,7 +275,7 @@ def send_password_reset_email(self, email, reset_url, nom_complet=None):
 
     except Exception as e:
         logger.error(f"Failed to send password reset email to {email}: {e}")
-        raise self.retry(exc=e, countdown=60 * (2 ** self.request.retries))
+        raise self.retry(exc=e, countdown=delai_relance_email(self.request.retries))
 
 
 # #328 — La tache hebdomadaire check_organismes_without_admin (recap email aux

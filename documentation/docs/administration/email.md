@@ -172,6 +172,10 @@ emails/
 
 Les emails sont envoyés de manière asynchrone via Celery pour ne pas bloquer l'application.
 
+- **Après l'enregistrement** : un e-mail n'est mis en file qu'une fois enregistrée l'action qui le provoque (notification, inscription, refus d'inscription). Une action annulée n'envoie rien.
+- **Panne du serveur SMTP** : un envoi en échec est retenté après 1, 5, 15 et 30 minutes, puis toutes les 50 minutes, 8 fois en tout. Une panne de quelques heures (environ 4 h) ne perd donc aucun e-mail. Au-delà, l'échec est consigné dans les journaux (`Failed to send email…`).
+- **Délai SMTP** : chaque appel au serveur SMTP est limité à 15 secondes (`EMAIL_TIMEOUT`), et chaque envoi à 2 minutes en tout. Un serveur qui accepte la connexion puis ne répond plus ne bloque plus le worker.
+
 ### Vérifier que Celery fonctionne
 
 ```bash
@@ -195,6 +199,7 @@ print('Scheduled:', i.scheduled())
 | `send_registration_pending_email` | Email de confirmation d'inscription |
 | `send_registration_approved_email` | Email de validation de compte |
 | `send_registration_rejected_email` | Email de refus d'inscription |
+| `send_password_reset_email` | Email de réinitialisation du mot de passe |
 
 ## Dépannage
 
