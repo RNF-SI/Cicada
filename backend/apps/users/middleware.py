@@ -1,69 +1,12 @@
 """
-Middleware pour la gestion des permissions.
+Middleware : en-têtes de sécurité, journal d'audit.
 """
-import json
 import logging
-from django.http import JsonResponse
 from django.utils.deprecation import MiddlewareMixin
-from rest_framework import status
 
 
 # Logger pour l'audit
 audit_logger = logging.getLogger('audit')
-
-
-class PermissionMiddleware(MiddlewareMixin):
-    """
-    Middleware pour vérifier les permissions de base et ajouter des informations
-    de contexte utilisateur.
-    """
-    
-    # URLs qui ne nécessitent pas d'authentification
-    EXEMPT_URLS = [
-        '/admin/',
-        '/api/auth/login/',
-        '/api/auth/health/',
-        '/api/health/',
-    ]
-    
-    def process_request(self, request):
-        """
-        Traitement de la requête entrante.
-        """
-        # Ignorer les URLs exemptées
-        for exempt_url in self.EXEMPT_URLS:
-            if request.path.startswith(exempt_url):
-                return None
-        
-        # Ne pas traiter ici l'authentification car DRF s'en charge
-        # Ce middleware se contente d'ajouter des informations dans process_response
-        return None
-    
-    def process_response(self, request, response):
-        """
-        Traitement de la réponse sortante.
-        Ajoute des en-têtes d'information utilisateur si authentifié.
-        """
-        try:
-            if (hasattr(request, 'user') and 
-                request.user and 
-                request.user.is_authenticated and 
-                hasattr(request.user, 'role_level') and
-                request.path.startswith('/api/')):
-                
-                # Ajouter des informations sur les permissions de l'utilisateur
-                response['X-User-Role'] = request.user.role_level
-                response['X-User-Organisme'] = str(request.user.id_organisme.id_organisme) if request.user.id_organisme else 'None'
-                response['X-User-Permissions'] = json.dumps({
-                    'is_super_admin': request.user.is_super_admin(),
-                    'is_admin_organisme': request.user.is_admin_organisme(),
-                    'is_referent': request.user.is_referent(),
-                })
-        except Exception:
-            # En cas d'erreur, ne pas faire planter la requête
-            pass
-        
-        return response
 
 
 class SecurityHeadersMiddleware(MiddlewareMixin):
@@ -79,13 +22,9 @@ class SecurityHeadersMiddleware(MiddlewareMixin):
         response['X-Content-Type-Options'] = 'nosniff'
         response['X-Frame-Options'] = 'DENY'
         response['X-XSS-Protection'] = '1; mode=block'
-        
-        # Pour les APIs, ajouter les en-têtes CORS appropriés
-        if request.path.startswith('/api/'):
-            response['Access-Control-Allow-Credentials'] = 'true'
-            response['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS'
-            response['Access-Control-Allow-Headers'] = 'Accept, Content-Type, Authorization, X-Requested-With'
-        
+
+        # Les en-têtes CORS ne sont posés que par corsheaders, pour une origine
+        # autorisée (CORS_ALLOWED_ORIGINS).
         return response
 
 

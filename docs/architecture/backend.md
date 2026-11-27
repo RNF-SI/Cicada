@@ -21,7 +21,7 @@ Le backend est un projet Django 5.2 + Django REST Framework : configuration dans
 ## Le parcours d'une requête
 
 1. **URL** : `config/urls.py` monte les `urls.py` de chaque application (routeurs DRF) sous `/api/…`.
-2. **Middleware**, dans l'ordre de `MIDDLEWARE` (`config/settings/base.py`) : ceux de Django, puis `RequestLoggingMiddleware` (identifiant de corrélation), `SecurityHeadersMiddleware`, `PermissionMiddleware` et `AuditMiddleware` (`apps/users/middleware.py`). L'ordre compte : la journalisation passe avant les autres pour que tout porte l'identifiant ; l'audit écrit **après** la vue, seul moment où l'utilisateur JWT est connu.
+2. **Middleware**, dans l'ordre de `MIDDLEWARE` (`config/settings/base.py`) : ceux de Django, puis `RequestLoggingMiddleware` (identifiant de corrélation), `SecurityHeadersMiddleware` (en-têtes de protection ; CORS laissé à `corsheaders`) et `AuditMiddleware` (`apps/users/middleware.py`). L'ordre compte : la journalisation passe avant les autres pour que tout porte l'identifiant ; l'audit écrit **après** la vue, seul moment où l'utilisateur JWT est connu.
 3. **Authentification DRF** : `JWTAuthentificationActivite` (`apps/authentication/activite.py`), classe par défaut. Elle refuse un compte désactivé et toute écriture sous impersonation, note la dernière activité et pose l'utilisateur courant lu par les signaux du journal (`utilisateur_courant()`).
 4. **Permissions DRF** : `IsAuthenticated` par défaut, puis les classes de la vue (ci-dessous). Une vue ouverte le déclare elle-même.
 5. **`get_queryset()`** : borne la lecture au périmètre de l'utilisateur.

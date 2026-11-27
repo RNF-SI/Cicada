@@ -177,7 +177,6 @@ MIDDLEWARE = [
     'apps.core.middleware.logging.RequestLoggingMiddleware',
     # Middleware personnalise pour les permissions
     'apps.users.middleware.SecurityHeadersMiddleware',
-    'apps.users.middleware.PermissionMiddleware',
     'apps.users.middleware.AuditMiddleware',
 ]
 

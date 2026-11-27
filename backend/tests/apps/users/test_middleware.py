@@ -1,17 +1,14 @@
 """
 Unit tests for custom middleware.
-Tests PermissionMiddleware, SecurityHeadersMiddleware, AuditMiddleware.
+Tests SecurityHeadersMiddleware, AuditMiddleware.
 """
 import pytest
-import json
-from unittest.mock import Mock, patch, MagicMock
-from django.http import HttpResponse, HttpRequest
+from unittest.mock import Mock
+from django.http import HttpResponse
 from django.test import RequestFactory
 
-from apps.users.middleware import (
-    PermissionMiddleware, SecurityHeadersMiddleware, AuditMiddleware
-)
-from tests.factories.users import SuperAdminFactory, AdminOrganismeFactory, RoleFactory
+from apps.users.middleware import SecurityHeadersMiddleware, AuditMiddleware
+from tests.factories.users import RoleFactory
 
 
 @pytest.fixture
@@ -24,128 +21,6 @@ def request_factory():
 def get_response():
     """Mock get_response callable for middleware."""
     return Mock(return_value=HttpResponse())
-
-
-@pytest.mark.django_db
-@pytest.mark.unit
-class TestPermissionMiddleware:
-    """Tests for PermissionMiddleware."""
-
-    def test_exempt_urls_skip_processing_admin(self, request_factory, get_response):
-        """Test that /admin/ is exempt from processing."""
-        middleware = PermissionMiddleware(get_response)
-        request = request_factory.get('/admin/')
-
-        result = middleware.process_request(request)
-        assert result is None  # None means continue processing
-
-    def test_exempt_urls_skip_processing_login(self, request_factory, get_response):
-        """Test that /api/auth/login/ is exempt from processing."""
-        middleware = PermissionMiddleware(get_response)
-        request = request_factory.get('/api/auth/login/')
-
-        result = middleware.process_request(request)
-        assert result is None
-
-    def test_exempt_urls_skip_processing_health(self, request_factory, get_response):
-        """Test that /api/auth/health/ is exempt from processing."""
-        middleware = PermissionMiddleware(get_response)
-        request = request_factory.get('/api/auth/health/')
-
-        result = middleware.process_request(request)
-        assert result is None
-
-    def test_non_exempt_url_continues(self, request_factory, get_response):
-        """Test that non-exempt URLs continue processing."""
-        middleware = PermissionMiddleware(get_response)
-        request = request_factory.get('/api/users/')
-
-        result = middleware.process_request(request)
-        assert result is None  # None means continue (DRF handles auth)
-
-    def test_adds_user_role_header(self, request_factory, get_response):
-        """Test that X-User-Role header is added for authenticated users."""
-        user = SuperAdminFactory()
-        middleware = PermissionMiddleware(get_response)
-
-        request = request_factory.get('/api/users/')
-        request.user = user
-
-        response = HttpResponse()
-        result = middleware.process_response(request, response)
-
-        assert 'X-User-Role' in result
-        assert result['X-User-Role'] == 'super_admin'
-
-    def test_adds_user_organisme_header(self, request_factory, get_response):
-        """Test that X-User-Organisme header is added."""
-        user = AdminOrganismeFactory()
-        middleware = PermissionMiddleware(get_response)
-
-        request = request_factory.get('/api/users/')
-        request.user = user
-
-        response = HttpResponse()
-        result = middleware.process_response(request, response)
-
-        assert 'X-User-Organisme' in result
-        assert result['X-User-Organisme'] == str(user.id_organisme.id_organisme)
-
-    def test_adds_user_organisme_none_when_no_organisme(self, request_factory, get_response):
-        """Test that X-User-Organisme is 'None' when user has no organisme."""
-        user = SuperAdminFactory(id_organisme=None)
-        middleware = PermissionMiddleware(get_response)
-
-        request = request_factory.get('/api/users/')
-        request.user = user
-
-        response = HttpResponse()
-        result = middleware.process_response(request, response)
-
-        assert result['X-User-Organisme'] == 'None'
-
-    def test_adds_user_permissions_header(self, request_factory, get_response):
-        """Test that X-User-Permissions header is added with correct values."""
-        user = SuperAdminFactory()
-        middleware = PermissionMiddleware(get_response)
-
-        request = request_factory.get('/api/users/')
-        request.user = user
-
-        response = HttpResponse()
-        result = middleware.process_response(request, response)
-
-        assert 'X-User-Permissions' in result
-        permissions = json.loads(result['X-User-Permissions'])
-        assert permissions['is_super_admin'] is True
-        assert permissions['is_admin_organisme'] is True
-        assert permissions['is_referent'] is True
-
-    def test_no_headers_for_unauthenticated(self, request_factory, get_response):
-        """Test that no headers are added for unauthenticated users."""
-        middleware = PermissionMiddleware(get_response)
-
-        request = request_factory.get('/api/users/')
-        request.user = Mock()
-        request.user.is_authenticated = False
-
-        response = HttpResponse()
-        result = middleware.process_response(request, response)
-
-        assert 'X-User-Role' not in result
-
-    def test_no_headers_for_non_api_path(self, request_factory, get_response):
-        """Test that headers are not added for non-API paths."""
-        user = SuperAdminFactory()
-        middleware = PermissionMiddleware(get_response)
-
-        request = request_factory.get('/static/file.js')
-        request.user = user
-
-        response = HttpResponse()
-        result = middleware.process_response(request, response)
-
-        assert 'X-User-Role' not in result
 
 
 @pytest.mark.django_db
@@ -183,18 +58,15 @@ class TestSecurityHeadersMiddleware:
 
         assert result['X-XSS-Protection'] == '1; mode=block'
 
-    def test_adds_cors_headers_for_api(self, request_factory, get_response):
-        """Test that CORS headers are added for API endpoints."""
+    def test_no_cors_headers_for_api(self, request_factory, get_response):
+        """CORS headers are left to corsheaders (allowed origins only)."""
         middleware = SecurityHeadersMiddleware(get_response)
         request = request_factory.get('/api/users/')
 
-        response = HttpResponse()
-        result = middleware.process_response(request, response)
+        result = middleware.process_response(request, HttpResponse())
 
-        assert result['Access-Control-Allow-Credentials'] == 'true'
-        assert 'GET' in result['Access-Control-Allow-Methods']
-        assert 'POST' in result['Access-Control-Allow-Methods']
-        assert 'Authorization' in result['Access-Control-Allow-Headers']
+        assert 'Access-Control-Allow-Credentials' not in result
+        assert 'Access-Control-Allow-Methods' not in result
 
     def test_no_cors_headers_for_non_api(self, request_factory, get_response):
         """Test that CORS headers are not added for non-API paths."""
