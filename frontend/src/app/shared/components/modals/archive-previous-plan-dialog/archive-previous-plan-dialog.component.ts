@@ -31,6 +31,14 @@ export interface ArchivePreviousPlanDialogResult {
  * On s'appuie sur la `version_chain` (lien `plan_parent`). La `version` étant
  * scopée au rang (#279), on compare d'abord le rang puis la version.
  */
+/**
+ * Statuts d'une version encore active : validée, ou validée au même rang que
+ * la précédente (« Modifié », #275). Même liste que `VALIDATED_STATUSES` côté
+ * serveur. #891 — sans « modifie », la v2 n'était jamais proposée à la clôture
+ * quand on validait la v3.
+ */
+const STATUTS_ACTIFS: ReadonlySet<string> = new Set(['valide', 'modifie']);
+
 export function findPreviousValidatedPlan(
   currentPlanId: number,
   versionChain: PlanVersionChainItem[] | undefined,
@@ -50,7 +58,7 @@ export function findPreviousValidatedPlan(
   };
 
   const candidates = versionChain.filter(
-    p => p.id_pg !== currentPlanId && p.statut === 'valide' && isBefore(p),
+    p => p.id_pg !== currentPlanId && STATUTS_ACTIFS.has(p.statut) && isBefore(p),
   );
   if (candidates.length === 0) {
     return null;
