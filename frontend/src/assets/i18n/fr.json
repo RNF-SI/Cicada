@@ -501,9 +501,6 @@
         "view": "Voir le plan",
         "manageSites": "Gérer les sites",
         "manageReferents": "Gérer les référents",
-        "validate": "Valider le plan",
-        "archive": "Terminer",
-        "restore": "Restaurer en brouillon",
         "delete": "Supprimer le plan"
       },
       "empty": {
@@ -516,12 +513,7 @@
       "messages": {
         "loading": "Chargement des plans de gestion...",
         "sitesUpdated": "Sites du plan mis à jour",
-        "referentsUpdated": "Référents du plan mis à jour",
-        "onlyDraftCanBeValidated": "Seuls les plans en brouillon peuvent être validés",
-        "validated": "Plan validé avec succès",
-        "alreadyArchived": "Ce plan est déjà terminé",
-        "archived": "Plan terminé avec succès",
-        "restored": "Plan restauré en brouillon"
+        "referentsUpdated": "Référents du plan mis à jour"
       },
       "delete": {
         "confirmTitle": "Supprimer le plan de gestion",

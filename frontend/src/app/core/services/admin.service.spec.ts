@@ -618,17 +618,6 @@ describe('AdminService', () => {
       req.flush(null);
     });
 
-    it('should update plan status', () => {
-      service.updatePlanStatus(1, 'archive').subscribe(plan => {
-        expect(plan.id_pg).toBe(1);
-      });
-
-      const req = httpMock.expectOne('/api/plans/plans/1/');
-      expect(req.request.method).toBe('PATCH');
-      expect(req.request.body).toEqual({ statut: 'archive' });
-      req.flush(mockPlan);
-    });
-
     it('should assign site to plan', () => {
       service.assignSiteToPlan(1, 2, 1, 'Test comment').subscribe();
 

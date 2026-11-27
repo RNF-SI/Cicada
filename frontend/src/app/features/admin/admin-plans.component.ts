@@ -374,56 +374,6 @@ export class AdminPlansComponent implements OnInit, OnDestroy {
     this.router.navigate(['/plans', plan.slug || plan.id]);
   }
 
-  validerPlan(plan: DisplayPlan): void {
-    if (plan.statut !== 'draft') {
-      this.snackBar.open(this.translate.instant('admin.plans.messages.onlyDraftCanBeValidated'), 'OK', { duration: 3000 });
-      return;
-    }
-
-    this.adminService.updatePlanStatus(plan.id, 'valide').subscribe({
-      next: () => {
-        this.snackBar.open(this.translate.instant('admin.plans.messages.validated'), this.translate.instant('common.actions.close'), { duration: 3000 });
-        this.loadPlans();
-      },
-      error: (error: Error) => {
-        this.snackBar.open(error.message, this.translate.instant('common.actions.close'), { duration: 5000 });
-      }
-    });
-  }
-
-  archiverPlan(plan: DisplayPlan): void {
-    if (plan.statut === 'archive') {
-      this.snackBar.open(this.translate.instant('admin.plans.messages.alreadyArchived'), 'OK', { duration: 3000 });
-      return;
-    }
-
-    this.adminService.updatePlanStatus(plan.id, 'archive').subscribe({
-      next: () => {
-        this.snackBar.open(this.translate.instant('admin.plans.messages.archived'), this.translate.instant('common.actions.close'), { duration: 3000 });
-        this.loadPlans();
-      },
-      error: (error: Error) => {
-        this.snackBar.open(error.message, this.translate.instant('common.actions.close'), { duration: 5000 });
-      }
-    });
-  }
-
-  restaurerPlan(plan: DisplayPlan): void {
-    if (plan.statut !== 'archive') {
-      return;
-    }
-
-    this.adminService.updatePlanStatus(plan.id, 'draft').subscribe({
-      next: () => {
-        this.snackBar.open(this.translate.instant('admin.plans.messages.restored'), this.translate.instant('common.actions.close'), { duration: 3000 });
-        this.loadPlans();
-      },
-      error: (error: Error) => {
-        this.snackBar.open(error.message, this.translate.instant('common.actions.close'), { duration: 5000 });
-      }
-    });
-  }
-
   deletePlan(plan: DisplayPlan): void {
     const siteCount = plan.sites.length;
     const referentCount = plan.referents.length;

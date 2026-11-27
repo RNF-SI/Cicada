@@ -39,10 +39,6 @@ describe('i18n — libellés du statut « Terminé » (#205)', () => {
       expect(t('plans.lifecycle.actions.archive')).toBe('Terminer');
     });
 
-    it('utilise « Terminer » dans l’administration des plans', () => {
-      expect(t('admin.plans.actions.archive')).toBe('Terminer');
-    });
-
     it('utilise « Terminer » dans la modale de clôture du plan précédent (#246)', () => {
       expect(t('plans.lifecycle.archivePrevious.title')).toBe('Terminer le plan précédent ?');
       expect(t('plans.lifecycle.archivePrevious.archive')).toBe('Terminer le précédent');

@@ -243,23 +243,6 @@
                   <button class="btn-icon" [title]="'admin.plans.actions.manageReferents' | translate" (click)="managePlanReferents(plan)">
                     <i class="fi fi-rr-user"></i>
                   </button>
-                  @if (plan.statut === 'draft') {
-                    <button class="btn-icon success" [title]="'admin.plans.actions.validate' | translate" (click)="validerPlan(plan)">
-                      <i class="fi fi-rr-check"></i>
-                    </button>
-                  }
-                  @if (plan.statut !== 'archive') {
-                    <button class="btn-icon warning" [title]="'admin.plans.actions.archive' | translate" (click)="archiverPlan(plan)">
-                      <i class="fi fi-rr-archive"></i>
-                    </button>
-                  }
-                }
-                @if (plan.statut === 'archive' && isSuperAdmin()) {
-                  <button class="btn-icon" [title]="'admin.plans.actions.restore' | translate" (click)="restaurerPlan(plan)">
-                    <i class="fi fi-rr-undo"></i>
-                  </button>
-                }
-                @if (canManagePlan(plan)) {
                   <button class="btn-icon danger" [title]="'admin.plans.actions.delete' | translate" (click)="deletePlan(plan)">
                     <i class="fi fi-rr-trash"></i>
                   </button>

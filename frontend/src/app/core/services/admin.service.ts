@@ -606,14 +606,6 @@ export class AdminService {
   }
 
   /**
-   * Update plan status (valider, archiver, etc.)
-   */
-  updatePlanStatus(id: number, statut: PlanStatut): Observable<AdminPlan> {
-    return this.http.patch<AdminPlan>(`${this.plansApiUrl}/plans/${id}/`, { statut })
-      .pipe(catchError(this.handleError));
-  }
-
-  /**
    * Change plan status via dedicated endpoint with transition validation.
    * Depuis #277 refactor : ne gère plus que {draft, valide, modifie, archive}.
    * Pour piloter le workflow CSRPN, utiliser {@link changeCsrpnStep}.

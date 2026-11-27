@@ -520,22 +520,6 @@
     background-color: $primary-bg-light;
   }
 
-  &.success {
-    color: $success-color;
-
-    &:hover {
-      background-color: rgba($success-color, 0.1);
-    }
-  }
-
-  &.warning {
-    color: $warning-color;
-
-    &:hover {
-      background-color: rgba($warning-color, 0.1);
-    }
-  }
-
   &.danger {
     color: $error-color;
 
