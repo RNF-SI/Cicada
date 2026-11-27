@@ -35,7 +35,13 @@ Les mêmes variables valent pour le conteneur `web` et pour le worker Celery, qu
 | Gmail (mot de passe d'application) | `smtp.gmail.com` | 587 | `true` |
 
 !!! warning "Sans `EMAIL_HOST`, aucun email ne part"
-    L'application fonctionne, mais les inscriptions, les validations et « Mot de passe oublié » n'envoient rien. Les envois en échec sont consignés dans les journaux du worker.
+    L'application fonctionne, mais les inscriptions, les validations et « Mot de passe oublié » n'envoient rien : un utilisateur ne peut pas réinitialiser seul son mot de passe. C'est le cas d'une instance installée sans cocher « Serveur mail (SMTP) ». Chaque message non envoyé laisse une ligne dans les journaux, avec son objet mais sans son contenu :
+
+    ```bash
+    cicada_compose logs celery-worker | grep "non envoyé"
+    ```
+
+    Dès que `EMAIL_HOST` est renseigné et les conteneurs recréés, les emails partent par SMTP. Les messages restés sans envoi ne sont pas rattrapés.
 
 ## 2. Vérifier l'envoi
 

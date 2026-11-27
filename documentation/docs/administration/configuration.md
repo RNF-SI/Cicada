@@ -75,7 +75,7 @@ Redis est toujours le conteneur `redis` du paquet : son adresse n'est pas régla
 
 | Variable | Rôle | Défaut | Voir |
 |---|---|---|---|
-| `EMAIL_HOST` | serveur SMTP de la structure | vide | [Envoi des emails](email.md) |
+| `EMAIL_HOST` | serveur SMTP de la structure ; vide : aucun email n'est envoyé | vide | [Envoi des emails](email.md) |
 | `EMAIL_PORT` | port SMTP | `587` | [Envoi des emails](email.md) |
 | `EMAIL_USE_TLS` | STARTTLS (`true` / `false`) | `true` | [Envoi des emails](email.md) |
 | `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` | compte SMTP ; vides si le serveur n'exige pas d'authentification | vides | [Envoi des emails](email.md) |
@@ -156,7 +156,7 @@ Ces valeurs ne se règlent pas dans le `.env` d'une instance installée par le p
 | Durée maximale d'une requête SQL du serveur web | 90 s | `CICADA_DB_STATEMENT_TIMEOUT_MS` |
 | Délai de connexion à la base UsersHub | 10 s | `GEONATURE_AUTH_TIMEOUT` |
 | Schéma des tables UsersHub | `utilisateurs` | `USERSHUB_DB_SCHEMA` |
-| Envoi des e-mails | toujours par SMTP ; 15 s au plus par appel SMTP | `EMAIL_BACKEND`, `EMAIL_TIMEOUT` |
+| Envoi des e-mails | par SMTP dès que `EMAIL_HOST` est renseigné, sinon aucun envoi ([Envoi des emails § 1](email.md#1-configurer-le-serveur-smtp)) ; 15 s au plus par appel SMTP | `EMAIL_BACKEND`, `EMAIL_TIMEOUT` |
 | Journaux | fichiers JSON dans `/var/log/cicada/` ; avertissements et erreurs, plus les informations de l'application, des tâches de fond et de l'audit | `LOG_LEVEL`, `LOG_SQL`, `LOG_DIR` |
 | Référentiels chargés au démarrage | TaxRef complet | `TAXREF_IMPORT_OPTS` |
 | Fond des cartes des exports (fiches action, fiches de suivi) | tuiles OpenStreetMap | `EXPORT_MAP_TILE_URL`, `EXPORT_MAP_ATTRIBUTION` |

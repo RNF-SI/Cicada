@@ -111,9 +111,18 @@ CACHES = {
 # un cache muet désactive en silence les limites de débit et d'essais.
 DJANGO_REDIS_LOG_IGNORED_EXCEPTIONS = True
 
-# Email configuration (à configurer selon l'infrastructure)
-EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = os.environ.get('EMAIL_HOST', '')
+# E-mails : par le serveur SMTP de la structure. Sans serveur déclaré
+# (`EMAIL_HOST` vide : installation « sans serveur mail »), rien ne part et la
+# tâche n'échoue plus 8 fois sur 4 h dans la file Celery (#889) : une ligne de
+# journal dit ce qui n'a pas été envoyé, sans le corps du message. Seul
+# `EMAIL_HOST` décide : la ligne EMAIL_BACKEND que l'installateur écrit dans le
+# `.env` n'est pas lue, pour qu'un serveur renseigné après coup suffise à faire
+# partir les e-mails.
+EMAIL_HOST = os.environ.get('EMAIL_HOST', '').strip()
+EMAIL_BACKEND = (
+    'django.core.mail.backends.smtp.EmailBackend' if EMAIL_HOST
+    else 'apps.notifications.backends.SansServeurMail'
+)
 EMAIL_PORT = int(os.environ.get('EMAIL_PORT', 587))
 EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'true').lower() == 'true'
 EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
