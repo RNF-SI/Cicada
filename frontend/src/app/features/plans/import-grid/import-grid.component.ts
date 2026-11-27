@@ -11,10 +11,12 @@ import {
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { AdminService } from '../../../core/services/admin.service';
+import { ouvrirSiSuppressionRefusee } from '../../../shared/components/modals/suppression-refusee-dialog/suppression-refusee-dialog.component';
 import {
   ArborescenceImportReport,
   ImportMode,
@@ -43,6 +45,7 @@ import {
 export class ImportGridComponent {
   private readonly adminService = inject(AdminService);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
   private readonly translate = inject(TranslateService);
 
   readonly planId = input.required<number>();
@@ -149,6 +152,8 @@ export class ImportGridComponent {
       },
       error: err => {
         this.importing.set(false);
+        // #907 — 409 : le remplacement ferait disparaître du suivi saisi.
+        if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
         const body = err?.error as ArborescenceImportReport | undefined;
         if (body && 'issues' in body) {
           this.report.set(body);

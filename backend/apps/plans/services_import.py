@@ -43,6 +43,7 @@ from decimal import Decimal, InvalidOperation
 from apps.core.models import Nomenclature
 
 from .grille_metrique import LIBELLES_PALIERS, erreurs_grille
+from .suivi_porte import refuser_remplacement_si_suivi, suivi_emporte_par_remplacement
 
 # Version du format de fichier — incrémentée si la structure des onglets change.
 # Écrite dans l'onglet « Lisez-moi » et (à terme) vérifiée à l'import.
@@ -2129,33 +2130,49 @@ def count_existing_arborescence(plan) -> dict[str, int]:
     return _count_arborescence(plan)
 
 
-def _purge_arborescence(plan) -> None:
-    """Supprime TOUTE l'arborescence d'un plan (les deux branches) et son contenu
-    rattaché (opérations, budgets, RH, suivis via CASCADE). Destructif — réservé
-    au mode ``replace``, sous confirmation côté appelant.
-    """
+def _lots_arborescence(plan) -> tuple:
+    """Ce que supprime le remplacement de l'arborescence d'un plan, dans l'ordre
+    de la purge : enjeux, facteurs d'influence, objectifs opérationnels. Lu une
+    fois, avant toute suppression (les liens enjeu ↔ facteur sont des M2M)."""
     from django.db.models import Q
 
-    # Capturer la branche opérationnelle AVANT de couper les liens enjeu (M2M).
-    facteur_ids = list(
-        FacteurInfluence.objects.filter(enjeux__id_pg=plan).values_list(
-            "id_facteur_influence", flat=True
-        )
-    )
-    oo_ids = list(
+    enjeux = list(plan.enjeux.all())
+    facteurs = list(FacteurInfluence.objects.filter(enjeux__id_pg=plan).distinct())
+    oo = list(
         ObjectifOperationnel.objects.filter(
             Q(id_enjeu__id_pg=plan)
             | Q(pressions__id_facteur_influence__enjeux__id_pg=plan)
-        )
-        .values_list("id_oo", flat=True)
-        .distinct()
+        ).distinct()
     )
+    return enjeux, facteurs, oo
+
+
+def _purge_arborescence(plan, lots=None) -> None:
+    """Supprime TOUTE l'arborescence d'un plan (les deux branches) et son contenu
+    rattaché (budgets, RH… via CASCADE). Destructif — réservé au mode
+    ``replace``, sous confirmation côté appelant, et jamais sur un plan qui
+    porte du suivi (``refuser_remplacement_si_suivi``, #907).
+    """
+    _, facteurs, oo = lots or _lots_arborescence(plan)
     # 1) Enjeux → OLT/NE/indicateurs état/métriques/opérations + CorFacteurEnjeu + OO FCR.
     plan.enjeux.all().delete()
     # 2) Facteurs (désormais orphelins) → pressions + CorOoPression.
-    FacteurInfluence.objects.filter(id_facteur_influence__in=facteur_ids).delete()
+    FacteurInfluence.objects.filter(pk__in=[f.pk for f in facteurs]).delete()
     # 3) OO restants (branche pression) → RA → indicateurs réponse → opérations.
-    ObjectifOperationnel.objects.filter(id_oo__in=oo_ids).delete()
+    ObjectifOperationnel.objects.filter(pk__in=[o.pk for o in oo]).delete()
+
+
+def _message_suivi_bloquant(elements) -> str:
+    """Erreur du rapport de vérification quand le remplacement est refusé (#907)."""
+    cites = [f"{e['libelle']} ({e['suivi']})" for e in elements[:5]]
+    reste = len(elements) - len(cites)
+    if reste > 0:
+        cites.append(f"et {reste} autre(s)")
+    return (
+        "Remplacement impossible : du suivi est saisi sur ce plan et disparaîtrait "
+        f"avec l'arborescence — {' ; '.join(cites)}. Choisissez « Ajouter au contenu "
+        "existant », ou remplacez l'arborescence dans une nouvelle version du plan."
+    )
 
 
 def validate_import(
@@ -2168,7 +2185,8 @@ def validate_import(
     - ``add`` : ajoute le contenu au plan existant (refuse un libellé d'enjeu déjà
       présent, pour éviter les doublons) ;
     - ``replace`` : l'arborescence existante sera SUPPRIMÉE puis remplacée
-      (avertissement listant ce qui sera perdu).
+      (avertissement listant ce qui sera perdu) ; refusé, avec ce qui bloque,
+      si le plan porte du suivi saisi (#907).
     """
     if mode not in IMPORT_MODES:
         mode = "create"
@@ -2177,16 +2195,22 @@ def validate_import(
 
     if plan.enjeux.exists():
         if mode == "replace":
-            counts = _count_arborescence(plan)
-            report.add(
-                None,
-                None,
-                None,
-                WARNING,
-                "L'arborescence existante sera SUPPRIMÉE puis remplacée : "
-                f"{counts['enjeux']} enjeu(x), {counts['indicateurs']} indicateur(s), "
-                f"{counts['operations']} action(s) et leurs données liées.",
-            )
+            # #907 — même garde-fou que la suppression élément par élément (#829).
+            bloquant = suivi_emporte_par_remplacement(plan, _lots_arborescence(plan))
+            if bloquant:
+                report.add(None, None, None, ERROR, _message_suivi_bloquant(bloquant))
+                report.extra["suivi_bloquant"] = bloquant
+            else:
+                counts = _count_arborescence(plan)
+                report.add(
+                    None,
+                    None,
+                    None,
+                    WARNING,
+                    "L'arborescence existante sera SUPPRIMÉE puis remplacée : "
+                    f"{counts['enjeux']} enjeu(x), {counts['indicateurs']} indicateur(s), "
+                    f"{counts['operations']} action(s) et leurs données liées.",
+                )
         elif mode == "add":
             existing = {
                 _norm(lbl)
@@ -2648,15 +2672,22 @@ def execute_import(
     ``replace`` (SUPPRIME l'arborescence existante puis recrée — destructif).
 
     Retourne un décompte des objets créés. Lève ``ValueError`` si la validation
-    échoue (le rapport est joint via ``args``).
+    échoue (le rapport est joint via ``args``), et ``SuppressionBloqueeParLeSuivi``
+    (409) si le remplacement ferait disparaître du suivi saisi (#907).
     """
+    # #907 — un plan qui porte du suivi ne se remplace pas (409 ``porte_du_suivi``).
+    lots = None
+    if mode == "replace":
+        lots = _lots_arborescence(plan)
+        refuser_remplacement_si_suivi(plan, lots)
+
     report = validate_import(plan, parsed, mode=mode)
     if not report.can_import:
         raise ValueError(report)
 
     # Mode remplacement : purge du contenu existant AVANT de recréer.
     if mode == "replace":
-        _purge_arborescence(plan)
+        _purge_arborescence(plan, lots)
 
     resolver = _NomenclatureResolver()
     counts = {}

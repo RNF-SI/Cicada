@@ -138,3 +138,91 @@ def test_detacher_le_dernier_lien_d_un_oo_suivi_est_refuse():
     assert reponse.json()['code'] == 'porte_du_suivi'
     assert not ecarts(avant, inventaire())
 
+
+# ---------------------------------------------------------------------------
+# #907 — Import « Remplacer tout le contenu » : même garde-fou que la
+# suppression élément par élément.
+# ---------------------------------------------------------------------------
+
+_REMPLACEMENT = {
+    'mode': 'replace',
+    'data': {'enjeux': [{'code': 'E1', 'categorie': 'ENJEU', 'libelle': 'Nouvel enjeu'}]},
+}
+
+
+def _nomenclatures_import():
+    from tests.factories.enjeux import NomenclatureEnjeuFactory
+    NomenclatureEnjeuFactory()  # CATEGORIE_ENJEU / ENJEU
+
+
+def test_import_remplacer_un_plan_suivi_est_refuse():
+    """Un brouillon qui porte du suivi (plan repassé en brouillon) ne se
+    remplace pas : 409, rien ne bouge, et le refus nomme ce qui est suivi."""
+    pc = construire_plan_complet()
+    _nomenclatures_import()
+    avant = inventaire()
+    reponse = _client(pc.referent).post(
+        f'/api/plans/plans/{pc.plan.pk}/import-arborescence/import-data/',
+        _REMPLACEMENT, format='json')
+    assert reponse.status_code == 409, (reponse.status_code, reponse.content[:400])
+    assert not ecarts(avant, inventaire())
+    corps = reponse.json()
+    assert corps['code'] == 'porte_du_suivi'
+    assert corps['detail']
+    types = {e['type'] for e in corps['elements']}
+    # Les mesures (effacées en cascade) et les actions suivies (que la purge
+    # détacherait du plan, donc invisibles) sont nommées.
+    assert {'metrique', 'action'} <= types, corps
+    assert any('Action PC-01' in libelle for libelle in _libelles(corps))
+
+
+def test_import_remplacer_la_verification_annonce_le_refus():
+    """L'étape de vérification (sans écriture) passe au rouge : le bouton
+    d'import reste fermé, avec ce qui bloque."""
+    pc = construire_plan_complet()
+    _nomenclatures_import()
+    reponse = _client(pc.referent).post(
+        f'/api/plans/plans/{pc.plan.pk}/import-arborescence/validate-data/',
+        _REMPLACEMENT, format='json')
+    assert reponse.status_code == 200, reponse.content[:300]
+    rapport = reponse.json()
+    assert rapport['can_import'] is False
+    assert any(i['level'] == 'error' and 'suivi' in i['message'] for i in rapport['issues'])
+    assert rapport['suivi_bloquant']
+    # Le même fichier s'ajoute sans rien effacer.
+    ajout = _client(pc.referent).post(
+        f'/api/plans/plans/{pc.plan.pk}/import-arborescence/validate-data/',
+        {**_REMPLACEMENT, 'mode': 'add'}, format='json').json()
+    assert ajout['can_import'] is True, ajout['issues']
+
+
+def test_import_remplacer_refuse_pour_une_action_suivie_sans_mesure():
+    """Une action n'est rattachée au plan que par ses métriques : la purge ne
+    l'efface pas, elle la détache — son suivi deviendrait invisible."""
+    pc = construire_plan_complet()
+    _nomenclatures_import()
+    Mesure.objects.filter(id_metrique=pc.metrique).delete()
+    avant = inventaire()
+    reponse = _client(pc.referent).post(
+        f'/api/plans/plans/{pc.plan.pk}/import-arborescence/import-data/',
+        _REMPLACEMENT, format='json')
+    assert reponse.status_code == 409, (reponse.status_code, reponse.content[:400])
+    assert not ecarts(avant, inventaire())
+    assert {e['type'] for e in reponse.json()['elements']} == {'action'}
+
+
+def test_import_remplacer_un_plan_sans_suivi_passe():
+    """Le garde-fou ne bloque que le suivi : sans réalisation ni mesure, le
+    remplacement se fait comme avant."""
+    from tests.factories.plans import PlanGestionFactory
+
+    pc = construire_plan_complet()
+    _nomenclatures_import()
+    plan = PlanGestionFactory(statut='draft', sites=[pc.site], referents=[pc.referent])
+    ancien = EnjeuFactory(id_pg=plan, libelle='À remplacer')
+    reponse = _client(pc.referent).post(
+        f'/api/plans/plans/{plan.pk}/import-arborescence/import-data/',
+        _REMPLACEMENT, format='json')
+    assert reponse.status_code == 201, reponse.content[:400]
+    assert not type(ancien).objects.filter(pk=ancien.pk).exists()
+    assert list(plan.enjeux.values_list('libelle', flat=True)) == ['Nouvel enjeu']

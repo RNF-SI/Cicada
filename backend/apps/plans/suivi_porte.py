@@ -37,11 +37,16 @@ class SuppressionBloqueeParLeSuivi(APIException):
     default_code = CODE
 
 
-def _lignes_emportees(instance):
-    """{modèle: [objets]} que la suppression de ``instance`` effacerait."""
-    collector = Collector(using=router.db_for_write(type(instance)))
+def _lignes_emportees(*lots):
+    """{modèle: [objets]} que la suppression de ces lots effacerait. Un lot est
+    une liste (ou un queryset) d'objets d'un même modèle."""
+    lots = [lot for lot in (list(lot) for lot in lots) if lot]
+    if not lots:
+        return {}
+    collector = Collector(using=router.db_for_write(type(lots[0][0])))
     try:
-        collector.collect([instance])
+        for lot in lots:
+            collector.collect(lot)
     except (ProtectedError, RestrictedError):
         return {}  # la suppression sera refusée de toute façon
     lignes = defaultdict(list)
@@ -64,13 +69,38 @@ def _libelle_action(op, codes):
 def suivi_emporte(instance):
     """Éléments dont le suivi serait effacé avec ``instance`` : liste de
     ``{type, libelle, suivi, ou}`` (vide : rien de suivi n'est emporté)."""
+    plan = instance.get_plan_de_gestion() if hasattr(instance, 'get_plan_de_gestion') else None
+    return _elements(_lignes_emportees([instance]), plan)
+
+
+def suivi_emporte_par_remplacement(plan, lots):
+    """#907 — Suivi que ferait disparaître le remplacement de toute
+    l'arborescence de ``plan`` (``lots`` : ce que la purge supprime).
+
+    Deux pertes : ce que la cascade efface (mesures, scores des indicateurs),
+    et les actions suivies que la purge **détache** sans les effacer — une
+    action ne tient au plan que par ses métriques, elle n'apparaîtrait plus
+    nulle part (#885)."""
+    from .models_indicateurs import Metrique
+    from .models_operations import Operation
+
+    lignes = _lignes_emportees(*lots)
+    metriques = [m.pk for m in lignes.get(Metrique, [])]
+    if metriques:
+        detachees = (Operation.objects.filter(metriques__in=metriques)
+                     .exclude(pk__in=[o.pk for o in lignes.get(Operation, [])]).distinct())
+        for modele, objets in _lignes_emportees(detachees).items():
+            lignes[modele].extend(objets)
+    return _elements(lignes, plan)
+
+
+def _elements(lignes, plan):
     from .models_indicateurs import IndicateurMesure, IndicateurRealisationGlobale, Mesure
     from .models_operations import (
         OperationRealisationGlobale, RealisationOperationAnnee,
         RealisationOperationAnneeOrganisme,
     )
 
-    lignes = _lignes_emportees(instance)
     actions = defaultdict(lambda: {'annees': set(), 'global': False})
     metriques = defaultdict(list)
     indicateurs = defaultdict(lambda: {'annees': set(), 'global': False})
@@ -96,7 +126,6 @@ def suivi_emporte(instance):
     elements = []
     if actions:
         from .serializers_operations import compute_operation_codes_for_plan
-        plan = instance.get_plan_de_gestion() if hasattr(instance, 'get_plan_de_gestion') else None
         codes = compute_operation_codes_for_plan(plan.pk) if plan else {}
         for op, info in sorted(actions.items(), key=lambda kv: _libelle_action(kv[0], codes)):
             suivi, ou = [], []
@@ -151,6 +180,22 @@ def refuser_si_suivi(instance):
         'detail': (f"« {libelle_objet(instance)} » ne peut pas être supprimé : du suivi est "
                    "saisi sur ce qu'il contient, et il serait effacé avec lui. Effacez "
                    "d'abord le suivi des éléments ci-dessous, puis recommencez la suppression."),
+        'elements': elements,
+    })
+
+
+def refuser_remplacement_si_suivi(plan, lots):
+    """#907 — Lève ``SuppressionBloqueeParLeSuivi`` (409) si remplacer toute
+    l'arborescence de ``plan`` ferait disparaître du suivi saisi."""
+    elements = suivi_emporte_par_remplacement(plan, lots)
+    if not elements:
+        return
+    raise SuppressionBloqueeParLeSuivi({
+        'code': CODE,
+        'detail': ("L'arborescence de ce plan ne peut pas être remplacée : du suivi est saisi "
+                   "sur ce qu'elle contient, et il disparaîtrait avec elle. Ajoutez le contenu "
+                   "du fichier à l'existant, ou remplacez l'arborescence dans une nouvelle version "
+                   "du plan, dont le brouillon ne porte pas encore le suivi."),
         'elements': elements,
     })
 

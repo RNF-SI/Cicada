@@ -133,6 +133,10 @@ IMPORT_CREE_RESPONSE = OpenApiResponse(
 )
 IMPORT_ECHEC_RESPONSE = OpenApiResponse(
     response=OpenApiTypes.OBJECT, description='Rapport de validation en échec, ou `{"error": "..."}`')
+IMPORT_SUIVI_RESPONSE = OpenApiResponse(
+    response=OpenApiTypes.OBJECT,
+    description="Mode `replace` refusé : le plan porte du suivi saisi, qui disparaîtrait avec "
+                "l'arborescence. `{code: \"porte_du_suivi\", detail, elements: [{type, libelle, suivi, ou}]}`")
 IMPORT_MODE_PARAM = OpenApiParameter(
     'mode', OpenApiTypes.STR, OpenApiParameter.QUERY, required=False, enum=['create', 'add', 'replace'],
     description="create (défaut, refuse si le plan a déjà une arborescence), add (ajout), "
@@ -2001,7 +2005,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         """
         return self._run_import(request, execute=False)
 
-    @extend_schema(summary="Importer un classeur d'arborescence", description="Crée l'arborescence du plan dans une transaction. Refuse (400, rapport joint) si la validation échoue ou si le plan contient déjà une arborescence en mode `create`. Plan en brouillon uniquement.", request=FICHIER_XLSX_REQUEST, parameters=[IMPORT_MODE_PARAM], responses={201: IMPORT_CREE_RESPONSE, 400: IMPORT_ECHEC_RESPONSE, 403: REPONSE_403, 404: REPONSE_404})
+    @extend_schema(summary="Importer un classeur d'arborescence", description="Crée l'arborescence du plan dans une transaction. Refuse (400, rapport joint) si la validation échoue ou si le plan contient déjà une arborescence en mode `create`, et (409) le mode `replace` sur un plan qui porte du suivi saisi. Plan en brouillon uniquement.", request=FICHIER_XLSX_REQUEST, parameters=[IMPORT_MODE_PARAM], responses={201: IMPORT_CREE_RESPONSE, 400: IMPORT_ECHEC_RESPONSE, 403: REPONSE_403, 404: REPONSE_404, 409: IMPORT_SUIVI_RESPONSE})
     @action(detail=True, methods=['post'], url_path='import-arborescence',
             parser_classes=[MultiPartParser, FormParser])
     def import_arborescence(self, request, pk=None):
@@ -2093,7 +2097,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         plan = self.get_object()
         return Response(count_existing_arborescence(plan), status=status.HTTP_200_OK)
 
-    @extend_schema(summary="Importer des données d'arborescence (JSON)", description="Variante sans fichier de l'import d'arborescence. Plan en brouillon uniquement.", request=DONNEES_ARBORESCENCE_REQUEST, responses={201: IMPORT_CREE_RESPONSE, 400: IMPORT_ECHEC_RESPONSE, 403: REPONSE_403, 404: REPONSE_404})
+    @extend_schema(summary="Importer des données d'arborescence (JSON)", description="Variante sans fichier de l'import d'arborescence, mêmes refus (409 en mode `replace` sur un plan qui porte du suivi saisi). Plan en brouillon uniquement.", request=DONNEES_ARBORESCENCE_REQUEST, responses={201: IMPORT_CREE_RESPONSE, 400: IMPORT_ECHEC_RESPONSE, 403: REPONSE_403, 404: REPONSE_404, 409: IMPORT_SUIVI_RESPONSE})
     @action(detail=True, methods=['post'], url_path='import-arborescence/import-data')
     def import_arborescence_import_data(self, request, pk=None):
         """

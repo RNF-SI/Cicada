@@ -3739,11 +3739,11 @@
       "mode": {
         "title": "Ce plan contient déjà une arborescence. Que faire ?",
         "add": "Ajouter au contenu existant (les éléments actuels sont conservés).",
-        "replace": "Remplacer tout le contenu existant (supprime l'arborescence actuelle et ce qui en dépend)."
+        "replace": "Remplacer tout le contenu existant (supprime l'arborescence actuelle et ce qui en dépend ; impossible si du suivi est saisi)."
       },
       "replace": {
         "confirmTitle": "Remplacer toute l'arborescence ?",
-        "confirmMessage": "Action IRRÉVERSIBLE. Seront définitivement supprimés : {{enjeux}} enjeu(x), {{indicateurs}} indicateur(s), {{operations}} action(s) et toutes leurs données liées (budgets, RH, suivis). Le contenu du fichier importé les remplacera. À ne faire qu'en phase d'import, en tant que référent.",
+        "confirmMessage": "Action IRRÉVERSIBLE. Seront définitivement supprimés : {{enjeux}} enjeu(x), {{indicateurs}} indicateur(s), {{operations}} action(s) et toutes leurs données liées (budgets, temps de travail). Le contenu du fichier importé les remplacera. Un plan qui porte du suivi saisi ne peut pas être remplacé : le suivi n'est jamais effacé par un import.",
         "confirmButton": "Oui, supprimer et remplacer"
       },
       "actionsHowto": {

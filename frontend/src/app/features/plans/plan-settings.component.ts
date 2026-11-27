@@ -32,6 +32,7 @@ import {
 import { HeaderComponent } from '../../shared/components/header/header.component';
 import { PlanSidebarComponent } from './shared/plan-sidebar/plan-sidebar.component';
 import { ImportGridComponent } from './import-grid/import-grid.component';
+import { ouvrirSiSuppressionRefusee } from '../../shared/components/modals/suppression-refusee-dialog/suppression-refusee-dialog.component';
 import { ImportMappingComponent } from './import-mapping/import-mapping.component';
 import { AccordionComponent } from '../../shared/components/accordion/accordion.component';
 import { TagComponent } from '../../shared/components/tag/tag.component';
@@ -366,6 +367,8 @@ export class PlanSettingsComponent {
       },
       error: (err: HttpErrorResponse) => {
         this.importing.set(false);
+        // #907 — 409 : le remplacement ferait disparaître du suivi saisi.
+        if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
         // 400 = échec de validation : le corps porte le rapport.
         const body = err?.error as ArborescenceImportReport | { error?: string } | undefined;
         if (body && 'issues' in body) {

@@ -3,7 +3,7 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { PlanSettingsComponent } from './plan-settings.component';
 import { AdminService } from '../../core/services/admin.service';
@@ -89,5 +89,41 @@ describe('PlanSettingsComponent — correspondance avec Gestref (#770)', () => {
     c.choisirAppariement('FAU-01', 10);
     c.clearActionsImport();
     expect(c.appariementsChoisis()).toEqual({});
+  });
+});
+
+/** #907 — « Remplacer tout le contenu » refusé quand le plan porte du suivi. */
+describe('PlanSettingsComponent — remplacement refusé par le suivi (#907)', () => {
+  it('ouvre la fenêtre « du suivi est saisi » sur un 409 porte_du_suivi, sans message générique', () => {
+    const refus = {
+      status: 409,
+      error: {
+        code: 'porte_du_suivi',
+        detail: 'L\'arborescence de ce plan ne peut pas être remplacée',
+        elements: [{ type: 'action', libelle: 'Action PC-01', suivi: 'suivi saisi en 2025', ou: 'Suivis' }],
+      },
+    };
+    const admin = { importArborescence: jest.fn().mockReturnValue(throwError(() => refus)) };
+    const dialog = { open: jest.fn() };
+    const snackBar = { open: jest.fn() };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({}) } } },
+        { provide: Router, useValue: { navigate: jest.fn() } },
+        { provide: AuthService, useValue: {} },
+        { provide: AdminService, useValue: admin },
+        { provide: MatDialog, useValue: dialog },
+        { provide: MatSnackBar, useValue: snackBar },
+        { provide: TranslateService, useValue: { instant: (k: string) => k } },
+      ],
+    });
+    const c = TestBed.runInInjectionContext(() => new PlanSettingsComponent());
+
+    (c as any)._doImport({ id_pg: 7, slug: 'plan' }, new File(['x'], 'arbo.xlsx'));
+
+    expect(dialog.open).toHaveBeenCalledTimes(1);
+    expect(dialog.open.mock.calls[0][1].data.elements).toHaveLength(1);
+    expect(snackBar.open).not.toHaveBeenCalled();
+    expect(c.importing()).toBe(false);
   });
 });

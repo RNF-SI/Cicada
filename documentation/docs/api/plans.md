@@ -47,7 +47,7 @@ Le suivi (réalisations, niveau global et réglages, ajustements annuels, mesure
 | Endpoint | Rôle |
 |----------|------|
 | `GET …/example-arborescence-xlsx/`, `…/example-actions-xlsx/`, `GET …/import-arborescence-schema/` | Modèles et exemples, description des onglets et colonnes |
-| `POST …/{id_pg}/import-arborescence/validate/` puis `…/import-arborescence/` | Validation sans écriture (anomalies par onglet, ligne, colonne) puis import transactionnel |
+| `POST …/{id_pg}/import-arborescence/validate/` puis `…/import-arborescence/` | Validation sans écriture (anomalies par onglet, ligne, colonne) puis import transactionnel. En mode `replace`, un plan qui porte du suivi saisi est refusé : erreur dans le rapport, puis `409 porte_du_suivi` à l'import |
 | `POST …/{id_pg}/import-arborescence/validate-data/`, `…/import-data/` | Même chose à partir des données corrigées à l'écran (JSON, sans fichier) |
 | `GET …/{id_pg}/import-arborescence/existing-summary/` | Contenu existant, pour confirmer un remplacement |
 | `POST …/{id_pg}/import-actions/validate/`, `…/import-actions/` | Classeur des actions (actions, budget, ressources humaines) |
