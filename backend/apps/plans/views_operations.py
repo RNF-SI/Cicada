@@ -890,20 +890,14 @@ def _scope_realisation_queryset(queryset, user, op_path, lecture=False):
 def _can_manage_operation_global(user, operation):
     """
     #355 — Droit de surcharger le niveau de réalisation GLOBAL d'une action.
-    Réservé aux gestionnaires du plan (cf. canManageLifecycle côté front) :
-    super_admin / rédacteur principal, admin de l'organisme du plan, ou
-    référent du plan.
+    Réservé à qui gère le plan (`user_can_manage_plan`, même règle que
+    `peut_gerer` côté interface).
     """
-    if user.is_super_admin() or user.is_redacteur_principal():
+    from .access import has_global_plan_access, user_can_manage_plan
+    if has_global_plan_access(user):
         return True
     plan = operation.get_plan_de_gestion()
-    if plan is None:
-        return False
-    if user.is_admin_organisme() and user.id_organisme:
-        return plan.sites.filter(
-            site__corogsite__uuid_og=user.id_organisme
-        ).exists()
-    return plan.referents.filter(pk=user.pk).exists()
+    return plan is not None and user_can_manage_plan(user, plan)
 
 
 class RealisationOperationAnneeViewSet(viewsets.ModelViewSet):

@@ -438,6 +438,7 @@ class PlanGestionDetailSerializer(serializers.ModelSerializer):
     peut_voir_suivis = serializers.SerializerMethodField()
     peut_saisir_suivis = serializers.SerializerMethodField()
     peut_exporter = serializers.SerializerMethodField()
+    peut_gerer = serializers.SerializerMethodField()
     # #803 — version du même rang qui porte désormais le suivi de ce plan
     suivi_poursuivi_dans = serializers.SerializerMethodField()
     next_rang_plan_id = serializers.IntegerField(source='next_rang_plan.id_pg', read_only=True, allow_null=True)
@@ -514,6 +515,13 @@ class PlanGestionDetailSerializer(serializers.ModelSerializer):
         return self._suivi_access(obj, lecture=False)
 
     @extend_schema_field(OpenApiTypes.BOOL)
+    def get_peut_gerer(self, obj):
+        """Gérer le plan (cycle de vie, documents, suppression) : `user_can_manage_plan`.
+        L'interface s'y fie au lieu de déduire le droit du rôle."""
+        from .access import user_can_manage_plan
+        user = getattr(self.context.get('request'), 'user', None)
+        return bool(user and user.is_authenticated and user_can_manage_plan(user, obj))
+
     def get_peut_exporter(self, obj):
         """Exports du plan (dont ceux du volet Suivis) : référents et gestionnaires."""
         from .access import user_can_export_plan
@@ -655,7 +663,7 @@ class PlanGestionDetailSerializer(serializers.ModelSerializer):
             'validation_step', 'validation_step_display', 'is_in_csrpn_workflow',
             'date_validation_comite', 'date_arrete_pref', 'numero_arrete_pref',
             'has_draft_child', 'can_create_modification',
-            'peut_voir_suivis', 'peut_saisir_suivis', 'peut_exporter', 'suivi_poursuivi_dans',
+            'peut_voir_suivis', 'peut_saisir_suivis', 'peut_exporter', 'peut_gerer', 'suivi_poursuivi_dans',
             'next_rang_plan_id', 'next_rang_plan_nom', 'next_rang_plan_slug',
             'surface', 'gestion_partagee', 'ct88', 'risque_incendie',
             'date_avis_csrpn', 'champs_additionnels', 'champs_additionnels_affiches',

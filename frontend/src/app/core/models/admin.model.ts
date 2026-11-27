@@ -515,6 +515,8 @@ export interface AdminPlan {
   suivi_repris?: { actions?: number; annees?: number; ajustements?: number; mesures?: number };
   /** Exports du plan, dont ceux du volet Suivis : référents et gestionnaires. */
   peut_exporter?: boolean;
+  /** Gérer le plan (cycle de vie, documents, suppression) : règle serveur `user_can_manage_plan`. */
+  peut_gerer?: boolean;
   surface?: number;
   gestion_partagee: boolean;
   ct88: boolean;

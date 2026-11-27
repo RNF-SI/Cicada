@@ -360,33 +360,15 @@ export class PlanDetailComponent implements OnInit, OnDestroy {
       });
   }
 
-  // Permissions cycle de vie (#346) : référent du plan, admin_og, super_admin OU rédacteur principal.
-  canManageLifecycle = computed(() => {
-    // #683 — un lecteur d'exploration n'a aucun droit sur ce plan, quel que
-    // soit son rôle dans sa propre structure.
-    if (this.accesExploration()) return false;
-    if (this.authService.isSuperAdmin() || this.authService.isRedacteurPrincipal() || this.authService.isAdminOrganisme()) {
-      return true;
-    }
-    const p = this.plan();
-    const currentUser = this.authService.currentUser();
-    if (!p || !currentUser) return false;
-    return p.referents?.some(r => r.id_role === currentUser.id) || false;
-  });
+  // Gérer le plan (cycle de vie, documents, suppression) : le serveur le dit
+  // (`peut_gerer`, règle `user_can_manage_plan`) — référents du plan, admin
+  // d'un organisme gestionnaire, rédacteur principal, super admin. Être admin
+  // de son organisme ne suffit pas. #683 — un lecteur d'exploration ne gère rien.
+  canManageLifecycle = computed(() => !this.accesExploration() && this.plan()?.peut_gerer === true);
 
-  // Permissions édition: tout ce que canManageLifecycle fait + redacteur_principal,
-  // ET le plan doit être en brouillon (#248). Les actions de cycle de vie restent
-  // accessibles hors brouillon via canManageLifecycle.
-  canEditPlan = computed(() => {
-    if (!this.isPlanDraft()) return false;
-    if (this.authService.isSuperAdmin() || this.authService.isRedacteurPrincipal() || this.authService.isAdminOrganisme()) {
-      return true;
-    }
-    const p = this.plan();
-    const currentUser = this.authService.currentUser();
-    if (!p || !currentUser) return false;
-    return p.referents?.some(r => r.id_role === currentUser.id) || false;
-  });
+  // Édition : mêmes personnes, et seulement en brouillon (#248). Les actions de
+  // cycle de vie restent accessibles hors brouillon via canManageLifecycle.
+  canEditPlan = computed(() => this.isPlanDraft() && this.canManageLifecycle());
 
   /**
    * #713 — Documents du plan : ajout/suppression hors brouillon aussi

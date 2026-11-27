@@ -233,10 +233,17 @@ describe('PlanDetailComponent', () => {
       isSuperAdmin = false,
       isAdminOrganisme = false,
       currentUser = null,
-      plan = createMockPlan(),
+      plan: planOpt = createMockPlan(),
       slug = 'plan-test',
       queryParams = {},
     } = opts;
+    // Le serveur dit qui gère le plan (`peut_gerer`) : un test qui ne le fixe
+    // pas reçoit la réponse attendue pour le rôle simulé (super admin, admin
+    // d'un organisme gestionnaire, référent du plan).
+    const estReferent = !!currentUser && !!planOpt?.referents?.some(r => r.id_role === currentUser.id);
+    const plan = planOpt && planOpt.peut_gerer === undefined
+      ? { ...planOpt, peut_gerer: isSuperAdmin || isAdminOrganisme || estReferent }
+      : planOpt;
 
     // Route subjects
     paramMapSubject = new BehaviorSubject(convertToParamMap({ slug }));
@@ -565,59 +572,27 @@ describe('PlanDetailComponent', () => {
   // =========================================================================
 
   describe('canManageLifecycle computed signal', () => {
-    it('should return true for super_admin', () => {
-      setup({ isSuperAdmin: true });
+    // Le droit vient du serveur (`peut_gerer`, règle `user_can_manage_plan`) :
+    // le rôle seul ne suffit pas.
+    it('should follow peut_gerer from the server', () => {
+      setup({ plan: createMockPlan({ peut_gerer: true }) });
       expect(component.canManageLifecycle()).toBe(true);
     });
 
-    it('should return true for admin_organisme', () => {
-      setup({ isAdminOrganisme: true });
-      expect(component.canManageLifecycle()).toBe(true);
+    it('should return false for an admin_organisme the server does not let manage the plan', () => {
+      setup({ isAdminOrganisme: true, plan: createMockPlan({ peut_gerer: false }) });
+      expect(component.canManageLifecycle()).toBe(false);
+      expect(component.canEditPlan()).toBe(false);
     });
 
-    it('should return true for referent of the plan', () => {
-      const plan = createMockPlan({
-        referents: [{ id_role: 42, email: 'ref@test.fr', nom_complet: 'Ref' }],
-      });
-      setup({
-        plan,
-        currentUser: {
-          id: 42,
-          email: 'ref@test.fr',
-          niveau_role: 'utilisateur',
-          is_staff: false,
-          is_active: true,
-        },
-      });
-      expect(component.canManageLifecycle()).toBe(true);
-    });
-
-    it('should return false for regular user who is not referent', () => {
-      const plan = createMockPlan({
-        referents: [{ id_role: 1, email: 'other@test.fr', nom_complet: 'Other' }],
-      });
-      setup({
-        plan,
-        currentUser: {
-          id: 99,
-          email: 'user@test.fr',
-          niveau_role: 'utilisateur',
-          is_staff: false,
-          is_active: true,
-        },
-      });
+    it('should return false when the server does not say so', () => {
+      setup({ plan: createMockPlan({ peut_gerer: undefined }) });
       expect(component.canManageLifecycle()).toBe(false);
     });
 
     it('should return false when no plan loaded', () => {
       setup();
       component.plan.set(null);
-      expect(component.canManageLifecycle()).toBe(false);
-    });
-
-    it('should return false when no current user', () => {
-      setup();
-      currentUserSignal.set(null);
       expect(component.canManageLifecycle()).toBe(false);
     });
   });

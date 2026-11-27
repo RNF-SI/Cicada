@@ -76,7 +76,7 @@ from apps.users.permissions import (
 )
 from apps.users.pagination import StandardPagination
 from .permissions import CanCreatePlan, CanModifyOnlyDraftPlan, PeutEcrireLePlan
-from .access import user_can_access_plan, user_can_write_plan
+from .access import user_can_access_plan, user_can_manage_plan, user_can_write_plan
 from .exploration import LectureExplorationMixin
 
 
@@ -199,8 +199,8 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         consulte en lecture seule dans l'application mais ne peut pas en
         extraire les documents.
 
-        Aligné sur `can_manage_plan_lifecycle` + référent du plan, c'est-à-dire
-        sur `canManageLifecycle` côté frontend. Règle unique :
+        Mêmes personnes que pour gérer le plan (`user_can_manage_plan`),
+        exposé sur le plan (`peut_exporter`). Règle unique :
         :func:`apps.plans.access.user_can_export_plan` (aussi exposée sur le plan,
         `peut_exporter`).
         """
@@ -226,16 +226,13 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         return plan
 
     def _can_delete_plan(self, user, plan):
-        """Suppression : référent du plan, admin_og ou super_admin (hors rédacteur principal).
-
-        Aligné avec `can_manage_plan_lifecycle` : la suppression est un acte de
-        cycle de vie, le rédacteur principal en est donc exclu.
+        """Suppression : qui gère le plan (`user_can_manage_plan`) — référents,
+        admin d'un organisme gestionnaire, rédacteur principal, super admin.
+        Une version validée ou terminée ne se supprime pas, sauf par le super
+        admin (contrôlé par l'appelant).
         """
-        if user.is_super_admin():
-            return True
-        if user.can_manage_plan_lifecycle():
-            return True
-        return plan.referents.filter(pk=user.pk).exists()
+        from .access import user_can_manage_plan
+        return user_can_manage_plan(user, plan)
 
     def destroy(self, request, *args, **kwargs):
         """Suppression d'un plan de gestion avec notifications.
@@ -2285,7 +2282,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
 
         # Vérifier que l'utilisateur est référent de CE plan (ou admin_og+ hors rédacteur principal)
         user = request.user
-        if not user.can_manage_plan_lifecycle() and not plan.referents.filter(pk=user.pk).exists():
+        if not user_can_manage_plan(user, plan):
             return Response(
                 {'error': 'Vous devez être référent de ce plan pour modifier son statut.'},
                 status=status.HTTP_403_FORBIDDEN
@@ -2442,7 +2439,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         plan = self.get_object()
 
         user = request.user
-        if not user.can_manage_plan_lifecycle() and not plan.referents.filter(pk=user.pk).exists():
+        if not user_can_manage_plan(user, plan):
             return Response(
                 {'error': "Vous devez être référent de ce plan pour gérer le workflow CSRPN."},
                 status=status.HTTP_403_FORBIDDEN
@@ -2571,7 +2568,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         plan = self.get_object()
 
         user = request.user
-        if not user.can_manage_plan_lifecycle() and not plan.referents.filter(pk=user.pk).exists():
+        if not user_can_manage_plan(user, plan):
             return Response(
                 {'error': "Vous devez être référent de ce plan pour gérer les validations administratives."},
                 status=status.HTTP_403_FORBIDDEN
@@ -2672,7 +2669,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
 
         # Vérifier les droits (référent du plan, admin_og+).
         user = request.user
-        if not user.can_manage_plan_lifecycle() and not plan.referents.filter(pk=user.pk).exists():
+        if not user_can_manage_plan(user, plan):
             return Response(
                 {'error': 'Vous devez être référent de ce plan pour le prolonger.'},
                 status=status.HTTP_403_FORBIDDEN
@@ -2769,7 +2766,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         plan = self.get_object()
 
         user = request.user
-        if not user.can_manage_plan_lifecycle() and not plan.referents.filter(pk=user.pk).exists():
+        if not user_can_manage_plan(user, plan):
             return Response(
                 {'error': 'Vous devez être référent de ce plan pour retirer son extension.'},
                 status=status.HTTP_403_FORBIDDEN
@@ -2815,7 +2812,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         plan = self.get_object()
 
         user = request.user
-        if not user.can_manage_plan_lifecycle() and not plan.referents.filter(pk=user.pk).exists():
+        if not user_can_manage_plan(user, plan):
             return Response(
                 {'error': 'Vous devez être référent de ce plan pour lancer sa révision.'},
                 status=status.HTTP_403_FORBIDDEN
@@ -2890,7 +2887,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         plan = self.get_object()
 
         user = request.user
-        if not user.can_manage_plan_lifecycle() and not plan.referents.filter(pk=user.pk).exists():
+        if not user_can_manage_plan(user, plan):
             return Response(
                 {'error': 'Vous devez être référent de ce plan pour arrêter sa révision.'},
                 status=status.HTTP_403_FORBIDDEN
@@ -3045,7 +3042,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         plan = self.get_object()
 
         user = request.user
-        if not user.can_manage_plan_lifecycle() and not plan.referents.filter(pk=user.pk).exists():
+        if not user_can_manage_plan(user, plan):
             return Response(
                 {'error': 'Vous devez être référent de ce plan pour créer son rang suivant.'},
                 status=status.HTTP_403_FORBIDDEN
@@ -3131,7 +3128,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
 
         # Vérifier que l'utilisateur est référent de CE plan (ou admin_og+ hors rédacteur principal)
         user = request.user
-        if not user.can_manage_plan_lifecycle() and not plan.referents.filter(pk=user.pk).exists():
+        if not user_can_manage_plan(user, plan):
             return Response(
                 {'error': 'Vous devez être référent de ce plan pour créer une évaluation.'},
                 status=status.HTTP_403_FORBIDDEN

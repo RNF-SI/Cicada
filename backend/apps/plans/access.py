@@ -343,17 +343,31 @@ def assert_suivi_access(user, plan, lecture=False):
         )
 
 
+def user_can_manage_plan(user, plan) -> bool:
+    """Droit de **gérer** ce plan : cycle de vie (statut, version, prolongation,
+    révision, validations administratives), documents, suppression, surcharges
+    globales du suivi.
+
+    Mêmes personnes qu'en écriture (:func:`user_can_write_plan`) : super admin,
+    rédacteur principal, admin d'un organisme gestionnaire d'un des sites du
+    plan, référents du plan. Être administrateur de *son* organisme ne suffit
+    pas : la règle porte sur le plan, sans dépendre du périmètre de lecture du
+    ViewSet (qui laisse aussi passer le lecteur d'exploration, #683). Le statut
+    (brouillon, #248) est contrôlé à part.
+    """
+    return user_can_write_plan(user, plan)
+
+
 def user_can_export_plan(user, plan) -> bool:
-    """Droit d'exporter le contenu du plan : ses référents et les gestionnaires.
+    """Droit d'exporter le contenu du plan : ceux qui le gèrent.
 
     Les exports extraient l'intégralité du contenu du plan (documents rédigés,
     classeurs, budget, RH, suivis) : un utilisateur simplement lié au plan le
-    consulte en lecture seule (#610, #740) sans pouvoir l'extraire. Aligné sur
-    ``canManageLifecycle`` côté frontend.
+    consulte en lecture seule (#610, #740) sans pouvoir l'extraire. Exposé sur
+    le plan (``peut_exporter``) ; les exports qui contiennent du suivi
+    demandent en plus le droit de lire le suivi.
     """
-    if user.can_manage_plan_lifecycle():
-        return True
-    return plan.referents.filter(pk=user.pk).exists()
+    return user_can_manage_plan(user, plan)
 
 
 def user_can_write_plan(user, plan) -> bool:

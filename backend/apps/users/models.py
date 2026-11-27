@@ -216,12 +216,6 @@ class Role(AbstractUser):
             return False
         return bool(self.id_organisme_id) and cible.id_organisme_id == self.id_organisme_id
 
-    def can_manage_plan_lifecycle(self):
-        """Vérifie si l'utilisateur peut gérer le cycle de vie des plans (valider/archiver/évaluation).
-        #346 — Le Rédacteur Principal peut désormais gérer le cycle de vie, au même
-        titre que l'admin organisme, le super admin et le référent du plan."""
-        return self.is_admin_organisme()
-    
     def is_referent(self):
         """
         Vérifie si l'utilisateur est considéré comme "référent".
