@@ -1,20 +1,26 @@
 # 23. Rôles et droits
 
-Qui peut voir, saisir, exporter ou faire avancer un plan, et administrer un compte. Toutes ces règles sont appliquées **côté serveur** ; l'écran ne fait que masquer ce qui serait refusé.
-
 ## En bref
+
+- Qui peut voir, saisir, exporter ou faire avancer un plan, et administrer un compte.
+- Toutes ces règles sont appliquées **côté serveur** ; l'écran ne fait que masquer ce qui serait refusé.
+- Cinq rôles (super admin, rédacteur principal, admin organisme, utilisateur, rédacteur externe) ; **référent** est un niveau d'accès, pas un rôle.
+- Voir un plan, c'est voir tout son contenu ; **écrire** demande un droit sur **ce** plan, et le plan en brouillon.
+- Le rédacteur principal passe pour un admin organisme dans `is_admin_organisme()` : tester l'accès global d'abord.
+
+## Règles
+
+### Rôles
 
 | Rôle (`role_level`) | Portée |
 |------|--------|
 | **Super admin** (`super_admin`) | Toute l'instance, y compris les paramètres, le RGPD et les référentiels |
 | **Rédacteur principal** (`redacteur_principal`, libellé « Rédacteur général ») | Tous les plans, sites et organismes, en lecture et écriture, cycle de vie compris ; pas les pages réservées au super admin |
 | **Admin organisme** (`admin_og`) | Son organisme : ses utilisateurs, ses sites, les plans des sites qu'il gère |
-| **Utilisateur** (`utilisateur`) | Les plans et sites auxquels il est rattaché |
+| **Utilisateur** (`utilisateur`) | Les plans de ses sites et de son organisme, ceux dont il est membre ou référent |
 | **Rédacteur externe** (`redacteur`, #700) | Aucun plan par défaut ; demande l'accès en saisie à un plan, jamais les suivis |
 
 **Référent** n'est pas un rôle mais un niveau d'accès : référent d'un plan (`PlanGestion.referents`) ou d'un site (`CorRoleSite.referent` et `referent_valid`).
-
-## Règles
 
 ### Le piège du rédacteur principal
 
@@ -74,21 +80,33 @@ Qui peut voir, saisir, exporter ou faire avancer un plan, et administrer un comp
 - Toute vue est protégée par défaut (`IsAuthenticated`) ; une vue ouverte le déclare elle-même. Une route d'écriture sans permission objet reconnue doit être relue et inscrite dans `tests/integrite/routes_ecriture_relues.txt`.
 - Diagnostic d'un 403 : `GET /api/users/permissions/`.
 
+### Voir aussi
+
+Sessions (durée, révocation, essais de connexion, compte désactivé) : [24. Connexion et sessions](24-connexion.md). Impersonation : [05](05-impersonnation.md). Demandes d'accès : [03. Validations](03-validations.md). Pages d'administration : [08](08-administration.md).
+
 ## Où dans le code
 
-`apps/users/models.py` (`Role`), `apps/users/permissions.py`, `apps/users/decorators.py`, `apps/plans/access.py`, `apps/plans/ecriture.py`, `apps/plans/permissions.py`, `apps/plans/redacteurs.py`, `apps/plans/signals.py` ; front : `core/services/auth.service.ts`, `core/guards/auth.guard.ts`.
+| Fichier | Rôle |
+|---|---|
+| `backend/apps/users/models.py` (`Role`) | Méthodes de rôle, `rang()`, `peut_administrer_compte()` |
+| `backend/apps/users/permissions.py`, `decorators.py` | Classes DRF et décorateurs génériques |
+| `backend/apps/plans/access.py` | Périmètres de lecture, d'écriture, de suivi et d'export d'un plan |
+| `backend/apps/plans/ecriture.py` | Droit sur le plan de chaque clé reçue |
+| `backend/apps/plans/permissions.py` | `IsReferentOrReadOnly`, `PeutEcrireLePlan`, `CanCreatePlan`, `CanModifyOnlyDraftPlan` |
+| `backend/apps/plans/redacteurs.py`, `signals.py` | Organisme rédacteur du rédacteur externe ; synchronisation des référents |
+| `frontend/src/app/core/services/auth.service.ts`, `core/guards/auth.guard.ts` | Signaux de rôle, gardes de route |
 
 ## Tests
 
-`tests/integrite/test_droits_ecriture.py` (matrice d'écriture), `test_droits_deuxieme_passe.py`, `test_comptes.py` (administration des comptes), `test_routes_ecriture.py` (toute route d'écriture a une garde).
+- `tests/integrite/test_droits_ecriture.py` (matrice d'écriture), `test_droits_deuxieme_passe.py`
+- `tests/integrite/test_comptes.py` (administration des comptes)
+- `tests/integrite/test_routes_ecriture.py` (toute route d'écriture a une garde)
 
-## Sessions
+## Page d'aide liée
 
-Durée, révocation, essais de connexion et compte désactivé : [24. Connexion et sessions](24-connexion.md). Impersonation : [05](05-impersonnation.md).
-
-## Pages liées
-
-[03. Validations](03-validations.md) (demandes d'accès), [08. Administration](08-administration.md), [API › Authentification et permissions](../../documentation/docs/api/authentification.md).
+- API, [Authentification et permissions](../../documentation/docs/api/authentification.md)
+- Notice administrateur d'une instance, [Gérer tous les utilisateurs](../../documentation/docs/admin-instance/utilisateurs.md) et [Gérer les rédacteurs généraux](../../documentation/docs/admin-instance/redacteurs-generaux.md)
+- Notice référent, [Rédiger un plan en tant que rédacteur externe](../../documentation/docs/referent/redacteur-externe.md)
 
 ---
 

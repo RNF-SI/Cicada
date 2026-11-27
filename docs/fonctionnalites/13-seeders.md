@@ -1,10 +1,16 @@
-# Jeu d'essai (seeders)
+# 13. Données de test (seeders)
 
-> Référence du jeu d'essai : comptes de test, cas de recette et architecture des seeders. Pour lancer les tests, voir [TESTING.md](../guides/TESTING.md).
+## En bref
 
-La commande `seed_testdata` crée un jeu de données cohérent pour le développement, la recette et les tests E2E. Elle est **idempotente** : on la relance sans créer de doublon. Les années des cas sensibles au temps (prolongations, suivi, planification) sont ancrées sur l'année courante.
+- La commande `seed_testdata` crée un jeu de données cohérent pour le développement, la recette et les tests E2E.
+- Elle est **idempotente** : on la relance sans créer de doublon.
+- Les années des cas sensibles au temps (prolongations, suivi, planification) sont ancrées sur l'année courante.
+- Elle refuse les réglages de production (voir [Garde-fous](#garde-fous)).
+- Cette page sert aussi de référence des comptes de test et des cas de recette. Pour lancer les tests : [TESTING.md](../guides/TESTING.md).
 
-## 1. Commandes
+## Règles
+
+### Commandes
 
 ```bash
 docker compose exec web python manage.py seed_testdata                    # tout
@@ -15,7 +21,7 @@ docker compose exec web python manage.py seed_testdata --only=users,plans # sél
 
 Les nomenclatures ne sont pas un seeder : elles sont importées au démarrage (`import_nomenclatures`). Les E2E relancent eux-mêmes `--reset` puis le seed, sauf avec `E2E_SEED_DATA=false` (voir [TESTING.md § 4](../guides/TESTING.md#4-e2e-playwright)).
 
-## 2. Comptes de test
+### Comptes de test
 
 Mot de passe commun : **`Test123!`** (`DEFAULT_PASSWORD`, `users_seeder.py`).
 
@@ -30,7 +36,7 @@ Mot de passe commun : **`Test123!`** (`DEFAULT_PASSWORD`, `users_seeder.py`).
 | `user.cen@test.fr` | Utilisateur | CEN AURA | Membre Grand-Voyeux, Vercors | Lit les plans de ses sites | `userCenPage` |
 | `test@example.com` | Utilisateur | RNF | Référent Camargue | Tests d'envoi d'e-mail ; **seul compte qui n'a pas accepté les CGU** (#746) ; jamais connecté (#771) | |
 | `redacteur.principal@test.fr` | Rédacteur principal | RNF | — | Accès global aux plans | |
-| `redacteur.externe@test.fr` | Rédacteur externe (#700) | Écotone Conseil (bureau d'études) | — | Voir § 4.6 (#718) | |
+| `redacteur.externe@test.fr` | Rédacteur externe (#700) | Écotone Conseil (bureau d'études) | — | Voir [Rédacteur externe](#rédacteur-externe-718) | |
 | `ancien.rnf@test.fr`, `ancien.cen@test.fr`, `stagiaire.dreal@test.fr` | Utilisateur / admin OG | RNF, CEN AURA, DREAL | — | Comptes **désactivés** | |
 | `pending.rnf@test.fr`, `pending.cen@test.fr` | Utilisateur | RNF, CEN AURA | — | En attente de validation (`pending_validation`) | |
 | `deletion.recent@test.fr`, `deletion.old@test.fr` | Utilisateur | RNF, CEN AURA | — | Suppression RGPD demandée il y a 5 et 25 jours | |
@@ -39,7 +45,7 @@ Mot de passe commun : **`Test123!`** (`DEFAULT_PASSWORD`, `users_seeder.py`).
 
 ⚠ Les seeders désignent comptes et organismes **par leur index** : ajouter un compte ou un organisme **en fin de liste**.
 
-## 3. Organismes et sites
+### Organismes et sites
 
 **Organismes** : les cinq historiques (RNF, CEN Auvergne-Rhône-Alpes, DREAL Nouvelle-Aquitaine, Parc national des Écrins, OFB), le **réseau des CEN** (#652, pour recetter les listes longues d'organismes gestionnaires) et le bureau d'études *Écotone Conseil*, sans site (#718).
 
@@ -54,9 +60,9 @@ Mot de passe commun : **`Test123!`** (`DEFAULT_PASSWORD`, `users_seeder.py`).
 | Lac de Remoray | RNN | RNF |
 | Forêt de Saou | ENSD, sans code INPN | CEN AURA |
 
-## 4. Cas de recette
+### Cas de recette
 
-### 4.1 Plans réalistes et cycle de vie (`plans`, `enjeux`, `minimal_plans`, `realisations`, `rh`)
+#### Plans réalistes et cycle de vie (`plans`, `enjeux`, `minimal_plans`, `realisations`, `rh`)
 
 | Cas | Ce qu'il permet de recetter |
 |---|---|
@@ -69,7 +75,7 @@ Mot de passe commun : **`Test123!`** (`DEFAULT_PASSWORD`, `users_seeder.py`).
 | *Lacs et zones humides continentales* (brouillon), FCR *Intégration dans les politiques territoriales* | Un OO relié à la pression du FCR, l'autre (*Siéger à la commission locale de l'eau du SAGE*) à aucune → alerte de « Stratégie opérationnelle » (#731) |
 | Suivi autonome *Suivi des prairies humides* (`enjeux`) | Suivi sans plan, CS5, habitat EUNIS E3.4, deux protocoles : suivi partagé entre Inventaires et fiche action (#715) |
 
-### 4.2 Plans « Ventilation — … » (`ventilation_plans`, #720, #735, #763)
+#### Plans « Ventilation — … » (`ventilation_plans`, #720, #735, #763)
 
 Un plan **par mode de ventilation** (`Operation.ventilation_mode`) : *aucune ventilation*, *par organisme*, *par type de budget*, *par organisme et type de budget*, *par type de budget et type de poste*, *par organisme, type de budget et type de poste*. Site Camargue, années N−2 → N+2.
 
@@ -90,14 +96,14 @@ Un plan **par mode de ventilation** (`Operation.ventilation_mode`) : *aucune ven
 
 Les totaux des plans composites ne se comparent pas aux autres.
 
-### 4.3 Suivi entre versions au même rang (`suivi_versions`, #803)
+#### Suivi entre versions au même rang (`suivi_versions`, #803)
 
 Deux chaînes construites depuis *Ventilation validée — par organisme, type de budget et type de poste* (codes `CAM-VENT-SVA-` / `CAM-VENT-SVB-`). Dans chaque v2 : PA1 supprimée (son suivi reste sur la v1), IP1 renommée (son suivi la suit), CS1 sans l'année N−2 (l'année suivie la suit sans prévu), une action ajoutée sans suivi.
 
 - *Suivi entre versions — à valider* : v1 validée, v2 brouillon. Valider la v2 fait passer le suivi.
 - *Suivi entre versions — déjà basculé* : v1 archivée (bandeau « Le suivi se poursuit… »), v2 `modifie` qui porte le suivi. L'année N−1 de CS1 ressaisie dans la v2 prime.
 
-### 4.4 Plans réalistes au niveau des derniers chantiers (`plans_complets`)
+#### Plans réalistes au niveau des derniers chantiers (`plans_complets`)
 
 Sur les sept plans de `PLANS_REALISTES` (Camargue, Aiguilles Rouges, Vercors-Écrins, Lacs et zones humides, Scandola, Remoray, Brouage), sans toucher à leur programmation. Verrou : `test_seed_plans_complets.py`.
 
@@ -108,28 +114,15 @@ Sur les sept plans de `PLANS_REALISTES` (Camargue, Aiguilles Rouges, Vercors-Éc
 | Planification ajustée de l'année N (#794) | Camargue : revue identique, revue à −15 %, non prévue, report total (dernière année abandonnée), à revoir ; Aiguilles Rouges : report partiel ; Vercors-Écrins : report total (`SCENARIOS_PLANIFICATION`) |
 | Appariements (#770) | Référentiel propre de RNF et du CEN AURA vers Gestref, proposé à l'import des actions |
 
-### 4.5 Demandes, notifications et journaux
+#### Demandes, notifications et journaux
 
 `validation_requests` couvre chaque type de demande (accès site / plan, lien plan-site, organisme-site, référent, module…), dont une **demande d'accès en saisie** (`request_as_referent`) du rédacteur externe. `notifications` et `activity_logs` couvrent les notifications récentes (`plan_csrpn_transition`, `user_first_login`, `referentiel_actions`…) et le journal de l'instance (`entity_type='instance'`). `error_logs` alimente *Administration › Logs d'erreur*.
 
-### 4.6 Rédacteur externe (#718)
+#### Rédacteur externe (#718)
 
 `redacteur.externe@test.fr` est le seul référent du brouillon *Plan de gestion 2027-2037 - Lac de Remoray (rédaction externalisée)* : son bureau y est organisme rédacteur **secondaire**, sous le gestionnaire du site (#714, #739), et les Suivis lui sont masqués. Il a une demande d'accès **en saisie** en attente sur *Grand-Voyeux 2022-2032*, à valider par `admin.cen@test.fr`. Verrou : `test_seed_redacteur_externe.py`.
 
-## 5. Architecture
-
-```
-backend/apps/core/management/commands/
-├── seed_testdata.py        # Orchestrateur
-└── seeders/
-    ├── __init__.py         # SEEDER_CLASSES, SEEDER_REGISTRY, validation des dépendances
-    ├── base.py             # BaseSeeder
-    ├── context.py          # SeederContext
-    ├── signals.py          # signals_disabled()
-    ├── _coherence.py       # Règles communes aux seeders d'actions (#763)
-    ├── _geo_helpers.py     # Emprises prévues / réalisées
-    └── <nom>_seeder.py     # Un fichier par seeder
-```
+### Architecture
 
 | Composant | Rôle |
 |---|---|
@@ -138,7 +131,7 @@ backend/apps/core/management/commands/
 | `signals_disabled()` | Coupe les signaux Django pendant le seed (notifications, journal d'activité, index de recherche) |
 | `SEEDER_CLASSES` | Liste ordonnée par dépendances ; `validate_dependencies()` vérifie l'ordre |
 
-### Graphe de dépendances
+#### Graphe de dépendances
 
 ```
 modules, groups, organismes
@@ -174,8 +167,29 @@ modules, groups, organismes
 3. Implémenter `seed()`, `reset()` et `get_dry_run_summary()`. `seed()` doit rester idempotent (`update_or_create`, `get_or_create`).
 4. Ajouter la classe à `SEEDER_CLASSES` (`__init__.py`), après ses dépendances.
 5. Un seeder qui crée des actions doit passer `test_seed_coherence_ventilation.py`. S'il pose lui-même un suivi, ses codes doivent l'écarter de `RealisationsSeeder` (préfixe `CAM-VENT-`).
-6. Ajouter son cas de recette au § 4 de cette page.
+6. Ajouter son cas de recette à la section [Cas de recette](#cas-de-recette).
+
+
+## Où dans le code
+
+| Fichier | Rôle |
+|---|---|
+| `backend/apps/core/management/commands/seed_testdata.py` | Orchestrateur : options, garde-fou de production, reconstruction de l'index de recherche |
+| `seeders/__init__.py` | `SEEDER_CLASSES`, `SEEDER_REGISTRY`, `validate_dependencies()` |
+| `seeders/base.py`, `context.py`, `signals.py` | `BaseSeeder`, `SeederContext`, `signals_disabled()` |
+| `seeders/_coherence.py`, `_geo_helpers.py` | Règles communes aux seeders d'actions, emprises |
+| `seeders/<nom>_seeder.py` | Un seeder par domaine (dates d'acceptation des CGU : `users_seeder.py`) |
+| `frontend/e2e/fixtures/auth.fixture.ts` | Sessions E2E par compte de test |
+
+## Tests
+
+- `tests/apps/core/test_seed_coherence_ventilation.py` : idempotence et cohérence de chaque action avec les règles en vigueur
+- `tests/apps/core/test_seed_plans_complets.py`, `test_seed_chaines_prolongation.py`, `test_seed_redacteur_externe.py`, `test_seed_cgu.py`
+
+## Page d'aide liée
+
+Aucune : le jeu d'essai ne sert qu'au développement et à la recette.
 
 ---
 
-← [Page Exploration](12-exploration.md) | [Index](../FONCTIONNALITES.md) | [Plans de gestion](14-plans.md) →
+← [Exploration des données](12-exploration.md) | [Index](../FONCTIONNALITES.md) | [Plans de gestion](14-plans.md) →

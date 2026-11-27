@@ -1,6 +1,12 @@
 # 21. Exploration fédérée et hub
 
-CICADA tourne en **plusieurs instances** (RNF, un CEN, une DREAL…), chacune avec sa base. Le **hub** — projet Django distinct, dans [`hub/`](../../hub/README.md), API seule sans interface — agrège leurs index pour que l'exploration des données soit transverse (#636).
+## En bref
+
+- CICADA tourne en **plusieurs instances** (RNF, un CEN, une DREAL…), chacune avec sa base. Le **hub** — projet Django distinct, dans [`hub/`](../../hub/README.md), API seule sans interface — agrège leurs index pour que l'exploration des données soit transverse (#636).
+- L'instance **dépose l'état complet** de son index ; le hub purge ce qui n'y est plus. Le navigateur ne parle jamais au hub.
+- Rien n'est identifiant entre instances : un plan se désigne par `instance:slug`, et chaque résultat dit de quelle structure il vient.
+- Publier est un **engagement de la structure** (`federation_partage`, faux par défaut) ; qui ne partage plus ne lit plus.
+- Budget, financement, RH, mesures, réalisations, auteurs et champs additionnels ne sortent jamais.
 
 Cette page est la source des **règles** de la fédération. Ailleurs :
 
@@ -12,7 +18,9 @@ Cette page est la source des **règles** de la fédération. Ailleurs :
 | Raccorder une instance (identité, adhésion, jetons, retrait) | [administration › Rejoindre l'exploration nationale](../../documentation/docs/administration/rejoindre-exploration-nationale.md) |
 | Index de recherche, filtres, fiche publique | [RECHERCHE.md](../guides/RECHERCHE.md), [12. Exploration](12-exploration.md) |
 
-## Le principe
+## Règles
+
+### Le principe
 
 ```mermaid
 flowchart LR
@@ -27,7 +35,7 @@ flowchart LR
 - **Le navigateur ne parle jamais au hub** : l'exploration appelle le backend de son instance, qui relaie (`apps/search/relay.py`). Le jeton reste côté serveur, pas de CORS, la bascule est invisible pour le frontend.
 - Le hub ne connaît **aucun modèle métier** : deux tables (plans publiés, objets explorables) et la fiche rendue de chaque plan, rangée sans être lue. Détail : [hub/README.md](../../hub/README.md#ce-que-le-hub-connaît--et-ce-quil-ne-connaît-pas).
 
-## Rien n'est identifiant entre instances
+### Rien n'est identifiant entre instances
 
 `id_pg`, `id_objet`, `id_site`, `id_organisme`, `id_area`, le `slug` d'un plan et même `uuid_organisme` sont tirés **localement**. Le plan n° 42 de RNF n'a aucun rapport avec le plan n° 42 du CEN.
 
@@ -43,7 +51,7 @@ flowchart LR
 - Côté interface, `referencePlan()` (`core/models/exploration.model.ts`) rend la référence quand elle existe, le slug sinon. Les tuiles sont suivies (`track`) par elle et non par `id_pg` : Angular n'afficherait qu'un des deux plans n° 42.
 - La colonne de filtrage par organisme reste **vide** au hub (`organisme_codes: []`, `hub/apps/index/federation.py`) : recopier un identifiant local ferait matcher le mauvais organisme en silence, un tableau vide produit une absence visible. Le jour où l'identité nationale des organismes sera tranchée, seule l'ingestion sera à toucher.
 
-## Provenance : chaque résultat dit d'où il vient
+### Provenance : chaque résultat dit d'où il vient
 
 Une liste qui mélange plusieurs structures se lit, faute d'indication, comme un résultat local : deux plans homonymes deviennent indiscernables. C'est la seule erreur de la fédération qui ne se voit pas.
 
@@ -54,7 +62,7 @@ Une liste qui mélange plusieurs structures se lit, faute d'indication, comme un
 - **`GET /api/exploration/instances/`** : structures présentes **dans l'index** (libellé, URL, volumes, dernière publication). Servi par le hub quand le relais est actif, par l'instance sinon (une seule structure) — même forme de réponse.
 - **Interface** : pastille `app-provenance-tag` (`shared/components/provenance-tag/`) sur chaque tuile et chaque ligne de contenu ; bandeau de provenance et fil d'Ariane « Exploration › Structure › Plan » sur la fiche ; filtre « Structure d'origine » toujours affiché (en lecture seule avec une seule structure) ; bandeau de portée et état vide nomment les structures (`nomsStructures()`). Les champs de provenance sont obligatoires dans `exploration.model.ts` / `exploration-fiche.model.ts`.
 
-## Plans distants dans les écrans réels (#683, #693)
+### Plans distants dans les écrans réels (#683, #693)
 
 Un plan reçu d'une autre instance s'ouvre dans les **mêmes écrans** qu'un plan local (page, arborescence, fiche action), sous `/plans/<instance:slug>/…`.
 
@@ -62,7 +70,7 @@ Un plan reçu d'une autre instance s'ouvre dans les **mêmes écrans** qu'un pla
 - **Lecture** : `planDistantInterceptor` (`core/interceptors/plan-distant.interceptor.ts`) réécrit les appels `/api/plans/…` de ces pages en `/api/exploration/distant/<instance:slug>/…` ; `apps/search/distant.py` ressert l'instantané du hub (cache 10 min). Tout autre chemin répond 404.
 - `acces_direct` sur chaque tuile dit si le plan est dans cette base ; c'est le relais qui le pose (`marquer_acces_direct()`), le hub ne sachant pas qui le lit.
 
-## Ce qui sort, ce qui ne sort jamais
+### Ce qui sort, ce qui ne sort jamais
 
 | Publié | Jamais publié |
 |--------|---------------|
@@ -75,7 +83,7 @@ Un plan reçu d'une autre instance s'ouvre dans les **mêmes écrans** qu'un pla
 - Le test « canari » (`backend/tests/integrite/test_canari.py`) sème des valeurs repères dans chaque champ sensible et vérifie qu'aucune ne sort.
 - Documents : le hub ne copie pas les fichiers. `url` = `CICADA_PUBLIC_URL` + `/api/public/documents/<uuid_public>/`, servi sans connexion par l'instance d'origine tant que le partage est coché (`apps/search/documents.py`, détail dans [RECHERCHE.md](../guides/RECHERCHE.md#la-fiche-publique)).
 
-## Consentement au partage
+### Consentement au partage
 
 Publier le contenu de ses plans est un **engagement de la structure**, pas un réglage technique : `SiteConfiguration.federation_partage`, **faux par défaut** (une mise à jour ne décide jamais à la place de la structure), modifiable par un super admin dans `/administration/parametres`, sans redéploiement.
 
@@ -94,7 +102,7 @@ Publier le contenu de ses plans est un **engagement de la structure**, pas un r�
 - **Demander l'adhésion = consentir** : `demander_adhesion()` coche `federation_partage` ; le formulaire dit ce qui est et n'est jamais partagé. Circuit de l'adhésion (#696, code envoyé par RNF, jetons tirés par l'instance) : [administration › Exploiter le hub](../../documentation/docs/administration/hub.md#adhésion-validée-par-rnf-enrôlement-par-lapi-de-suivi) et [Rejoindre l'exploration nationale](../../documentation/docs/administration/rejoindre-exploration-nationale.md#demander-ladhésion).
 - **Portée annoncée avant la recherche** (`exploration.portee.*`) : sans elle, une exploration limitée à ses plans se lit comme une panne.
 
-## Publication : l'état fait foi
+### Publication : l'état fait foi
 
 Trois temps : `POST /api/federation/lots/` → `…/plans/` (N pages) → `…/bascule/` (API : [hub/README.md](../../hub/README.md#dépôt--jeton-propre-à-chaque-instance-x-federation-token)).
 
@@ -109,7 +117,7 @@ docker exec cicada_web python manage.py push_federation [--dry-run] [--sans-fich
 
 `--sans-fiche` n'envoie ni la fiche ni les écrans (plans distants alors limités au bandeau).
 
-### Publication de nuit (#701)
+#### Publication de nuit (#701)
 
 Tâche `apps.search.tasks.publier_vers_le_hub` (entrée `push-federation` de `CELERY_BEAT_SCHEDULE`), à une **heure propre à l'instance** entre 1h00 et 5h00 : `creneau_publication(graine_creneau(CICADA_INSTANCE_ID, SECRET_KEY))` (`backend/config/creneau.py`, SHA-256 stable). Toutes à la même heure, elles saturaient le hub.
 
@@ -118,7 +126,7 @@ Tâche `apps.search.tasks.publier_vers_le_hub` (entrée `push-federation` de `CE
 - Planifiée sur **toutes** les instances, elle ne fait rien sans : hub et jeton de dépôt configurés, `CICADA_HUB_PUSH_AUTO` vrai, partage consenti.
 - Un dépôt est l'état complet, pas un différentiel : une nuit sautée ne perd rien.
 
-### Régulation et relance (#701, #847)
+#### Régulation et relance (#701, #847)
 
 - **Hub** : au-delà de `HUB_LOTS_CONCURRENTS_MAX` instances en cours de dépôt, ou de `HUB_LOTS_PAR_INSTANCE_MAX` lots ouverts par la même instance, l'ouverture d'un lot répond **429** + `Retry-After`. Un lot ouvert depuis plus de `HUB_LOT_DUREE_MAX_MINUTES` est tenu pour expiré.
 - **Instance** : `push_federation` lève `HubIndisponible` sur un 429, un 5xx, une erreur réseau, une redirection ou une réponse illisible — jamais sur un refus 4xx, qui n'est pas relancé. La tâche se relance (`RELANCES_MAX`), après `Retry-After` sinon `delai_relance()` (de 5 min à 1 h).
@@ -126,7 +134,7 @@ Tâche `apps.search.tasks.publier_vers_le_hub` (entrée `push-federation` de `CE
 - Chaque tentative est consignée en `PublicationHub` (origine `relance`).
 - **Supervision** : diagnostic `publication_en_retard` (`raccordement._diagnostic`, au-delà de `RETARD_PUBLICATION_HEURES`) et `en_retard` dans `GET /api/federation/instances/` du hub.
 
-## Identité de l'instance
+### Identité de l'instance
 
 **Toute lecture passe par `apps/search/identite.py`** (`actuelle()`, `instance_id()`, `libelle()`, `url_publique()`). Ne plus lire `settings.CICADA_INSTANCE_ID` / `CICADA_INSTANCE_LABEL` / `CICADA_PUBLIC_URL` ailleurs.
 
@@ -139,7 +147,7 @@ Tâche `apps.search.tasks.publier_vers_le_hub` (entrée `push-federation` de `CE
 - **Identité vide interdite** : elle s'écrirait dans chaque ligne d'index et plus aucune publication ne les retrouverait.
 - **À l'acceptation de l'adhésion** : première publication aussitôt (`partage_accorde()`). L'exploration passe au hub **à la première publication réussie** (`RaccordementHub.relais_a_ouvrir` → `publication_reussie()`, appelé par `push_federation`) si personne n'a choisi la source à l'écran.
 
-## Raccordement manuel (#695)
+### Raccordement manuel (#695)
 
 *Administration › Paramètres › Raccordement manuel* (super admin) pose l'URL du hub, les jetons délivrés par `enroler_instance` et la source de l'exploration — `PATCH /api/federation/raccordement/configuration/` (`raccordement.configurer()`).
 
@@ -150,14 +158,14 @@ Tâche `apps.search.tasks.publier_vers_le_hub` (entrée `push-federation` de `CE
 
 API de l'instance (super admin), sous `/api/federation/` : `raccordement/` (état, diagnostic), `…/verifier/`, `…/adhesion/`, `…/confirmation/`, `…/configuration/`, `…/identite/`, `…/contact/` (`apps/search/views_raccordement.py`).
 
-## Bascule hub ↔ local (#703)
+### Bascule hub ↔ local (#703)
 
 - Réglée en base, lue à chaque appel : aucune donnée de l'ancien mode n'est servie après la bascule. Basculer ne touche ni au consentement ni à la publication.
 - **Pas de repli** sur l'index local si le hub est injoignable : **502 explicite** (`relay.py`). Servir les résultats d'une seule instance sous une interface qui promet une recherche transverse ferait conclure que les autres n'ont pas de plans.
 - En local, une référence `instance:slug` ouvre le plan si l'instance est la sienne, sinon **404 `autre_structure`** — jamais l'homonyme local ; la fiche affiche `exploration.fiche.autreStructure`.
 - Côté interface, la liste des structures (`ExplorationService.instances()`, en cache) est oubliée (`oublierInstances()`) dès que le raccordement ou le partage change.
 
-## Réglages de l'instance
+### Réglages de l'instance
 
 | Variable | Rôle |
 |---|---|
@@ -171,7 +179,7 @@ API de l'instance (super admin), sous `/api/federation/` : `raccordement/` (éta
 
 Côté hub, le registre des instances (`enroler_instance`, jetons d'amorce `HUB_FEDERATION_TOKENS` / `HUB_READ_TOKENS`) : [hub/README.md](../../hub/README.md#le-registre-des-instances). Désactiver une instance **ne dépublie pas** : le retrait est une décision de l'instance.
 
-## Deux implémentations à garder en parité
+### Deux implémentations à garder en parité
 
 Trois modules existent **en deux exemplaires**, un par projet :
 
@@ -182,6 +190,25 @@ Trois modules existent **en deux exemplaires**, un par projet :
 | `backend/apps/search/surlignage.py` | `hub/apps/index/surlignage.py` | copies identiques |
 
 Toute évolution de l'un se reporte dans l'autre. La forme des réponses aussi : la fiche se sert **à plat** des deux côtés.
+
+### Questions ouvertes (#636)
+
+- Authentification définitive : jetons propres à chaque instance aujourd'hui ; une bascule vers OAuth2 / OIDC dépend de #514.
+- Identité nationale des organismes : décision de maîtrise d'ouvrage (SIRET ? annuaire RNF ?).
+- Dédoublonnage inter-instances : deux instances peuvent porter le même site, voire le même plan ; les codes INPN stockés au hub permettront de les rapprocher.
+- Gouvernance : qui consent à publier, et à quelle maille (instance, organisme, plan) ?
+
+## Où dans le code
+
+| Fichier | Rôle |
+|---|---|
+| `backend/apps/search/push.py`, `management/commands/push_federation.py` | Charge utile et dépôt |
+| `backend/apps/search/raccordement.py`, `views_raccordement.py` | Raccordement, adhésion, retrait, diagnostic |
+| `backend/apps/search/identite.py` | Identité de l'instance |
+| `backend/apps/search/relay.py`, `distant.py`, `ecrans.py` | Relais vers le hub, écrans distants |
+| `backend/apps/search/tasks.py`, `backend/config/creneau.py` | Publication de nuit, relances |
+| `hub/apps/index/` | Dépôt, registre, lecture côté hub |
+| `frontend/src/app/features/admin/admin-settings/federation-raccordement/` | Écran de raccordement |
 
 ## Tests
 
@@ -201,24 +228,10 @@ scripts/federation.sh test --bench  # contrat, scénarios, parité (3 stacks loc
 
 Aucun de ces niveaux ne fait un `push_federation` à **volume réel** : c'est là que `LimitRequestBody`, `ProxyTimeout` (Apache) et `DATA_UPLOAD_MAX_MEMORY_SIZE` (hub) se révèlent. À rejouer sur un staging, avec une base restaurée depuis une instance réelle. La recette d'un hub déployé (traversée d'Apache) est dans [administration › Exploiter le hub](../../documentation/docs/administration/hub.md#recette-après-déploiement).
 
-## Questions ouvertes (#636)
+## Page d'aide liée
 
-- Authentification définitive : jetons propres à chaque instance aujourd'hui ; une bascule vers OAuth2 / OIDC dépend de #514.
-- Identité nationale des organismes : décision de maîtrise d'ouvrage (SIRET ? annuaire RNF ?).
-- Dédoublonnage inter-instances : deux instances peuvent porter le même site, voire le même plan ; les codes INPN stockés au hub permettront de les rapprocher.
-- Gouvernance : qui consent à publier, et à quelle maille (instance, organisme, plan) ?
-
-## Fichiers
-
-| Fichier | Rôle |
-|---|---|
-| `backend/apps/search/push.py`, `management/commands/push_federation.py` | Charge utile et dépôt |
-| `backend/apps/search/raccordement.py`, `views_raccordement.py` | Raccordement, adhésion, retrait, diagnostic |
-| `backend/apps/search/identite.py` | Identité de l'instance |
-| `backend/apps/search/relay.py`, `distant.py`, `ecrans.py` | Relais vers le hub, écrans distants |
-| `backend/apps/search/tasks.py`, `backend/config/creneau.py` | Publication de nuit, relances |
-| `hub/apps/index/` | Dépôt, registre, lecture côté hub |
-| `frontend/src/app/features/admin/admin-settings/federation-raccordement/` | Écran de raccordement |
+- Administration technique, [Rejoindre l'exploration nationale](../../documentation/docs/administration/rejoindre-exploration-nationale.md) et [Exploiter le hub](../../documentation/docs/administration/hub.md)
+- Notice utilisateur, [Explorer les données des plans de gestion](../../documentation/docs/utilisateur/notice/exploration.md)
 
 ---
 

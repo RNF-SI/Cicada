@@ -133,3 +133,7 @@ Référence complète : page API « Actions et suivi » du site de documentation
 ## Page d'aide liée
 
 Notice référent, [§ 4.8 Les actions de gestion](../../documentation/docs/referent/actions.md) ; postes : [§ 4.3.1](../../documentation/docs/referent/parametrage.md#431-les-postes-ressources-humaines).
+
+---
+
+← [Arborescence d'un plan de gestion](16-arborescence.md) | [Index](../FONCTIONNALITES.md) | [Suivi des actions, Bilan et planification annuelle](18-suivi.md) →

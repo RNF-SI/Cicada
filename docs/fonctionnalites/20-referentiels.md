@@ -164,3 +164,7 @@ TaxRef, HabRef, INPG et protocoles : au moins 2 caractères (paramètre `search`
 ## Page d'aide liée
 
 Exploitation : [administration › Référentiels](../../documentation/docs/administration/referentiels.md). Référent : notice, [§ 4.8.3 Les types d'action à actualiser](../../documentation/docs/referent/actions.md#483-les-types-daction-à-actualiser).
+
+---
+
+← [Exports et imports d'un plan](19-exports-imports.md) | [Index](../FONCTIONNALITES.md) | [Exploration fédérée et hub](21-federation.md) →

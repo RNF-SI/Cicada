@@ -2,9 +2,15 @@
 
 ## En bref
 
-Les exports produisent des documents (Word) et des classeurs (Excel) à partir du plan : arborescence, fiches action, budget et RH, fiches de suivi, planification annuelle. Deux classeurs sont **réimportables** : le contenu du plan (arborescence) et les actions. Format détaillé des classeurs d'import : [IMPORT_PLANS_GUIDE.md](../guides/IMPORT_PLANS_GUIDE.md).
+- Les exports produisent des documents Word et des classeurs Excel à partir du plan : arborescence, fiches action, budget et RH, fiches de suivi, planification annuelle.
+- Ils sont réservés aux **référents du plan et aux gestionnaires** ; un export qui contient du suivi exige en plus le droit de lire le suivi.
+- Les exports ne recalculent rien à leur façon : budget et RH passent par le même calcul que le Bilan.
+- Deux classeurs sont **réimportables**, dans un plan en brouillon : le contenu du plan (arborescence) puis les actions. Le second se réimporte sur une autre instance.
+- Format des classeurs, codes logiques, validation et ajout d'une colonne : [guide de l'import Excel](../guides/IMPORT_PLANS_GUIDE.md).
 
-## Qui peut exporter
+## Règles
+
+### Qui peut exporter
 
 Un export extrait **tout** le contenu du plan, au-delà de la consultation (#610). Il est réservé aux **référents du plan** et aux gestionnaires (admin organisme, rédacteur principal, super admin).
 
@@ -13,7 +19,7 @@ Un export extrait **tout** le contenu du plan, au-delà de la consultation (#610
 - Écran : l'entrée « Exports » de la barre latérale, la page Exports et le bouton « Générer » (#795) ne s'affichent qu'à ces utilisateurs.
 - Les classeurs **exemples** (`example-*-xlsx`) restent ouverts à tout utilisateur connecté.
 
-## Les exports
+### Les exports
 
 | Export | Endpoint (`/api/plans/plans/{id}/…`) | Module | Suivi |
 |--------|--------------------------------------|--------|:-----:|
@@ -32,15 +38,17 @@ Les deux exports en POST reçoivent du client le tableau tel qu'il est affiché,
 
 Une seule action : `GET /api/plans/operations/{id}/export-fiche-xlsx/`, `export-fiche-docx/`, `export-fiche-suivi-xlsx/?annee=` — même rendu que l'export du plan, limité à cette action.
 
-### Règles communes
+#### Règles communes
 
 - **Les exports ne recalculent pas à leur façon.** Budget et RH passent par `services_export_finance.py` (`build_action_finance()`), le même calcul que le Bilan et les financeurs (voir [17. Actions](17-actions.md#ventilation-du-budget-et-du-temps-de-travail)).
 - **Fiches action Word** (#662) : même contenu que la fiche Excel. Les deux formats partent de `actions_a_exporter()` (mêmes actions, même ordre, codes locaux) et le module Word réutilise les fonctions de données de la fiche Excel (`financeurs_rows()`, `code_referentiel()`, `types_complementaires_txt()`, `cadre_labels()`…). **Ne pas dupliquer un calcul dans le module Word.**
 - Les colonnes suivent la ventilation **la plus détaillée** des actions du plan (`PlanFinance` : `is_org_ventilated`, `has_type_budget`, `has_cost_detail`, `par_poste`, `par_poste_suivi`). Sans type de budget dans le plan, pas de colonne fonctionnement / investissement.
 - Une action programmée globalement ajoute une colonne « Période (global) » avant le total (#735).
 - Les exports de suivi ont trois colonnes par année : prévu du plan, prévu ajusté, réalisé (#794).
+- **Aucune cellule n'est une formule** : chaque classeur passe par `neutraliser_formules()` (`export_theme.py`) avant d'être écrit. Un libellé saisi « =HYPERLINK(…) » deviendrait sinon une formule active chez celui qui ouvre l'export. Les exports n'écrivent aucune formule volontaire.
+- La couleur des en-têtes suit le réglage de l'instance (`SiteConfiguration.export_color`, voir [11. Configuration](11-configuration.md)).
 
-### Fiches de suivi (#727)
+#### Fiches de suivi (#727)
 
 Une fiche (onglet) par action dont le suivi est saisi l'année choisie (`build_fiche_suivi_workbook()`).
 
@@ -50,46 +58,67 @@ Une fiche (onglet) par action dont le suivi est saisi l'année choisie (`build_f
 - Résultat de l'indicateur : mesure de l'année, à défaut la dernière antérieure (`_mesure_au_plus_tard()`), rangée dans la colonne de son score.
 - Carte : emprise prévue et réalisée (`_geom_png(prevu, realise=…)`).
 
-### Fiche d'une action, bouton « Générer »
+#### Fiche d'une action, bouton « Générer »
 
 - La fiche action a un bouton unique « Exporter ou imprimer » (`ExportFicheActionDialogComponent`) : impression / PDF, Excel ou Word (#642, #662). Le choix des sections ne vaut que pour l'impression.
 - Les pages du plan ont un bouton « Générer » (#795, `PlanGenerateMenuComponent`) : les exports de la page, pris dans le catalogue partagé avec la page Exports (`plan-exports.catalog.ts`), « Imprimer / PDF » pour le Bilan et le tableau de bord, et un lien vers tous les exports. Les exports d'une année restent sur la page Exports.
 
-## Les imports
+### Les imports
 
-Deux classeurs, à importer dans un plan **en brouillon**, dans cet ordre. Chaque import passe d'abord par une **validation** (rapport d'erreurs et d'avertissements, `…/validate/`), puis s'exécute dans une transaction.
+- Deux classeurs, dans cet ordre : le **contenu du plan**, puis les **actions** (elles se rattachent à ses indicateurs).
+- Plan **en brouillon** et droit d'écrire dans **ce** plan (`PeutEcrireLePlan` + `CanModifyOnlyDraftPlan` sur les `POST`, validation comprise) : référents du plan, admin d'un organisme gestionnaire, RP, super admin.
+- Chaque import passe d'abord par une **validation** qui n'écrit rien (rapport d'erreurs et d'avertissements, `…/validate/`), puis s'exécute dans **une transaction** : une erreur et rien n'est écrit (400, rapport joint).
+- Les classeurs **exemples** (`example-arborescence-xlsx`, `example-actions-xlsx`) sont fictifs et indépendants d'un plan.
 
-### 1. Contenu du plan (arborescence, #787)
+#### 1. Contenu du plan (arborescence, #787)
 
-`services_import.py`, format 1.1. Enjeux, objectifs, indicateurs, métriques, et le paramétrage des métriques : format, pondération, état de référence, bloc principal (`Metriques`), blocs complémentaires (`Blocs`) et grille de scores (`Grilles`).
+`services_import.py`, format 1.1 (`FORMAT_VERSION`). Enjeux et FCR, facteurs, pressions, objectifs, résultats attendus, indicateurs, métriques et leur paramétrage (format, pondération, état de référence, blocs, grille de scores), taxons et habitats des enjeux.
 
+- **Trois modes** (`mode`) : `create` (défaut) refuse un plan qui a déjà des enjeux ; `add` ajoute sans toucher à l'existant et refuse un libellé d'enjeu déjà présent ; `replace` supprime toute l'arborescence et ce qui en dépend (actions, budgets, RH, suivis) avant de recréer — l'écran demande une confirmation qui liste ce qui sera perdu (`import-arborescence/existing-summary/`).
 - Les onglets ajoutés en 1.1 sont facultatifs : un classeur 1.0 s'importe encore.
 - Seuils de la grille contrôlés par `apps/plans/grille_metrique.py` (`erreurs_grille()`), **source unique des règles de la grille**, utilisée aussi par `MetriqueSerializer.validate`. À l'import, un écart n'est qu'un avertissement : des grilles antérieures aux contrôles existent.
-- Les mesures ne font pas l'aller-retour.
+- Taxons et habitats sont vérifiés dans TaxRef et HabRef ; un code absent est retrouvé par le nom (ou le code typologique d'un habitat). Contrôle neutralisé si le référentiel n'est pas chargé.
+- Les mesures ne font pas l'aller-retour ; les responsabilités ne sont pas dans le classeur.
 
-### 2. Actions (#786)
+#### 2. Actions (#786)
 
-`services_import_actions.py` (format, paramétrage budgétaire) et `services_import_actions_fiche.py` (reste de la fiche, références). Création seule : refusé si le plan a déjà des actions. Réimportable **sur une autre instance**.
+`services_import_actions.py` (format, paramétrage budgétaire) et `services_import_actions_fiche.py` (reste de la fiche, références). **Création seule** : refusé si le plan a déjà des actions. Réimportable **sur une autre instance**.
 
-- Toute la fiche voyage : années et mois, emprises GeoJSON, sites (code INPN), métriques, suivis et protocoles CS, fonctions des postes, réglages (#773), programmation globale (lignes « Période » dans `Budgets` / `RH`), financements, types complémentaires.
-- Les références se retrouvent **par leur nom** (indicateur, organisme, métrique) ; un poste absent est créé.
-- Les règles de paramétrage suivent `operation-budget.ts` (`_salary_option_available()`, `_rh_target()`). Colonne « déclinaison par type de poste » vide (classeur plus ancien) : cochée dès que les coûts sont détaillés.
+- Toute la fiche voyage : années et mois, emprises GeoJSON, sites (code INPN), métriques, suivis et protocoles CS, fonctions des postes, réglages (#773), programmation globale (#735), financements, types complémentaires (#792).
+- Les références se retrouvent **par leur nom**, jamais par un identifiant d'une autre instance (`resoudre_references()`) ; un poste absent est créé avec ses fonctions.
+- Le paramétrage enregistré est **celui que la fiche action enregistrerait** : mêmes règles que `operation-budget.ts` (`_salary_option_available()`, `_salary_is_computed()`, `_rh_target()`). Un montant dans une colonne que le mode n'affiche pas est une erreur : il serait invisible dans la fiche.
 - Seule la **programmation** voyage, pas le réalisé.
 - **Type d'action** écrit `CODE — libellé` (`libelle_type_action()`). À l'import (`ResolveurTypesImport`) :
   - type d'une version antérieure → converti par la table de la version en service : sûre / probable → équivalent ; à arbitrer → gardé et « à actualiser », inscrit dans le passage en service (`journaliser_import()`) ;
   - code et libellé en désaccord → le libellé est suivi (un même code peut changer de sens d'une version à l'autre, voir [20. Référentiels](20-referentiels.md)) ;
   - type inconnu → erreur.
-- **Référentiel de la structure** (#770) : colonne « type d'action (référentiel de la structure) », utilisée seulement si la colonne Gestref est vide. L'étape « Correspondance avec Gestref » (*Paramètres › Import*) envoie les choix dans le champ `appariements` (JSON `{valeur: id}`). Ils sont gardés **par organisme** (gestionnaire du site principal, à défaut celui de l'utilisateur) dans `AppariementTypeAction` et proposés aux imports suivants (`apps/plans/appariements_types_action.py`).
+- **Référentiel de la structure** (#770) : colonne « type d'action (référentiel de la structure) », utilisée seulement si la colonne Gestref est vide ; une valeur sans équivalent est une erreur. L'étape « Correspondance avec Gestref » (*Paramètres › Import*) envoie les choix dans le champ `appariements` (JSON `{valeur: id}`). Ils sont gardés **par organisme** (gestionnaire du site principal, à défaut celui de l'utilisateur) dans `AppariementTypeAction` et proposés aux imports suivants (`apps/plans/appariements_types_action.py`).
 
 Import en masse de sites : voir [15. Import en masse](15-import-masse.md).
 
+## Où dans le code
+
+| Fichier | Rôle |
+|---------|------|
+| `backend/apps/plans/access.py` (`user_can_export_plan()`), `views.py` (`_get_plan_for_export()`), `views_operations.py` (`_export_fiche()`) | Droit d'exporter |
+| `backend/apps/plans/services_export_*.py` | Un module par export (tableau ci-dessus) |
+| `backend/apps/plans/services_export_finance.py` | Calcul du budget et du temps, commun aux exports, au Bilan et aux financeurs |
+| `backend/apps/plans/export_theme.py` | Mise en forme commune, `neutraliser_formules()` |
+| `backend/apps/plans/services_import.py`, `services_import_actions.py`, `services_import_actions_fiche.py` | Classeurs réimportables : écriture, lecture, validation, import |
+| `frontend/src/app/features/plans/exports/` | Page Exports (`plan-exports.catalog.ts`), bouton « Générer » (`plan-generate-menu/`) |
+| `frontend/src/app/features/plans/plan-settings.component.*`, `import-grid/` | Import depuis *Paramètres du plan*, grille de correction |
+
 ## Tests
 
-- `tests/integration/test_api_exports.py`, `test_api_exports_fiche_action.py`, `test_import_actions_appariement.py`
-- `tests/apps/plans/test_export_budget_rh_ventilation.py`, `test_export_fiche_suivi.py`, `test_export_planification_annuelle.py`, `test_export_suivi_detail.py`, `test_import_arborescence.py`, `test_import_arborescence_grilles.py`, `test_import_actions.py`, `test_import_actions_portable.py`, `test_import_actions_referentiel.py`
-- `tests/integrite/test_exports_formules.py`
+- `tests/integration/test_api_exports.py`, `test_api_exports_fiche_action.py`, `test_export_actions_branche_pressions.py`, `test_export_couleur_instance.py`, `test_import_actions_appariement.py`
+- `tests/apps/plans/test_export_budget_rh_ventilation.py`, `test_export_fiche_suivi.py`, `test_export_planification_annuelle.py`, `test_export_suivi_detail.py`, `test_export_grille_pictogrammes.py`, `test_import_arborescence.py`, `test_import_arborescence_grilles.py`, `test_import_actions.py`, `test_import_actions_portable.py`, `test_import_actions_referentiel.py`, `test_import_endpoints.py`
+- `tests/integrite/test_exports_formules.py` (aucune formule dans un export)
 - E2E : `e2e/tests/features/import-plan.spec.ts`, `import-actions.spec.ts`
 
 ## Page d'aide liée
 
-Notice référent, [§ 4.12 Les exports](../../documentation/docs/referent/exports.md) et [§ 4.3.2 Importer un plan depuis Excel](../../documentation/docs/referent/parametrage.md#432-importer-un-plan-depuis-un-fichier-excel).
+Notice référent, [§ 4.12 Les exports](../../documentation/docs/referent/exports.md) et [§ 4.3.2 Importer un plan depuis Excel](../../documentation/docs/referent/parametrage.md#432-importer-un-plan-depuis-un-fichier-excel). API : [Plans de gestion](../../documentation/docs/api/plans.md).
+
+---
+
+← [Suivi des actions, Bilan et planification annuelle](18-suivi.md) | [Index](../FONCTIONNALITES.md) | [Référentiels (importés et versionnés)](20-referentiels.md) →

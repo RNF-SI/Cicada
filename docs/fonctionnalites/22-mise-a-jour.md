@@ -2,11 +2,17 @@
 
 ## En bref
 
-Une instance se met à jour **uniquement par le bouton « Mettre à jour »** (ou `apt install`). Aucune commande manuelle ni SQL après le déploiement : toute reprise de données passe par une migration ou par un rechargement au démarrage. Le bouton, `apt install` et `dpkg -i` suivent **un seul déroulé** (#796), avec sauvegarde vérifiée et retour automatique en cas d'échec.
+- Une instance se met à jour **uniquement par le bouton « Mettre à jour »** (ou `apt install`). Aucune commande manuelle ni SQL après le déploiement : toute reprise de données passe par une migration ou par un rechargement au démarrage.
+- Le bouton, `apt install` et `dpkg -i` suivent **un seul déroulé** (#796) : contrôle de l'espace, images, arrêt, sauvegarde vérifiée, démarrage vérifié.
+- Un service qui ne tient pas fait **revenir automatiquement** à la version et à la base de départ.
+- Une mise à jour interrompue reprend au démarrage du serveur.
+- Retour à une version plus ancienne : avec la base de sa sauvegarde (#800).
 
 > Exploitation : [administration › Installation, §§ 6 et 7](../../documentation/docs/administration/installation.md) (déroulé vu de l'exploitant, commandes, que faire après un échec, sauvegardes), [releases](../../documentation/docs/administration/releases.md), [infrastructure](../../documentation/docs/administration/infrastructure.md).
 
-## Le déroulé (#796)
+## Règles
+
+### Le déroulé (#796)
 
 ```mermaid
 flowchart TD
@@ -23,8 +29,6 @@ flowchart TD
 ```
 
 `cicada-update deploy`, lancé par le `postinst`, déroule ces étapes (`packaging/debian/usr/share/cicada/maintenance/cicada_maintenance.py`, `Instance.deployer()`).
-
-## Règles
 
 ### Démarrage vérifié
 
@@ -58,7 +62,7 @@ flowchart TD
 - `taches_alerte` (`apps/system/supervision.py`, exposé par `GET /api/system/version/`) : `worker` s'il ne répond pas, `beat` si le dernier battement est trop vieux. Tant que Redis répond, `.delay()` réussit : sans ce contrôle, un worker arrêté ne se voyait pas.
 - Chaque service du compose du paquet a un `healthcheck` (vérifié par `packaging/tests/test_compose_paquet.py`).
 
-## Sans l'application
+### Sans l'application
 
 | Commande | Rôle |
 |----------|------|
@@ -68,16 +72,36 @@ flowchart TD
 
 Mode d'emploi détaillé : [Installation, §§ 6 et 7](../../documentation/docs/administration/installation.md).
 
-## Côté développeur
+### Côté développeur
 
 - Une donnée à réparer **une fois** → **migration de données** (`RunPython`, réversible ou `noop` au retour).
 - Un contenu **livré avec le code** (référentiel, fiche) → rechargement **idempotent au démarrage** (`docker/entrypoint.sh`).
 - Une commande `manage.py` peut exister pour **simuler**, jamais comme seul moyen d'appliquer.
 - Toute modification d'un lien entre instance, serveur de bases, serveur de suivi, hub ou GHCR se rejoue d'abord sur le banc `packaging/vm-bench/` ([infrastructure](../../documentation/docs/administration/infrastructure.md)).
 
+## Où dans le code
+
+| Fichier | Rôle |
+|---|---|
+| `packaging/debian/usr/share/cicada/maintenance/cicada_maintenance.py` | Déroulé (`Instance.deployer()`), démarrage vérifié, retour, reprise, sauvegardes, `revenir_a()` |
+| `packaging/debian/usr/bin/cicada-update`, `cicada-backup`, `cicada-restore` | Commandes serveur |
+| `packaging/debian/DEBIAN/preinst`, `postinst` | Copie des fichiers compose de départ ; lancement de `cicada-update deploy` |
+| `packaging/debian/etc/systemd/system/cicada-reprise.service`, `cicada-backup.timer` | Reprise au démarrage, sauvegarde quotidienne |
+| `backend/docker/cicada_db.py` | Sauvegarde et restauration de la base, sans Django |
+| `backend/apps/system/api_views.py` | `GET /api/system/version/`, `alerte_sauvegarde()` |
+| `backend/apps/system/supervision.py` | Battement et `taches_alerte` |
+| `frontend/src/app/features/admin/admin-update/` | Page *Administration › Mise à jour* |
+
 ## Tests
 
-`packaging/tests/test_maintenance.py` (serveur simulé, un test par cas d'échec), `packaging/tests/test_compose_paquet.py`, `backend/tests/apps/system/test_cicada_db.py` (vrai PostgreSQL, client 17 requis), `backend/tests/apps/system/test_supervision_taches.py`, `test_api.py` ; bancs `upgrade-rollback` et `upgrade-rollback-external` (`packaging/vm-bench/`).
+- `packaging/tests/test_maintenance.py` (serveur simulé, un test par cas d'échec), `packaging/tests/test_compose_paquet.py`
+- `backend/tests/apps/system/test_cicada_db.py` (vrai PostgreSQL, client 17 requis), `test_supervision_taches.py`, `test_api.py`
+- Bancs `upgrade-rollback` et `upgrade-rollback-external` (`packaging/vm-bench/`), hors CI
+
+## Page d'aide liée
+
+- Notice administrateur d'une instance, [Mettre à jour l'application et suivre les sauvegardes](../../documentation/docs/admin-instance/mise-a-jour.md)
+- Administration technique, [Installation, §§ 6 et 7](../../documentation/docs/administration/installation.md)
 
 ---
 

@@ -1,37 +1,51 @@
-# Système de Logs
-# Système de Logs
+# 01. Logs
 
-### Comment ça marche
+## En bref
 
-Le système de logs trace tout ce qui se passe dans l'application pour le debugging et l'audit.
+- Trois journaux fichier, en JSON une ligne par événement : `django.log` (général), `error.log` (erreurs), `audit.log` (écritures de l'API et connexions).
+- Chaque requête porte un identifiant de corrélation (`X-Correlation-ID`), repris dans toutes ses lignes et dans la réponse d'erreur.
+- Les erreurs (`apps`, `django.request`, `celery`) vont **aussi** en base (`ErrorLog`), lue par *Administration › Logs d'erreurs* — production comprise (#848).
+- Un super admin lit les fichiers depuis *Administration › Logs serveur* (#456).
 
-### Principe du Correlation ID
+## Règles
 
-Quand une requête HTTP arrive, le système génère un identifiant unique (UUID). Cet identifiant est attaché à **tous** les logs générés pendant le traitement de cette requête. Ainsi, si un bug survient, on peut filtrer les logs par cet ID et voir exactement tout ce qui s'est passé pour cette requête spécifique.
+### Identifiant de corrélation
 
-### Flux d'une requête
+`RequestLoggingMiddleware` (`apps/core/middleware/logging.py`, premier des middlewares maison) reprend l'en-tête `X-Correlation-ID` reçu, ou tire un UUID. Il le range dans un thread-local (`get_correlation_id()`), que le filtre `CorrelationIdFilter` ajoute à chaque ligne, et le renvoie dans l'en-tête de la réponse. Le gestionnaire d'exceptions DRF (`apps/core/exception_handler.py`) l'ajoute au corps des réponses d'erreur : un utilisateur peut le transmettre, on retrouve alors toutes les traces de sa requête.
 
-1. La requête arrive → le middleware génère un UUID (ex: `f4f5f562-5b94...`)
-2. Ce UUID est stocké dans un espace mémoire temporaire (thread-local)
-3. Chaque fois qu'un log est écrit quelque part dans le code, le système ajoute automatiquement cet UUID
-4. La réponse part avec le même UUID dans un header HTTP
-5. L'espace mémoire est nettoyé
+### Audit
 
-### Les 3 types de logs
+`AuditMiddleware` (`apps/users/middleware.py`) écrit dans le logger `audit` **chaque** `POST`, `PUT`, `PATCH`, `DELETE` sous `/api/` : compte, e-mail, méthode, chemin, IP (`echecs.adresse()`, qui tient compte de `NUM_PROXIES`), code de réponse, et `impersonator_id` en impersonation. Il agit **après** la vue : l'utilisateur d'une requête JWT n'est connu qu'une fois DRF passé. Les écritures anonymes réussies (inscription…) ne sont pas journalisées ; les refusées le sont. Les connexions ont leur propre journal (`apps/authentication/journal_connexion.py`), dans le même fichier.
 
-| Fichier | Contenu |
-|---------|---------|
-| `django.log` | Logs généraux - tout ce qui se passe (infos, warnings) |
-| `error.log` | Erreurs uniquement - pour les identifier rapidement |
-| `audit.log` | Qui a fait quoi ? Trace les actions de modification |
+### Erreurs en base
 
-### L'audit
+`DatabaseLogHandler` (`apps/core/logging_handlers.py`, handler `db_errors`) écrit `ErrorLog` depuis un fil d'arrière-plan, recréé dans chaque processus (workers Celery en prefork). `production.py` redéfinit les listes de handlers : `db_errors` doit y rester sur `apps`, `django.request` et `celery`, sinon la page reste vide (#848). Purge quotidienne par `core.cleanup_old_error_logs` : 30 jours une fois acquittées, 90 sinon.
 
-Quand un utilisateur fait un POST, PUT, PATCH ou DELETE sur certains endpoints (users, sites, plans, organismes), le middleware enregistre automatiquement :
-- **Qui** : email, id de l'utilisateur
-- **Quoi** : méthode HTTP, chemin de l'API
-- **Quand** : timestamp
-- **Résultat** : code HTTP de la réponse
+### Fichiers et rotation
+
+Handlers `WatchedFileHandler` (#846) : plusieurs processus (gunicorn, Celery) écrivent dans les mêmes fichiers, la rotation se fait sur l'hôte (`/etc/logrotate.d/cicada`, `copytruncate`). Seule `AdminLogsView` lit ces fichiers, limitée aux noms de `_ALLOWED_LOG_FILES`. Réglages `LOG_LEVEL`, `LOG_DIR`, `LOG_SQL` : [Guide développeur](../GUIDE_DEVELOPPEUR.md). Emplacements, rotation et lecture côté serveur : [Sécurité et supervision § 7](../../documentation/docs/administration/securite-supervision.md#7-journaux).
+
+## Où dans le code
+
+| Fichier | Rôle |
+|---|---|
+| `backend/apps/core/middleware/logging.py` | identifiant de corrélation, journal des requêtes |
+| `backend/apps/users/middleware.py` (`AuditMiddleware`) | `audit.log` |
+| `backend/apps/core/logging_handlers.py` | handler `db_errors` → `ErrorLog` |
+| `backend/apps/core/exception_handler.py` | erreurs DRF journalisées, `correlation_id` dans la réponse |
+| `backend/config/settings/base.py`, `production.py` | `LOGGING` |
+| `backend/apps/core/views.py` (`ErrorLogViewSet`, `AdminLogsView`) | `/api/admin/error-logs/` (acquittement), `/api/admin/logs/` (fichiers) — super admin |
+| `backend/apps/core/tasks.py` | `cleanup_old_error_logs` |
+| `frontend/src/app/features/admin/admin-logs/`, `admin-server-logs/` | pages *Logs d'erreurs* et *Logs serveur* ; `core/services/error-log.service.ts` (badge rafraîchi chaque minute) |
+
+## Tests
+
+- `backend/tests/apps/users/test_middleware.py` (`TestAuditMiddleware`)
+- `backend/tests/config/test_journal_des_erreurs.py` (#848 : `db_errors` en production, fil par processus)
+
+## Page d'aide liée
+
+[Consulter les journaux d'erreurs et du serveur](../../documentation/docs/admin-instance/journaux.md)
 
 ---
 

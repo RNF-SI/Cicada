@@ -35,7 +35,7 @@ Comment fonctionne CICADA, fonctionnalité par fonctionnalité : les règles, le
 
 | # | Page | En bref |
 |---|------|---------|
-| 02 | [Notifications](fonctionnalites/02-notifications.md) | In-app et e-mail (mis en file après commit), signaux, tâches Celery planifiées |
+| 02 | [Notifications](fonctionnalites/02-notifications.md) | In-app et e-mail (mis en file après commit), signaux, qui reçoit quoi |
 | 04 | [Historique d'activité](fonctionnalites/04-activite.md) | Journal des actions, visibilité par rôle |
 | 01 | [Logs](fonctionnalites/01-logs.md) | Journaux, identifiant de corrélation, audit |
 | 11 | [Configuration de l'instance](fonctionnalites/11-configuration.md) | Apparence, CGU, Matomo, API publique, partage |

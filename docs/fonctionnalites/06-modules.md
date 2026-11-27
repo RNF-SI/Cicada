@@ -1,46 +1,50 @@
-# Modules
+# 06. Modules
 
-### Comment ça marche
+## En bref
 
-Le système distingue trois "modules" qui représentent des fonctionnalités ou ensembles de données différents.
+- Un module est une partie de l'application ouverte par une tuile de l'accueil : une ligne `Module` (`ccd_commons.t_modules`) avec `code`, nom, icône, couleur, route, ordre et deux drapeaux `requires_access` et `is_active`.
+- Quatre modules créés par la migration `core.0003_seed_modules` : `plans`, `sites`, `inventaires` (ouverts à tous) et `zonages` (sur demande).
+- L'accès à un module **sur demande** est binaire : il existe une demande `module_access` approuvée pour cet utilisateur et ce module, ou non. Pas de table de droits à part.
+- Seul le super admin accorde ou retire ces accès.
+- Les droits **dans** les plans et les sites ne relèvent pas des modules : voir [23. Rôles et droits](23-droits.md) et [07. Sites](07-sites.md).
 
-### Plans de Gestion (module principal)
+## Règles
 
-C'est le cœur de l'application. Un plan de gestion est un document opérationnel pour la conservation d'un ou plusieurs sites.
+### Accès
 
-**Caractéristiques :**
-- Un plan peut concerner plusieurs sites (relation many-to-many via `cor_site_pg`)
-- Un plan a des référents (utilisateurs responsables)
-- L'accès dépend de : être référent du plan, être référent d'un site du plan, être admin de l'organisme gestionnaire, ou être super admin
+- `GET /api/modules/my_accessible/` rend les modules actifs sans `requires_access`, plus ceux dont l'utilisateur a une demande `module_access` approuvée (`target_module` = `code`). L'accueil (`features/home/`) n'affiche que ces tuiles.
+- `GET /api/modules/{id}/access_status/` donne l'état de la dernière demande de l'utilisateur (`none`, `pending`, `approved`, `rejected`…).
+- Un module inactif (`is_active=False`) disparaît pour tous ; `GET /api/modules/all/` les liste tous (super admin).
 
-### Sites (espaces protégés)
+### Demander, accorder, retirer
 
-Les sites sont les territoires physiques (réserves naturelles, parcs, etc.).
+- L'utilisateur demande depuis « Mes demandes » (`POST /api/validations/request_module_access/`, refusée si une demande est déjà en attente). Aucun validateur n'est défini pour ce type : la demande revient aux super admins ([03](03-validations.md)).
+- Le super admin accorde ou retire sans demande (`grant_module_access`, `revoke_module_access`), depuis *Administration › Accès modules*. L'utilisateur est notifié in-app ([02](02-notifications.md)).
 
-**Gestion des accès :**
-- `CorRoleSite` : lie un utilisateur à un site avec des flags (referent, conservateur)
-- `CorOgSite` : lie un organisme à un site (gestionnaire principal ou secondaire)
-- Un utilisateur peut voir un site s'il y est lié ou si son organisme le gère
+### À savoir
 
-### Zonages et Inventaires (modules optionnels)
+Seul `zonages` est aujourd'hui sur demande, et aucune route `/zonages` n'existe encore côté interface : l'accès ne fait qu'afficher la tuile. Un futur module sur demande devra vérifier l'accès **côté serveur** (demande approuvée) dans ses propres vues, la tuile n'étant qu'un affichage.
 
-Ce sont des fonctionnalités supplémentaires qui ne sont pas accessibles par défaut.
+## Où dans le code
 
-**Logique d'accès :**
-1. Un utilisateur demande l'accès via une `ValidationRequest`
-2. Un super admin approuve ou refuse
-3. L'accès est vérifié en regardant s'il existe une demande approuvée pour cet utilisateur et ce module
-4. Pas de table dédiée : c'est la `ValidationRequest` elle-même qui fait office de "permission"
+| Fichier | Rôle |
+|---|---|
+| `backend/apps/core/models.py` (`Module`) | définition des modules |
+| `backend/apps/core/migrations/0003_seed_modules.py` | les quatre modules livrés |
+| `backend/apps/core/views.py` (`ModuleViewSet`) | `/api/modules/` : `my_accessible`, `requiring_access`, `access_status`, `all` |
+| `backend/apps/notifications/views.py` (`ValidationRequestViewSet`) | `request_module_access`, `grant_module_access`, `revoke_module_access`, `my_module_access` |
+| `frontend/src/app/core/services/module.service.ts` | appels API |
+| `frontend/src/app/features/admin/admin-modules/` | *Administration › Accès modules* |
+| `frontend/src/app/features/my-requests/`, `features/home/` | demande d'accès, tuiles de l'accueil |
 
-### Pourquoi cette différence ?
+## Tests
 
-| Modules | Type d'accès | Raison |
-|---------|--------------|--------|
-| Plans et Sites | Accès granulaire | C'est le cœur métier, avec des rôles (référent, conservateur, admin) |
-| Zonages / Inventaires | Accès binaire (oui/non) | Données de référence consultatives |
+- `backend/tests/integration/test_api_validations_full.py` (`TestModuleAccessRequest`, `TestGrantModuleAccess`, `TestRevokeModuleAccess`)
+
+## Page d'aide liée
+
+[Gérer les modules (notice administrateur d'instance § 6.4)](../../documentation/docs/admin-instance/modules.md)
 
 ---
 
----
-
-← [Impersonnation](05-impersonnation.md) | [Index](../FONCTIONNALITES.md) | [Gestion des Sites](07-sites.md) →
+← [Impersonation](05-impersonnation.md) | [Index](../FONCTIONNALITES.md) | [Sites](07-sites.md) →

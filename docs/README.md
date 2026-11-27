@@ -15,7 +15,8 @@ Une information n'est écrite qu'à un seul endroit : les autres pages y renvoie
 1. [README du dépôt](../README.md) : lancer le projet en local, architecture en un schéma ;
 2. [CONTRIBUTING.md](../CONTRIBUTING.md) : branches, commits, règles du code, documentation à mettre à jour ;
 3. [GUIDE_DEVELOPPEUR.md](GUIDE_DEVELOPPEUR.md) : commandes du quotidien, journaux, dépannage ;
-4. [FONCTIONNALITES.md](FONCTIONNALITES.md) : une fiche par fonctionnalité (règles métier, modèles, fichiers à connaître).
+4. [architecture/backend.md](architecture/backend.md) et [architecture/frontend.md](architecture/frontend.md) : où vit chaque chose, où placer une règle ; [architecture/base-de-donnees.md](architecture/base-de-donnees.md) : schémas et tables ;
+5. [FONCTIONNALITES.md](FONCTIONNALITES.md) : une fiche par fonctionnalité (règles métier, modèles, fichiers à connaître).
 
 ## Par sujet
 
@@ -24,7 +25,7 @@ Une information n'est écrite qu'à un seul endroit : les autres pages y renvoie
 | l'interface : couleurs, composants, accessibilité | [DESIGN_SYSTEM.md](guides/DESIGN_SYSTEM.md), **avant tout code frontend** |
 | les tests | [TESTING.md](guides/TESTING.md) |
 | les droits : qui lit, écrit, saisit le suivi | [fonctionnalites/23-droits.md](fonctionnalites/23-droits.md) |
-| l'import Excel d'un plan | [IMPORT_PLANS_GUIDE.md](guides/IMPORT_PLANS_GUIDE.md) |
+| l'import Excel d'un plan | règles : [fonctionnalites/19-exports-imports.md](fonctionnalites/19-exports-imports.md) ; structure des classeurs et évolution du format : [IMPORT_PLANS_GUIDE.md](guides/IMPORT_PLANS_GUIDE.md) |
 | l'exploration et l'index de recherche | [RECHERCHE.md](guides/RECHERCHE.md) |
 | la fédération en local (deux instances et le hub) | [MULTI_INSTANCE_LOCAL.md](guides/MULTI_INSTANCE_LOCAL.md), [hub/README.md](../hub/README.md) |
 | le jeu d'essai | [fonctionnalites/13-seeders.md](fonctionnalites/13-seeders.md) |

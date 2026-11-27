@@ -1,123 +1,61 @@
-# Impersonnation
+# 05. Impersonation
 
-### Comment ça marche
+## En bref
 
-L'impersonnation permet à un super admin de "devenir" temporairement un autre utilisateur pour voir l'application comme lui, diagnostiquer des problèmes ou vérifier des permissions.
+- Un super admin « devient » un autre utilisateur pour voir l'application comme lui : diagnostic, vérification des droits.
+- Jamais un autre super admin, jamais soi-même.
+- Session **en lecture seule côté serveur** (hors développement), **une heure au plus**, close par « Arrêter » ou la déconnexion.
+- Chaque session est consignée (`ImpersonationLog` : auteur, cible, IP, navigateur, motif, début, fin) ; chaque tentative d'écriture va dans `audit.log` avec `impersonator_id` ([01](01-logs.md)).
+- Les jetons du super admin sont révoqués au départ : le navigateur ne les garde pas.
 
-### Le flux complet
+## Règles
 
-#### Démarrage
+### Démarrer, arrêter
 
-1. Le super admin va dans la liste des utilisateurs et clique "Impersonner" sur un utilisateur
-2. Les jetons du super admin sont **révoqués** au départ : le navigateur ne les garde pas (`POST /api/auth/impersonate/<id>/`)
-3. Une requête est envoyée au backend avec l'ID de l'utilisateur cible
-4. Le backend vérifie :
-   - Est-ce un super admin ?
-   - Ne s'impersonne-t-il pas lui-même ?
-   - La cible n'est-elle pas un super admin ?
-5. Un log d'audit est créé avec : qui impersonne qui, IP, navigateur, heure de début
-6. De nouveaux tokens JWT sont générés pour l'utilisateur cible, mais avec des informations supplémentaires cachées dans le token : "ceci est une session d'impersonnation, l'admin original est X"
-7. Le frontend remplace ses tokens par les nouveaux
-8. L'admin voit maintenant l'application comme l'utilisateur cible
+- `POST /api/auth/impersonate/<id>/` (`start_impersonation_view`) : refusé hors super admin (403), sur soi-même (400) ou sur un super admin (403). Crée l'`ImpersonationLog` (motif `reason` facultatif), révoque le jeton de rafraîchissement du super admin transmis (`refresh`), puis émet des jetons pour la cible qui portent `impersonator_id` et `impersonation_log_id`.
+- `POST /api/auth/stop-impersonation/` (`stop_impersonation_view`) : lit l'auteur dans le jeton, clôt le journal, émet de nouveaux jetons pour le super admin — s'il est toujours super admin actif. Le jeton d'impersonation est refusé dès la requête suivante.
+- `GET /api/auth/impersonation-logs/` : historique, super admin.
 
-#### Pendant l'impersonnation
+### Contrôle à chaque requête
 
-- L'interface affiche une bannière "Vous impersonnez [Nom]"
-- Toutes les requêtes API utilisent le token de l'utilisateur impersonné
-- L'utilisateur impersonné ne sait pas qu'il est impersonné
+`impersonation_refusee()` (`apps/authentication/sessions.py`) refuse le jeton si la session est arrêtée, a dépassé `DUREE_IMPERSONATION` (1 h), ou si son auteur n'est plus super admin actif. L'utilisateur impersonné n'en sait rien ; sa « dernière activité » n'est pas mise à jour ([24](24-connexion.md)).
 
-#### Arrêt
+### Lecture seule
 
-1. L'admin clique sur "Arrêter l'impersonnation" (`POST /api/auth/stop-impersonation/`), ou se déconnecte
-2. Le backend lit l'auteur dans le jeton (`impersonator_id`, `impersonation_log_id`)
-3. Le log d'audit (`ImpersonationLog`) reçoit l'heure de fin
-4. De nouveaux jetons sont émis pour l'admin, qui retrouve son contexte
-5. Le jeton d'impersonation est refusé dès la requête suivante
+`refuser_ecriture_en_impersonation()` (`apps/authentication/activite.py`) refuse tout `POST`, `PUT`, `PATCH`, `DELETE` fait avec un jeton d'impersonation, sauf `ECRITURES_EN_IMPERSONATION` (`stop-impersonation`, `refresh`, `logout`) : un appel direct ne peut pas écrire au nom de la personne. Le réglage `IMPERSONATION_ECRITURE` lève ce blocage — vrai par défaut dans `settings/development.py` seulement. Accepter les CGU est aussi refusé (403). Pour corriger une donnée, utiliser son propre compte.
 
-### Sécurité
+### Côté interface
 
-| Règle | Description |
-|-------|-------------|
-| Accès restreint | Seuls les super admins peuvent impersonner |
-| Protection super admins | Impossible d'impersonner un autre super admin (protection contre l'escalade) |
-| Traçabilité complète | Tout est tracé : qui, qui, quand, combien de temps, depuis quelle IP |
-| Durée limitée | **Une heure au plus** (`DUREE_IMPERSONATION`, `apps/authentication/sessions.py`) |
-| Contrôle à chaque requête | Session arrêtée, expirée ou dont l'auteur n'est plus super admin actif → jeton refusé (`impersonation_refusee()`) |
+L'interface applique la même règle pour prévenir **avant** l'envoi, sans être une protection :
 
-### Mode lecture seule
+- `impersonation.interceptor.ts` bloque les écritures (mêmes exceptions) et renvoie un 403 local avec un message, sauf si `environment.allowImpersonationModifications` (vrai dans `environment.ts`, faux dans `environment.prod.ts`) ;
+- `ImpersonationGuardService` expose `isReadOnly`, `canModify` et `checkCanModify()` : désactiver un bouton par `[disabled]="!canModify()"`, ou appeler `checkCanModify()` au début d'une action ;
+- l'en-tête affiche une bannière « Vous impersonnez … », rouge avec la mention « Mode lecture seule » quand les écritures sont bloquées.
 
-Les modifications (POST, PUT, PATCH, DELETE) sont **refusées par le serveur** pendant l'impersonnation (`refuser_ecriture_en_impersonation()`, `apps/authentication/activite.py`) : un appel direct avec le jeton d'impersonation ne peut pas écrire au nom de la personne. Seuls `stop-impersonation`, `refresh` et `logout` restent permis. Cela permet de :
-- Consulter l'application comme un utilisateur sans risque de modification
-- Garantir la traçabilité : aucune action ne peut être effectuée au nom d'un autre
-- Protéger les données en production
+Sécurité vue par l'exploitant : [Sécurité et supervision § 1](../../documentation/docs/administration/securite-supervision.md#impersonation).
 
-En **développement**, le réglage `IMPERSONATION_ECRITURE` (vrai par défaut dans `settings/development.py`, faux ailleurs) lève ce blocage pour faciliter les tests. L'interface applique la même règle pour prévenir l'utilisateur avant l'envoi.
+## Où dans le code
 
-#### Indicateurs visuels
+| Fichier | Rôle |
+|---|---|
+| `backend/apps/authentication/views.py` | `start_impersonation_view`, `stop_impersonation_view`, `impersonation_logs_view` |
+| `backend/apps/authentication/sessions.py` | `DUREE_IMPERSONATION`, `impersonation_refusee()` |
+| `backend/apps/authentication/activite.py` | lecture seule, pas de « dernière activité » |
+| `backend/apps/authentication/models.py` (`ImpersonationLog`) | journal (`ccd_commons.t_impersonation_log`) |
+| `frontend/src/app/core/interceptors/impersonation.interceptor.ts` | blocage préventif des écritures |
+| `frontend/src/app/core/services/impersonation-guard.service.ts` | signaux pour les composants |
+| `frontend/src/app/shared/components/header/` | bannière |
 
-Quand le mode lecture seule est actif, l'utilisateur voit clairement qu'il ne peut pas modifier :
+## Tests
 
-| Élément | Mode normal | Mode lecture seule |
-|---------|-------------|-------------------|
-| **Couleur du bandeau** | Orange (warning) | Rouge (error) |
-| **Badge** | Aucun | "Mode lecture seule" avec icône 🔒 |
-| **Clic sur action** | Action exécutée | Message snackbar d'erreur |
+- `backend/tests/integration/test_api_auth.py` (démarrage, arrêt, refus, lecture seule)
+- `backend/tests/apps/authentication/test_derniere_activite.py` (jamais en impersonation)
+- `backend/tests/integrite/test_comptes.py`
+- E2E : `frontend/e2e/tests/features/impersonation.spec.ts`
 
-#### Comportement technique
+## Page d'aide liée
 
-1. **Intercepteur HTTP** (`impersonation.interceptor.ts`) :
-   - Intercepte toutes les requêtes sortantes
-   - Bloque les méthodes POST, PUT, PATCH, DELETE si en mode lecture seule
-   - Autorise toujours GET, HEAD, OPTIONS
-   - Autorise certains endpoints critiques (stop-impersonation, refresh, logout)
-
-2. **Service `ImpersonationGuardService`** :
-   - Signal `isReadOnly` : true si impersonnation + modifications bloquées
-   - Signal `canModify` : inverse pour faciliter les bindings
-   - Méthode `checkCanModify()` : vérifie et affiche un message si bloqué
-
-3. **Requêtes bloquées** :
-   - Ne sont jamais envoyées au serveur
-   - Retournent une erreur HTTP 403 locale
-   - Affichent un snackbar explicatif à l'utilisateur
-
-#### Configuration
-
-| Mode | Fichier | `allowImpersonationModifications` | Comportement |
-|------|---------|-----------------------------------|--------------|
-| Développement | `environment.ts` | `true` | Modifications autorisées |
-| Production | `environment.prod.ts` | `false` | Consultation uniquement |
-
-#### Utilisation dans les composants
-
-Pour désactiver visuellement un bouton en mode lecture seule :
-
-```typescript
-// Dans le composant
-import { ImpersonationGuardService } from '@core/services/impersonation-guard.service';
-
-readonly impersonationGuard = inject(ImpersonationGuardService);
-readonly canModify = this.impersonationGuard.canModify;
-
-// Vérification avant action
-onSave() {
-  if (!this.impersonationGuard.checkCanModify()) return;
-  // ... continuer avec la sauvegarde
-}
-```
-
-```html
-<!-- Dans le template -->
-<button [disabled]="!canModify()" (click)="onSave()">Enregistrer</button>
-```
-
-#### Modifications en production
-
-Il n'y en a pas : le serveur refuse les écritures quelle que soit la configuration de l'interface. Pour corriger quelque chose, utilisez votre propre compte d'administrateur ou demandez à l'utilisateur de le faire.
-
-### Où dans le code
-
-`apps/authentication/views.py` (`start_impersonation_view`, `stop_impersonation_view`), `sessions.py` (`impersonation_refusee()`, `DUREE_IMPERSONATION`), `activite.py` (lecture seule, jamais de « dernière activité » notée), modèle `ImpersonationLog` ; front : `core/interceptors/impersonation.interceptor.ts`, `core/services/impersonation-guard.service.ts`. Tests : `tests/integration/test_api_auth.py`. Sessions en général : [24. Connexion et sessions](24-connexion.md).
+[Voir l'application comme un utilisateur (notice administrateur d'instance § 6.2.4)](../../documentation/docs/admin-instance/utilisateurs.md#624-voir-lapplication-comme-un-utilisateur-impersonation)
 
 ---
 

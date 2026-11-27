@@ -8,6 +8,7 @@ Consignes pour les agents qui travaillent sur ce dépôt. Ce fichier ne garde qu
 
 | Pour… | Lire |
 |---|---|
+| où placer une règle, la carte du code et de la base | [docs/architecture/](docs/architecture/backend.md) (backend, frontend, base de données) |
 | le fonctionnement d'un domaine (règles, modèles, fichiers) | [docs/FONCTIONNALITES.md](docs/FONCTIONNALITES.md), une fiche par domaine |
 | les règles de contribution, la documentation à mettre à jour | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | commandes du quotidien, dépannage | [docs/GUIDE_DEVELOPPEUR.md](docs/GUIDE_DEVELOPPEUR.md) |
@@ -135,20 +136,11 @@ MkDocs Material, trois onglets : **Guide utilisateur** (quatre notices), **Admin
 
 ## Base de données
 
-Plusieurs schémas PostgreSQL, compatibles GeoNature et ODASE ; préfixe `ccd_` pour les schémas propres à CICADA. Le `search_path` est fixé dans `config/settings/base.py` : une table d'un nouveau schéma doit y être ajoutée, et un `db_table` se qualifie (`'"general"."t_plan_gestion"'`).
-
-| Schéma | Contenu |
-|---|---|
-| `utilisateurs` | comptes (`t_roles`, email unique), organismes (`bib_organismes`), compte ↔ site (`cor_role_ep`), tables d'authentification Django |
-| `referentiels` | sites (`t_espace_protege`, géométries), site ↔ organisme (`cor_ep_og`) |
-| `general` | plans (`t_plan_gestion`, `plan_parent` = chaîne de versions), plan ↔ site (`cor_ep_pg`), membres (`cor_role_plan`), arborescence, actions, suivi, financeurs, planification, versions des référentiels (`t_referentiel_action_versions`) |
-| `fichiers` | documents joints (`t_fichiers`) |
-| `ref_nomenclatures` | types et valeurs de nomenclatures (types d'action des référentiels versionnés compris) |
-| `ref_geo` | régions et départements (`l_areas`), rattachement des sites par intersection (`cor_site_area`) |
-| `taxonomie`, `ref_habitats`, `ref_campanule`, `ref_inpg` | TaxRef, HabRef, protocoles CAMPanule / MhéO / RNF, sites géologiques |
-| `ccd_commons` | configuration de l'instance, modules, journaux d'erreurs et d'activité, connexions (GeoNature, fournisseurs OIDC), champs additionnels |
-| `ccd_notifications` | notifications, demandes de validation, inscriptions en attente |
-| `ccd_search` | index de l'exploration (`t_recherche_contenu`), raccordement et publications vers le hub |
+Schémas compatibles GeoNature / ODASE, préfixe `ccd_` pour ceux propres à CICADA : carte complète dans [docs/architecture/base-de-donnees.md](docs/architecture/base-de-donnees.md). Règles :
+- le `search_path` est fixé dans `config/settings/base.py` : un nouveau schéma doit y être ajouté ;
+- un `db_table` se qualifie (`'"general"."t_plan_gestion"'`) ;
+- géométries en EPSG:4326, jamais reprojetées par le backend (`verifier_wgs84()`) ;
+- un identifiant qui sort de l'instance (API publique, hub, documents) est un UUID (`uuid_plan`, `uuid_public`), jamais une séquence locale.
 
 ## Internationalisation
 

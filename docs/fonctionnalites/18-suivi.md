@@ -120,3 +120,7 @@ Endpoints : `/api/plans/realisations/bilan/{plan_id}/`, `…/bilan-indicateurs/{
 ## Page d'aide liée
 
 Notice référent, [§ 4.9 Le suivi](../../documentation/docs/referent/suivi.md) : saisie (§ 4.9.2), Bilan (§ 4.9.3), ajustement de la planification (§ 4.9.4), suivi d'une version à l'autre (§ 4.9.5).
+
+---
+
+← [Actions de gestion et programmation](17-actions.md) | [Index](../FONCTIONNALITES.md) | [Exports et imports d'un plan](19-exports-imports.md) →
