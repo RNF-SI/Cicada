@@ -67,7 +67,7 @@
     </button>
 
     <div class="mot-de-passe">
-      <app-checkbox
+      <app-checkbox #caseMotDePasse
         [checked]="motDePasse()"
         (checkedChange)="changerMotDePasse($event)"
         [disabled]="enregistrementMotDePasse()"

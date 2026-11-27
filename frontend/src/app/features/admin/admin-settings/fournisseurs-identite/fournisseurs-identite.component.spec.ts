@@ -4,7 +4,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateModule } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { of, throwError, timer } from 'rxjs';
+import { switchMap } from 'rxjs/operators';
 
 import { FournisseursIdentiteComponent } from './fournisseurs-identite.component';
 import { AuthService } from '../../../../core/services/auth.service';
@@ -74,12 +75,19 @@ describe('FournisseursIdentiteComponent (#690)', () => {
 
   it('masquer le mot de passe refusé : la case revient et le motif s’affiche', async () => {
     await creer([RNF]);
-    service['formulaireMotDePasse'].mockReturnValue(throwError(() => new HttpErrorResponse({
+    // Une réponse HTTP n'est jamais immédiate : l'écran se rafraîchit entre le clic et le refus.
+    service['formulaireMotDePasse'].mockReturnValue(timer(10).pipe(switchMap(() => throwError(() => new HttpErrorResponse({
       status: 409, error: { code: 'enfermement', detail: "Connectez-vous d'abord une fois avec un fournisseur" },
-    })));
-    component.changerMotDePasse(false);
+    })))));
+    const case_ = el().querySelector('.mot-de-passe input[type="checkbox"]') as HTMLInputElement;
+    case_.click();
     fixture.detectChanges();
+    await new Promise(r => setTimeout(r, 30));
+    fixture.detectChanges();
+    expect(service['formulaireMotDePasse']).toHaveBeenCalledWith(false);
     expect(component.motDePasse()).toBe(true);
+    // La case affichée revient elle aussi : le formulaire est toujours proposé.
+    expect(case_.checked).toBe(true);
     expect(el().querySelector('[data-testid="mot-de-passe-erreur"]')!.textContent).toContain("Connectez-vous d'abord");
   });
 

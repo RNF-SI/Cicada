@@ -237,3 +237,8 @@ h1 {
     border-top: 1px solid $gray-light;
   }
 }
+
+// Message d'échec du fournisseur au-dessus des boutons : ne pas coller.
+.error-banner + .sso-boutons {
+  margin-top: $spacing-md;
+}

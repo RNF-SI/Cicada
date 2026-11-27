@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal, viewChild } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
@@ -49,6 +49,7 @@ export class FournisseursIdentiteComponent implements OnInit {
   readonly motDePasse = signal(true);
   readonly erreurMotDePasse = signal<string | null>(null);
   readonly enregistrementMotDePasse = signal(false);
+  private readonly caseMotDePasse = viewChild<CheckboxComponent>('caseMotDePasse');
   /** Résultat du dernier test, par fournisseur. */
   readonly tests = signal<Record<number, { ok: boolean; detail?: string }>>({});
 
@@ -143,8 +144,13 @@ export class FournisseursIdentiteComponent implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.enregistrementMotDePasse.set(false);
-        // La case revient à son état réel : le serveur a refusé.
+        // La case revient à son état réel : le serveur a refusé. Elle a changé
+        // d'état d'elle-même au clic, sans que le signal bouge : on la remet.
         this.motDePasse.set(!affiche);
+        const case_ = this.caseMotDePasse();
+        if (case_) {
+          case_.checked = !affiche;
+        }
         this.erreurMotDePasse.set(err.error?.detail ?? this.translate.instant('admin.settings.fournisseurs.messages.erreur'));
       },
     });
