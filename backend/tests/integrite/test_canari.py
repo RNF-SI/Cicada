@@ -63,6 +63,7 @@ def _semer(pc):
     pc.financeur.save()
     pc.metrique.mesures.update(valeur='987654.32', commentaire='Canari mesure')
     pc.suivi.protocoles.update(nb_etp_cycle=JOURS)
+    type(pc.suivi).objects.filter(pk=pc.suivi.pk).update(prix_indicatif=MONTANT)
     pc.referent.nom_role, pc.referent.email = 'Canari-Personne', 'canari@personne.fr'
     pc.referent.save()
 

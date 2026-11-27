@@ -389,6 +389,13 @@ class PlanDuplicationService:
             new.origine = None
         if 'suivi_poursuivi_dans' in concrete:
             new.suivi_poursuivi_dans = None
+        # Série d'un indicateur ou d'une métrique : la copie d'une version ou
+        # d'un rang (origine posée) reste dans la série de l'original ; une copie
+        # dans le plan (element_copy) est un autre indicateur, nouvelle série.
+        if 'uuid_serie' in concrete and overrides.get('origine') is None:
+            new.uuid_serie = uuid.uuid4()
+        if 'uuid_suivi' in concrete:
+            new.uuid_suivi = uuid.uuid4()
         for key, value in overrides.items():
             setattr(new, key, value)
         return new

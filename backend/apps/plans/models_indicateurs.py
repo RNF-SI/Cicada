@@ -3,6 +3,8 @@ Modèles pour les Indicateurs, Métriques et Mesures.
 Hiérarchie : NiveauExigence → Indicateur(s) → Métrique(s) → Mesure(s)
              ResultatAttendu → Indicateur(s) → Métrique(s) → Mesure(s)
 """
+import uuid
+
 from django.contrib.gis.db import models
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, MaxValueValidator
@@ -24,6 +26,16 @@ class Indicateur(models.Model):
     origine = models.ForeignKey(
         'self', on_delete=models.SET_NULL, null=True, blank=True, related_name='copies',
         db_column='id_indicateur_origine', verbose_name=_("Copié de"))
+    # Série : le même indicateur suivi dans le temps et d'un plan à l'autre.
+    # Tirée à la création, reprise par chaque copie de version ou de rang
+    # (`PlanDuplicationService._dup`), jamais par une copie dans le plan.
+    # Aucun code ne la lit encore : elle prépare les indicateurs partagés entre
+    # plans (#432, #491) et sert d'identifiant hors de l'instance
+    # (docs/fonctionnalites/18-suivi.md § Évolutions prévues).
+    uuid_serie = models.UUIDField(
+        _("Série"), default=uuid.uuid4, editable=False, db_index=True,
+        help_text=_("Commun à un indicateur et à ses copies dans les versions "
+                    "et rangs suivants."))
     # #585 — Un indicateur peut être PARTAGÉ entre plusieurs parents de MÊME
     # nature : un indicateur d'état entre plusieurs niveaux d'exigence, un
     # indicateur de pression entre plusieurs résultats attendus. C'est le même
@@ -345,6 +357,12 @@ class Metrique(models.Model):
     origine = models.ForeignKey(
         'self', on_delete=models.SET_NULL, null=True, blank=True, related_name='copies',
         db_column='id_metrique_origine', verbose_name=_("Copié de"))
+    # Série de la métrique, mêmes règles que `Indicateur.uuid_serie` : c'est
+    # elle qui portera des mesures communes à plusieurs plans.
+    uuid_serie = models.UUIDField(
+        _("Série"), default=uuid.uuid4, editable=False, db_index=True,
+        help_text=_("Commun à une métrique et à ses copies dans les versions "
+                    "et rangs suivants."))
     id_indicateur = models.ForeignKey(
         Indicateur,
         on_delete=models.CASCADE,

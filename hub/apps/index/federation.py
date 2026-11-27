@@ -78,7 +78,7 @@ CHAMPS_CONTENU = [
 CLES_DE_GESTION = frozenset({
     'operation_annees', 'operation_annee_globale', 'nb_operation_annees',
     'finances', 'nb_finances', 'financeurs', 'financeurs_bilan',
-    'rh_lignes', 'organismes_annee', 'nb_etp_cycle',
+    'rh_lignes', 'organismes_annee', 'nb_etp_cycle', 'prix_indicatif',
     'budget', 'budget_fonctionnement', 'budget_investissement', 'budget_realise',
     'cout_salarial', 'cout_salarial_invest', 'cout_stage', 'cout_prestataire',
     'cout_prestataire_invest', 'autre_cout', 'autre_cout_invest', 'montant',

@@ -198,6 +198,23 @@ Toute évolution de l'un se reporte dans l'autre. La forme des réponses aussi :
 - Dédoublonnage inter-instances : deux instances peuvent porter le même site, voire le même plan ; les codes INPN stockés au hub permettront de les rapprocher.
 - Gouvernance : qui consent à publier, et à quelle maille (instance, organisme, plan) ?
 
+### Évolutions prévues : rechercher parmi les suivis
+
+Aujourd'hui, les suivis et protocoles sortent dans la fiche et les écrans des plans publiés, et leurs libellés (protocole, espèce, habitat) nourrissent la recherche des **actions**. Le suivi n'est pas un type explorable ([RECHERCHE.md](../guides/RECHERCHE.md)).
+
+**Ce qui est posé**
+- `SuiviInventaire.uuid_suivi`, unique : la référence du suivi hors de l'instance (`instance:uuid`), comme `uuid_plan`.
+- `prix_indicatif` (coût annuel) est dans `CLES_SENSIBLES` et dans `CLES_DE_GESTION` du hub, avec une valeur repère dans le canari.
+
+Le reste n'a pas à être anticipé : l'index se reconstruit (`INDEX_VERSION`) et le hub reçoit l'état complet à chaque dépôt.
+
+**À trancher le jour venu**
+- **Un suivi partagé par plusieurs plans** : aujourd'hui une ligne d'index (et une ligne du hub, clé `(instance_id, type_contenu, id_objet)`) appartient à **un** plan, dont elle tire ses facettes. Il faudra choisir entre une ligne par plan qui porte le suivi (clé élargie au plan) et une ligne multi-plans.
+- **Suivi sans plan publié** (module Inventaires seul) : il ne sort pas, le consentement porte sur des plans.
+- **Facettes géographiques** : elles viennent du plan. Un suivi n'aura les siennes qu'avec son lien direct aux sites (#254).
+- **Contenu publié** : la définition du suivi (protocole, cibles, fréquence, bancarisation), jamais ses mesures, ni `nb_etp_cycle`, ni `prix_indicatif`.
+- Si les **indicateurs partagés** ([18. Suivi › Évolutions prévues](18-suivi.md#évolutions-prévues)) sortent un jour, ce sera par leur `uuid_serie`.
+
 ## Où dans le code
 
 | Fichier | Rôle |

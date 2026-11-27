@@ -94,6 +94,7 @@ L'écran « Lancer l'évaluation à mi-parcours » (`StartMiParcoursDialogCompon
 - **Tout le contenu** : enjeux et leurs liens, hiérarchie complète, indicateurs, métriques et blocs de score, postes, suivis / inventaires, actions re-reliées aux copies (`copy_content()`).
 - **Jamais** les données empiriques : mesures, réalisations. Au même rang, elles suivent le plan à la validation (ci-dessous).
 - Chaque action, indicateur, métrique et poste copié pointe sur son original (`origine`). Le clone générique `_dup()` remet `origine` et `suivi_poursuivi_dans` à `None` : seule la copie d'une version pose `origine`. Une action copiée dans le même plan (`ElementCopyService`) part donc sans lien.
+- Même règle pour la **série** d'un indicateur ou d'une métrique (`uuid_serie`) : reprise par la copie d'une version ou d'un rang, nouvelle pour une copie dans le plan. Rôle : [18. Suivi › Évolutions prévues](18-suivi.md#évolutions-prévues). Un suivi copié tire son propre `uuid_suivi`.
 - Le créateur de la version en devient référent, sauf super admin et rédacteur principal (#736).
 
 Deux chemins dans `PlanDuplicationService` (`apps/plans/services.py`), tous deux atomiques :

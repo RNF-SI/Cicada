@@ -2,6 +2,8 @@
 Modèles pour les Opérations (Actions).
 Hiérarchie : Métrique → Opération(s) (FK simple, une opération = une métrique)
 """
+import uuid
+
 from django.contrib.gis.db import models
 from django.utils.translation import gettext_lazy as _
 
@@ -162,6 +164,11 @@ class SuiviInventaire(models.Model):
     """
 
     id_suivi_inventaire = models.AutoField(primary_key=True)
+    # Référence du suivi hors de l'instance (`instance:uuid`), le jour où les
+    # suivis seront recherchés au hub (docs/fonctionnalites/21-federation.md
+    # § Évolutions prévues). Une copie en tire une autre (`_dup`).
+    uuid_suivi = models.UUIDField(
+        _("Identifiant public"), default=uuid.uuid4, unique=True, editable=False)
 
     # Champs standalone
     intitule = models.CharField(

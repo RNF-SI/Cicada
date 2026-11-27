@@ -71,6 +71,10 @@ CLES_SENSIBLES = frozenset({
     # Charge de travail d'un cycle de protocole : du RH (exclue de la fiche
     # publique, serializers_fiche.py).
     'nb_etp_cycle',
+    # Coût annuel d'un suivi (module Inventaires) : un budget. Il ne sort pas
+    # aujourd'hui (absent des écrans publiés) ; nommé avant que les suivis ne
+    # soient indexés pour le hub (21-federation.md § Évolutions prévues).
+    'prix_indicatif',
     # Réalisations
     'realisation', 'realisations',
     'niveau_realisation_global_mnemonique', 'niveau_realisation_global_label',

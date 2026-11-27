@@ -100,6 +100,27 @@ Endpoints : `/api/plans/realisations/bilan/{plan_id}/`, `…/bilan-indicateurs/{
 - **Séries par année** (`/bilan-series/`) : années du plan prolongation comprise (`plan.annees_plan()`). Elles portent l'évolution des scores d'indicateurs (moyenne, min, max, écart-type), le temps prévu / réalisé et le croisé prévu × réalisé des actions (`actions_par_annee.statuts`, que tracent les barres ; `niveaux` reste pour les exports). Ces tuiles ne s'affichent qu'en portée globale ou mi-parcours.
 - Graphiques : bibliothèque maison `frontend/src/app/shared/components/charts/` (voir `CLAUDE.md`).
 
+## Évolutions prévues
+
+### Indicateurs partagés entre plans (#432, #491)
+
+Deux besoins à venir : un **même indicateur suivi par plusieurs plans** (une station commune à deux plans, éventuellement d'organismes différents), et la **continuité d'un indicateur d'un rang à l'autre** (1er rang, 2e rang…). Aujourd'hui les mesures appartiennent à un nœud d'un seul plan (`Mesure` → `Metrique`, `IndicateurMesure` → `Indicateur`), et `origine` ne relie qu'une copie à son original (un seul parent, perdu si l'original est supprimé).
+
+**Ce qui est posé** : `uuid_serie` sur `Indicateur` et `Metrique`.
+- Il est tiré à la création et repris par chaque copie de version ou de rang (`PlanDuplicationService._dup`, voir [14. Plans](14-plans.md#ce-que-la-copie-emporte-377)), mais pas par une copie dans le plan.
+- L'existant l'a reçu en remontant `origine` jusqu'à la racine (migration `plans.0157`).
+- **Aucun code ne le lit encore.**
+
+**Ce qui reste à construire**, dans cet ordre :
+1. **Un seul point d'entrée pour lire les mesures et les scores** (aujourd'hui `views_indicateurs`, `views_operations`, `views_enjeux`, `serializers_indicateurs`, `services_export_fiche_suivi`… lisent `metrique.mesures` / `annual_mesures` directement). Passer de « mesures de cette métrique » à « mesures de la série » ne touchera alors qu'un endroit.
+2. **Lien manuel** entre indicateurs qui ne sont pas des copies (#491) : leur donner la même série.
+3. **Une table de série**, construite à partir des valeurs distinctes de `uuid_serie`, qui porte ce qu'un indicateur partagé exige : qui saisit, qui lit les mesures d'un autre plan (ce sont des données sensibles, voir [21. Fédération](21-federation.md#ce-qui-sort-ce-qui-ne-sort-jamais)), quel plan est porteur.
+
+**Règles à tenir dès maintenant**
+- Ne jamais réutiliser `uuid_serie` comme identifiant d'un nœud : il est partagé par construction. Pour désigner un nœud, utiliser sa clé.
+- Un nouveau chemin de copie d'indicateur passe par `_dup()` (ou pose la série selon la même règle).
+- #803 (`transferer_suivi()`) reste la règle au même rang : la série ne la remplace pas.
+
 ## Où dans le code
 
 | Sujet | Fichier |
