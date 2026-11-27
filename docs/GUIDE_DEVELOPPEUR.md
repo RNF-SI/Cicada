@@ -15,7 +15,7 @@ Les commandes du quotidien et le dépannage de l'environnement local. Pour lance
 | `mailpit` | capture des emails | http://localhost:8025 |
 | `docs` | site d'aide (à lancer : `docker compose up docs`) | http://localhost:8001 |
 
-Au démarrage, `web` applique les migrations et charge les référentiels ; le détail est dans [Référentiels](../documentation/docs/administration/referentiels.md). Le premier lancement télécharge TaxRef et HabRef (plusieurs minutes) : `TAXREF_IMPORT_OPTS=--lite` dans `.env` le réduit à ~8 000 taxons.
+Au démarrage, `web` applique les migrations et charge les référentiels ; le détail est dans [20-referentiels.md](fonctionnalites/20-referentiels.md) (côté exploitant : [Référentiels](../documentation/docs/administration/referentiels.md)). Le premier lancement télécharge TaxRef et HabRef (plusieurs minutes) : `TAXREF_IMPORT_OPTS=--lite` dans `.env` le réduit à ~8 000 taxons.
 
 **Reconstruire l'image** (`docker compose up -d --build`) n'est utile qu'après un changement du `Dockerfile`, des dépendances (`requirements.txt`, `package.json`) ou de `backend/docker/entrypoint.sh`. Pour le reste, `up -d` suffit.
 

@@ -1,8 +1,15 @@
-# Procédure de mise en production CICADA
+# Publier une version de CICADA
+
+Cette page s'adresse aux **mainteneurs du projet**, qui publient une nouvelle version : images Docker, paquet `.deb`, dépôt APT, API de suivi. Pour **mettre à jour une instance**, rien de tout cela : le bouton *Administration › Mise à jour* suffit ([Installation § 6](installation.md#6-mettre-à-jour)).
+
+**En bref**
+
+- tout `develop` sur `main`, `version.txt` à jour, puis un tag `vX.Y.Z` posé sur `develop` (§§ 1-2) ;
+- le tag construit les images et le `.deb` ; on publie le `.deb` sur le dépôt APT et l'on annonce la version à l'API de suivi (§§ 4-5) ;
+- la release GitHub porte les notes de version (§ 5) ;
+- les instances se mettent ensuite à jour par leur bouton ; un serveur de recette peut recevoir le `.deb` à la main (§ 7).
 
 > Vue d'ensemble des serveurs et de leurs liens (dépôt APT, API de suivi, hub, serveur de bases) : [Infrastructure](infrastructure.md).
-
-Cette note décrit les étapes pour publier une nouvelle version : images Docker, package .deb et dépôt APT.
 
 ## Vue d’ensemble
 
@@ -260,45 +267,9 @@ La version en service s'affiche aussi en pied du menu d'administration et sur la
 
 **Rien n'est à lancer à la main après une mise à jour.** Migrations, nomenclatures, référentiels et index de recherche sont traités au démarrage du conteneur `web`. Règle pour les développeurs : une release qui modifie des données existantes (libellés de nomenclatures, permissions, groupes, réparation) le fait par une **migration de données**. Modifier seulement les fichiers de `backend/nomenclatures_data/` ne change rien sur une instance déjà peuplée : `import_nomenclatures` ne les relit pas au démarrage si la base est complète. Une release qui demanderait une commande manuelle est à corriger avant le tag.
 
-### 7.5 Pièges courants
+### 7.5 En cas de problème
 
-Les commandes de la colonne « Solution » supposent la fonction `cicada_compose` définie (§ 7.4).
-
-| Problème | Cause | Solution |
-|----------|-------|----------|
-| 503 sur `/api` | Le vhost Apache ne pointe pas au bon endroit | `/api` doit aller sur le **port du frontend** (`FRONTEND_PORT`, ex. 8080) : c'est le conteneur frontend qui proxifie `/api` vers le backend. Viser 8000 ne marche que si le backend est exposé sur l'hôte |
-| Le port 80 est déjà pris / Apache ne démarre plus | `TRAEFIK_ENABLED=true` | Mettre `false` dans `/var/lib/cicada/.env` et utiliser le compose `frontend-ports` |
-| `docker: permission denied` | L'utilisateur de service n'est pas dans le groupe `docker` | Toujours préfixer `docker` par `sudo` (`cicada_compose` le fait) |
-| 503 sur le frontend | Le port du frontend a changé | Vérifier `FRONTEND_PORT` dans `/var/lib/cicada/.env` et que Apache pointe vers le bon port |
-| `DisallowedHost` dans les logs | Domaine absent de `ALLOWED_HOSTS` | Ajouter le domaine dans `.env` puis `cicada_compose up -d web` |
-| CORS errors dans le navigateur | Domaine absent de `CORS_ALLOWED_ORIGINS` | Ajouter `https://votre-domaine` dans `.env` puis `cicada_compose up -d web` |
-| `password authentication failed` | Le conteneur web pointe vers le mauvais PostgreSQL | Vérifier `POSTGRES_HOST` et `POSTGRES_PORT` dans `.env` (adresse du serveur de base telle que le serveur CICADA la joint, jamais `localhost`) |
-| `doit être le propriétaire de la fonction public.unaccent` | Extensions créées par `postgres`, pas par l'utilisateur applicatif | `sudo -u postgres psql -d cicada -c "ALTER FUNCTION public.unaccent(text) OWNER TO cicada_user;"` |
-| `apt-get update` : `Missing key 20D13929…` ; le bouton « Mettre à jour » échoue | L'instance n'a que l'**ancienne clé** du dépôt (changée le 2026-10-05) : paquet antérieur à 0.1.51 | Mettre à jour **une fois** par `sudo dpkg -i --force-confold cicada_X.Y.Z_amd64.deb` (le paquet apporte la nouvelle clé) ; les mises à jour suivantes repassent par le bouton |
-| Variables `.env` non prises en compte | `docker compose restart` ne relit pas le `.env` | `cicada_compose up -d` (recrée le conteneur) |
-| `No space left` pendant le `pull` | L'extraction demande plus de place que le disque n'en offre, même avec quelques Go libres (le backend pèse ~1,9 Go décompressé) | La mise à jour contrôle l'espace avant de commencer et s'annule sans rien changer. Libérer de la place (`sudo docker image prune -a`), puis relancer depuis le bouton ou `sudo cicada-update retry` |
-| Référentiels vides (TaxRef, HabRef) | Imports en échec au premier démarrage | `cicada_compose logs web` (lignes `WARN: import_…`), puis [Référentiels](referentiels.md) |
-
-### 7.6 Configuration Apache rappel
-
-Tout passe par le **port du frontend** : le conteneur frontend sert l’application **et** proxifie `/api` vers le backend. Rediriger `/api` directement sur 8000 suppose que le backend soit exposé sur l’hôte, ce qui n’est pas le cas dans la topologie `frontend-ports`.
-
-```apache
-# /etc/apache2/sites-enabled/cicada-prod-le-ssl.conf
-<VirtualHost *:443>
-    ServerName cicada.example.org
-    ProxyPreserveHost On
-    ProxyRequests Off
-
-    # Frontend Angular (port défini par FRONTEND_PORT) — sert aussi /api
-    ProxyPass / http://127.0.0.1:8080/
-    ProxyPassReverse / http://127.0.0.1:8080/
-
-    # ... certificats SSL ...
-</VirtualHost>
-```
-
-Après toute modification : `sudo systemctl reload apache2`
+Le dépannage d'une instance (clé APT manquante, espace disque, domaine refusé, base injoignable, référentiels vides, règle `/api` d'Apache) est dans [Installation § 9](installation.md#9-dépannage) ; la publication derrière Apache, dans [Installation § 4](installation.md#4-publier-le-site-derrière-apache-ou-nginx).
 
 ## 8. En cas de release manuelle (sans tag)
 

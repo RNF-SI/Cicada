@@ -1,37 +1,39 @@
 # Administration technique
 
-Cette partie s'adresse aux personnes qui **installent, mettent à jour et exploitent** une instance CICADA : serveurs, paquet Debian, base de données, référentiels, messagerie, raccordements externes.
+Cette partie s'adresse aux personnes qui **installent, configurent et exploitent** un serveur CICADA, ou le hub d'exploration fédérée. Pour les réglages faits depuis l'application (*Administration › Paramètres*), voir la [notice de l'administrateur d'une instance](../admin-instance/index.md).
+
+## Installer et exploiter une instance
 
 <div class="tiles">
 
 <a href="installation/" class="tile--yellow">
 <strong>Installation</strong>
-Installation initiale d'une instance (paquet Debian, Docker, base PostgreSQL externe, serveur Apache, import des référentiels).
+Installer, publier derrière Apache, mettre à jour, sauvegarder, restaurer, dépanner.
+</a>
+
+<a href="configuration/">
+<strong>Référence de la configuration</strong>
+Tous les réglages du <code>.env</code>, les fichiers du serveur et les commandes utiles.
+</a>
+
+<a href="securite-supervision/" class="tile--salmon">
+<strong>Sécurité et supervision</strong>
+Sessions, limites de connexion, HTTPS, secrets, alertes, tâches planifiées et journaux.
 </a>
 
 <a href="infrastructure/">
 <strong>Infrastructure</strong>
-Qui parle à qui : instance, serveur de bases, serveur de suivi (dépôt APT), hub d'exploration fédérée, registre d'images.
+Qui parle à qui : instance, serveur de bases, dépôt APT et suivi, hub, registre d'images.
 </a>
 
-<a href="releases/" class="tile--salmon">
-<strong>Releases et mises à jour</strong>
-Procédure de publication d'une version, dépôt APT, déploiement sur serveur.
-</a>
-
-<a href="referentiels/">
+<a href="referentiels/" class="tile--yellow">
 <strong>Référentiels et nomenclatures</strong>
-Import et mise à jour des nomenclatures, de TaxRef, HabRef, CAMPanule et du découpage administratif.
+Ce qui se charge au démarrage, TaxRef, HabRef, CAMPanule, découpage administratif, nouvelles versions.
 </a>
 
-<a href="email/" class="tile--yellow">
+<a href="email/">
 <strong>Envoi des emails</strong>
-Configuration SMTP, capture des emails en développement (Mailpit), diagnostic.
-</a>
-
-<a href="connexion-geonature/">
-<strong>Connexion par GeoNature</strong>
-Ouvrir la connexion aux comptes d'un GeoNature / UsersHub.
+Brancher le serveur SMTP de la structure, vérifier, dépanner.
 </a>
 
 <a href="mesure-audience/" class="tile--salmon">
@@ -41,16 +43,54 @@ Raccorder l'instance à un Matomo, sans cookie.
 
 <a href="champs-additionnels/">
 <strong>Champs additionnels</strong>
-Champs qu'une instance ajoute au formulaire du plan : où ils sont rangés en base, reprise de l'ID Doc'Gestion FCEN, accès par l'API.
-</a>
-
-<a href="hub/" class="tile--green">
-<strong>Hub d'exploration fédérée</strong>
-Mise en production du hub, enrôlement d'une instance, publication nocturne des plans validés.
+Où sont rangés les champs propres à l'instance, et leur accès par l'API.
 </a>
 
 </div>
 
-!!! note "Guides réservés au développement"
+## Connexion des utilisateurs
 
-    Les guides destinés aux développeurs (tests, design system, banc multi-instances, chaîne de release) restent dans le dossier [`docs/`](https://github.com/RNF-SI/Cicada/tree/main/docs) du dépôt.
+<div class="tiles">
+
+<a href="connexion-geonature/" class="tile--green">
+<strong>Connexion par GeoNature</strong>
+Ouvrir la connexion aux comptes d'un GeoNature / UsersHub.
+</a>
+
+<a href="fournisseurs-identite/">
+<strong>Connexion par un fournisseur d'identité</strong>
+Keycloak, Microsoft Entra ID et tout fournisseur OpenID Connect.
+</a>
+
+</div>
+
+## Exploration nationale
+
+<div class="tiles">
+
+<a href="rejoindre-exploration-nationale/" class="tile--green">
+<strong>Rejoindre l'exploration nationale</strong>
+Pour une instance : ce que cela engage, l'adhésion, la publication de nuit, le retrait.
+</a>
+
+<a href="hub/">
+<strong>Exploiter le hub d'exploration fédérée</strong>
+Pour l'opérateur du hub : installation, enrôlement des instances, supervision.
+</a>
+
+</div>
+
+## Publier une version
+
+<div class="tiles">
+
+<a href="releases/" class="tile--yellow">
+<strong>Publier une version</strong>
+Pour les mainteneurs : tag, images, paquet, dépôt APT, notes de version, CI.
+</a>
+
+</div>
+
+!!! note "Documentation des développeurs"
+
+    Le fonctionnement du code (règles métier, tests, design system, banc multi-instances) est décrit dans le dossier [`docs/`](https://github.com/RNF-SI/Cicada/tree/develop/docs) du dépôt, à partir de `CONTRIBUTING.md`.

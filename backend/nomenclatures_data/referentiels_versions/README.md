@@ -28,7 +28,7 @@ super-admin « Référentiels »), jamais au démarrage.
   `a_arbitrer` → l'ancien code reste (cohabitation) jusqu'au choix du référent
   parmi `options` (codes séparés par `|`) ou ailleurs dans le référentiel.
 - TaxRef / HabRef : importer d'abord la nouvelle version (`import_taxref
-  --version …`, `import_habref`) ; le passage remappe ensuite les codes portés
+  --taxref-version …`, `import_habref`) ; le passage remappe ensuite les codes portés
   par les enjeux, les responsabilités de site et les suivis. Sans
   `referentiel.csv`, les codes de la table sont vérifiés dans la base importée.
 - Versions de départ, relevées en base au premier passage : `PRESSREF_CARET_V1`,

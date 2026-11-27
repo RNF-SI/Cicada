@@ -77,7 +77,7 @@ Lorsque la case est décochée, l'exploration porte uniquement sur les plans de 
 3. RNF prend contact avec cette personne, puis envoie un code de confirmation par e-mail ;
 4. saisissez ce code et cliquez sur « **Valider le code** » : l'adhésion est acceptée, vos plans validés sont publiés, et l'exploration nationale s'ouvre dès que le hub les a reçus.
 
-Le même bloc liste les dernières publications et propose « **Vérifier maintenant** » pour interroger le hub en direct. La section « Raccordement manuel » sert aux instances enrôlées directement par RNF, qui y saisissent l'adresse du hub et les jetons reçus. Détails techniques : [Déploiement du hub d'exploration fédérée](../administration/hub.md).
+Le même bloc liste les dernières publications et propose « **Vérifier maintenant** » pour interroger le hub en direct. La section « Raccordement manuel » sert aux instances enrôlées directement par RNF, qui y saisissent l'adresse du hub et les jetons reçus. Raccordement, publication, retrait et réglages du serveur : [Rejoindre l'exploration nationale](../administration/rejoindre-exploration-nationale.md).
 
 ## 6.7.7. Les champs additionnels
 

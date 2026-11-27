@@ -1,8 +1,9 @@
-# 20. Référentiels versionnés (GestRef, PressRef, TaxRef, HabRef)
+# 20. Référentiels (importés et versionnés)
 
 ## En bref
 
-Les plans s'appuient sur des référentiels nationaux qui évoluent : types d'action (Eden 62 puis GestRef), pressions (PressRef), taxons (TaxRef), habitats (HabRef). Changer de version ne doit ni casser les plans existants ni décider à la place des gestionnaires. Le passage se fait **instance par instance**, sur décision d'un super admin.
+- **Référentiels importés** : nomenclatures, TaxRef, HabRef, INPG, protocoles standardisés (CAMPanule, MhéO, RNF), découpage administratif. Chargés par les commandes `import_*` à chaque démarrage du conteneur `web` (`backend/docker/entrypoint.sh`), chacune sautant ce qui est déjà en place. Voir [Référentiels importés](#référentiels-importés).
+- **Référentiels versionnés** : les plans s'appuient sur des référentiels nationaux qui évoluent : types d'action (Eden 62 puis GestRef), pressions (PressRef), taxons (TaxRef), habitats (HabRef). Changer de version ne doit ni casser les plans existants ni décider à la place des gestionnaires. Le passage se fait **instance par instance**, sur décision d'un super admin.
 
 ## Une version = un dossier
 
@@ -14,6 +15,24 @@ backend/nomenclatures_data/referentiels_versions/<ref>/<version>/ (PressRef, Tax
     correspondance.csv              table depuis la version « depuis »
     correspondance_<VERSION>.csv    table depuis une autre version de départ
 ```
+
+Colonnes :
+
+| Fichier | Colonnes |
+|---|---|
+| `referentiel.csv` | `code,libelle,mots_cles`. Gestref : niveau 1 (`CS`) = catégorie (titre de groupe), niveaux 2 et 3 (`CS.1`, `CS.1.1`) = types ; `mots_cles` séparés par `\|`. Obligatoire pour PressRef (nomenclature), facultatif pour TaxRef / HabRef (codes alors vérifiés dans la base importée) |
+| `correspondance*.csv` | `ancien_code,nouveau_code,confiance,options,note` ; `confiance` ∈ `sure`, `probable`, `a_arbitrer` ; `options` : équivalents séparés par `\|`. Ne lister que les codes qui changent : un code absent de la table et présent dans la nouvelle version est repris tel quel |
+
+Exemple de `version.json` pour une version suivante, rejointe depuis deux versions de départ :
+
+```json
+{
+  "code": "GESTREF_V2", "libelle": "Gestref V2", "depuis": "GESTREF_V1",
+  "tables": {"GESTREF_V1": "correspondance.csv", "EDEN62": "correspondance_EDEN62.csv"}
+}
+```
+
+Sans `tables`, `correspondance.csv` est la table de `depuis`. Entre deux versions officielles, les conversions s'enchaînent (chaque objet part du code qu'il porte) ; `versions_provisoires` ne sert qu'à une version dont les conversions automatiques ne valaient pas (une bêta).
 
 - **Jamais lus au démarrage.** Seul un passage change les données : `manage.py passage_types_action <version>` ou `passage_referentiel <ref> <version>` (simulation par défaut, `--appliquer [--sans-email]`, `--annuler`), ou la page d'administration. Tant qu'on ne le lance pas, une instance reste sur sa version.
 - **Un seul dossier par référentiel** : celui du dernier passage (#791). Une nouvelle version remplace le précédent.
@@ -41,6 +60,7 @@ Journal commun : `PassageReferentielObjet` (cible, objet, ancien et nouveau code
 - La **catégorie d'action réserve** (`CATEGORIE_ACTION_RESERVE`, les 9 domaines CT88) est hors du référentiel versionné (#788) : aucun passage, actualisation ni annulation ne la crée, la désactive ou la modifie.
   - Les catégories d'une version (CS, IP, GE… de Gestref) sont de simples titres de groupe (`GROUPE_TYPE_ACTION`), sans nomenclature, lues par `libelles_groupes()` (sélecteur, CSV, repli du Bilan).
   - Une instance passée avant #788 est réparée automatiquement, une seule fois, par la migration `plans.0146_reparer_categories_reserve` (`categories_reserve.reparer()`). Une mise à jour ne demande jamais de commande ni de SQL manuels.
+  - `reparer_categories_reserve` (sans option : simulation ; `--appliquer`) montre ce que fait la réparation : 9 catégories réactivées avec leurs libellés d'origine, catégories créées par le passage (≥ `REFERENTIEL_ID_BASE`) désactivées, catégorie d'avant le passage rendue à chaque action du journal sauf choix manuel depuis ; elle liste ce qu'elle ne peut retrouver (actions portant une catégorie Gestref sans trace au journal, actions sans type ni catégorie).
 - Les **types complémentaires** (#792) sont convertis un par un (`_convertir_complementaires()`, ancien type noté pour l'annulation). À arbitrer, ils sont gardés, signalés « ancienne version » dans le formulaire, et n'entrent pas dans « Actions à actualiser ».
 
 ## Objets à actualiser
@@ -53,7 +73,15 @@ Journal commun : `PassageReferentielObjet` (cible, objet, ancien et nouveau code
 
 ## Référentiels génériques (#779)
 
-PressRef, TaxRef et HabRef suivent le même moteur : `apps/plans/referentiels/moteur.py` (charger, simuler, appliquer, annuler, actualiser, accepter) et `cibles.py` (ce que chaque référentiel touche : type de pression, taxons et habitats des enjeux, des responsabilités et des suivis).
+PressRef, TaxRef et HabRef suivent le même moteur : `apps/plans/referentiels/moteur.py` (charger, simuler, appliquer, annuler, actualiser, accepter) et `cibles.py` (ce que chaque référentiel touche) :
+
+| Référentiel | Ce qui est remappé | Version de départ (relevée en base au premier passage) |
+|---|---|---|
+| PressRef | type de pression des pressions (nomenclature `TYPE_PRESSION`) | `PRESSREF_CARET_V1` |
+| TaxRef | taxons des enjeux (`CorEnjeuTaxon`) et des responsabilités de site (`CorResponsabiliteTaxon`) | `TAXREF_V<version importée>` |
+| HabRef | habitats des enjeux, des responsabilités de site et des suivis (`SuiviInventaire.habitats`) | `HABREF_V<version importée>` |
+
+TaxRef / HabRef : **importer d'abord** la nouvelle version (`import_taxref --taxref-version …`) ; le passage remappe ensuite les codes, et deux anciens taxons fusionnés dans un même enjeu n'y laissent qu'une ligne.
 
 ## Consultation, administration, hub
 
@@ -61,6 +89,62 @@ PressRef, TaxRef et HabRef suivent le même moteur : `apps/plans/referentiels/mo
 - **Référentiels de données** (`/referentiels`, #778, tout connecté) : version en service et téléchargement CSV (`;`, UTF-8 BOM, en flux) (`views_referentiels_donnees.py`).
 - **Hub** (#780) : chaque document d'index porte `codes_referentiel` (`TYPE_ACTION:…`, `PRESSREF:…`, `TAXREF:…`, `HABREF:…`). Le hub garde **toutes** les versions et correspondances : une recherche par type d'action retrouve les actions d'une instance restée sur une version antérieure. `equivalences.py` existe en **deux exemplaires** (CICADA lit les fichiers, le hub sa base) : même calcul des deux côtés. Limite : les équivalences sont par code, sans version ; une instance encore en bêta rapproche trop largement les séries renumérotées.
 - **Import d'un classeur d'actions écrit avec une ancienne version** : voir [19. Exports et imports](19-exports-imports.md#2-actions-786).
+
+## Référentiels importés
+
+Les structures (noms de schémas et de tables) suivent GeoNature, mais CICADA les crée et les remplit dans **sa propre base**. Schémas et extensions : migrations + `docker/postgres/init.sql` (repris par `cicada-prepare-db` pour une base externe).
+
+### Démarrage
+
+`backend/docker/entrypoint.sh` : `migrate` → `import_nomenclatures` → `import_habref` → `import_taxref ${TAXREF_IMPORT_OPTS}` → `import_inpg` → `import_campanule` → `import_ref_geo` → `rebuild_search_index --if-stale` → `collectstatic` → `check`. Chaque import est **non bloquant** (`|| echo "WARN: …"`). `TAXREF_IMPORT_OPTS` n'est transmis au conteneur que par le `docker-compose.yml` de développement (pas par celui du paquet).
+
+### Nomenclatures (`ref_nomenclatures`)
+
+- Tables : `bib_nomenclatures_types` (`id_type`, `mnemonique`, `label`, `definition`), `t_nomenclatures` (`id_nomenclature`, `id_type`, `cd_nomenclature`, `mnemonique`, `label`, `definition`, `hierarchy`, `actif`). Modèles `TypeNomenclature`, `Nomenclature` (`apps/core/models.py`).
+- Fichiers : `backend/nomenclatures_data/types_inserts.sql`, `nomenclatures_inserts.sql` (identifiants explicites, jamais ≥ `REFERENTIEL_ID_BASE`).
+- `import_nomenclatures` : sans option, ne fait rien si les tables comptent au moins autant de lignes que les fichiers ont d'`INSERT` ; base partielle → upsert. `--force` : upsert `INSERT … ON CONFLICT DO UPDATE` (ajoute, met à jour libellés / définitions / hiérarchies, ne supprime rien), puis `reappliquer_version_courante()` et `reappliquer_versions_courantes()`. `--prune` (implique `--force`) : supprime les entrées absentes des fichiers, sauf celles référencées (avertissement) et la plage des passages.
+- Après modification des fichiers SQL : `import_nomenclatures --force` en local ; sur les instances, la donnée doit arriver par une migration ou par le rechargement du démarrage (jamais une commande à lancer après la mise à jour).
+- API : `GET /api/nomenclatures/?type=<mnémonique>` (`search`, `prefix`, `ordering`), `GET /api/nomenclatures/{id}/`.
+
+### TaxRef (`taxonomie`)
+
+- Tables : `taxref` (PK `cd_nom`), `bib_taxref_rangs`, `bib_taxref_habitats`, `bib_taxref_statuts`, `t_meta_taxref` (version, `taxref` ou `taxref_lite`), vue matérialisée `vm_taxref_list_forautocomplete` (noms valides, `search_name` = nom latin + vernaculaire). Modèles `Taxref`, `TMetaTaxref` (`apps/taxonomy/`).
+- `import_taxref` (`--taxref-version`, `--force`, `--lite`, `--cache-dir`) : archive téléchargée depuis `geonature.fr` (`TAXREF_VERSIONS`, sinon `TAXREF_URL_TEMPLATE`), gardée dans `<tmp>/cicada_taxref_cache/TAXREF_v<version>.zip` ; puis, dans une transaction : référentiels annexes, `COPY FROM STDIN` du CSV (WIN1252, tabulation), vue matérialisée, index trigramme (`gin_trgm_ops`), métadonnées. Une version `lite` installée est rechargée en complet dès qu'on lance l'import sans `--lite`.
+- Index sans accents : `ALTER FUNCTION public.unaccent(text) IMMUTABLE` puis index sur `unaccent(search_name)`, dans un SAVEPOINT : si l'application n'est pas propriétaire de `unaccent`, l'index est sauté sans annuler l'import.
+- `--lite` : noms de référence seulement, rangs espèce et supérieurs (`LITE_RANGS_ALLOWED`), plafond par groupe INPN (`LITE_GROUP_CAPS`, défaut `LITE_DEFAULT_CAP`).
+- **Nouvelle version** : changer `DEFAULT_VERSION` (et ajouter son URL dans `TAXREF_VERSIONS`), livrer le dossier `referentiels_versions/taxref/<version>/`. Chaque instance télécharge la nouvelle version au démarrage qui suit sa mise à jour ; le super admin fait ensuite le passage.
+- **Pas de FK vers `taxonomie.taxref`** : les plans stockent `cd_nom` et une copie du nom (`nom_complet`, `nom_vern`), ce qui permet de vider et recharger la table (`TRUNCATE … CASCADE`).
+- `refresh_taxref_views` : `REFRESH MATERIALIZED VIEW CONCURRENTLY`.
+
+### HabRef (`ref_habitats`)
+
+- Tables : `typoref`, `habref` (PK `cd_hab`), `habref_corresp_hab`, `habref_corresp_taxon`, `autocomplete_habitat` (dénormalisée). Modèles `Habref`, `Typoref` (`apps/habitats/`).
+- `import_habref` (`--force`, `--cache-dir`) : URL fixe `HABREF_URL` (HabRef 5.0) ; « installé » = `habref` non vide. Une autre version demande donc de changer l'URL et de recharger avec `--force`.
+
+### INPG (`ref_inpg`)
+
+- Table `inpg` (PK `id_inpg`, `id_metier`, `lb_site`, `geom` MultiPolygon 4326, région, départements, communes, intérêt géologique, typologies…). Modèle `Inpg` (`apps/geology/`).
+- Données : `backend/inpg_data/inpg_inserts.sql`, extrait du « projet socle » (base INPG de l'INPN), sites à `niveau_de_diffusion = 'Public'` seulement. Mise à jour : réexporter la table filtrée, remplacer le fichier, `import_inpg --force`.
+
+### Protocoles standardisés (`ref_campanule`)
+
+- Tables : `protocoles`, `methodes`, `techniques`, `attributs` (vocabulaire : `DOMAINE`, `OBJECTIF`, `TYPE_CIBLE`, `MATERIEL`, `COLLECTE`, `GPE_GRAND_PUBLIC`), `prot_echantillonnage`, `docs_web`, tables N-N `prot_*_rel`, `meth_*_rel`, `tech_*_rel`, `autocomplete_protocole` (protocoles non obsolètes). Modèles `apps/campanule/models.py`.
+- Catalogue CAMPanule v1 (septembre 2022) : CSV UTF-8 dans `backend/apps/campanule/data/`. Mise à jour : exporter les tables du `.accdb` publié par l'INPN (Access ou `mdbtools`), convertir en UTF-8 (`iconv -f CP1252 -t UTF-8`), remplacer les CSV, adapter modèles et migration si le schéma change, `import_campanule --force`.
+- **MhéO** (`data_mheo.py`, codes à partir de `MHEO_BASE` = 900000) et **RNF** (`data_rnf.py`, à partir de `RNF_BASE`) : définis en Python, chargés dans les mêmes tables. `import_campanule` les ajoute en complément (*top-up*) dès qu'un protocole attendu manque ou que sa fiche a changé (`_mheo_installed()` compare chaque champ). Hors INPN : pas de `url_perm`, références dans `docs_web` / `prot_biblio_rel` (codes > 900000), informations pratiques dans `protocoles.infos_complementaires`.
+- À l'écran : « protocole standardisé », jamais « Campanule ».
+
+### Découpage administratif (`ref_geo`)
+
+- Tables (modèles Django ordinaires, `apps/geo/migrations/0001_initial.py`, `db_table` qualifié) : `bib_areas_types` (`AreaType` : `REG`, `DEP`), `l_areas` (`LArea` : `area_code` INSEE, `area_name`, `geom` et `centroid` en 4326, `id_area_parent` = région du département), `cor_site_area` (`CorSiteArea`, avec `source`).
+- Écarts avec GeoNature : géométries en 4326 (comme les sites, pas de reprojection), colonne `id_area_parent` et table `cor_site_area` ajoutées, types `REG` / `DEP` seulement, colonnes réduites.
+- `import_ref_geo` : lit `apps/geo/data/departements.geojson` (source et procédure de mise à jour : `apps/geo/data/README.md`, versionné pour les serveurs sans accès sortant), crée les départements, fabrique les régions par `ST_Union`, puis rattache les sites (`--no-link` pour s'en dispenser).
+- Rattachement (`apps/geo/services.py`, déclenché par `apps/geo/signals.py` à la création et au changement de géométrie) : départements touchés par le contour (à défaut le point) et leurs régions → `intersect` ; sinon le plus proche à moins de `NEAREST_MAX_DEGREES` (≈ 110 km) → `nearest` ; un lien `manual` n'est jamais écrasé. Un échec n'empêche pas d'enregistrer le site (`refresh_site_areas --missing`).
+- Filtre de l'exploration : `queryset.filter(sites__site__areas__id_area__in=zones)` (`apps/search/filters.py`) ; options du filtre : `GET /api/geo/zones/`. Vers le hub, les zones partent en codes (`DEP:38`, `REG:84`), `id_area` étant local.
+- Réutiliser `apps.geo` ailleurs : remplacer `users.Site` (dans `CorSiteArea` et `signals.py`), ajouter `ref_geo` au `search_path`. Sur une base qui a déjà le `ref_geo` de GeoNature, la migration ne convient pas : modèles `managed = False` sans `id_area_parent`, et `ST_Transform` de la géométrie du site vers la projection locale.
+
+### Recherche dans les listes
+
+TaxRef, HabRef, INPG et protocoles : au moins 2 caractères (paramètre `search`), trigrammes (`pg_trgm`) + `unaccent()`, tri par `similarity()`, `limit` par défaut 20 (max 100). TaxRef, HabRef et INPG ont un `validate-bulk` (codes ou noms mélangés, suggestions pour les entrées non trouvées), utilisé par l'import Excel. Référence de l'API : page d'aide [API › Référentiels](../../documentation/docs/api/referentiels.md).
 
 ## Où dans le code
 
@@ -70,6 +154,7 @@ PressRef, TaxRef et HabRef suivent le même moteur : `apps/plans/referentiels/mo
 | Autres référentiels | `apps/plans/referentiels/` |
 | Catégorie réserve | `apps/plans/categories_reserve.py` |
 | Groupes du sélecteur | `apps/core/action_type_groups.py` (`get_action_group`) |
+| Imports | `apps/core/management/commands/import_nomenclatures.py`, `apps/taxonomy/…/import_taxref.py`, `refresh_taxref_views.py`, `apps/habitats/…/import_habref.py`, `apps/geology/…/import_inpg.py`, `apps/campanule/…/import_campanule.py`, `apps/geo/…/import_ref_geo.py`, `refresh_site_areas.py` |
 | Écrans | page `/actions-a-actualiser`, `ActualiserTypeDialogComponent`, `ChoisirCodeDialogComponent`, `AdminReferentielsComponent`, `ReferentielsDonneesComponent` |
 
 ## Tests

@@ -4,6 +4,13 @@ Ce guide s'adresse à la personne qui installe et administre un serveur CICADA. 
 
 > Vue d'ensemble des serveurs et de leurs liens (dépôt APT, API de suivi, hub, serveur de bases) : [Infrastructure](infrastructure.md). Tests du paquet avant une release : [packaging/TESTING.md](https://github.com/RNF-SI/Cicada/blob/main/packaging/TESTING.md).
 
+**En bref**
+
+- installer : une commande (`install.sh`), puis le formulaire web (§§ 2-3) ; derrière Apache ou Nginx, un virtual host (§ 4) ;
+- mettre à jour : le bouton *Administration › Mise à jour*, avec sauvegarde vérifiée et retour automatique (§ 6) ;
+- sauvegardes chaque nuit, restauration et retour à une version plus ancienne (§ 7) ;
+- toute la configuration est dans `/var/lib/cicada/.env` ([Référence de la configuration](configuration.md)), appliquée par `cicada_compose up -d` (§ 8).
+
 **Sommaire**
 
 1. [Avant de commencer](#1-avant-de-commencer)
@@ -197,7 +204,7 @@ Prépare le raccordement au **hub national**, qui permet de chercher dans les pl
 - **Jetons** : laissez-les vides. L'adhésion se demande depuis *Administration > Paramètres* une fois l'installation terminée, et RNF la valide.
 - **Relayer l'exploration** : décoché, l'exploration ne montre que vos propres plans.
 
-Tout cela se règle aussi plus tard dans *Administration > Paramètres > Exploration fédérée*, sans accès au serveur : une structure qui laisse la case décochée et change d'avis y renseigne l'identité de son instance, puis demande l'adhésion (voir [Une structure qui rejoint l'exploration après coup](hub.md#une-structure-qui-rejoint-lexploration-après-coup)).
+Tout cela se règle aussi plus tard dans *Administration > Paramètres > Exploration fédérée*, sans accès au serveur : une structure qui laisse la case décochée et change d'avis y renseigne l'identité de son instance, puis demande l'adhésion (voir [Rejoindre l'exploration nationale](rejoindre-exploration-nationale.md#demander-ladhésion)).
 
 ### 3.7 Mode de connexion
 
@@ -285,7 +292,7 @@ N'ajoutez **aucune** ligne `ProxyPass /api …` au virtual host de CICADA, même
 ### Remarques
 
 - Le port du frontend reste joignable directement (`http://serveur:8090`), en contournant Apache. Fermez-le au pare-feu si le serveur est exposé.
-- Avec Nginx, même principe : un bloc `server` dont la `location /` fait `proxy_pass http://127.0.0.1:8090;` avec `proxy_set_header Host $host;`.
+- Avec Nginx, même principe : un bloc `server` dont la `location /` fait `proxy_pass http://127.0.0.1:8090;` avec `proxy_set_header Host $host;` et `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` (sans cette dernière ligne, CICADA voit tous les utilisateurs derrière la même adresse et les limites d'essais de connexion les bloquent ensemble ; voir [Sécurité et supervision](securite-supervision.md)).
 
 ---
 
@@ -563,6 +570,22 @@ sudo docker exec cicada_prod_web python manage.py refresh_taxref_views
 
 Base sur un serveur existant préparée **sans** le script de préparation : l'index de recherche sans accents de TaxRef ne peut pas être créé. Sur le serveur de base : `sudo -u postgres psql -d cicada -c "ALTER FUNCTION public.unaccent(text) OWNER TO cicada_user;"`, puis relancez `import_taxref`.
 
+### La mise à jour échoue : « Missing key » ou espace disque
+
+- **`apt-get update` répond `Missing key 20D13929…`, le bouton « Mettre à jour » échoue** : l'instance n'a que l'ancienne clé du dépôt APT (paquet antérieur à 0.1.51). Mettez à jour **une fois** en installant le `.deb` à la main, `sudo dpkg -i --force-confold cicada_X.Y.Z_amd64.deb` (le paquet apporte la nouvelle clé) ; les mises à jour suivantes repassent par le bouton.
+- **`No space left` pendant le téléchargement des images** : la mise à jour contrôle l'espace avant de commencer et s'annule sans rien changer. Libérez de la place (`sudo docker image prune -a`), puis relancez depuis le bouton ou par `sudo cicada-update retry`.
+
+### L'application refuse le domaine ou l'origine
+
+- `DisallowedHost` dans `cicada_compose logs web` : ajoutez le domaine à `ALLOWED_HOSTS` ;
+- erreurs CORS dans le navigateur : ajoutez `https://votre-domaine` à `CORS_ALLOWED_ORIGINS`.
+
+Dans les deux cas, modifiez `/var/lib/cicada/.env` puis `cicada_compose up -d` : `restart` ne relit pas le `.env` (§ 8).
+
+### `password authentication failed` au démarrage
+
+Le conteneur `web` n'atteint pas la bonne base. Vérifiez `POSTGRES_HOST` et `POSTGRES_PORT` dans `/var/lib/cicada/.env` : l'adresse du serveur de base telle que le serveur CICADA la joint, jamais `localhost` pour une base sur un autre serveur.
+
 ### Le heartbeat ne fonctionne pas
 
 Envoyé chaque jour à 3 h ; c'est lui qui annonce les nouvelles versions.
@@ -572,6 +595,8 @@ sudo systemctl status cicada-heartbeat.timer
 sudo journalctl -u cicada-heartbeat.service
 sudo /usr/bin/cicada-heartbeat          # l'exécuter maintenant
 ```
+
+Son journal : `/var/log/cicada-maint/heartbeat.log`.
 
 ---
 

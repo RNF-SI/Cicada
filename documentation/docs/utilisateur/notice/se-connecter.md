@@ -107,7 +107,7 @@ Les CGU restent consultables à tout moment, sans être connecté, par le lien �
 
 ## 3.1.7. La durée de la session
 
-Une session a une durée maximale, fixée par l'instance (7 jours par défaut à compter de la connexion). Dix minutes avant la fin, un message vous invite à enregistrer votre saisie : « Votre session se termine dans … min. Enregistrez votre saisie : il faudra ensuite vous reconnecter. »
+Une session dure au plus 7 jours à compter de la connexion. Dix minutes avant la fin, un message vous invite à enregistrer votre saisie : « Votre session se termine dans … min. Enregistrez votre saisie : il faudra ensuite vous reconnecter. »
 
 À l'échéance, la page de connexion s'ouvre avec le message « Votre session a expiré. Reconnectez-vous : vous reviendrez sur la page que vous quittiez. » Reconnectez-vous : la page que vous quittiez se rouvre.
 

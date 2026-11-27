@@ -425,7 +425,7 @@ reprend. Pour une nouvelle version des extracteurs, incrémenter
 
 | Facette de la maquette | Source |
 |---|---|
-| Zone géographique | `area_ids` — départements **et** régions, cf. [Référentiels, « Découpage administratif »](../documentation/docs/administration/referentiels.md) |
+| Zone géographique | `area_ids` — départements **et** régions, cf. [20-referentiels.md](fonctionnalites/20-referentiels.md) |
 | Organismes gestionnaires | `organisme_ids` — gestionnaires des sites du plan (`cor_ep_og`) |
 | Types d'aires protégées | `type_site_codes` — nomenclature `Espace naturel` (RNN, RNR, PNR, ENS…) |
 | Enjeux : écologiques / socio-économiques | `sous_type` d'une ligne `enjeu` (`ecologique` / `socioeco`) |

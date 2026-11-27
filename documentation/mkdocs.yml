@@ -150,15 +150,18 @@ nav:
   - Administration technique:
       - administration/index.md
       - Installation: administration/installation.md
+      - Référence de la configuration: administration/configuration.md
       - Infrastructure: administration/infrastructure.md
-      - Releases et mises à jour: administration/releases.md
+      - Sécurité et supervision: administration/securite-supervision.md
       - Référentiels et nomenclatures: administration/referentiels.md
       - Envoi des emails: administration/email.md
       - Connexion par GeoNature: administration/connexion-geonature.md
-      - Connexion par Keycloak et autres fournisseurs: administration/fournisseurs-identite.md
+      - Connexion par un fournisseur d'identité: administration/fournisseurs-identite.md
       - Mesure d'audience: administration/mesure-audience.md
-      - Hub d'exploration fédérée: administration/hub.md
       - Champs additionnels: administration/champs-additionnels.md
+      - Rejoindre l'exploration nationale: administration/rejoindre-exploration-nationale.md
+      - Exploiter le hub d'exploration fédérée: administration/hub.md
+      - Publier une version: administration/releases.md
   - API:
       - api/index.md
       - Prise en main: api/prise-en-main.md

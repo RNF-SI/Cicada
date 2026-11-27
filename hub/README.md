@@ -26,8 +26,18 @@ ne s'en sert plus, et permet au hub d'évoluer (volume, moteur) sans toucher aux
 instances.
 
 Il vit pour l'instant dans le dépôt CICADA, le temps que le contrat d'échange se
-stabilise : un seul commit fait évoluer les deux côtés. Il sera extrait dans son
-propre dépôt une fois le format figé.
+stabilise : un seul commit fait évoluer les deux côtés. Trois choses l'y
+retiennent : `filters.py`, `equivalences.py` et `surlignage.py` existent **en
+deux exemplaires**, dont la parité est vérifiée par un banc qui pilote les deux
+projets à la fois ; les sérialiseurs de fiche évoluent de pair ; les
+référentiels nationaux sont les mêmes fichiers. Il sera extrait dans son propre
+dépôt une fois le format figé.
+
+Un dépôt commun n'empêche pas un **déploiement séparé** : chaque image a son
+contexte de build, une release produit trois images (`cicada-backend`,
+`cicada-frontend`, `cicada-hub`) au même tag, et chaque serveur ne tire que la
+sienne. Le numéro de version partagé est un avantage tant que le contrat bouge :
+« quelle version du hub parle à quelle version d'instance » ne se pose pas.
 
 ## Ce que le hub connaît — et ce qu'il ne connaît pas
 
@@ -247,9 +257,20 @@ ne sont montés depuis CICADA qu'en développement) :
 docker compose -f docker-compose.hub.prod.yml --env-file .env.hub.prod up -d
 ```
 
-Voir [documentation/docs/administration/hub.md](../documentation/docs/administration/hub.md) — vhost Apache,
-enrôlement d'une instance, montée de version, recette. Place du hub parmi les
-autres serveurs : [documentation/docs/administration/infrastructure.md](../documentation/docs/administration/infrastructure.md).
+Voir [Exploiter le hub d'exploration fédérée](../documentation/docs/administration/hub.md) — vhost Apache,
+enrôlement d'une instance, montée de version, recette — et, côté instance,
+[Rejoindre l'exploration nationale](../documentation/docs/administration/rejoindre-exploration-nationale.md).
+Place du hub parmi les autres serveurs : [documentation/docs/administration/infrastructure.md](../documentation/docs/administration/infrastructure.md).
+
+### Ne pas lancer le compose de production sur un poste de développement
+
+`docker-compose.hub.prod.yml` porte le même `name:` (`cicada_hub`) et les mêmes
+noms de conteneurs et de volume que `docker-compose.hub.yml` : le lancer sur une
+machine où tourne le banc d'essai **remplace** le hub de développement et
+réutilise sa base. Le nom de projet figé reste indispensable (sans lui, Compose
+le déduit du dossier — « cicada » — et le service `db` détruit le conteneur de la
+base de l'instance principale), mais il fait de ces deux fichiers deux façons de
+piloter le même stack, pas deux stacks.
 
 ## Tests
 

@@ -8,7 +8,8 @@ Cette page est la source des **règles** de la fédération. Ailleurs :
 |---|---|
 | API du hub, registre des instances, enrôlement | [hub/README.md](../../hub/README.md) |
 | Banc d'essai local (2 instances + hub), `scripts/federation.sh`, tests de banc | [MULTI_INSTANCE_LOCAL.md](../MULTI_INSTANCE_LOCAL.md) |
-| Mise en production du hub, adhésion, recette | [administration › Hub](../../documentation/docs/administration/hub.md) |
+| Exploitation du hub (installation, Apache, enrôlement, recette) | [administration › Exploiter le hub](../../documentation/docs/administration/hub.md) |
+| Raccorder une instance (identité, adhésion, jetons, retrait) | [administration › Rejoindre l'exploration nationale](../../documentation/docs/administration/rejoindre-exploration-nationale.md) |
 | Index de recherche, filtres, fiche publique | [RECHERCHE.md](../RECHERCHE.md), [12. Exploration](12-exploration.md) |
 
 ## Le principe
@@ -90,7 +91,7 @@ Publier le contenu de ses plans est un **engagement de la structure**, pas un r�
 - **Retrait** : service unique `raccordement.retirer_du_hub()` (lot vide ouvert puis basculé : le hub purge tout), appelé par la transition True → False (`SiteConfigurationView.patch` → `consentement_modifie()`) et par la commande d'exploitant `retrait_federation --confirmer`, qui ne touche pas au consentement. `push_federation` refuse toujours un lot vide : on distingue le retrait **voulu** de l'index vide **accidentel**. Consigné dans `PublicationHub` (résultat `retrait`).
 - **Hub injoignable** au retrait (ou réponse inattendue : redirection, page de maintenance, JSON sans lot — #852) : la case reste décochée, `RaccordementHub.retrait_en_attente` est levé, la tâche `relancer_retrait_hub` (chaque heure) réessaie jusqu'au succès, le diagnostic affiche `retrait_en_attente`.
 - **Recocher** : `publier_apres_consentement.delay()` après commit, même si `CICADA_HUB_PUSH_AUTO` est faux (suite d'une décision, pas une automatisation). Un retrait en attente devient sans objet.
-- **Demander l'adhésion = consentir** : `demander_adhesion()` coche `federation_partage` ; le formulaire dit ce qui est et n'est jamais partagé. Circuit de l'adhésion (#696, code envoyé par RNF, jetons tirés par l'instance) : [administration › Hub](../../documentation/docs/administration/hub.md#adhésion-validée-par-rnf-enrôlement-par-lapi-de-suivi-696).
+- **Demander l'adhésion = consentir** : `demander_adhesion()` coche `federation_partage` ; le formulaire dit ce qui est et n'est jamais partagé. Circuit de l'adhésion (#696, code envoyé par RNF, jetons tirés par l'instance) : [administration › Exploiter le hub](../../documentation/docs/administration/hub.md#adhésion-validée-par-rnf-enrôlement-par-lapi-de-suivi) et [Rejoindre l'exploration nationale](../../documentation/docs/administration/rejoindre-exploration-nationale.md#demander-ladhésion).
 - **Portée annoncée avant la recherche** (`exploration.portee.*`) : sans elle, une exploration limitée à ses plans se lit comme une panne.
 
 ## Publication : l'état fait foi
@@ -190,6 +191,15 @@ Toute évolution de l'un se reporte dans l'autre. La forme des réponses aussi :
 | Unitaires hub | `hub/tests/` |
 | Banc (contrat, scénarios, parité, hors CI) | `tests/federation/bench.py` — voir [MULTI_INSTANCE_LOCAL.md](../MULTI_INSTANCE_LOCAL.md#les-rejouer-automatiquement) |
 | E2E | `frontend/e2e/tests/features/exploration-provenance.spec.ts` ; fédération : `frontend/e2e/tests/federation/` (`E2E_FEDERATION=1`) |
+
+**Le banc reste local.** `tests/federation/bench.py` pilote les briques par `docker exec` sur des noms de conteneurs figés (`cicada_web`, `cicada_hub_api`) ; les variables `BENCH_*_API` ne déplacent que la partie HTTP. Il ne peut donc pas viser un hub déployé sur un autre hôte. C'est lui qui couvre le contrat et la parité des requêtes entre les deux `filters.py` : à lancer **avant de taguer**, pas après avoir déployé.
+
+```bash
+scripts/federation.sh test          # suites unitaires (hub + CICADA)
+scripts/federation.sh test --bench  # contrat, scénarios, parité (3 stacks locaux)
+```
+
+Aucun de ces niveaux ne fait un `push_federation` à **volume réel** : c'est là que `LimitRequestBody`, `ProxyTimeout` (Apache) et `DATA_UPLOAD_MAX_MEMORY_SIZE` (hub) se révèlent. À rejouer sur un staging, avec une base restaurée depuis une instance réelle. La recette d'un hub déployé (traversée d'Apache) est dans [administration › Exploiter le hub](../../documentation/docs/administration/hub.md#recette-après-déploiement).
 
 ## Questions ouvertes (#636)
 

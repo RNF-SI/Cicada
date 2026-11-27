@@ -172,7 +172,7 @@ Règles à appliquer en codant. Le détail, les raisons et les fichiers sont dan
 
 ### Connexion et sessions ([24](docs/fonctionnalites/24-connexion.md))
 
-- Réglages de connexion : **toujours `apps/authentication/reglages.py`** (`actuels()`). Ne jamais lire `settings.AUTH_PROVIDER`, `settings.USERSHUB_DB_*`, `settings.GEONATURE_AUTH_*`. Le mode de l'écran prime sur `AUTH_PROVIDER` ; un champ renseigné dans le `.env` est verrouillé (409 `valeur_environnement`).
+- Réglages de connexion : **toujours `apps/authentication/reglages.py`** (`actuels()`). Ne jamais lire `settings.AUTH_PROVIDER`, `settings.USERSHUB_DB_*`, `settings.GEONATURE_AUTH_*`. Le mode enregistré à l'écran, s'il est posé, prime sur `AUTH_PROVIDER` (que l'installeur écrit selon le choix fait au formulaire) ; un champ renseigné dans le `.env` est verrouillé (409 `valeur_environnement`).
 - Secrets (UsersHub, clients OIDC) chiffrés en base (Fernet / `SECRET_KEY`), **jamais renvoyés** ni journalisés.
 - **Tout émetteur de jetons passe par `reponse_connexion()` ou `sessions.ouvrir()`** : sans les claims `session_debut` / `session_fin`, le jeton ne se rafraîchit pas.
 - Désactiver un compte = `Role.active = False` (lu par `regles.compte_autorise()`, refus dès la requête suivante).
@@ -270,7 +270,7 @@ Description complète : [17. Actions](docs/fonctionnalites/17-actions.md) · [18
 - Toute requête sur les versions de types d'action filtre `referentiel='TYPE_ACTION'`. Nomenclatures d'un passage : à partir de `REFERENTIEL_ID_BASE`.
 - Anciens codes désactivés, jamais supprimés. Aucune réparation de données par commande ou SQL manuel : migration de données.
 - `equivalences.py` existe en deux exemplaires (CICADA, hub) : les garder alignés.
-- **Protocoles CAMPanule** : à l'écran on dit « protocole standardisé », jamais « Campanule ». Les protocoles MhéO et RNF, hors INPN, sont ajoutés dans les mêmes tables (`data_mheo.py`, `data_rnf.py`, codes à partir de `MHEO_BASE` / `RNF_BASE`) ; voir [Référentiels](documentation/docs/administration/referentiels.md).
+- **Protocoles CAMPanule** : à l'écran on dit « protocole standardisé », jamais « Campanule ». Les protocoles MhéO et RNF, hors INPN, sont ajoutés dans les mêmes tables (`data_mheo.py`, `data_rnf.py`, codes à partir de `MHEO_BASE` / `RNF_BASE`) ; voir [20-referentiels.md](docs/fonctionnalites/20-referentiels.md).
 
 **Types d'action (#792).** Le type principal fait le code, le Bilan, les totaux et les exports par catégorie. Un suivi : `Operation.type_de_suivi()` (un seul type CS suffit). Libellé obligatoire dès qu'un type complémentaire est posé.
 
@@ -280,7 +280,7 @@ Description complète : [17. Actions](docs/fonctionnalites/17-actions.md) · [18
 
 Plusieurs instances CICADA déposent leur index sur un **hub** (projet Django distinct, `hub/`, API seule) qui sert la recherche transverse. L'instance va vers le hub, jamais l'inverse ; le navigateur ne parle qu'à son instance, qui relaie.
 
-Documentation : règles et fonctionnement → [docs/fonctionnalites/21-federation.md](docs/fonctionnalites/21-federation.md) · index, filtres, fiche publique, écrans réels (#683) → [docs/RECHERCHE.md](docs/RECHERCHE.md) · API du hub et registre → [hub/README.md](hub/README.md) · banc local et `scripts/federation.sh` → [docs/MULTI_INSTANCE_LOCAL.md](docs/MULTI_INSTANCE_LOCAL.md) · production du hub → [documentation/docs/administration/hub.md](documentation/docs/administration/hub.md).
+Documentation : règles et fonctionnement → [docs/fonctionnalites/21-federation.md](docs/fonctionnalites/21-federation.md) · index, filtres, fiche publique, écrans réels (#683) → [docs/RECHERCHE.md](docs/RECHERCHE.md) · API du hub et registre → [hub/README.md](hub/README.md) · banc local et `scripts/federation.sh` → [docs/MULTI_INSTANCE_LOCAL.md](docs/MULTI_INSTANCE_LOCAL.md) · exploiter le hub → [documentation/docs/administration/hub.md](documentation/docs/administration/hub.md) · raccorder une instance → [documentation/docs/administration/rejoindre-exploration-nationale.md](documentation/docs/administration/rejoindre-exploration-nationale.md).
 
 **Invariants à respecter en codant :**
 

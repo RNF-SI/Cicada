@@ -17,7 +17,8 @@ Quel que soit le mode, la connexion aboutit au même couple de jetons JWT (`repo
 ### Réglages de connexion
 
 - **Toute lecture passe par `apps/authentication/reglages.py`** (`actuels()`, une requête, sans redémarrage). Ne pas lire `settings.AUTH_PROVIDER`, `settings.USERSHUB_DB_*` ni `settings.GEONATURE_AUTH_*` ailleurs.
-- Le **mode** choisi à l'écran prime sur `AUTH_PROVIDER` : l'installeur écrit toujours `local`.
+- Le **mode** (`ConnexionGeoNature.mode`) l'emporte sur `AUTH_PROVIDER` dès qu'il a été choisi à l'écran ou par `connexion_locale` ; vide, `AUTH_PROVIDER` s'applique. L'installeur écrit `AUTH_PROVIDER=geonature` quand ce mode est choisi à l'installation, `local` sinon.
+- Le mot de passe du compte de lecture vient du `.env` dès que `USERSHUB_DB_PASSWORD` y est non vide ; `USERSHUB_DB_SSLROOTCERT`, `GEONATURE_AUTH_TIMEOUT` et `USERSHUB_DB_SCHEMA` ne se lisent que dans `settings`.
 - Les autres champs viennent du `.env` quand ils y sont renseignés. Ils sont alors verrouillés à l'écran ; une modification est refusée en 409 `valeur_environnement`.
 - Mots de passe et secrets (base UsersHub, client OIDC) sont chiffrés en base (Fernet, clé dérivée de `SECRET_KEY`) et jamais renvoyés par l'API.
 - Activer un mode est refusé s'il enfermerait dehors le super admin qui l'active (409 `enfermement`), ou si le test de connexion échoue (`test_echoue`). Secours en ligne de commande : `manage.py connexion_locale`.
@@ -26,7 +27,16 @@ Quel que soit le mode, la connexion aboutit au même couple de jetons JWT (`repo
 ### GeoNature / UsersHub
 
 - CICADA refait la vérification de pypnusershub en lisant la base UsersHub : identifiant, empreinte bcrypt ou md5, profil sur l'application (`GEONATURE_AUTH_CODE_APPLICATION`, direct ou via un groupe), fiche d'organisme. C'est la seule façon de vérifier un compte : l'ancienne vérification par l'API GeoNature est retirée (#764), car GeoNature n'y contrôlait que le droit sur lui-même.
-- Rattachement au compte et à l'organisme CICADA : `compte_pour()` et `organisme_pour()` (`providers/usershub.py`).
+- Lecture (`providers/usershub_base.py`), comme pypnusershub 3.3 mais sur l'application CICADA :
+  1. compte retrouvé par son `identifiant` (`utilisateurs.t_roles`, hors groupes ; un identifiant porté par plusieurs comptes est refusé, comme pypnusershub) ;
+  2. mot de passe : bcrypt (`pass_plus`), sinon ancien md5 (`pass`). pypnusershub réécrit un md5 juste en bcrypt ; CICADA non (lecture seule) ;
+  3. profil sur l'application `GEONATURE_AUTH_CODE_APPLICATION`, porté par le compte ou un de ses groupes (`cor_role_app_profil` + `cor_roles`) — sinon 403 « n'a pas accès à CICADA » ;
+  4. fiche de l'organisme dans `bib_organismes` (dont `uuid_organisme`).
+- **Pourquoi pas l'API GeoNature** : `POST <API>/auth/login` ne contrôle jamais le droit sur une autre application que GeoNature. Avec pypnusershub ≤ 3.2.x il ne contrôle rien (bug du filtre par application : tout compte dont le mot de passe est bon entre) ; avec ≥ 3.3.0, il contrôle le droit sur **GeoNature** (son `CODE_APPLICATION`), l'`id_application` transmis devant seulement exister. Aucune route de GeoNature ne contrôle le droit sur une autre application, et pypnusershub (Flask) ne s'intègre pas à Django.
+- Rattachement au compte et à l'organisme CICADA : `compte_pour()` et `organisme_pour()` (`providers/usershub.py`). Compte retrouvé par `Role.usershub_id_role` (migration `users/0012`), sinon par email, sinon créé (rôle « utilisateur », actif, sans mot de passe utilisable). Organisme retrouvé par `uuid_organisme`, sinon créé ; le compte y est rattaché (UsersHub fait foi), sauf organisme exclu (sans organisme) ou absent de `bib_organismes` (inchangé). Email déjà porté par un compte relié à un autre `id_role` : 409.
+- **Pourquoi l'uuid de l'organisme** : `id_organisme` est une séquence propre à chaque base ; `uuid_organisme` est conservé quand les organismes sont repris de GeoNature. C'est la seule clé commune. Une instance dont des organismes ont été créés à la main avant la bascule doit les réaligner sur l'uuid de UsersHub, sinon la première connexion crée un doublon.
+- Compte de lecture : `cicada-usershub-lecture` (`packaging/debian/usr/bin/`, SQL inclus), droits colonne par colonne. Toute colonne lue par le backend doit être accordée par le script : `test_le_test_du_formulaire_lit_les_memes_colonnes_que_le_script` (`packaging/tests/test_install_service.py`). L'écran génère la commande (`commandeCompteLecture()`, `core/services/connexion-geonature.service.ts`, script téléchargé depuis la branche `main`) ; l'installateur web la sert aussi (`/usershub-lecture.sh`) tant qu'il tourne.
+- Test et bilan des comptes : `diagnostiquer()` et `bilan_des_comptes()` (`usershub_base.py`), partagés par « Tester » (`reglages.tester()`) et `verifier_usershub`.
 - Mode GeoNature sans base configurée : avertissement `authentication.W004` au démarrage, connexion en 503. Base distante sans chiffrement exigé : `authentication.W005`.
 - En mode GeoNature, les routes locales (connexion par mot de passe CICADA, mot de passe oublié, inscription) sont fermées : `ConnexionLocaleActive`, `InscriptionLocaleOuverte` (`providers/__init__.py`).
 - Un compte retiré ou désactivé dans UsersHub est refusé au rafraîchissement suivant de sa session.
@@ -38,7 +48,11 @@ Quel que soit le mode, la connexion aboutit au même couple de jetons JWT (`repo
 - Rattachement (`compte_pour()`) : d'abord le lien `CompteFournisseur` (identité `sub`), puis le compte de même adresse e-mail, sauf si le fournisseur la dit non vérifiée (`email_verified: false`), sinon création d'un simple utilisateur sans organisme si le fournisseur l'autorise. Un compte désactivé, anonymisé ou en attente est refusé. **Les droits CICADA ne sont jamais modifiés** par le fournisseur.
 - **Jamais de JWT dans une adresse** : le retour remet un ticket signé à usage unique, lié au navigateur par un second cookie, que `/auth/retour` (`SsoRetourComponent`) échange contre les jetons.
 - Masquer le formulaire de mot de passe (`ConnexionGeoNature.formulaire_mot_de_passe`) ferme aussi mot de passe oublié, inscription locale et changement de mot de passe ; refusé sans fournisseur actif ou si le super admin n'y est pas relié (409 `enfermement`).
+- Rôles lus dans l'id_token, le jeton d'accès (signature vérifiée, audience non) et, seulement quand l'id_token ne porte pas l'email ou le prénom, dans `userinfo` (`roles_de()` : `roles`, `groups` et leur dernier segment, `realm_access.roles`, `resource_access.<client>.roles`).
+- Liens d'identité : `CompteFournisseur` (`ccd_commons.cor_compte_fournisseur`, `sub`), effacés par `anonymize()`. Le `code` d'un fournisseur ne change plus dès qu'un compte y est lié (il entre dans l'adresse de retour) ; adresse de retour et adresse après déconnexion calculées par `racine_publique()` (`identite.url_publique()`, à défaut l'hôte de la requête).
 - Erreurs du retour : `/auth/login?sso_erreur=<code>`, libellés `auth.login.sso.erreurs.*`.
+- Écarts voulus avec pypnusershub 3.2 (dont la fonction s'inspire) : identité `sub` retenue et prioritaire sur l'email, email non vérifié refusé pour rattacher un compte existant, compte désactivé refusé, refus rendus lisibles sur la page de connexion, réglage à l'écran plutôt que dans un fichier.
+- Endpoints : voir [API › Authentification](../../documentation/docs/api/auth.md).
 
 ### Sessions JWT
 
@@ -76,18 +90,20 @@ Validateurs Django, longueur minimale relevée (`AUTH_PASSWORD_VALIDATORS`) ; li
 |-------|---------|----------|
 | Connexion, jetons | `apps/authentication/serializers.py`, `views.py`, `sessions.py`, `regles.py`, `activite.py` | `core/services/auth.service.ts`, `core/interceptors/auth.interceptor.ts`, `core/services/session-echeance.service.ts` |
 | Réglages de connexion | `reglages.py`, modèles `ConnexionGeoNature`, `FournisseurIdentite`, `CompteFournisseur` | `features/admin/admin-settings/connexion-geonature/`, `…/fournisseurs-identite/` |
-| UsersHub | `providers/usershub_base.py`, `providers/usershub.py`, `checks.py`, commandes `verifier_usershub`, `connexion_locale` | `features/auth/login.component.*` |
+| UsersHub | `providers/usershub_base.py`, `providers/usershub.py`, `checks.py`, `POST /api/auth/login-geonature/` et `GET /api/auth/mode/` (`views.py`), fermeture des routes locales (`ConnexionLocaleActive`, `providers/__init__.py`), commandes `verifier_usershub`, `connexion_locale` | `features/auth/login.component.*`, `AuthService.login(…, mode)` / `getLoginMode()`, `connexionLocaleGuard` |
 | OIDC | `providers/oidc.py`, `views_oidc.py` | `features/auth/sso-retour.component.ts` |
 | CGU | `apps/core/cgu.py`, `accepter_cgu_view` | `shared/components/cgu-gate/` |
 
 ## Tests
 
-`tests/integration/test_api_auth.py` (jetons, sessions, essais), `test_api_connexion_usershub_base.py` (vrai schéma UsersHub créé dans la base de test), `test_api_connexion_geonature.py`, `test_connexion_oidc.py` (fournisseur simulé, vraie clé RSA), `test_cgu.py`, `tests/apps/authentication/test_derniere_activite.py`, `tests/integrite/test_comptes.py`.
+`tests/integration/test_api_auth.py` (jetons, sessions, essais), `test_api_connexion_usershub_base.py` (vrai schéma UsersHub créé dans la base de test), `test_api_connexion_geonature.py`, `test_connexion_oidc.py` (fournisseur simulé, vraie clé RSA), `test_cgu.py`, `tests/apps/authentication/test_derniere_activite.py`, `tests/integrite/test_comptes.py` ; front : `login.component.spec.ts`, `connexion-geonature.component.spec.ts` ; installateur : `packaging/tests/test_install_service.py`.
+
+**Banc VM** (`packaging/vm-bench`, scénario `usershub-base`) : GeoNature et sa base sur le serveur CICADA, compte créé par le script, test du formulaire, installation, puis vraies connexions (profil par un groupe, md5, droit GeoNature seul, aucun droit, compte désactivé, base arrêtée → 502).
 
 ## Pages d'aide liées
 
-- [Connexion par GeoNature / UsersHub](../../documentation/docs/administration/connexion-geonature.md) : compte de lecture, `cicada-usershub-lecture`, base distante, comptes existants.
-- [Connexion par Keycloak et autres fournisseurs](../../documentation/docs/administration/fournisseurs-identite.md) : réglage d'un fournisseur, sécurité, API.
+- [Connexion par GeoNature / UsersHub](../../documentation/docs/administration/connexion-geonature.md) : compte de lecture, `cicada-usershub-lecture`, base distante, test et activation, secours, instances déjà en service.
+- [Connexion par un fournisseur d'identité](../../documentation/docs/administration/fournisseurs-identite.md) : déclaration du client, réglages, rôle exigé, masquage du formulaire, cas d'erreur.
 - [API › Authentification et permissions](../../documentation/docs/api/authentification.md).
 
 ---

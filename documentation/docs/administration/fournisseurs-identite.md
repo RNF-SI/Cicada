@@ -2,9 +2,12 @@
 
 Une instance peut proposer, sur sa page de connexion, des boutons « Se connecter avec … » vers un ou plusieurs **fournisseurs d'identité** OpenID Connect : Keycloak, Microsoft Entra ID, LemonLDAP::NG, Google… La personne s'identifie chez le fournisseur, puis CICADA la rattache à son compte CICADA et ouvre une session CICADA ordinaire. **Ses rôles et ses droits restent ceux de CICADA** : le fournisseur dit qui est la personne, et éventuellement si elle a le droit d'entrer, jamais ce qu'elle peut faire dans CICADA.
 
-Le réglage se fait dans *Administration › Paramètres › Connexion*, section « Fournisseurs d'identité ». Aucun fichier à modifier, aucun redémarrage. L'usage côté écran est décrit dans la [notice de l'administrateur d'instance](../admin-instance/parametres.md).
-
 ## En bref
+
+- Déclarer CICADA comme client chez le fournisseur, avec l'**adresse de retour** affichée par CICADA ([exemple Keycloak](#exemple-keycloak)).
+- Le déclarer dans CICADA : *Administration › Paramètres › Connexion*, section « Fournisseurs d'identité » (super admin). Aucun fichier à modifier, aucun redémarrage. L'usage côté écran est décrit dans la [notice de l'administrateur d'instance](../admin-instance/parametres.md).
+- Réserver l'accès par un **rôle ou groupe exigé**, revérifié à chaque connexion.
+- Une fois le fournisseur éprouvé, le formulaire de mot de passe peut être retiré ; secours : `connexion_locale`.
 
 | | |
 |---|---|
@@ -12,19 +15,24 @@ Le réglage se fait dans *Administration › Paramètres › Connexion*, section
 | Nombre de fournisseurs | autant que voulu, un bouton chacun |
 | Mot de passe CICADA | conservé par défaut ; masquable une fois le fournisseur éprouvé |
 | Connexion GeoNature / UsersHub | inchangée, compatible : les boutons s'ajoutent au formulaire |
-| Rattachement d'un compte | par l'identifiant du fournisseur (`sub`), sinon par l'adresse email **vérifiée** |
-| Personne sans compte CICADA | refusée par défaut ; compte créé si le fournisseur l'autorise |
+| Rattachement d'un compte | par l'identifiant du fournisseur (`sub`), sinon par l'adresse email, si le fournisseur ne la dit pas non vérifiée |
+| Personne sans compte CICADA | refusée par défaut ; compte créé si le réglage l'autorise |
 | Accès réservé | « rôle ou groupe exigé », revérifié à chaque connexion |
 
-## Exemple : Keycloak
+## Prérequis
+
+- Le serveur CICADA joint le fournisseur en **HTTPS** (l'adresse du fournisseur doit commencer par `https://`).
+- L'**adresse publique** de l'instance est connue : c'est elle qui entre dans l'adresse de retour (encadré ci-dessous).
+
+## Exemple : Keycloak {#exemple-keycloak}
 
 Dans la console d'administration de Keycloak, dans le royaume (*realm*) de la structure :
 
 1. **Clients › Create client** : type *OpenID Connect*, identifiant `cicada` ;
 2. **Capability config** : *Client authentication* activé (client confidentiel), *Standard flow* coché, le reste décoché ;
 3. **Login settings** : recopier les deux adresses affichées par CICADA dans la fenêtre du fournisseur :
-    - *Valid redirect URIs* : l'**adresse de retour**, de la forme `https://cicada.exemple.org/api/auth/oidc/<code>/retour/` ;
-    - *Valid post logout redirect URIs* : l'**adresse après déconnexion**, `https://cicada.exemple.org/auth/login` ;
+    - *Valid redirect URIs* : l'**adresse de retour**, de la forme `https://cicada.example.org/api/auth/oidc/<code>/retour/` ;
+    - *Valid post logout redirect URIs* : l'**adresse après déconnexion**, `https://cicada.example.org/auth/login` ;
 4. **Credentials** : copier le *Client secret* ;
 5. **Accès réservé** (facultatif, recommandé) : dans le client `cicada`, onglet *Roles*, créer un rôle `cicada` et l'attribuer aux personnes (ou à un groupe) qui doivent entrer. Pour ouvrir à tout le royaume plus tard, l'ajouter aux rôles par défaut, ou vider le champ dans CICADA.
 
@@ -32,14 +40,17 @@ Puis, dans CICADA, « Ajouter un fournisseur » :
 
 | Champ | Valeur |
 |-------|--------|
-| Libellé du bouton | `Compte RNF` (le bouton affiche « Se connecter avec Compte RNF ») |
-| Code | `rnf` : court et stable, il entre dans l'adresse de retour. Figé dès qu'un compte s'est connecté |
-| Adresse du fournisseur | l'adresse du royaume : `https://keycloak.exemple.org/realms/rnf` |
-| Identifiant / secret du client | `cicada` et le secret copié à l'étape 4 |
-| Rôle ou groupe exigé | `cicada` (rôle du client ou du royaume, ou nom de groupe) ; vide = tout le royaume |
-| Créer le compte d'une personne inconnue | coché si l'accès est réservé par le rôle ; sinon, laissé décoché |
+| Libellé du bouton | `Compte Réseau` (le bouton affiche « Se connecter avec Compte Réseau ») |
+| Code | `reseau` : court et stable, il entre dans l'adresse de retour. Ne se modifie plus dès qu'un compte s'est connecté |
+| Adresse du fournisseur | l'adresse du royaume : `https://keycloak.example.org/realms/reseau` |
+| Identifiant / secret du client | `cicada` et le secret copié à l'étape 4. Le secret n'est jamais réaffiché ; laissé vide en modification, il reste inchangé |
+| Portées demandées | `openid email profile` (défaut) ; `openid` est obligatoire |
+| Rôle ou groupe exigé | `cicada` (rôle du client ou du royaume, ou nom de groupe) ; vide = toute personne connue du fournisseur |
+| Créer le compte d'une personne inconnue de CICADA | coché si l'accès est réservé par le rôle ; sinon, laissé décoché |
+| Se déconnecter aussi du fournisseur | coché (défaut), voir [Déconnexion](#deconnexion) |
+| Actif | le bouton apparaît sur la page de connexion |
 
-« Tester » vérifie que le fournisseur répond et qu'il se déclare bien sous l'adresse saisie (une erreur fréquente : `http` au lieu de `https`, ou le nom du royaume). « Activer » fait apparaître le bouton.
+« Tester » vérifie que le fournisseur répond, qu'il se déclare bien sous l'adresse saisie (erreurs fréquentes : `http` au lieu de `https`, nom du royaume), et indique s'il propose la déconnexion. Il n'authentifie personne : essayez ensuite le bouton depuis une fenêtre de navigation privée.
 
 !!! tip "L'adresse de retour doit être l'adresse publique"
     CICADA la calcule à partir de l'**adresse publique** de l'instance (*Paramètres › Exploration fédérée › Identité de l'instance*, ou `CICADA_PUBLIC_URL`), à défaut de l'adresse sous laquelle la page est vue. Si l'adresse affichée n'est pas celle par laquelle les utilisateurs arrivent, renseignez l'adresse publique avant de la déclarer chez le fournisseur.
@@ -49,23 +60,25 @@ Puis, dans CICADA, « Ajouter un fournisseur » :
 | Fournisseur | Adresse du fournisseur (issuer) | Accès réservé |
 |-------------|---------------------------------|---------------|
 | Microsoft Entra ID | `https://login.microsoftonline.com/<id du locataire>/v2.0` | rôle d'application (*App roles*), revendication `roles` |
-| LemonLDAP::NG | `https://auth.exemple.org` | groupe, revendication `groups` |
+| LemonLDAP::NG | `https://auth.example.org` | groupe, revendication `groups` |
 | Google | `https://accounts.google.com` | non disponible : laisser vide et ne pas créer les comptes inconnus |
 
-Les rôles et groupes sont lus dans l'id_token, le jeton d'accès (où Keycloak range les siens) et le point *userinfo* : revendications `roles`, `groups` (un chemin `/RNF/cicada` vaut aussi `cicada`), `realm_access.roles` et `resource_access.<client>.roles`.
+Les rôles et groupes sont lus dans l'id_token et le jeton d'accès (où Keycloak range les siens) : revendications `roles`, `groups` (un chemin de groupe `/structure/cicada` vaut aussi `cicada`), `realm_access.roles` et `resource_access.<client>.roles`.
 
 ## Qui entre, et avec quel compte
 
 À chaque connexion, dans l'ordre :
 
-1. **Rôle exigé** : absent → refus (« Votre compte ne donne pas accès à CICADA »). Le retirer chez le fournisseur coupe l'accès dès la connexion suivante ;
-2. **Compte déjà relié** à cette identité chez ce fournisseur (table `ccd_commons.cor_compte_fournisseur`, identifiant `sub`) → ce compte, même si l'adresse email a changé chez le fournisseur ;
-3. Sinon, **compte CICADA de même adresse email** → relié, à condition que le fournisseur ne déclare pas cette adresse non vérifiée (`email_verified: false`) : sans cette règle, se déclarer l'adresse d'un administrateur suffirait à prendre son compte ;
-4. Sinon, **compte créé** si le fournisseur l'autorise : simple utilisateur, sans organisme ni droit, sans mot de passe CICADA ; les administrateurs de l'organisme (à défaut les super administrateurs) sont prévenus de sa première connexion. Refus sinon (« Aucun compte CICADA ne correspond »).
+1. **Rôle exigé** : absent → refus (« Votre compte ne donne pas accès à CICADA ») ;
+2. **Compte déjà relié** à cette identité chez ce fournisseur → ce compte, même si l'adresse email a changé chez le fournisseur ;
+3. Sinon, **compte CICADA de même adresse email** → relié, à condition que le fournisseur ne déclare pas cette adresse non vérifiée : sans cette règle, se déclarer l'adresse d'un administrateur suffirait à prendre son compte ;
+4. Sinon, **compte créé** si le réglage l'autorise : simple utilisateur, sans organisme ni droit, sans mot de passe CICADA ; les super administrateurs sont prévenus de sa première connexion. Refus sinon (« Aucun compte CICADA ne correspond »).
 
 Puis : un compte **désactivé**, **anonymisé** ou **en attente de validation** est refusé, quel que soit le fournisseur. Le nom et le prénom sont repris du fournisseur, l'adresse email aussi si elle est libre ; **le rôle CICADA, l'organisme, les sites et les plans ne sont jamais modifiés**.
 
 Un compte CICADA ne se relie qu'à une identité par fournisseur. L'anonymisation d'un compte (RGPD) efface ses liens : il ne peut plus être retrouvé. Elle ne touche pas au compte chez le fournisseur, à supprimer de son côté si besoin.
+
+**Retirer l'accès** : retirer le rôle chez le fournisseur bloque les connexions suivantes ; une session déjà ouverte dans CICADA continue jusqu'à sa fin (7 jours au plus). Pour couper l'accès immédiatement, désactiver le compte dans CICADA (*Administration › Utilisateurs*) : il est refusé dès sa requête suivante.
 
 ### Comptes existants
 
@@ -73,7 +86,7 @@ Le rattachement par adresse email couvre le cas courant : une personne qui a dé
 
 ## Masquer le formulaire de mot de passe
 
-La case « Proposer la connexion par identifiant et mot de passe » (cochée par défaut) retire le formulaire de la page de connexion ; « Mot de passe oublié », l'inscription dans CICADA et le changement de mot de passe sont alors fermés, côté écran comme côté API (403). L'inscription sur une plateforme externe (*Fonctionnalités*), elle, reste proposée.
+La case « Proposer la connexion par identifiant et mot de passe » (cochée par défaut), une fois décochée, retire le formulaire de la page de connexion ; « Mot de passe oublié », l'inscription dans CICADA et le changement de mot de passe sont alors fermés, côté écran comme côté API. L'inscription sur une plateforme externe (*Fonctionnalités*), elle, reste proposée.
 
 Pour ne pas enfermer tout le monde dehors, CICADA refuse de masquer le formulaire tant qu'aucun fournisseur n'est actif, ou tant que le super administrateur qui le demande ne s'est pas lui-même connecté une fois par un fournisseur actif ; il refuse aussi de désactiver ou de supprimer le dernier fournisseur actif quand le formulaire est masqué.
 
@@ -84,32 +97,45 @@ Pour ne pas enfermer tout le monde dehors, CICADA refuse de masquer le formulair
     sudo docker exec cicada_prod_web python manage.py connexion_locale
     ```
 
-## Déconnexion
+    Elle remet aussi la connexion par comptes CICADA si l'instance était en connexion GeoNature / UsersHub ([secours](connexion-geonature.md#secours)). Les comptes créés par le fournisseur n'ont pas de mot de passe CICADA : « Mot de passe oublié ».
 
-Si « Se déconnecter aussi du fournisseur » est coché (par défaut), quitter CICADA ferme aussi la session chez le fournisseur (point `end_session_endpoint`), puis ramène sur la page de connexion de CICADA. Sans cela, « Se connecter avec … » rouvrirait CICADA sans rien demander sur un poste partagé.
+## Déconnexion {#deconnexion}
+
+Si « Se déconnecter aussi du fournisseur » est coché (par défaut), quitter CICADA ferme aussi la session chez le fournisseur, puis ramène sur la page de connexion de CICADA (l'adresse après déconnexion, à déclarer chez le fournisseur). Sans cela, « Se connecter avec … » rouvrirait CICADA sans rien demander sur un poste partagé. « Tester » indique si le fournisseur propose cette déconnexion.
+
+## Cas d'erreur
+
+Un refus ramène sur la page de connexion avec un message ; l'adresse porte la raison (`/auth/login?sso_erreur=<raison>`). Chaque connexion ou refus est aussi écrit dans `/var/log/cicada/audit.log`, avec son motif et l'adresse du poste.
+
+| Raison | Cause probable | Que faire |
+|--------|----------------|-----------|
+| `fournisseur_inconnu` | fournisseur supprimé ou désactivé | — |
+| `fournisseur_injoignable` | le serveur CICADA ne joint pas le fournisseur | réseau, DNS, pare-feu sortant ; « Tester » |
+| `configuration_invalide` | adresse du fournisseur fausse ou découverte incomplète | « Tester » donne l'adresse sous laquelle le fournisseur se déclare |
+| `refus_fournisseur` | la personne a annulé, ou le fournisseur a refusé | côté fournisseur |
+| `session_expiree` | plus de 10 min chez le fournisseur, connexion commencée dans un autre navigateur ou rejouée | recommencer |
+| `echange_refuse` | le fournisseur refuse l'échange du code | secret du client, adresse de retour déclarée chez le fournisseur |
+| `jeton_invalide` | la réponse du fournisseur ne se vérifie pas | identifiant du client, horloge du serveur CICADA |
+| `acces_refuse` | rôle ou groupe exigé absent | l'attribuer chez le fournisseur |
+| `email_absent` | le fournisseur ne transmet pas d'adresse email | portée `email`, adresse renseignée chez le fournisseur |
+| `email_non_verifie` | adresse déclarée non vérifiée | la faire vérifier chez le fournisseur |
+| `compte_deja_lie` | le compte CICADA est déjà relié à une autre identité de ce fournisseur | un administrateur vérifie de quelle personne il s'agit |
+| `compte_inconnu` | aucun compte CICADA à cette adresse, création non autorisée | créer le compte, ou autoriser la création |
+| `compte_desactive` / `compte_en_attente` | compte CICADA désactivé ou non encore validé | *Administration › Utilisateurs* |
 
 ## Sécurité
 
 | Protection | Comment |
 |------------|---------|
 | Réponse forgée ou rejouée | état (`state`) et `nonce` aléatoires, vérificateur PKCE, liés au navigateur qui a cliqué par un cookie signé (10 min) |
-| id_token | signature vérifiée avec les clés publiées du fournisseur (`jwks_uri`), émetteur, audience (= identifiant du client), expiration, nonce |
-| Session CICADA | jamais dans une adresse : le retour remet un **ticket** signé, à usage unique, valable une minute, échangé par la page contre les jetons CICADA, et lié au navigateur par un second cookie |
+| id_token | signature vérifiée avec les clés publiées du fournisseur, émetteur, audience (= identifiant du client), expiration, nonce |
+| Session CICADA | jamais dans une adresse : le retour remet un **ticket** signé, à usage unique, valable une minute, lié au navigateur, échangé par la page contre les jetons CICADA |
 | Redirection après connexion | un chemin de l'application seulement (`/plans/…`), jamais une autre adresse |
 | Secret du client | chiffré en base (clé dérivée de la `SECRET_KEY`), jamais renvoyé par l'API ni journalisé |
-| Journal | chaque connexion ou refus est écrit dans `audit.log` (motif, adresse) ; chaque changement de réglage dans le journal de l'instance |
+| Journal | chaque connexion ou refus dans `audit.log` ; chaque changement de réglage dans l'historique d'activité (onglet « Système ») |
 
-Écarts voulus avec le module d'authentification de GeoNature (pypnusershub 3.2), dont cette fonction s'inspire : identité `sub` retenue et prioritaire sur l'adresse email, adresse non vérifiée refusée pour rattacher un compte existant, compte désactivé refusé, refus du fournisseur rendus lisibles sur la page de connexion, réglage à l'écran plutôt que dans un fichier.
+Les routes de l'API (connexion, retour, déclaration des fournisseurs) sont décrites dans [API › Authentification](../api/auth.md).
 
-## API
+---
 
-| Endpoint | Accès | Rôle |
-|----------|-------|------|
-| `GET /api/auth/mode/` | public | `mot_de_passe` (formulaire proposé) et `fournisseurs` (`code`, `libelle` des fournisseurs actifs) |
-| `GET /api/auth/oidc/<code>/connexion/?suite=/plans` | public | redirige vers le fournisseur |
-| `GET /api/auth/oidc/<code>/retour/` | public | adresse de retour : redirige vers `/auth/retour?ticket=…`, ou `/auth/login?sso_erreur=<raison>` |
-| `POST /api/auth/oidc/ticket/` | public | ticket → jetons CICADA (même réponse que `POST /api/auth/login/`, plus `deconnexion`) |
-| `/api/auth/fournisseurs-identite/` (+ `{id}/`, `{id}/tester/`) | super administrateur | déclarer, modifier, tester, supprimer |
-| `PATCH /api/auth/formulaire-mot-de-passe/` | super administrateur | `{"affiche": false}` ; 409 `enfermement` |
-
-Raisons d'échec (`sso_erreur`) : `fournisseur_inconnu`, `fournisseur_injoignable`, `configuration_invalide`, `refus_fournisseur`, `session_expiree`, `echange_refuse`, `jeton_invalide`, `acces_refuse`, `email_absent`, `email_non_verifie`, `compte_deja_lie`, `compte_inconnu`, `compte_desactive`, `compte_en_attente`.
+Pour les développeurs : règles, code et tests dans la [fiche « Connexion et sessions »](https://github.com/RNF-SI/Cicada/blob/develop/docs/fonctionnalites/24-connexion.md).
