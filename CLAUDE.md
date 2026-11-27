@@ -952,9 +952,8 @@ black backend/  # Format code
 isort backend/  # Sort imports
 flake8 backend/  # Lint code
 
-# Frontend
-npm run lint
-npm run format
+# Frontend : pas de linter configuré ; contrôle de types
+npx tsc --noEmit
 ```
 
 ## High-Level Architecture
@@ -1036,7 +1035,7 @@ The backend follows a modular architecture with distinct Django apps:
 - **geology** : référentiel INPG des sites géologiques (schéma `ref_inpg`)
 - **system** : version, mise à jour, sauvegardes et supervision des tâches de fond (page *Administration › Mise à jour*)
 - **API publique** (servie par `plans`, pas d'app dédiée) :
-  - **API publique des métadonnées des plans (#645)** : `/api/public/plans/` — ouverte (sans authentification), en lecture seule, destinée à une application tierce de gestion documentaire (DOCenCEN côté CEN). Servie par **l'instance** et non par le hub (#636), qui ne stocke ni rédacteurs ni dates de validation. Coupée par défaut : interrupteur `SiteConfiguration.api_publique_plans` dans `/administration/parametres`. Chaque plan porte un identifiant stable `PlanGestion.uuid_plan` et une référence `cicada:<instance>:<uuid>` (ni `id_pg` ni `slug` ne conviennent : séquence locale pour l'un, suit le nom pour l'autre). **Métadonnées uniquement** — le contenu, le budget, les RH et le suivi n'y passent jamais ; les brouillons non plus. Voir [docs/API_PUBLIQUE_PLANS.md](docs/API_PUBLIQUE_PLANS.md).
+  - **API publique des métadonnées des plans (#645)** : `/api/public/plans/` — ouverte (sans authentification), en lecture seule, destinée à une application tierce de gestion documentaire (DOCenCEN côté CEN). Servie par **l'instance** et non par le hub (#636), qui ne stocke ni rédacteurs ni dates de validation. Coupée par défaut : interrupteur `SiteConfiguration.api_publique_plans` dans `/administration/parametres`. Chaque plan porte un identifiant stable `PlanGestion.uuid_plan` et une référence `cicada:<instance>:<uuid>` (ni `id_pg` ni `slug` ne conviennent : séquence locale pour l'un, suit le nom pour l'autre). **Métadonnées uniquement** — le contenu, le budget, les RH et le suivi n'y passent jamais ; les brouillons non plus. Voir [documentation/docs/api/api-publique-plans.md](documentation/docs/api/api-publique-plans.md).
 - **core**: Shared utilities, base models (nomenclatures), common middleware
   - See [documentation/docs/administration/referentiels.md](documentation/docs/administration/referentiels.md) for reference data management (nomenclatures, TaxRef, HabRef, CAMPanule)
   - **CGU de l'instance (#746)** : `SiteConfiguration.cgu_texte` (Markdown, texte par défaut dans `apps/core/cgu.py` — dont la diffusion publique des données des plans) + `cgu_version` (date, renouvelée à chaque modification du texte par `SiteConfigurationUpdateSerializer.update`). `Role.cgu_acceptees_le` ; `Role.doit_accepter_cgu()` → `cgu_a_accepter` dans `/api/auth/me/` et la réponse de connexion. Acceptation : `POST /api/auth/cgu/accepter/` (`{version}`, 409 si le texte a changé, 403 en impersonation). Front : `CguGateComponent` (`shared/components/cgu-gate/`) monté dans `app.component.html` — **pas une MatDialog**, `AppComponent` fermant les modales à chaque navigation ; rendu Markdown échappé par `renderMarkdown()` (`shared/utils/markdown.utils.ts`, sans dépendance) ; page publique `/cgu`. Le blocage est côté interface, l'API n'est pas verrouillée.
@@ -1583,14 +1582,14 @@ class UsersConfig(AppConfig):
 - Complete REST API for user management at `/api/users/`
 - Full CRUD with pagination, filtering, and search
 - Role-based permissions and automatic data filtering
-- Comprehensive documentation in `docs/API_USERS_GUIDE.md`
+- Référence : OpenAPI, `documentation/docs/api/users.md`
 
 **API REST Organismes and Sites:**
 - Complete REST API for organizations and sites management
 - GeoJSON support for PostGIS geometries (import/export)
 - Nested routes `/organismes/{id}/sites/` and bulk operations
 - Advanced geospatial filtering and search capabilities
-- Comprehensive documentation in `docs/API_ORGANISMES_SITES_GUIDE.md`
+- Référence : OpenAPI, `documentation/docs/api/organismes-sites.md`
 
 **API REST Plans de Gestion:**
 - Complete REST API for management plans at `/api/plans/plans/`
@@ -1667,7 +1666,7 @@ class UsersConfig(AppConfig):
   - **Fiches action au format Word (#662)** : `services_export_fiche_action_word.py` → `build_fiche_action_docx(plan, operation_ids=None)`, **même contenu que la fiche Excel** (cadre, détails/protocoles, emprise, volet financier prévisionnel par organisme selon le mode, programmation annuelle et mensuelle, financeurs, indicateurs de réponse et grilles), une fiche par page en A4 paysage. Les deux formats partent de `actions_a_exporter(plan, operation_ids)` (mêmes actions, même ordre, codes locaux) et réutilisent les fonctions de données de la fiche Excel — ne pas dupliquer un calcul dans le module Word. Endpoints : `GET /api/plans/plans/{id}/export-fiches-actions-docx/` (page Exports du plan, bouton « fiches action (Word) ») et `GET /api/plans/operations/{id}/export-fiche-docx/` (3e format « Word » de la modale « Exporter ou imprimer »), mêmes droits que les autres exports (`OperationViewSet._export_fiche`).
   - **Bouton « Générer » des pages du plan (#795)** : `PlanGenerateMenuComponent` (`features/plans/exports/plan-generate-menu/`) — menu des exports de la page, pris dans le catalogue partagé avec la page Exports (`plan-exports.catalog.ts` : `planExportCatalog()`, `PLAN_EXPORT_GROUPS`, `enregistrerFichier()`), « Imprimer / PDF » (`[imprimer]`, Bilan et Tableau de bord) et « Tous les exports du plan… ». Le bouton déclencheur reste dans la page (`[matMenuTriggerFor]="gen.menu"`), affiché si `peut_exporter`. Les exports d'une année restent sur la page Exports.
   - **Frontend** : `canViewExports()` dans `plan-sidebar` (= `effectiveCanManage()`) masque l'entrée « Exports » ; `PlanExportsComponent.canManage()` affiche `plans.exports.noPermission` et bloque `download()` à la place des boutons.
-- Comprehensive documentation in `docs/API_PLANS_GUIDE.md`
+- Référence : OpenAPI, `documentation/docs/api/plans.md`
 
 **API REST Notifications & Validations:**
 - Validation requests API at `/api/validations/`

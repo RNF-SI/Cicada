@@ -7,7 +7,19 @@
 </p>
 
 > 📄 Présentation du projet (contexte, objectifs, périmètre) : [Présentation_projet_CICADA_VF.pdf](docs/Présentation_projet_CICADA_VF.pdf)
-> 📚 Documentation complète : servie par chaque instance sous `/aide/` — en local, `docker compose up docs` puis http://localhost:8001. Point d'entrée dans le dépôt : [docs/README.md](docs/README.md).
+
+---
+
+## Par où commencer ?
+
+| Vous voulez… | Lisez |
+|---|---|
+| **Utiliser CICADA** : saisir un plan, suivre ses actions, administrer un organisme ou une instance | le **Guide utilisateur** du site d'aide, servi par chaque instance sous `/aide/` ([sources](documentation/docs/index.md)) |
+| **Exploiter une instance** : installer, mettre à jour, sauvegarder, brancher les e-mails, la connexion, le hub | l'onglet **Administration technique** du site d'aide : [installation](documentation/docs/administration/installation.md), [infrastructure](documentation/docs/administration/infrastructure.md), [toutes les pages](documentation/docs/administration/index.md) |
+| **Intégrer l'API** : brancher une application tierce | l'onglet **API** du site d'aide : [prise en main](documentation/docs/api/prise-en-main.md), [API publique des métadonnées](documentation/docs/api/api-publique-plans.md) |
+| **Développer** : corriger, ajouter une fonctionnalité | [Lancer CICADA en local](#lancer-cicada-en-local), puis [CONTRIBUTING.md](CONTRIBUTING.md) et [docs/README.md](docs/README.md) |
+
+Une faille de sécurité ? Ne publiez pas d'issue : voir [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -55,13 +67,13 @@ flowchart LR
     subgraph Instance CICADA
         NAV[Navigateur] --> FRONT[Frontend Angular<br/>Apache]
         FRONT -->|/api| WEB[Backend Django REST]
-        FRONT -->|/aide| DOCS[Documentation MkDocs]
+        FRONT -->|/aide| DOCS[Site d'aide MkDocs]
         WEB --> DB[(PostgreSQL + PostGIS)]
         WEB --> REDIS[(Redis)]
         REDIS --> CELERY[Celery worker + beat<br/>e-mails, tâches planifiées]
     end
     WEB -.->|publication des plans validés, si la structure y consent| HUB[Hub d'exploration fédérée]
-    WEB -.->|connexion, optionnelle| UH[(UsersHub / GeoNature)]
+    WEB -.->|connexion, optionnelle| ID[(UsersHub / fournisseur OpenID Connect)]
 ```
 
 | Couche | Technologies |
@@ -71,7 +83,7 @@ flowchart LR
 | Données | PostgreSQL 17 / PostGIS 3.5, Redis ; référentiels INPN (TaxRef, HabRef, CAMPanule), GestRef, PressRef |
 | Livraison | Images Docker (GHCR), paquet Debian avec installeur web et mise à jour par bouton |
 
-Plusieurs instances (RNF, un CEN, une DREAL…) gardent chacune leur base ; le **hub** rassemble leurs index pour une exploration nationale. Chaque instance décide de partager ou non. Détail : [docs/fonctionnalites/21-federation.md](docs/fonctionnalites/21-federation.md).
+Plusieurs instances (RNF, un CEN, une DREAL…) gardent chacune leur base ; le **hub** rassemble leurs index pour une exploration nationale, et chaque structure décide de partager ou non ([fonctionnement](docs/fonctionnalites/21-federation.md)).
 
 ---
 
@@ -82,65 +94,34 @@ Plusieurs instances (RNF, un CEN, une DREAL…) gardent chacune leur base ; le *
 ```bash
 git clone https://github.com/RNF-SI/Cicada.git
 cd Cicada
-docker compose up -d                                       # ~1 min au premier lancement
+docker compose up -d                                       # plusieurs minutes au premier lancement
 docker compose exec web python manage.py seed_testdata     # jeu d'essai (facultatif)
 ```
 
 | Service | Adresse |
 |---------|---------|
 | Application | http://localhost:4200 |
-| API | http://localhost:8000/api/ — documentation interactive : http://localhost:8000/api/docs/ |
+| API | http://localhost:8000/api/ — Swagger : http://localhost:8000/api/docs/ |
 | Administration Django | http://localhost:8000/admin/ (`admin` / `admin`) |
-| E-mails de test (Mailpit) | http://localhost:8025 |
-| Documentation | http://localhost:8001 (`docker compose up docs`) |
+| E-mails capturés (Mailpit) | http://localhost:8025 |
+| Site d'aide | http://localhost:8001 (`docker compose up docs`) |
 
-Comptes du jeu d'essai : `admin@test.fr`, `referent.camargue@test.fr`, `user.rnf@test.fr`… mot de passe `Test123!` (liste complète dans [CLAUDE.md](CLAUDE.md#test-data-available-via-python-managepy-seed_testdata)).
+Comptes du jeu d'essai : `admin@test.fr`, `referent.camargue@test.fr`, `user.rnf@test.fr`… mot de passe `Test123!` ([liste complète](CLAUDE.md#test-data-available-via-python-managepy-seed_testdata)). Le `.env` est facultatif en développement ; pour changer un port déjà pris, copiez `.env.example` en `.env`.
 
-Le fichier `.env` est **facultatif en développement** : les valeurs par défaut de `docker-compose.yml` suffisent. Pour changer un port déjà pris (80, 5432, 8000…), copiez `.env.example` en `.env` et modifiez `FRONTEND_PORT`, `POSTGRES_EXTERNAL_PORT`, `DJANGO_PORT`…
-
-```bash
-docker compose logs -f web      # suivre le backend
-docker compose down             # arrêter
-docker compose build            # reconstruire après un changement de dépendances
-```
+Commandes du quotidien et dépannage : [docs/GUIDE_DEVELOPPEUR.md](docs/GUIDE_DEVELOPPEUR.md).
 
 > ⚠️ Les identifiants du dépôt (`docker-compose.yml`, `.env.example`) sont **réservés au développement**. En production, l'installeur génère une `SECRET_KEY` et des mots de passe propres à l'instance.
 
----
-
 ## Installer une instance en production
 
-Le déploiement passe par un **paquet Debian** et un **installeur web** (Debian 12+ / Ubuntu 22.04+) :
+Paquet Debian et installeur web, sur Debian 12+ / Ubuntu 22.04+ :
 
 ```bash
 curl -fsSL https://apt.cicada.reserves-naturelles.org/install.sh | sudo bash
 # puis ouvrir http://votre-serveur:4567 et suivre le formulaire
 ```
 
-La mise à jour se fait ensuite **par un bouton** dans *Administration › Mise à jour* : sauvegarde vérifiée de la base, puis retour automatique à la version précédente si l'application ne redémarre pas.
-
-```mermaid
-flowchart LR
-    A[Images téléchargées] --> B[Sauvegarde vérifiée] --> C[Nouvelle version] --> D{Démarre ?}
-    D -- oui --> OK[Mise à jour réussie]
-    D -- non --> R[Retour automatique<br/>base restaurée]
-```
-
-Guides : [installation](documentation/docs/administration/installation.md), [infrastructure](documentation/docs/administration/infrastructure.md), [releases](documentation/docs/administration/releases.md).
-
----
-
-## Développer
-
-| Je veux… | Lire |
-|----------|------|
-| comprendre une fonctionnalité | [docs/FONCTIONNALITES.md](docs/FONCTIONNALITES.md) |
-| connaître les conventions et commandes | [docs/GUIDE_DEVELOPPEUR.md](docs/GUIDE_DEVELOPPEUR.md), [CLAUDE.md](CLAUDE.md) |
-| toucher à l'interface | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) (obligatoire) |
-| écrire ou lancer des tests | [docs/TESTING.md](docs/TESTING.md) |
-| publier une version | [docs/RELEASE_PIPELINE.md](docs/RELEASE_PIPELINE.md) |
-
-**Contribuer** : branche depuis `develop`, commits au format [Conventional Commits](https://www.conventionalcommits.org/) (`feat(plans): …`, `fix(auth): …`), tests verts, Pull Request vers `develop`. Chaque tag `v*` publie les images Docker et envoie l'inventaire des dépendances au Dependency-Track de RNF ([RELEASE_PIPELINE.md, § 6](docs/RELEASE_PIPELINE.md#6-inventaire-des-dépendances-sbom)).
+Les mises à jour se font ensuite par un bouton dans *Administration › Mise à jour*, avec sauvegarde vérifiée et retour automatique en cas d'échec. Détail : [guide d'installation](documentation/docs/administration/installation.md).
 
 ---
 

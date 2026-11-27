@@ -278,4 +278,4 @@ docker compose exec web pytest tests/integration/test_api_users.py -k RGPD -v
 
 ---
 
-← [Pages d'administration](08-administration.md) | [Index](../FONCTIONNALITES.md) | [Tests](10-tests.md) →
+← [Pages d'administration](08-administration.md) | [Index](../FONCTIONNALITES.md) | [Configuration](11-configuration.md) →

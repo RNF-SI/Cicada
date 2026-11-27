@@ -17,7 +17,7 @@ Ce document décrit le fonctionnement du module de gestion des plans de gestion 
 11. [Réassignation de site](#réassignation-de-site)
 12. [Rédacteurs et relecteurs](#rédacteurs-et-relecteurs)
 13. [Duplication d'un plan / nouvelle version](#duplication-dun-plan--nouvelle-version)
-14. [Page « Paramètres du plan de gestion »](#page--paramètres-du-plan-de-gestion-348)
+14. [Page « Paramètres du plan de gestion »](#page--paramètres-du-plan-de-gestion--348)
 15. [Gestion depuis la page site](#gestion-depuis-la-page-site)
 16. [API Endpoints](#api-endpoints)
 

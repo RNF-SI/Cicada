@@ -307,3 +307,34 @@ Si vous publiez une version sans tag (ou sans CI) :
 1. Construire les images Docker à la main, les tagger et les pousser vers GHCR avec la version choisie.
 2. Construire le .deb avec `VERSION=X.Y.Z ./build-deb.sh`.
 3. Suivre les étapes §4 pour la publication APT.
+
+## 9. Ce que fait la CI
+
+| Workflow | Déclencheur | Rôle |
+|---|---|---|
+| `tests.yml` | pull request vers `main` / `develop` (sauf `.md` et `docs/` seuls), à la demande, et appelé par `docker-publish.yml` | backend (pytest), frontend (Jest, contrôle de types E2E compris), E2E Playwright, construction stricte du site d'aide |
+| `commitlint.yml` | pull request vers `main` / `develop` | messages de commit au format [Conventional Commits](https://github.com/RNF-SI/Cicada/blob/develop/CONTRIBUTING.md#2-commits) |
+| `docker-publish.yml` | tag `v*` | rejoue `tests.yml`, puis construit et pousse les images `cicada-backend`, `cicada-frontend` et `cicada-hub` sur GHCR (tag de version et `latest`) |
+| `build-deb.yml` | tag `v*` | construit le `.deb` de la même version (artefact `cicada-deb-X.Y.Z`) |
+| `sbom.yml` | tag `v*`, à la demande | inventaire des dépendances (§ 10) |
+| `audit-dependances.yml` | pull request, chaque lundi, à la demande | vulnérabilités connues des dépendances |
+
+L'image backend de production est construite depuis `backend/Dockerfile.prod` (gunicorn, utilisateur non root, code copié dans l'image) ; le `Dockerfile` de développement monte le code en volume. Le frontend a un seul `Dockerfile` (build multi-étapes, servi par Apache, avec le site d'aide sous `/aide/`).
+
+## 10. Inventaire des dépendances (SBOM)
+
+Chaque tag `v*` génère les SBOM CycloneDX du dépôt et les envoie au [Dependency-Track](https://dependencytrack.reserves-naturelles.org) de RNF, qui suit les vulnérabilités connues. Quatre projets : `cicada-backend`, `cicada-frontend` (dépendances de production seules), `cicada-hub`, `cicada-tracking-api`.
+
+```bash
+./scripts/generate-sbom.sh            # génère sbom/*.cdx.json
+./scripts/generate-sbom.sh --envoi    # génère puis envoie (clé dans ~/.config/dependency-track/api.key)
+```
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `DT_VERSION` | `prod` | version des projets Dependency-Track, **fixe** : une version par release créerait un projet neuf à chaque publication. Le numéro de release est porté par le composant racine du SBOM |
+| `APP_VERSION` | dernier tag Git | version applicative inscrite dans les SBOM |
+
+En local, `frontend/node_modules` est souvent le point de montage vide du volume Docker : lancer `npm ci` dans `frontend/` (hors conteneur) avant de générer.
+
+Entre deux releases, Dependabot (`.github/dependabot.yml`) propose les nouvelles versions des dépendances.

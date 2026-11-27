@@ -40,4 +40,4 @@ Le `.env` garde la main sur ce qui touche à l'infrastructure (base, hub, identi
 
 ---
 
-← [Tests](10-tests.md) | [Index](../FONCTIONNALITES.md) | [Exploration des données](12-exploration.md) →
+← [RGPD](09-rgpd.md) | [Index](../FONCTIONNALITES.md) | [Exploration des données](12-exploration.md) →

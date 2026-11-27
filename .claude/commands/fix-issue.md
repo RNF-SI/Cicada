@@ -141,8 +141,8 @@ Procédure :
      permission modifié → relance `scripts/export-openapi.sh` et committe les
      JSON (`openapi.json` + `openapi/<domaine>.json`) ; adapte la page
      d'usage du domaine si le texte ne colle plus.
-   - Docs techniques (`docs/*.md` : `API_PLANS_GUIDE.md`, `RECHERCHE.md`,
-     `NOMENCLATURES.md`, `DESIGN_SYSTEM.md`, …) et CLAUDE.md — règle métier,
+   - Docs techniques (`docs/*.md` : `fonctionnalites/*.md`, `RECHERCHE.md`,
+     `TESTING.md`, `DESIGN_SYSTEM.md`, …) et CLAUDE.md — règle métier,
      endpoint, composant partagé ou convention qui y est décrit.
    - Ajout d'une page → entrée dans `nav:` de `documentation/mkdocs.yml`.
    - Si `documentation/` a bougé, vérifie le build strict (lien ou ancre

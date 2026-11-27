@@ -39,7 +39,7 @@ Comment fonctionne CICADA, fonctionnalité par fonctionnalité : les règles, le
 | 01 | [Logs](fonctionnalites/01-logs.md) | Journaux, identifiant de corrélation, audit |
 | 11 | [Configuration de l'instance](fonctionnalites/11-configuration.md) | Apparence, CGU, Matomo, API publique, partage |
 | 22 | [Mise à jour sûre](fonctionnalites/22-mise-a-jour.md) | Sauvegarde vérifiée, retour arrière automatique |
-| 10 | [Tests](fonctionnalites/10-tests.md) | pytest, Jest, Playwright, filets transverses, CI |
+| 10 | [Tests](TESTING.md) | guide unique des tests : suites, filets transverses, CI |
 | 13 | [Données de test](fonctionnalites/13-seeders.md) | `seed_testdata` et ses seeders |
 
 ---

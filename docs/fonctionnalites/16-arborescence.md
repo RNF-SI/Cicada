@@ -56,3 +56,7 @@ Les enjeux, FCR, OLT, OO et actions ont un code calculé (« Enjeu 2 », « FCR 
 - **Copier** une branche ou un élément vers un autre endroit du plan : `ElementCopyService` (`apps/plans/element_copy.py`).
 - **Nouvelle version** du plan : tout le contenu est copié (`PlanDuplicationService.copy_content()`, voir [14. Plans](14-plans.md)).
 - **Import Excel** de l'arborescence et réimport : voir [19. Exports et imports](19-exports-imports.md).
+
+## Performance de la page de l'arborescence
+
+Une édition en ligne dans `enjeux-list` (libellé ou description d'un facteur, d'une pression, d'un état actuel, d'un OLT ; création ou suppression d'un OLT) ne recharge pas tout le plan : après la réponse de l'API, le signal `planEnjeuxData` et le cache d'`EnjeuService` sont mis à jour sur place (`patchPlanEnjeuxData()`, `mapEnjeuInResponse()`, `EnjeuService.updatePlanEnjeuxCache()`). Les changements de structure (création ou suppression d'un facteur, d'une pression, d'un état actuel, et toute opération sur les enjeux, NE, indicateurs et actions) rappellent `loadPlanData()`.
