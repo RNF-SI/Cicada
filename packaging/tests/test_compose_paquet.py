@@ -115,3 +115,26 @@ def test_les_fichiers_de_journaux_tournent_sur_l_hote():
     assert 'copytruncate' in texte
     assert '/etc/logrotate.d/cicada' in (RACINE / 'packaging/debian/DEBIAN/conffiles').read_text()
     assert 'logrotate' in (RACINE / 'packaging/debian/DEBIAN/control').read_text()
+
+
+COMPOSES_INSTANCE = [
+    RACINE / 'packaging/debian/usr/share/cicada/docker-compose.yml',
+    RACINE / 'packaging/debian/usr/share/cicada/docker-compose.db.yml',
+]
+
+
+def test_chaque_service_du_paquet_a_un_healthcheck():
+    """#844 — un worker ou un beat arrêté (ou qui redémarre en boucle, #827)
+    doit se voir dans `docker ps` et `cicada-update status`, pas seulement
+    quand un e-mail manque."""
+    for fichier in COMPOSES_INSTANCE:
+        for nom, service in _services_definis(fichier).items():
+            assert (service.get('healthcheck') or {}).get('test'), f'{fichier.name} : {nom}'
+
+
+def test_les_controles_du_worker_et_de_beat_testent_le_service():
+    services = _services()
+    worker = ' '.join(services['celery-worker']['healthcheck']['test'])
+    assert 'inspect ping' in worker and '$$HOSTNAME' in worker
+    beat = ' '.join(services['celery-beat']['healthcheck']['test'])
+    assert 'celerybeat-schedule' in beat

@@ -35,6 +35,20 @@
             {{ 'admin.update.backup.none' | translate }}
           }
         </p>
+        @if (versionInfo()?.taches_alerte; as taches) {
+          <div class="info-block info-block-error" role="alert" data-testid="update-taches-alert">
+            <i class="fi fi-rr-exclamation"></i>
+            <div>
+              <p>{{ 'admin.update.taches.' + taches.code | translate }}</p>
+              @if (taches.minutes !== null) {
+                <p>{{ 'admin.update.taches.depuis' | translate:{
+                  minutes: taches.minutes, date: formatDate(taches.depuis) } }}</p>
+              }
+              <p>{{ 'admin.update.taches.effets.' + taches.code | translate }}</p>
+              <p class="text-small">{{ 'admin.update.taches.quoiFaire' | translate }}</p>
+            </div>
+          </div>
+        }
         @if (versionInfo()?.backup_alert; as alerte) {
           <div class="info-block info-block-error" role="alert" data-testid="update-backup-alert">
             <i class="fi fi-rr-exclamation"></i>

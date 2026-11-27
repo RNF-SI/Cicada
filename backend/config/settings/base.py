@@ -461,6 +461,11 @@ _CRENEAU_PUBLICATION = creneau_publication(graine_creneau(CICADA_INSTANCE_ID, SE
 
 CELERY_BEAT_SCHEDULE = {
     # Jetons de rafraîchissement expirés (liste de révocation) : purge nocturne.
+    # #844 — preuve de vie du worker et de beat (page Administration › Mise à jour).
+    'battement-taches': {
+        'task': 'system.battement',
+        'schedule': 300.0,
+    },
     'purger-jetons-expires': {
         'task': 'authentication.purger_jetons_expires',
         'schedule': crontab(hour=3, minute=40),

@@ -169,6 +169,26 @@ describe('AdminUpdateComponent', () => {
     expect(page.querySelector('[data-testid="update-backup-alert"]')).toBeNull();
   });
 
+  it("alerte : worker Celery arrêté, depuis quand (#844)", () => {
+    const page = creer(info({
+      taches_alerte: { code: 'worker', depuis: '2026-11-26T22:10:00+00:00', minutes: 95 },
+    }));
+    const bloc = page.querySelector('[data-testid="update-taches-alert"]')?.textContent ?? '';
+    expect(bloc).toContain('ne fonctionnent plus');
+    expect(bloc).toContain('95 min');
+    expect(bloc).toContain('e-mails');
+  });
+
+  it("alerte : tâches planifiées arrêtées (#844)", () => {
+    const page = creer(info({ taches_alerte: { code: 'beat', depuis: '2026-11-26T22:10:00+00:00', minutes: 40 } }));
+    expect(page.querySelector('[data-testid="update-taches-alert"]')?.textContent).toContain('planifiées');
+  });
+
+  it("pas d'alerte quand les tâches de fond tournent (#844)", () => {
+    const page = creer(info({ taches_alerte: null }));
+    expect(page.querySelector('[data-testid="update-taches-alert"]')).toBeNull();
+  });
+
   it("sans sauvegarde connue, le dit", () => {
     const page = creer(info({}));
     expect(page.querySelector('[data-testid="update-last-backup"]')?.textContent).toContain("aucune pour l'instant");

@@ -90,6 +90,11 @@ def alerte_sauvegarde(sauvegardes, maintenant=None):
     return None
 
 
+def _alerte_taches():
+    from . import supervision
+    return supervision.alerte_taches(ping=supervision.worker_repond)
+
+
 def get_update_info():
     """
     État de la mise à jour, vu par la page d'administration.
@@ -129,6 +134,8 @@ def get_update_info():
         'last_backup': (sauvegardes := _read_json(BACKUPS_FILE)),
         # #845 — échec de la dernière sauvegarde, ou plus de 48 h sans réussite
         'backup_alert': alerte_sauvegarde(sauvegardes),
+        # #844 — worker Celery ou beat arrêté depuis plus de 15 minutes
+        'taches_alerte': _alerte_taches(),
     }
 
 
@@ -172,6 +179,11 @@ ETAT_MISE_A_JOUR = inline_serializer('SystemVersion', fields={
         help_text="Sauvegardes de l'instance (`nombre`, `dossier`, `derniere` : `nom`, `date`, "
                   "`raison`, `version`, `taille` ; `derniere_tentative` : `date`, `raison`, `ok`, "
                   "`erreur`), ou nul si aucune n'est connue."),
+    'taches_alerte': serializers.DictField(
+        allow_null=True,
+        help_text="#844 — tâches de fond arrêtées, ou nul : `code` `worker` (le worker Celery ne "
+                  "répond pas) ou `beat` (plus rien n'est programmé), `depuis` (dernier passage "
+                  "d'une tâche programmée), `minutes`."),
     'backup_alert': serializers.DictField(
         allow_null=True,
         help_text="#845 — alerte sur les sauvegardes, ou nul : `code` `echec` (dernière tentative "

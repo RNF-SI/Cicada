@@ -77,6 +77,16 @@ export interface SystemVersionInfo {
   last_backup?: SystemBackupInfo | null;
   /** #845 — alerte sur les sauvegardes, ou nul */
   backup_alert?: SystemBackupAlert | null;
+  /** #844 — tâches de fond arrêtées (worker Celery ou beat), ou nul */
+  taches_alerte?: SystemTachesAlert | null;
+}
+
+/** #844 — `worker` : le worker Celery ne répond pas ; `beat` : plus rien n'est programmé. */
+export interface SystemTachesAlert {
+  code: 'worker' | 'beat';
+  /** Dernier passage d'une tâche programmée (null : jamais). */
+  depuis: string | null;
+  minutes: number | null;
 }
 
 export interface TriggerUpdateResponse {

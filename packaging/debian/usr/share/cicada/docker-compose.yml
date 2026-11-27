@@ -148,6 +148,13 @@ services:
         condition: service_healthy
     networks:
       - cicada_network
+    # #844 — Apache répond (la page d'accueil de l'application).
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
 
   # Celery Worker
@@ -227,6 +234,15 @@ services:
     # #846 — une tâche en cours (import, publication) a une minute pour finir
     # à l'arrêt (mise à jour) au lieu d'être tuée après 10 s.
     stop_grace_period: 60s
+    # #844 — le worker répond au ping de Celery (#827 : il a redémarré en
+    # boucle plusieurs versions sans que rien le montre). Le nom du nœud est
+    # celery@<nom d'hôte du conteneur>.
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config inspect ping -d celery@$$HOSTNAME --timeout 20 > /dev/null"]
+      interval: 120s
+      timeout: 60s
+      retries: 3
+      start_period: 120s
     restart: unless-stopped
 
   # Celery Beat
@@ -280,6 +296,15 @@ services:
       - cicada_network
     # Fichier d'état dans les journaux : /app n'est pas inscriptible (image).
     command: ["celery", "-A", "config", "beat", "-l", "info", "--schedule=/app/logs/celerybeat-schedule"]
+    # #844 — beat réécrit son fichier de programmation à chaque tâche lancée
+    # (au moins le battement, toutes les 5 min) : plus de 15 min sans écriture,
+    # il ne programme plus rien.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import glob, os, sys, time; f = glob.glob('/app/logs/celerybeat-schedule*'); sys.exit(0 if f and time.time() - max(map(os.path.getmtime, f)) < 900 else 1)"]
+      interval: 120s
+      timeout: 30s
+      retries: 2
+      start_period: 600s
     restart: unless-stopped
 
 volumes:

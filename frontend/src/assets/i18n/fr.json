@@ -1378,6 +1378,16 @@
         "alerteAncienne": "Aucune sauvegarde n'a réussi depuis {{heures}} h.",
         "alerteDerniereReussie": "Dernière sauvegarde réussie : {{date}}.",
         "alerteQuoiFaire": "Sur le serveur : « sudo cicada-backup » relance une sauvegarde et affiche la cause d'un échec ; « sudo cicada-backup --liste » liste celles qui sont gardées."
+      },
+      "taches": {
+        "worker": "Les tâches de fond ne fonctionnent plus : le service qui les exécute (worker Celery) ne répond pas.",
+        "beat": "Les tâches planifiées ne sont plus lancées : le planificateur (beat Celery) est arrêté.",
+        "depuis": "Dernière tâche planifiée exécutée il y a {{minutes}} min ({{date}}).",
+        "effets": {
+          "worker": "Tant que ce n'est pas réparé, les e-mails (inscription, mot de passe, validations) ne partent pas, les imports de sites restent en attente et la publication vers le hub ne se fait pas.",
+          "beat": "Tant que ce n'est pas réparé, les purges, la publication de nuit vers le hub et les relances ne se font plus ; les e-mails, eux, partent toujours."
+        },
+        "quoiFaire": "Sur le serveur : « sudo cicada-update status » montre l'état des services ; « sudo docker logs cicada_prod_celery_worker » (ou cicada_prod_celery_beat) la cause."
       }
     },
     "rgpd": {
