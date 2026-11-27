@@ -51,7 +51,7 @@ Le libellé de l'extension dépend du type de site principal : « Prolongé » (
 
 ### À l'écran (`plan-detail`)
 
-Les boutons du cycle de vie sont dans la barre d'actions de la page du plan, affichés si `canManageLifecycle()` :
+Les boutons du cycle de vie sont dans la barre d'actions de la page du plan, affichés si `canManageLifecycle()` (= `peut_gerer` renvoyé par le serveur, règle `user_can_manage_plan`) :
 
 | Statut | Boutons |
 |--------|---------|
@@ -144,7 +144,7 @@ Les anciens statuts `avis_csrpn`, `comite_consultatif` et `arrete_pref` **n'exis
 
 Verrouillés : `PlanGestionViewSet`, enjeux, facteurs, pressions, OLT, NE, OO, RA, indicateurs, métriques, actions, suivis / inventaires, documents d'un enjeu (`CorEnjeuFichierViewSet`). **Non verrouillés**, parce qu'ils se saisissent pendant la vie du plan : documents du plan (`CorPgFichierViewSet`, #713), mesures (`MesureViewSet`), réalisations et autres données de suivi ; responsabilités (rattachées à un site).
 
-À l'écran : `canEditPlan()` (dans `plan-detail` et `enjeux-list`) exige `isPlanDraft()` ; `canManageLifecycle()` ne l'exige pas. `enjeux/by-plan/` renvoie `plan_statut`. Bannière `.lock-banner` hors brouillon (`plans.lifecycle.lockedBanner.*`, style dans `_components.scss`).
+À l'écran : `canEditPlan()` (dans `plan-detail` et `enjeux-list`) exige `isPlanDraft()` ; `canManageLifecycle()` ne l'exige pas. Les deux partent de `peut_gerer`, jamais du rôle seul. `enjeux/by-plan/` renvoie `plan_statut`. Bannière `.lock-banner` hors brouillon (`plans.lifecycle.lockedBanner.*`, style dans `_components.scss`).
 
 ### Suppression qui emporterait du suivi (#829)
 

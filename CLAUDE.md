@@ -231,7 +231,7 @@ Fiche complète (statuts, versions, validations administratives, verrou, lecture
 - Une version validée ou archivée ne se supprime pas (409 `version_non_brouillon`, sauf super admin) : elle s'archive.
 - Supprimer un élément de l'arborescence qui emporterait du suivi réalisé : 409 `porte_du_suivi` par `SuppressionSansPerteDeSuiviMixin` (`apps/plans/suivi_porte.py`, #829) ; tout nouveau ViewSet de l'arborescence doit en hériter, et tout `unlink` qui supprime appelle `refuser_si_suivi()`. Côté écran : `ouvrirSiSuppressionRefusee()`.
 
-**Écran** : `canEditPlan()` = droit **et** `isPlanDraft()` ; `canManageLifecycle()` sans condition de statut ; lecteur d'exploration (`accesExploration`) = aucun droit.
+**Gérer un plan** (cycle de vie, exports, suppression, documents, surcharges globales du suivi) = `user_can_manage_plan(user, plan)` (`apps/plans/access.py`), même règle que l'écriture : jamais un test sur le seul rôle. **Écran** : `canManageLifecycle()` lit `peut_gerer` du détail du plan, `canEditPlan()` = ce droit **et** `isPlanDraft()` ; lecteur d'exploration (`accesExploration`) = aucun droit.
 
 ## Actions, suivi, Bilan, exports, référentiels
 

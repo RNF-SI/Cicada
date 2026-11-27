@@ -37,11 +37,12 @@ Chaque règle a déjà son fichier. La réécrire dans une vue crée une seconde
 | Règle | Fichier | Points d'entrée |
 |---|---|---|
 | Lire un plan et son contenu | `apps/plans/access.py` | `scope_by_plan()`, `plan_scope_q()`, `accessible_plan_ids()`, `user_can_access_plan()`, `assert_plan_access()` ; chemins vers le plan `INDICATEUR_TO_PG_PATHS`, `OPERATION_TO_PG_PATHS`, `prefix_paths()` |
+| Gérer un plan (cycle de vie, exports, suppression, surcharges globales) | `apps/plans/access.py` | `user_can_manage_plan()`, même règle que l'écriture ; exposée par `peut_gerer` / `peut_exporter` du détail du plan |
 | Écrire dans un plan | `apps/plans/access.py`, `permissions.py`, `ecriture.py` | `user_can_write_plan()`, `assert_plan_write()` ; permissions `IsReferentOrReadOnly` et `PeutEcrireLePlan`, qui contrôlent le plan de l'objet **et** celui de chaque clé reçue (`plans_vises()`, `plan_de()`) |
 | Lire ou saisir le suivi | `apps/plans/access.py` | `suivi_scope_q()`, `scope_suivi_by_plan()`, `user_can_access_suivi()`, `assert_suivi_access()`, paramètre `lecture=` ; une vue de saisie se marque `ecriture_de_suivi = True` |
 | Exporter | `apps/plans/access.py`, `views.py`, `views_operations.py` | `user_can_export_plan()`, `PlanGestionViewSet._get_plan_for_export()`, `OperationViewSet._export_fiche()` |
 | Créer un plan | `apps/plans/permissions.py` | `CanCreatePlan` |
-| Rôles globaux | `apps/users/permissions.py`, `decorators.py`, `models.py` | `IsSuperAdmin`, `IsAdminOrganisme`, `IsReferent`, `@require_super_admin`, `@require_admin_organisme`, méthodes de `Role` (`is_redacteur_principal()`, `can_manage_plan_lifecycle()`, `peut_administrer_compte()`…) |
+| Rôles globaux | `apps/users/permissions.py`, `decorators.py`, `models.py` | `IsSuperAdmin`, `IsAdminOrganisme`, `IsReferent`, `@require_super_admin`, `@require_admin_organisme`, méthodes de `Role` (`is_redacteur_principal()`, `peut_administrer_compte()`…) ; un droit **sur un plan** ne se teste jamais par le rôle seul (`apps/plans/access.py`) |
 | Verrou hors brouillon | `apps/plans/permissions.py` | `CanModifyOnlyDraftPlan` (`EDITABLE_STATUSES`, `EXEMPT_ACTIONS`), `get_plan_for_payload()` des ViewSets racines (`views_enjeux.py`, `views_indicateurs.py`, `views_operations.py`, `views_suivis.py`), filet `DraftPlanRequiredMixin` |
 | Suppression qui emporterait du suivi | `apps/plans/suivi_porte.py` | `SuppressionSansPerteDeSuiviMixin`, `refuser_si_suivi()`, `suivi_emporte()` (409 `porte_du_suivi`) |
 | Budget et temps de travail | `apps/plans/services_export_finance.py` | `build_action_finance()`, `build_plan_finance()`, `temps_par_poste()`, `has_type_budget()`, `regles_salaire_prevu()`, `reglages_annee()` ; temps total unique : `rh_total.py` |

@@ -36,7 +36,7 @@
 | **Lire** le plan et toute son arborescence | Tout utilisateur lié au plan (membre, rattaché à un site, membre d'un organisme gestionnaire — pas d'un organisme rédacteur, #714) | `apps/plans/access.py` (`plan_scope_q`, `scope_by_plan`), #610 |
 | Lire un plan **validé** depuis l'exploration | Tout utilisateur connecté, sans données sensibles | `apps/plans/exploration.py`, #683 |
 | **Écrire** dans le plan | Référents du plan, admin d'un organisme gestionnaire, RP, super admin — **en brouillon seulement** | `user_can_write_plan`, `IsReferentOrReadOnly`, `CanModifyOnlyDraftPlan` (#248) |
-| **Cycle de vie** (valider, archiver, nouvelle version…) | Référents du plan, admin organisme, RP, super admin | `can_manage_plan_lifecycle()` ou référent du plan, vérifié dans la vue (`IsReferent` + contrôle objet) |
+| **Gérer** : cycle de vie (valider, archiver, nouvelle version…), exports, suppression, surcharges globales du suivi | Référents du plan, admin d'un organisme gestionnaire, RP, super admin | `user_can_manage_plan(user, plan)` dans la vue, même règle que l'écriture ; exposé sur le plan (`peut_gerer`, `peut_exporter`) |
 | **Consulter les suivis** | Membres du plan, rattachés à un de ses sites | `suivi_scope_q(lecture=True)`, #740 |
 | **Saisir les suivis** | Référents du plan ou d'un site, admin de l'organisme gestionnaire, RP, super admin | `suivi_scope_q()` |
 | **Exporter** | Référents du plan et gestionnaires | `user_can_export_plan()` |
@@ -75,7 +75,7 @@
 
 ### Classes et méthodes disponibles
 
-- Méthodes du compte : `is_super_admin()`, `is_redacteur_principal()`, `is_redacteur()`, `is_admin_organisme()`, `is_referent()`, `can_manage_plan_lifecycle()`, `can_manage_site(site)`, `can_manage_organisme(organisme)`, `peut_administrer_compte(cible)`.
+- Méthodes du compte : `is_super_admin()`, `is_redacteur_principal()`, `is_redacteur()`, `is_admin_organisme()`, `is_referent()`, `can_manage_site(site)`, `can_manage_organisme(organisme)`, `peut_administrer_compte(cible)`.
 - Classes DRF : `IsSuperAdmin`, `IsAdminOrganisme`, `IsReferent`, `IsReferentOrReadOnly`, `PeutEcrireLePlan`, `CanCreatePlan`, `CanModifyOnlyDraftPlan`. Décorateurs : `@require_super_admin`, `@require_admin_organisme`.
 - Toute vue est protégée par défaut (`IsAuthenticated`) ; une vue ouverte le déclare elle-même. Une route d'écriture sans permission objet reconnue doit être relue et inscrite dans `tests/integrite/routes_ecriture_relues.txt`.
 - Diagnostic d'un 403 : `GET /api/users/permissions/`.
@@ -99,6 +99,7 @@ Sessions (durée, révocation, essais de connexion, compte désactivé) : [24. C
 ## Tests
 
 - `tests/integrite/test_droits_ecriture.py` (matrice d'écriture), `test_droits_deuxieme_passe.py`
+- `tests/integrite/test_gestion_du_plan.py` (gérer un plan : un admin d'un autre organisme, ou un lecteur d'exploration, ne gère rien)
 - `tests/integrite/test_comptes.py` (administration des comptes)
 - `tests/integrite/test_routes_ecriture.py` (toute route d'écriture a une garde)
 
