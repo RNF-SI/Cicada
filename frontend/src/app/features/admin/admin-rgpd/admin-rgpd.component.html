@@ -6,15 +6,15 @@
     </div>
   </div>
 
-  <!-- Keycloak warning -->
-  @if (isKeycloak()) {
-    <mat-card class="keycloak-warning">
+  <!-- Comptes venus de UsersHub : CICADA n'agit que sur sa copie (#890) -->
+  @if (comptesUsersHub()) {
+    <mat-card class="usershub-notice" data-testid="rgpd-usershub-notice">
       <mat-card-content>
         <div class="warning-content">
-          <i class="fi fi-rr-exclamation"></i>
+          <i class="fi fi-rr-info"></i>
           <div>
-            <strong>{{ 'admin.rgpd.keycloakMode.title' | translate }}</strong>
-            <p>{{ 'admin.rgpd.keycloakMode.message' | translate }}</p>
+            <strong>{{ 'admin.rgpd.usershubMode.title' | translate }}</strong>
+            <p>{{ 'admin.rgpd.usershubMode.message' | translate }}</p>
           </div>
         </div>
       </mat-card-content>
@@ -111,49 +111,45 @@
           <ng-container matColumnDef="actions">
             <th mat-header-cell *matHeaderCellDef>{{ 'common.table.actions' | translate }}</th>
             <td mat-cell *matCellDef="let request">
-              @if (isKeycloak()) {
-                <span class="keycloak-notice">{{ 'admin.rgpd.keycloakMode.actionNotice' | translate }}</span>
-              } @else {
-                <div class="action-buttons">
-                  @if (request.active) {
-                    <button mat-stroked-button
-                            color="warn"
-                            [disabled]="isProcessing(request.id_role)"
-                            (click)="deactivateUser(request)"
-                            [matTooltip]="'admin.rgpd.actions.deactivateTooltip' | translate">
-                      @if (isProcessing(request.id_role)) {
-                        <mat-spinner diameter="16"></mat-spinner>
-                      } @else {
-                        <i class="fi fi-rr-ban"></i>
-                      }
-                      {{ 'admin.rgpd.actions.deactivate' | translate }}
-                    </button>
-                  }
-                  <button mat-flat-button
+              <div class="action-buttons">
+                @if (request.active) {
+                  <button mat-stroked-button
                           color="warn"
                           [disabled]="isProcessing(request.id_role)"
-                          (click)="anonymizeUser(request)"
-                          [matTooltip]="'admin.rgpd.actions.anonymizeTooltip' | translate">
+                          (click)="deactivateUser(request)"
+                          [matTooltip]="'admin.rgpd.actions.deactivateTooltip' | translate">
                     @if (isProcessing(request.id_role)) {
                       <mat-spinner diameter="16"></mat-spinner>
                     } @else {
-                      <i class="fi fi-rr-user-slash"></i>
+                      <i class="fi fi-rr-ban"></i>
                     }
-                    {{ 'admin.rgpd.actions.anonymize' | translate }}
+                    {{ 'admin.rgpd.actions.deactivate' | translate }}
                   </button>
-                  <button mat-button
-                          [disabled]="isProcessing(request.id_role)"
-                          (click)="rejectRequest(request)"
-                          [matTooltip]="'admin.rgpd.actions.rejectTooltip' | translate">
-                    @if (isProcessing(request.id_role)) {
-                      <mat-spinner diameter="16"></mat-spinner>
-                    } @else {
-                      <i class="fi fi-rr-cross-circle"></i>
-                    }
-                    {{ 'admin.rgpd.actions.reject' | translate }}
-                  </button>
-                </div>
-              }
+                }
+                <button mat-flat-button
+                        color="warn"
+                        [disabled]="isProcessing(request.id_role)"
+                        (click)="anonymizeUser(request)"
+                        [matTooltip]="'admin.rgpd.actions.anonymizeTooltip' | translate">
+                  @if (isProcessing(request.id_role)) {
+                    <mat-spinner diameter="16"></mat-spinner>
+                  } @else {
+                    <i class="fi fi-rr-user-slash"></i>
+                  }
+                  {{ 'admin.rgpd.actions.anonymize' | translate }}
+                </button>
+                <button mat-button
+                        [disabled]="isProcessing(request.id_role)"
+                        (click)="rejectRequest(request)"
+                        [matTooltip]="'admin.rgpd.actions.rejectTooltip' | translate">
+                  @if (isProcessing(request.id_role)) {
+                    <mat-spinner diameter="16"></mat-spinner>
+                  } @else {
+                    <i class="fi fi-rr-cross-circle"></i>
+                  }
+                  {{ 'admin.rgpd.actions.reject' | translate }}
+                </button>
+              </div>
             </td>
           </ng-container>
 

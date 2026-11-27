@@ -33,10 +33,10 @@
   color: $gray-dark;
 }
 
-.keycloak-warning {
+.usershub-notice {
   margin-bottom: $spacing-lg;
-  background-color: rgba($warning-color, 0.1);
-  border-left: 4px solid $warning-color;
+  background-color: rgba($info-color, 0.1);
+  border-left: 4px solid $info-color;
 
   .warning-content {
     display: flex;
@@ -45,7 +45,7 @@
 
     i {
       font-size: 1.5rem;
-      color: $warning-color;
+      color: $info-color;
       flex-shrink: 0;
     }
 
@@ -134,12 +134,6 @@
       margin-right: $spacing-xs;
     }
   }
-}
-
-.keycloak-notice {
-  font-size: 0.85rem;
-  color: $gray-dark;
-  font-style: italic;
 }
 
 .info-card {

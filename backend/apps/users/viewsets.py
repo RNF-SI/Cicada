@@ -759,17 +759,9 @@ class RoleViewSet(viewsets.ModelViewSet):
         """
         Desactiver un compte suite a une demande RGPD.
         POST /api/users/users/{id}/deactivate_rgpd/
-        Accessible uniquement aux super_admins, sauf si les comptes sont gérés par Keycloak.
+        Accessible uniquement aux super_admins. En connexion GeoNature / UsersHub ou par
+        un fournisseur d'identité, CICADA n'agit que sur sa copie du compte.
         """
-        from django.conf import settings
-
-        # Verifier que l'auth est locale
-        if getattr(settings, 'AUTH_PROVIDER', 'local') == 'keycloak':
-            return Response(
-                {'error': "La gestion des comptes est deleguee a Keycloak."},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
         user = self.get_object()
 
         # Verifier qu'une demande RGPD est en cours
@@ -824,17 +816,9 @@ class RoleViewSet(viewsets.ModelViewSet):
         """
         Anonymiser un compte suite a une demande RGPD.
         POST /api/users/users/{id}/anonymize_rgpd/
-        Accessible uniquement aux super_admins, sauf si les comptes sont gérés par Keycloak.
+        Accessible uniquement aux super_admins. En connexion GeoNature / UsersHub ou par
+        un fournisseur d'identité, CICADA n'agit que sur sa copie du compte.
         """
-        from django.conf import settings
-
-        # Verifier que l'auth est locale
-        if getattr(settings, 'AUTH_PROVIDER', 'local') == 'keycloak':
-            return Response(
-                {'error': "La gestion des comptes est deleguee a Keycloak."},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
         user = self.get_object()
 
         # Verifier qu'une demande RGPD est en cours
@@ -931,10 +915,10 @@ class RoleViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def auth_provider(self, request):
         """
-        Retourne le provider d'authentification configure.
+        Mode de connexion en service : `local` (comptes CICADA) ou `geonature`
+        (comptes GeoNature / UsersHub). Le mode réglé à l'écran prime sur le
+        `.env` (#769, #890).
         GET /api/users/users/auth_provider/
         """
-        from django.conf import settings
-        return Response({
-            'provider': getattr(settings, 'AUTH_PROVIDER', 'local')
-        })
+        from apps.authentication import reglages
+        return Response({'provider': reglages.actuels().mode})

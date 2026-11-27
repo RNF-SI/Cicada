@@ -6,8 +6,9 @@ saisie dans Administration > Paramètres. Règles, sur le modèle du
 raccordement au hub (#695) :
 
 - le **mode** (``local`` / ``geonature``) choisi à l'écran prime sur
-  ``AUTH_PROVIDER`` : l'installeur écrit toujours ``AUTH_PROVIDER=local``,
-  l'écran n'aurait sinon jamais d'effet. Secours en ligne de commande :
+  ``AUTH_PROVIDER`` : l'installeur écrit toujours cette variable (``local``,
+  ou ``geonature`` si ce mode est choisi au formulaire), l'écran n'aurait
+  sinon jamais d'effet. Secours en ligne de commande :
   ``manage.py connexion_locale`` ;
 - les **autres réglages** viennent du ``.env`` quand ils y sont renseignés
   (autre chose que la valeur par défaut) : le champ est alors verrouillé à

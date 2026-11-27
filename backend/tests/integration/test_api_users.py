@@ -1406,6 +1406,35 @@ class TestUsersRGPDAdminEndpoints:
         assert 'provider' in response.data
         assert response.data['provider'] == 'local'  # Default value
 
+    def test_auth_provider_suit_le_mode_regle_a_l_ecran(self, api_client, settings):
+        """#890 — le mode choisi dans Paramètres › Connexion prime sur le
+        `.env` : la réponse le suit, au lieu de recopier `AUTH_PROVIDER`."""
+        from apps.authentication.models import ConnexionGeoNature
+
+        settings.AUTH_PROVIDER = 'local'
+        ConnexionGeoNature(pk=1, mode='geonature').save()
+
+        api_client.force_authenticate(user=RoleFactory(active=True))
+        response = api_client.get('/api/users/users/auth_provider/')
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data['provider'] == 'geonature'
+
+    @pytest.mark.parametrize('geste', ['deactivate_rgpd', 'anonymize_rgpd'])
+    def test_rgpd_sans_branche_keycloak(self, api_client, settings, geste):
+        """#890 — `AUTH_PROVIDER=keycloak` n'est pas un mode : la valeur ne
+        bloque pas le traitement d'une demande (l'instance est en connexion
+        locale)."""
+        from django.utils import timezone
+
+        settings.AUTH_PROVIDER = 'keycloak'
+        user = RoleFactory(active=True, deletion_requested_at=timezone.now())
+
+        api_client.force_authenticate(user=SuperAdminFactory())
+        response = api_client.post(f'/api/users/users/{user.id_role}/{geste}/')
+
+        assert response.status_code == status.HTTP_200_OK, response.data
+
     def test_rgpd_admin_actions_denied_for_non_super_admin(self, api_client):
         """Test RGPD admin actions are denied for non super_admin users."""
         from django.utils import timezone

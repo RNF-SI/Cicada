@@ -55,7 +55,8 @@ export class AdminRgpdComponent implements OnInit {
   readonly inactiveTag = USER_STATUS_TAG['inactive'];
 
   // Computed
-  readonly isKeycloak = computed(() => this.authProvider() === 'keycloak');
+  /** Connexion GeoNature / UsersHub : CICADA n'agit que sur sa copie du compte (#890). */
+  readonly comptesUsersHub = computed(() => this.authProvider() === 'geonature');
   readonly hasRequests = computed(() => this.requests().length > 0);
 
   ngOnInit(): void {

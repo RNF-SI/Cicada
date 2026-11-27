@@ -10,7 +10,9 @@ import os
 from django.conf import settings
 from django.core.checks import Warning, register
 
-MODES = ('local', 'geonature', 'keycloak')
+# Les fournisseurs d'identité (Keycloak…, #690) se règlent à l'écran, sans changer
+# de mode : « keycloak » n'en est pas un (#890).
+MODES = ('local', 'geonature')
 
 
 @register()

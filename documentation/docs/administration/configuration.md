@@ -85,7 +85,7 @@ Redis est toujours le conteneur `redis` du paquet : son adresse n'est pas régla
 
 | Variable | Rôle | Défaut | Voir |
 |---|---|---|---|
-| `AUTH_PROVIDER` | `local` (comptes CICADA) ou `geonature` (comptes UsersHub). Le mode choisi à l'écran l'emporte | `local` | [Connexion par GeoNature](connexion-geonature.md) |
+| `AUTH_PROVIDER` | `local` (comptes CICADA) ou `geonature` (comptes UsersHub). Le mode choisi à l'écran l'emporte. Toute autre valeur (`keycloak`…) est signalée au démarrage et vaut `local` | `local` | [Connexion par GeoNature](connexion-geonature.md) |
 | `GEONATURE_AUTH_LIBELLE` | nom affiché sur la page de connexion | `GeoNature` | [Connexion par GeoNature](connexion-geonature.md) |
 | `GEONATURE_AUTH_ORGANISMES_EXCLUS` | `id_organisme` UsersHub qui ne sont pas de vrais organismes, séparés par des virgules | vide | [Connexion par GeoNature](connexion-geonature.md) |
 | `GEONATURE_AUTH_CODE_APPLICATION` | `code_application` de CICADA dans UsersHub | vide | [Vérification par la base UsersHub](connexion-geonature.md#verification-par-la-base-usershub) |

@@ -13,7 +13,7 @@ Comptes, rôles et droits. Un utilisateur appartient à un organisme, porte un r
 | `POST /api/users/users/{id}/change_password/` | Changer un mot de passe |
 | `POST /api/users/users/request_deletion/`, `…/cancel_deletion/` | Demande de suppression de son compte (RGPD) et annulation |
 | `GET /api/users/users/rgpd_requests/`, `POST …/{id}/deactivate_rgpd/`, `…/anonymize_rgpd/`, `…/reject_rgpd/` | Traitement des demandes RGPD (super administrateur) |
-| `GET /api/users/users/stats/`, `GET /api/users/users/auth_provider/` | Statistiques ; fournisseur d'authentification configuré |
+| `GET /api/users/users/stats/`, `GET /api/users/users/auth_provider/` | Statistiques ; mode de connexion en service (`local` ou `geonature`, celui réglé à l'écran s'il y en a un) |
 | `GET /api/users/permissions/` | Diagnostic des droits de l'appelant |
 
 ## Règles

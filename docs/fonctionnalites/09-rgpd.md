@@ -41,7 +41,7 @@ Le compte n'est pas supprimé : il reste référent ou membre de ses plans et si
 
 - **GeoNature / UsersHub** (#689) : le compte de connexion vit dans UsersHub. Désactiver ou anonymiser dans CICADA n'agit que sur la copie locale ; pour fermer tout accès, le retirer aussi de UsersHub. Un compte retiré de UsersHub est refusé dès le rafraîchissement de sa session ([24](24-connexion.md)).
 - **OpenID Connect** : un compte anonymisé ou désactivé est refusé au retour du fournisseur.
-- Une branche `AUTH_PROVIDER=keycloak` subsiste (page RGPD en lecture seule, `deactivate_rgpd` / `anonymize_rgpd` refusés, `GET …/auth_provider/`) : ce n'est plus un mode proposé.
+- `GET /api/users/users/auth_provider/` renvoie le mode de connexion en service (`local` ou `geonature`), lu par `reglages.actuels()` : la page RGPD affiche en mode `geonature` le rappel « copie locale » ci-dessus, et les trois réponses restent offertes. L'ancienne branche `AUTH_PROVIDER=keycloak` (page en lecture seule, gestes refusés) est retirée (#890) : cette valeur n'a jamais été un mode, le démarrage la signale (`authentication.W001`).
 
 ### Restes de l'ancien traitement automatique
 

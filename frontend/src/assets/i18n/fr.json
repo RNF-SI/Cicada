@@ -1507,10 +1507,9 @@
         "title": "Aucune demande en cours",
         "message": "Il n'y a actuellement aucune demande de suppression de compte a traiter."
       },
-      "keycloakMode": {
-        "title": "Authentification Keycloak active",
-        "message": "La gestion des comptes utilisateurs est deleguee a Keycloak. Les actions RGPD doivent etre effectuees directement dans la console Keycloak.",
-        "actionNotice": "Via Keycloak"
+      "usershubMode": {
+        "title": "Les comptes de cette instance viennent de GeoNature / UsersHub",
+        "message": "Désactiver ou anonymiser un compte ici n'agit que sur sa copie dans CICADA. Pour fermer tout accès à la personne, retirez-lui aussi son profil sur l'application CICADA dans UsersHub."
       },
       "info": {
         "title": "Actions disponibles",

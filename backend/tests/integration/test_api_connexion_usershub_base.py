@@ -240,6 +240,14 @@ class TestPanneEtConfiguration:
         settings.USERSHUB_DB_HOST = ''
         assert 'authentication.W004' in [p.id for p in verifier_mode_connexion(None)]
 
+    def test_mode_keycloak_inconnu_signale(self, settings):
+        # #890 — « keycloak » n'a jamais été un mode : les fournisseurs
+        # d'identité se règlent à l'écran. La valeur retombe en connexion
+        # locale ; le démarrage le dit au lieu de l'accepter en silence.
+        from apps.authentication.checks import verifier_mode_connexion
+        settings.AUTH_PROVIDER = 'keycloak'
+        assert 'authentication.W001' in [p.id for p in verifier_mode_connexion(None)]
+
     def test_ancienne_verification_par_l_api_signalee(self, settings, monkeypatch):
         # Instance mise à jour sans avoir configuré la base : l'avertissement
         # dit que GEONATURE_AUTH_URL ne sert plus.
