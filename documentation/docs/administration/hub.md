@@ -264,7 +264,7 @@ curl -s -H "X-Hub-Token: <jeton-lecture>" \
 
 Elle rend, par instance : enrôlée ou non, active ou suspendue, date de la dernière publication **réussie**, nombre de plans et de documents publiés, et `en_retard` au-delà de 48 h sans publication réussie. Aucun jeton ni empreinte n'y figure.
 
-Journaux : `cicada_hub logs hub`, et `/var/log/cicada-hub/` sur l'hôte.
+Journaux : `cicada_hub logs hub`, et `/var/log/cicada-hub/` sur l'hôte. Le hub ne tourne pas en root : au démarrage, son conteneur rend ce dossier à l'utilisateur de l'application (UID 999 dans le conteneur), puis abandonne les privilèges ; le code de l'image lui reste en lecture seule.
 
 ## Régulation des dépôts
 

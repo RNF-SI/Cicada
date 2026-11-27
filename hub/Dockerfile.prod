@@ -51,6 +51,16 @@ COPY backend/nomenclatures_data/ /app/apps/nomenclatures/data/
 
 RUN mkdir -p /app/logs
 
+# Utilisateur non-root, comme le backend de CICADA. Le code (/app) reste à
+# root, en lecture seule pour l'application : elle n'écrit que dans logs (monté
+# depuis l'hôte, rendu à l'utilisateur par l'entrypoint, qui abandonne ensuite
+# les privilèges par gosu). Un hub qui pouvait réécrire ses propres modules
+# faisait de toute écriture de fichier une exécution de code.
+RUN groupadd -r cicada && useradd -r -g cicada -d /home/cicada -m -s /sbin/nologin cicada \
+    && chown -R cicada:cicada /app/logs \
+    && apt-get update && apt-get install -y --no-install-recommends gosu \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY hub/docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
