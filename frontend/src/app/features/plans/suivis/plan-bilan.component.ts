@@ -61,7 +61,7 @@ import { PlanGenerateMenuComponent } from '../exports/plan-generate-menu/plan-ge
  * réalisée, hachures = partiellement, croix = non réalisée). Six teintes
  * distinctes seraient illisibles en impression noir et blanc, et ne diraient
  * plus que « planifiée » et « non planifiée » sont deux familles.
- * Voir docs/DESIGN_SYSTEM.md « Graphiques ».
+ * Voir docs/guides/DESIGN_SYSTEM.md « Graphiques ».
  */
 const PLANIFIE_COLOR = '#025359';
 const NON_PLANIFIE_COLOR = '#B74D5D';

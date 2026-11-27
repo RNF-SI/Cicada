@@ -2,7 +2,7 @@
 
 ## En bref
 
-Les exports produisent des documents (Word) et des classeurs (Excel) à partir du plan : arborescence, fiches action, budget et RH, fiches de suivi, planification annuelle. Deux classeurs sont **réimportables** : le contenu du plan (arborescence) et les actions. Format détaillé des classeurs d'import : [IMPORT_PLANS_GUIDE.md](../IMPORT_PLANS_GUIDE.md).
+Les exports produisent des documents (Word) et des classeurs (Excel) à partir du plan : arborescence, fiches action, budget et RH, fiches de suivi, planification annuelle. Deux classeurs sont **réimportables** : le contenu du plan (arborescence) et les actions. Format détaillé des classeurs d'import : [IMPORT_PLANS_GUIDE.md](../guides/IMPORT_PLANS_GUIDE.md).
 
 ## Qui peut exporter
 

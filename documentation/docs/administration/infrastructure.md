@@ -141,5 +141,5 @@ Voir [packaging/vm-bench/README.md](https://github.com/RNF-SI/Cicada/blob/main/p
 | déployer le hub, enrôler une instance | [Exploiter le hub d'exploration fédérée](hub.md), [Rejoindre l'exploration nationale](rejoindre-exploration-nationale.md) (côté instance), [hub/README.md](https://github.com/RNF-SI/Cicada/blob/main/hub/README.md) |
 | installer l'API de suivi | [tracking-api/INSTALLATION.md](https://github.com/RNF-SI/Cicada/blob/main/tracking-api/INSTALLATION.md) |
 | construire le paquet Debian | [packaging/README.md](https://github.com/RNF-SI/Cicada/blob/main/packaging/README.md) |
-| rejouer tout cela en local | [packaging/vm-bench/README.md](https://github.com/RNF-SI/Cicada/blob/main/packaging/vm-bench/README.md) ; exploration fédérée entre instances de développement : [MULTI_INSTANCE_LOCAL.md](https://github.com/RNF-SI/Cicada/blob/main/docs/MULTI_INSTANCE_LOCAL.md) |
+| rejouer tout cela en local | [packaging/vm-bench/README.md](https://github.com/RNF-SI/Cicada/blob/main/packaging/vm-bench/README.md) ; exploration fédérée entre instances de développement : [MULTI_INSTANCE_LOCAL.md](https://github.com/RNF-SI/Cicada/blob/main/docs/guides/MULTI_INSTANCE_LOCAL.md) |
 | l'ensemble de la documentation | [README.md](https://github.com/RNF-SI/Cicada/blob/main/docs/README.md) (index) |

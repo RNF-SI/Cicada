@@ -11,7 +11,7 @@
 #
 # Cet override paramètre les deux. Les ports, eux, étaient déjà paramétrables.
 #
-# Usage : voir docs/MULTI_INSTANCE_LOCAL.md
+# Usage : voir docs/guides/MULTI_INSTANCE_LOCAL.md
 
 services:
   db:

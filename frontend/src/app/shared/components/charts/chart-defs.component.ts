@@ -10,7 +10,7 @@ import { PatternDef } from './chart.types';
  *   <svg:g ccdChartDefs [defs]="vm.defs"></svg:g>
  *
  * Chaque motif est un **fond de la couleur de série à 8 % d'opacité**, surchargé
- * de traits de cette même couleur (kit UI, cf. docs/DESIGN_SYSTEM.md « Graphiques »).
+ * de traits de cette même couleur (kit UI, cf. docs/guides/DESIGN_SYSTEM.md « Graphiques »).
  * L'aplat blanc utilisé auparavant donnait la teinte inverse de la maquette :
  * c'est la couleur de la série qui doit teinter le segment, pas le blanc.
  *

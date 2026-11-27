@@ -234,7 +234,7 @@ GET /api/geo/zones/                   # arbre régions → départements (filtre
 
 En mode `hub`, l'instance relaie ces appels vers le hub, paramètres transmis
 tels quels (`apps/search/relay.py`) : règles du relais, de la provenance et de
-la bascule dans [21. Exploration fédérée](fonctionnalites/21-federation.md).
+la bascule dans [21. Exploration fédérée](../fonctionnalites/21-federation.md).
 En local, une référence `instance:slug` d'une autre structure répond
 **404 `autre_structure`**, jamais l'homonyme local.
 
@@ -345,7 +345,7 @@ la page du plan à défaut. Le mot cherché voyage dans `?q=` et y est surligné
 dans cette base (posé par l'instance, ou par son relais quand le hub répond,
 lui ne sachant pas qui le lit). Un plan **distant** s'ouvre sous
 `/plans/<instance:slug>/…`, à partir de l'instantané de ses écrans publié par
-son instance (#693, [21. Exploration fédérée](fonctionnalites/21-federation.md#plans-distants-dans-les-écrans-réels-683-693)).
+son instance (#693, [21. Exploration fédérée](../fonctionnalites/21-federation.md#plans-distants-dans-les-écrans-réels-683-693)).
 
 Ces écrans s'ouvrent à tout utilisateur connecté pour un plan validé, grâce à
 la **lecture d'exploration** de `apps/plans/exploration.py` :
@@ -425,7 +425,7 @@ reprend. Pour une nouvelle version des extracteurs, incrémenter
 
 | Facette de la maquette | Source |
 |---|---|
-| Zone géographique | `area_ids` — départements **et** régions, cf. [20-referentiels.md](fonctionnalites/20-referentiels.md) |
+| Zone géographique | `area_ids` — départements **et** régions, cf. [20-referentiels.md](../fonctionnalites/20-referentiels.md) |
 | Organismes gestionnaires | `organisme_ids` — gestionnaires des sites du plan (`cor_ep_og`) |
 | Types d'aires protégées | `type_site_codes` — nomenclature `Espace naturel` (RNN, RNR, PNR, ENS…) |
 | Enjeux : écologiques / socio-économiques | `sous_type` d'une ligne `enjeu` (`ecologique` / `socioeco`) |

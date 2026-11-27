@@ -73,4 +73,4 @@ Chaque requête reçoit un identifiant (`X-Correlation-ID`) repris dans toutes l
 
 Pour aller plus loin : `docker compose ps` (état et santé des services), `docker compose exec web python manage.py check`, `docker compose exec web python manage.py showmigrations`.
 
-⚠️ **Fédération en local** : ne lancez pas `docker-compose.hub.yml` à la main, sans son nom de projet il détruit la base de l'instance principale. Passez par `scripts/federation.sh` ([MULTI_INSTANCE_LOCAL.md](MULTI_INSTANCE_LOCAL.md)).
+⚠️ **Fédération en local** : ne lancez pas `docker-compose.hub.yml` à la main, sans son nom de projet il détruit la base de l'instance principale. Passez par `scripts/federation.sh` ([MULTI_INSTANCE_LOCAL.md](guides/MULTI_INSTANCE_LOCAL.md)).

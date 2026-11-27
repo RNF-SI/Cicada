@@ -248,7 +248,7 @@ docker compose -f docker-compose.hub.yml --env-file .env.hub up -d
 ```
 
 L'API écoute sur http://localhost:8002. Le banc d'essai complet (deux instances
-CICADA + le hub) est décrit dans [docs/MULTI_INSTANCE_LOCAL.md](../docs/MULTI_INSTANCE_LOCAL.md).
+CICADA + le hub) est décrit dans [docs/guides/MULTI_INSTANCE_LOCAL.md](../docs/guides/MULTI_INSTANCE_LOCAL.md).
 
 En production, l'image embarque le code **et** les référentiels nationaux (ils
 ne sont montés depuis CICADA qu'en développement) :

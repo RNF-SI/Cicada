@@ -78,8 +78,8 @@ Procédure :
         permission modifié → `scripts/export-openapi.sh` et committe les JSON
         (`openapi.json` + `openapi/<domaine>.json`) ; adapte la page d'usage
         du domaine si besoin.
-      - Docs techniques (fiche du domaine dans `docs/fonctionnalites/`, `TESTING.md`,
-        `DESIGN_SYSTEM.md`…) — règle métier, endpoint, composant partagé ou
+      - Docs techniques (fiche du domaine dans `docs/fonctionnalites/`, `docs/guides/TESTING.md`,
+        `docs/guides/DESIGN_SYSTEM.md`…) — règle métier, endpoint, composant partagé ou
         convention qui y est décrit ; une seule source (`CONTRIBUTING.md` § 5).
         CLAUDE.md seulement pour une règle de code que tout agent doit connaître.
       - Nouvelle page → entrée dans `nav:` de `documentation/mkdocs.yml`.

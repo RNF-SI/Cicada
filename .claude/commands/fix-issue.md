@@ -141,8 +141,8 @@ Procédure :
      permission modifié → relance `scripts/export-openapi.sh` et committe les
      JSON (`openapi.json` + `openapi/<domaine>.json`) ; adapte la page
      d'usage du domaine si le texte ne colle plus.
-   - Docs techniques (`docs/*.md` : `fonctionnalites/*.md`, `RECHERCHE.md`,
-     `TESTING.md`, `DESIGN_SYSTEM.md`, …) — règle métier, endpoint, composant
+   - Docs techniques (`docs/` : `fonctionnalites/*.md`, `guides/RECHERCHE.md`,
+     `guides/TESTING.md`, `guides/DESIGN_SYSTEM.md`, …) — règle métier, endpoint, composant
      partagé ou convention qui y est décrit. Une information n'est écrite qu'à
      un endroit (tableau de `CONTRIBUTING.md` § 5). CLAUDE.md seulement pour
      une règle de code que tout agent doit connaître, en une ligne + pointeur.

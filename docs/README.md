@@ -21,14 +21,14 @@ Une information n'est écrite qu'à un seul endroit : les autres pages y renvoie
 
 | Je travaille sur… | Lire |
 |---|---|
-| l'interface : couleurs, composants, accessibilité | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md), **avant tout code frontend** |
-| les tests | [TESTING.md](TESTING.md) |
+| l'interface : couleurs, composants, accessibilité | [DESIGN_SYSTEM.md](guides/DESIGN_SYSTEM.md), **avant tout code frontend** |
+| les tests | [TESTING.md](guides/TESTING.md) |
 | les droits : qui lit, écrit, saisit le suivi | [fonctionnalites/23-droits.md](fonctionnalites/23-droits.md) |
-| l'import Excel d'un plan | [IMPORT_PLANS_GUIDE.md](IMPORT_PLANS_GUIDE.md) |
-| l'exploration et l'index de recherche | [RECHERCHE.md](RECHERCHE.md) |
-| la fédération en local (deux instances et le hub) | [MULTI_INSTANCE_LOCAL.md](MULTI_INSTANCE_LOCAL.md), [hub/README.md](../hub/README.md) |
+| l'import Excel d'un plan | [IMPORT_PLANS_GUIDE.md](guides/IMPORT_PLANS_GUIDE.md) |
+| l'exploration et l'index de recherche | [RECHERCHE.md](guides/RECHERCHE.md) |
+| la fédération en local (deux instances et le hub) | [MULTI_INSTANCE_LOCAL.md](guides/MULTI_INSTANCE_LOCAL.md), [hub/README.md](../hub/README.md) |
 | le jeu d'essai | [fonctionnalites/13-seeders.md](fonctionnalites/13-seeders.md) |
-| les valeurs des nomenclatures | [NOMENCLATURES_REFERENCE.md](NOMENCLATURES_REFERENCE.md) |
+| les valeurs des nomenclatures | [NOMENCLATURES_REFERENCE.md](reference/NOMENCLATURES_REFERENCE.md) |
 | publier une version, la CI, l'inventaire des dépendances | [Releases](../documentation/docs/administration/releases.md) (site d'aide) |
 | le paquet Debian et l'installateur | [packaging/README.md](../packaging/README.md), [packaging/TESTING.md](../packaging/TESTING.md) |
 
@@ -37,7 +37,7 @@ Une information n'est écrite qu'à un seul endroit : les autres pages y renvoie
 | Fichier | Rôle |
 |---|---|
 | [CLAUDE.md](../CLAUDE.md) | consignes aux agents IA qui travaillent sur le dépôt |
-| [PRIVACY_POLICY.md](PRIVACY_POLICY.md) | politique de confidentialité ; les CGU de chaque instance se règlent dans *Administration › Paramètres* |
+| [PRIVACY_POLICY.md](reference/PRIVACY_POLICY.md) | politique de confidentialité ; les CGU de chaque instance se règlent dans *Administration › Paramètres* |
 | [NOTICE_UTILISATEUR.md](NOTICE_UTILISATEUR.md) / `.docx` | source de l'ancienne notice Word, arrêtée au 15/10/2026 : **le site d'aide fait foi** |
 | `Présentation_projet_CICADA_VF.pdf` | présentation du projet (contexte, objectifs, périmètre) |
 | [TESTS.md](../TESTS.md) | liste des vérifications manuelles en attente, tenue par les commandes `/fix-issue` |

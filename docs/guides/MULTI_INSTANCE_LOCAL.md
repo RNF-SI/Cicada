@@ -7,7 +7,7 @@ qui recense les limites et les décisions restant à prendre.
 
 > Ce banc monte des instances **de développement** (code du dépôt). Pour tester le hub **tel que déployé**
 > (image publiée, Apache, enrôlement) face à une instance installée par paquet, voir le scénario `federation`
-> de [packaging/vm-bench](../packaging/vm-bench/README.md). Vue d'ensemble des serveurs : [Infrastructure](../documentation/docs/administration/infrastructure.md).
+> de [packaging/vm-bench](../../packaging/vm-bench/README.md). Vue d'ensemble des serveurs : [Infrastructure](../../documentation/docs/administration/infrastructure.md).
 
 C'est un **banc d'essai**, pas une architecture de production. Ce qui est
 volontairement rudimentaire est signalé comme tel.
@@ -23,7 +23,7 @@ volontairement rudimentaire est signalé comme tel.
 | **Hub** | back d'exploration, **sans interface** | — | http://localhost:8002 | `hub` |
 
 Le hub n'est **pas** une instance CICADA. C'est un projet distinct
-([`hub/`](../hub/README.md)) qui ne connaît aucun modèle métier : ni
+([`hub/`](../../hub/README.md)) qui ne connaît aucun modèle métier : ni
 `PlanGestion`, ni `Enjeu`, ni `Operation`. Il ne stocke que deux tables — les
 plans publiés et leurs objets explorables — plus la fiche rendue de chaque plan.
 
@@ -104,7 +104,7 @@ onglet en erreur se prend facilement pour un bug applicatif.
 
 > `mode` n'agit que si la source n'a pas été choisie à l'écran : le réglage de
 > *Administration › Paramètres › Raccordement manuel* prime sur la variable
-> ([règles](fonctionnalites/21-federation.md#raccordement-manuel-695)).
+> ([règles](../fonctionnalites/21-federation.md#raccordement-manuel-695)).
 
 Le script existe parce que chacune des trois briques se lance avec des arguments
 qu'on ne retape pas juste, et parce que trois pièges se paient cher à
@@ -202,7 +202,7 @@ HUB_READ_TOKENS=rnf:lecture-rnf,cen:lecture-cen
 ```
 
 Ces variables servent d'amorce au banc. En production, les jetons sont délivrés par
-`enroler_instance` et tenus dans le registre du hub ([hub/README.md](../hub/README.md)).
+`enroler_instance` et tenus dans le registre du hub ([hub/README.md](../../hub/README.md)).
 
 Côté instance (`.env`, `.env.cen`) :
 
@@ -239,7 +239,7 @@ fiche rendue, qui mobilise plusieurs centaines d'objets.
 
 La publication se fait en trois temps (ouvrir un lot, déposer les pages,
 basculer) et purge à la bascule les plans absents du lot : règles et bornes de
-sécurité dans [21. Exploration fédérée](fonctionnalites/21-federation.md#publication--létat-fait-foi).
+sécurité dans [21. Exploration fédérée](../fonctionnalites/21-federation.md#publication--létat-fait-foi).
 Rien ne part tant que le partage n'est pas coché dans
 *Administration › Paramètres* de l'instance (`seed_testdata` ne le coche pas).
 
@@ -254,7 +254,7 @@ scripts/federation.sh mode hub cen
 L'instance cesse de lire son index local et relaie vers le hub. Même URL, même
 forme de réponse : le frontend ne voit pas la différence. Le relais suppose
 aussi le partage coché et un jeton de lecture. Hub injoignable : 502 explicite,
-pas de repli local ([pourquoi](fonctionnalites/21-federation.md#bascule-hub--local-703)).
+pas de repli local ([pourquoi](../fonctionnalites/21-federation.md#bascule-hub--local-703)).
 
 ---
 
@@ -363,14 +363,14 @@ qu'ils naissent de la construction du lien, côté navigateur :
 
 Les limites de fond — rien n'est identifiant entre instances, identité nationale
 des organismes, dédoublonnage, gouvernance — sont celles de la fédération
-elle-même : voir [21. Exploration fédérée](fonctionnalites/21-federation.md#rien-nest-identifiant-entre-instances)
+elle-même : voir [21. Exploration fédérée](../fonctionnalites/21-federation.md#rien-nest-identifiant-entre-instances)
 et ses questions ouvertes.
 
 Propre au banc : il pilote les briques par `docker exec` sur des noms de
 conteneurs figés (`cicada_web`, `cicada_cen_web`, `cicada_hub_api`), et ne peut
 donc pas viser un hub déployé sur un autre hôte. Il ne teste pas non plus un
 dépôt à volume réel (limites de taille d'Apache et de Django) : voir la recette
-de [administration › Hub](../documentation/docs/administration/hub.md#recette-après-déploiement).
+de [administration › Hub](../../documentation/docs/administration/hub.md#recette-après-déploiement).
 
 ---
 

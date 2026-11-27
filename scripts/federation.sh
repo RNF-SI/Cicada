@@ -18,7 +18,7 @@
 # Usage : scripts/federation.sh <commande> [cible]
 # Cibles : rnf | cen | all   (défaut : all)
 #
-# Voir docs/MULTI_INSTANCE_LOCAL.md pour le détail de la topologie.
+# Voir docs/guides/MULTI_INSTANCE_LOCAL.md pour le détail de la topologie.
 
 set -euo pipefail
 
@@ -74,7 +74,7 @@ verifier_env() {
     cp .env.hub.example .env.hub
   fi
   if [ ! -f .env.cen ]; then
-    erreur ".env.cen absent. Voir docs/MULTI_INSTANCE_LOCAL.md pour son contenu."
+    erreur ".env.cen absent. Voir docs/guides/MULTI_INSTANCE_LOCAL.md pour son contenu."
     exit 1
   fi
 }
@@ -578,7 +578,7 @@ Adresses
 
 Connexion sur les deux instances : admin@test.fr / Test123!
 
-Détail de la topologie : docs/MULTI_INSTANCE_LOCAL.md
+Détail de la topologie : docs/guides/MULTI_INSTANCE_LOCAL.md
 TXT
 }
 

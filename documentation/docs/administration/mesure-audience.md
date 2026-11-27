@@ -33,7 +33,7 @@ Les événements sont déduits des **réponses HTTP réussies** par `matomoInter
 - **Sans cookie** (`disableCookies`, envoyé avant toute page vue) → exemption de consentement CNIL, pas de bandeau.
 - **Aucun identifiant utilisateur** : `setUserId` n'est jamais appelé.
 - Les **URL réelles** sont transmises (choix produit) : elles peuvent contenir le slug d'un plan.
-- À la charge de la structure : **anonymiser les IP** côté serveur Matomo et **mentionner la mesure** dans ses mentions légales. Voir [PRIVACY_POLICY.md](https://github.com/RNF-SI/Cicada/blob/main/docs/PRIVACY_POLICY.md).
+- À la charge de la structure : **anonymiser les IP** côté serveur Matomo et **mentionner la mesure** dans ses mentions légales. Voir [PRIVACY_POLICY.md](https://github.com/RNF-SI/Cicada/blob/main/docs/reference/PRIVACY_POLICY.md).
 
 ## CSP
 

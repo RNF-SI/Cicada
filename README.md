@@ -79,7 +79,7 @@ flowchart LR
 | Couche | Technologies |
 |--------|--------------|
 | Backend | Django 5.2, Django REST Framework, Celery, JWT |
-| Frontend | Angular 22, Angular Material, Leaflet, design system maison ([DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)) |
+| Frontend | Angular 22, Angular Material, Leaflet, design system maison ([DESIGN_SYSTEM.md](docs/guides/DESIGN_SYSTEM.md)) |
 | Données | PostgreSQL 17 / PostGIS 3.5, Redis ; référentiels INPN (TaxRef, HabRef, CAMPanule), GestRef, PressRef |
 | Livraison | Images Docker (GHCR), paquet Debian avec installeur web et mise à jour par bouton |
 

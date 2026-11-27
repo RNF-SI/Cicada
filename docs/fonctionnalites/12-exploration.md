@@ -2,7 +2,7 @@
 
 L'exploration permet à tout utilisateur connecté de **chercher dans le contenu des plans validés** : enjeux, pressions, objectifs, indicateurs, actions. Elle sert à s'inspirer de ce que font d'autres gestionnaires, sur son instance ou, avec le hub, sur toutes les instances.
 
-> Usage pas à pas : notice utilisateur. Détail de l'index : [RECHERCHE.md](../RECHERCHE.md). Fédération : [21. Exploration fédérée](21-federation.md).
+> Usage pas à pas : notice utilisateur. Détail de l'index : [RECHERCHE.md](../guides/RECHERCHE.md). Fédération : [21. Exploration fédérée](21-federation.md).
 
 ## Deux modes de résultat
 
@@ -21,7 +21,7 @@ Un clic ouvre les **écrans réels** du plan (page, arborescence sur l'objet tro
 
 ## Filtres
 
-Texte et portée (`?portee=description,parents,enfants`), type de contenu, type d'aire protégée, zone géographique (région, département), organismes, statut du plan, catégorie d'enjeu, type d'indicateur, catégories et types d'action, structure d'origine (`?instances=`). Espèces, habitats, protocoles et références PressRef ne sont pas des facettes : ils sont cherchés comme texte rattaché à l'objet ([RECHERCHE.md](../RECHERCHE.md), section « rattachements »).
+Texte et portée (`?portee=description,parents,enfants`), type de contenu, type d'aire protégée, zone géographique (région, département), organismes, statut du plan, catégorie d'enjeu, type d'indicateur, catégories et types d'action, structure d'origine (`?instances=`). Espèces, habitats, protocoles et références PressRef ne sont pas des facettes : ils sont cherchés comme texte rattaché à l'objet ([RECHERCHE.md](../guides/RECHERCHE.md), section « rattachements »).
 
 Les filtres sont écrits dans `apps/search/filters.py`, **en deux exemplaires** (CICADA et hub), gardés identiques par les tests de parité du banc de fédération. Même règle pour `equivalences.py` et `surlignage.py`.
 

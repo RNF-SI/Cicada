@@ -64,7 +64,7 @@ from . import export_theme
 # --- palette ---------------------------------------------------------------
 
 #: Couleurs de score de l'application (`SCORE_PALETTE`, design system).
-#: Texte toujours noir : les fonds sont clairs, cf. docs/DESIGN_SYSTEM.md.
+#: Texte toujours noir : les fonds sont clairs, cf. docs/guides/DESIGN_SYSTEM.md.
 SCORE_FILLS = {
     'very-bad': 'FFFF7579',
     'bad': 'FFFA9965',

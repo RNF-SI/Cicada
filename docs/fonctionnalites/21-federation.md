@@ -7,10 +7,10 @@ Cette page est la source des **règles** de la fédération. Ailleurs :
 | Sujet | Où |
 |---|---|
 | API du hub, registre des instances, enrôlement | [hub/README.md](../../hub/README.md) |
-| Banc d'essai local (2 instances + hub), `scripts/federation.sh`, tests de banc | [MULTI_INSTANCE_LOCAL.md](../MULTI_INSTANCE_LOCAL.md) |
+| Banc d'essai local (2 instances + hub), `scripts/federation.sh`, tests de banc | [MULTI_INSTANCE_LOCAL.md](../guides/MULTI_INSTANCE_LOCAL.md) |
 | Exploitation du hub (installation, Apache, enrôlement, recette) | [administration › Exploiter le hub](../../documentation/docs/administration/hub.md) |
 | Raccorder une instance (identité, adhésion, jetons, retrait) | [administration › Rejoindre l'exploration nationale](../../documentation/docs/administration/rejoindre-exploration-nationale.md) |
-| Index de recherche, filtres, fiche publique | [RECHERCHE.md](../RECHERCHE.md), [12. Exploration](12-exploration.md) |
+| Index de recherche, filtres, fiche publique | [RECHERCHE.md](../guides/RECHERCHE.md), [12. Exploration](12-exploration.md) |
 
 ## Le principe
 
@@ -73,7 +73,7 @@ Un plan reçu d'une autre instance s'ouvre dans les **mêmes écrans** qu'un pla
 - La fiche publique est écrite à la main (`apps/search/serializers_fiche.py`), verrouillée par `TestFichePubliqueCloisonnement`. Les écrans distants sont élagués de `CLES_SENSIBLES` (`apps/plans/exploration.py`).
 - Le hub élague **aussi** à l'ingestion (`CLES_DE_GESTION`, `hub/apps/index/federation.py`) : une clé oubliée par une instance (cas de `operation_annee_globale`, #735) ne doit jamais être servie aux autres.
 - Le test « canari » (`backend/tests/integrite/test_canari.py`) sème des valeurs repères dans chaque champ sensible et vérifie qu'aucune ne sort.
-- Documents : le hub ne copie pas les fichiers. `url` = `CICADA_PUBLIC_URL` + `/api/public/documents/<uuid_public>/`, servi sans connexion par l'instance d'origine tant que le partage est coché (`apps/search/documents.py`, détail dans [RECHERCHE.md](../RECHERCHE.md#la-fiche-publique)).
+- Documents : le hub ne copie pas les fichiers. `url` = `CICADA_PUBLIC_URL` + `/api/public/documents/<uuid_public>/`, servi sans connexion par l'instance d'origine tant que le partage est coché (`apps/search/documents.py`, détail dans [RECHERCHE.md](../guides/RECHERCHE.md#la-fiche-publique)).
 
 ## Consentement au partage
 
@@ -189,7 +189,7 @@ Toute évolution de l'un se reporte dans l'autre. La forme des réponses aussi :
 |---|---|
 | Unitaires CICADA | `backend/tests/apps/search/` (`test_identite_instance.py`, `test_bascule_exploration.py`, `test_retrait_partage.py`, `test_publication_regulee.py`, `test_ecrans_distants.py`…) |
 | Unitaires hub | `hub/tests/` |
-| Banc (contrat, scénarios, parité, hors CI) | `tests/federation/bench.py` — voir [MULTI_INSTANCE_LOCAL.md](../MULTI_INSTANCE_LOCAL.md#les-rejouer-automatiquement) |
+| Banc (contrat, scénarios, parité, hors CI) | `tests/federation/bench.py` — voir [MULTI_INSTANCE_LOCAL.md](../guides/MULTI_INSTANCE_LOCAL.md#les-rejouer-automatiquement) |
 | E2E | `frontend/e2e/tests/features/exploration-provenance.spec.ts` ; fédération : `frontend/e2e/tests/federation/` (`E2E_FEDERATION=1`) |
 
 **Le banc reste local.** `tests/federation/bench.py` pilote les briques par `docker exec` sur des noms de conteneurs figés (`cicada_web`, `cicada_hub_api`) ; les variables `BENCH_*_API` ne déplacent que la partie HTTP. Il ne peut donc pas viser un hub déployé sur un autre hôte. C'est lui qui couvre le contrat et la parité des requêtes entre les deux `filters.py` : à lancer **avant de taguer**, pas après avoir déployé.

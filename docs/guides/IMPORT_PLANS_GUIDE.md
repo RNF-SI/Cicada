@@ -324,7 +324,7 @@ avec ce même rapport dans le corps.
 docker compose exec web pytest tests/apps/plans/test_import_arborescence.py \
                                 tests/apps/plans/test_import_actions.py \
                                 tests/apps/plans/test_import_endpoints.py
-# E2E (stack lancée + seed ; voir docs/TESTING.md)
+# E2E (stack lancée + seed ; voir docs/guides/TESTING.md)
 cd frontend && npm run e2e -- e2e/tests/features/import-plan.spec.ts \
                               e2e/tests/features/import-actions.spec.ts
 ```

@@ -8,7 +8,7 @@
 #   docker compose -f docker-compose.hub.yml --env-file .env.hub up -d
 #
 # Le banc d'essai complet (deux instances + le hub) est décrit dans
-# docs/MULTI_INSTANCE_LOCAL.md.
+# docs/guides/MULTI_INSTANCE_LOCAL.md.
 
 # Nom de projet FIGÉ. Sans lui, Compose le déduit du dossier — « cicada » — et
 # le service `db` de ce fichier écrase alors celui du docker-compose.yml

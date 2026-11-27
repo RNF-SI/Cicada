@@ -33,7 +33,7 @@ docker compose exec web python manage.py makemigrations --check --dry-run
 cd frontend && npm test && npx tsc --noEmit && npm run build:prod   # frontend, types, budgets
 ```
 
-Lancez aussi les E2E de la partie touchée (`npm run e2e -- tests/<dossier>`). La CI rejoue tout, mais une pull request qui ne touche que des `.md` ne déclenche pas les tests : vérifiez le site d'aide vous-même avec `docker compose up docs`. Détail des suites : [docs/TESTING.md](docs/TESTING.md).
+Lancez aussi les E2E de la partie touchée (`npm run e2e -- tests/<dossier>`). La CI rejoue tout, mais une pull request qui ne touche que des `.md` ne déclenche pas les tests : vérifiez le site d'aide vous-même avec `docker compose up docs`. Détail des suites : [docs/guides/TESTING.md](docs/guides/TESTING.md).
 
 ## 4. Règles du code
 
@@ -53,7 +53,7 @@ Ces règles existent parce qu'une erreur ici ne se voit pas : elle fuit des donn
 **Données sensibles.** Budget, temps, financeurs, mesures et personnes ne sortent jamais vers l'exploration d'un autre organisme ni vers le hub. Une clé nouvelle de ce type va dans `CLES_SENSIBLES` ; le test canari le vérifie.
 
 **Interface.**
-- Lisez [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) avant tout code frontend : couleurs par variables SCSS, combinaisons texte / fond accessibles, composants du kit UI ;
+- Lisez [docs/guides/DESIGN_SYSTEM.md](docs/guides/DESIGN_SYSTEM.md) avant tout code frontend : couleurs par variables SCSS, combinaisons texte / fond accessibles, composants du kit UI ;
 - tout texte visible passe par `frontend/src/assets/i18n/fr.json` ;
 - un composant qui modifie des champs ordinaires (pas des signaux) déclare `ChangeDetectionStrategy.Eager` ;
 - dans un template, `[required]="true"` et jamais l'attribut nu, qui casse le build de production.

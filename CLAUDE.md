@@ -11,8 +11,8 @@ Consignes pour les agents qui travaillent sur ce dépôt. Ce fichier ne garde qu
 | le fonctionnement d'un domaine (règles, modèles, fichiers) | [docs/FONCTIONNALITES.md](docs/FONCTIONNALITES.md), une fiche par domaine |
 | les règles de contribution, la documentation à mettre à jour | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | commandes du quotidien, dépannage | [docs/GUIDE_DEVELOPPEUR.md](docs/GUIDE_DEVELOPPEUR.md) |
-| les tests | [docs/TESTING.md](docs/TESTING.md) |
-| l'interface | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) |
+| les tests | [docs/guides/TESTING.md](docs/guides/TESTING.md) |
+| l'interface | [docs/guides/DESIGN_SYSTEM.md](docs/guides/DESIGN_SYSTEM.md) |
 | ce que voit l'utilisateur, l'exploitant, l'intégrateur | le site d'aide `documentation/docs/` (servi sous `/aide/` par chaque instance, jamais publié ailleurs) |
 
 **Une information n'est écrite qu'à un endroit.** Quand une fonctionnalité change, mettez à jour sa fiche ou sa page d'aide (tableau de [CONTRIBUTING.md § 5](CONTRIBUTING.md#5-quelle-documentation-mettre-à-jour)), pas ce fichier — sauf si une règle de code nouvelle doit être connue de tous les agents. N'écrivez aucun nombre qui périme (tests, endpoints, lignes).
@@ -25,7 +25,7 @@ Consignes pour les agents qui travaillent sur ce dépôt. Ce fichier ne garde qu
 
 ## ⚠️ RÈGLE OBLIGATOIRE : Design System
 
-**Avant tout code frontend (Angular / SCSS), lire [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md).** Il fait foi pour les couleurs, la typographie (Nunito, jetons de `_variables.scss`), les boutons, les formulaires, les tags et l'accessibilité WCAG AA. Maquettes : `KitUI/` et Figma (`FIGMA_LINKS.md`, non versionné).
+**Avant tout code frontend (Angular / SCSS), lire [docs/guides/DESIGN_SYSTEM.md](docs/guides/DESIGN_SYSTEM.md).** Il fait foi pour les couleurs, la typographie (Nunito, jetons de `_variables.scss`), les boutons, les formulaires, les tags et l'accessibilité WCAG AA. Maquettes : `KitUI/` et Figma (`FIGMA_LINKS.md`, non versionné).
 
 **Combinaisons texte / fond autorisées (WCAG AA) :**
 
@@ -54,7 +54,7 @@ Consignes pour les agents qui travaillent sur ce dépôt. Ce fichier ne garde qu
 - **Graphiques** : composants de `shared/components/charts` uniquement ; toute couleur vient du tableau « Graphiques » de DESIGN_SYSTEM.md.
 - Préférer un composant partagé (`frontend/src/app/shared/components/`) à un équivalent Material ou à un nouveau composant.
 
-**Catalogue des composants** (rôle, sélecteur, inputs, exemple) : [docs/DESIGN_SYSTEM.md § Catalogue des composants](docs/DESIGN_SYSTEM.md#catalogue-des-composants). Classes SCSS globales : § Classes globales.
+**Catalogue des composants** (rôle, sélecteur, inputs, exemple) : [docs/guides/DESIGN_SYSTEM.md § Catalogue des composants](docs/guides/DESIGN_SYSTEM.md#catalogue-des-composants). Classes SCSS globales : § Classes globales.
 
 ## Commandes
 
@@ -121,7 +121,7 @@ packaging/check-installer.sh             # paquet Debian (VM : packaging/TESTING
 - **Base de test privée** pour une session pytest en parallèle d'une autre : `docker compose exec -e TOX_PARALLEL_ENV=<suffixe> web pytest …`.
 - **E2E** : prérequis `docker compose up -d`. La suite relance elle-même `seed_testdata --reset` puis le seed (`E2E_SEED_DATA=false` pour l'éviter). Sessions par profil : `e2e/fixtures/auth.fixture.ts` (`superAdminPage`, `referentPage`…). Fédération : `E2E_FEDERATION=1`, banc lancé. `npx tsc --noEmit` contrôle aussi les specs E2E.
 
-Détails : [docs/fonctionnalites/13-seeders.md](docs/fonctionnalites/13-seeders.md) (comptes, cas de recette, architecture des seeders) et [docs/TESTING.md](docs/TESTING.md) (suites, filets, CI, hors CI).
+Détails : [docs/fonctionnalites/13-seeders.md](docs/fonctionnalites/13-seeders.md) (comptes, cas de recette, architecture des seeders) et [docs/guides/TESTING.md](docs/guides/TESTING.md) (suites, filets, CI, hors CI).
 
 ## Site d'aide (`documentation/`)
 
@@ -280,7 +280,7 @@ Description complète : [17. Actions](docs/fonctionnalites/17-actions.md) · [18
 
 Plusieurs instances CICADA déposent leur index sur un **hub** (projet Django distinct, `hub/`, API seule) qui sert la recherche transverse. L'instance va vers le hub, jamais l'inverse ; le navigateur ne parle qu'à son instance, qui relaie.
 
-Documentation : règles et fonctionnement → [docs/fonctionnalites/21-federation.md](docs/fonctionnalites/21-federation.md) · index, filtres, fiche publique, écrans réels (#683) → [docs/RECHERCHE.md](docs/RECHERCHE.md) · API du hub et registre → [hub/README.md](hub/README.md) · banc local et `scripts/federation.sh` → [docs/MULTI_INSTANCE_LOCAL.md](docs/MULTI_INSTANCE_LOCAL.md) · exploiter le hub → [documentation/docs/administration/hub.md](documentation/docs/administration/hub.md) · raccorder une instance → [documentation/docs/administration/rejoindre-exploration-nationale.md](documentation/docs/administration/rejoindre-exploration-nationale.md).
+Documentation : règles et fonctionnement → [docs/fonctionnalites/21-federation.md](docs/fonctionnalites/21-federation.md) · index, filtres, fiche publique, écrans réels (#683) → [docs/guides/RECHERCHE.md](docs/guides/RECHERCHE.md) · API du hub et registre → [hub/README.md](hub/README.md) · banc local et `scripts/federation.sh` → [docs/guides/MULTI_INSTANCE_LOCAL.md](docs/guides/MULTI_INSTANCE_LOCAL.md) · exploiter le hub → [documentation/docs/administration/hub.md](documentation/docs/administration/hub.md) · raccorder une instance → [documentation/docs/administration/rejoindre-exploration-nationale.md](documentation/docs/administration/rejoindre-exploration-nationale.md).
 
 **Invariants à respecter en codant :**
 

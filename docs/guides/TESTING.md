@@ -1,6 +1,6 @@
 # Tests
 
-Comment les tests de CICADA sont organisés, comment les lancer, et ce que chaque filet protège. Les conventions de contribution (quand écrire un test) sont dans [CONTRIBUTING.md](../CONTRIBUTING.md).
+Comment les tests de CICADA sont organisés, comment les lancer, et ce que chaque filet protège. Les conventions de contribution (quand écrire un test) sont dans [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 | Suite | Outil | Où | Lancer |
 |---|---|---|---|
@@ -10,7 +10,7 @@ Comment les tests de CICADA sont organisés, comment les lancer, et ce que chaqu
 | Hub | pytest | `hub/tests/` | `scripts/federation.sh test` |
 | Paquet Debian | pytest | `packaging/tests/` | `packaging/check-installer.sh` |
 | Banc fédération | script | `tests/federation/bench.py` | `scripts/federation.sh test --bench` (hors CI) |
-| Banc VM | Multipass | `packaging/vm-bench/` | voir son [README](../packaging/vm-bench/README.md) (hors CI) |
+| Banc VM | Multipass | `packaging/vm-bench/` | voir son [README](../../packaging/vm-bench/README.md) (hors CI) |
 
 Aucun nombre de tests n'est écrit ici : il périme à chaque lot.
 
@@ -24,7 +24,7 @@ docker compose exec web pytest tests/ --cov=apps --cov-report=html      # couver
 ```
 
 - **Dossiers** : `tests/apps/<app>/` (unitaires, par application), `tests/integration/` (API de bout en bout, vraie base), `tests/integrite/` (filets transverses, § 2), `tests/factories/` ;
-- **Marqueurs** (`pytest.ini`, `--strict-markers`) : `unit`, `integration`, `slow`, `email_integration` (envoi réel, voir [Envoi des emails](../documentation/docs/administration/email.md), § 5) ;
+- **Marqueurs** (`pytest.ini`, `--strict-markers`) : `unit`, `integration`, `slow`, `email_integration` (envoi réel, voir [Envoi des emails](../../documentation/docs/administration/email.md), § 5) ;
 - **Fixtures** (`backend/conftest.py`) : `api_client`, `authenticated_client`, `super_admin_client`, `admin_og_client`, `referent_client`, et une fabrique par modèle courant (`user_factory`, `site_factory`, `plan_factory`…). Celery tourne en mode synchrone pendant les tests ;
 - **Base privée** : deux sessions en parallèle partagent sinon la même base de test. Préfixer par `TOX_PARALLEL_ENV=<suffixe>` (pytest-django suffixe alors le nom de la base) ; dans Docker : `docker compose exec -e TOX_PARALLEL_ENV=<suffixe> web pytest …`.
 
@@ -53,7 +53,7 @@ Ces tests repèrent une régression **sans connaître le bug d'avance**. Un nouv
 
 La programmation d'une action se met à jour **en place** (`OperationCreateSerializer._maj_operation_annees`) : ne jamais « supprimer puis recréer » les `OperationAnnee`, le suivi partirait en cascade.
 
-Le jeu d'essai a ses propres tests (`tests/apps/core/test_seed_*.py`) : voir [Jeu d'essai](fonctionnalites/13-seeders.md#garde-fous).
+Le jeu d'essai a ses propres tests (`tests/apps/core/test_seed_*.py`) : voir [Jeu d'essai](../fonctionnalites/13-seeders.md#garde-fous).
 
 ## 3. Frontend (Jest)
 
@@ -81,7 +81,7 @@ npm run e2e:ui         # interface Playwright
 npm run e2e -- tests/features/plan-create.spec.ts
 ```
 
-- **Jeu d'essai** : `global-setup.ts` relance `seed_testdata --reset` puis `seed_testdata` avant la suite, sauf avec `E2E_SEED_DATA=false`. Comptes et cas de recette : [13-seeders.md](fonctionnalites/13-seeders.md) ;
+- **Jeu d'essai** : `global-setup.ts` relance `seed_testdata --reset` puis `seed_testdata` avant la suite, sauf avec `E2E_SEED_DATA=false`. Comptes et cas de recette : [13-seeders.md](../fonctionnalites/13-seeders.md) ;
 - **Adresses** : `E2E_FRONTEND_URL` (défaut `http://localhost:4200`), `E2E_API_BASE` (`http://localhost:8000/api`), `E2E_BACKEND_URL` (sonde de santé). Depuis un conteneur, viser `web:8000` et seeder depuis l'hôte (`E2E_SEED_DATA=false`) ;
 - **Sessions** : le projet `auth-setup` (`e2e/fixtures/auth.setup.ts`) se connecte une fois par profil du jeu d'essai et garde les jetons dans `.auth/*.json` ; `auth.fixture.ts` fournit une page déjà connectée par profil (`superAdminPage`, `adminRnfPage`, `userRnfPage`…). Chaque page a son propre contexte : un scénario à plusieurs utilisateurs (demande puis validation) se teste sans impersonation ;
 - **Aides** : `e2e/helpers/` (appels API authentifiés, attentes), `e2e/pages/` (objets de page) ;
@@ -90,7 +90,7 @@ npm run e2e -- tests/features/plan-create.spec.ts
 
 ## 5. Ce que lance la CI
 
-Le workflow `Tests` (`.github/workflows/tests.yml`) tourne sur chaque pull request vers `main` / `develop`, à la demande, et avant la publication d'un tag (voir [Releases § 9](../documentation/docs/administration/releases.md#9-ce-que-fait-la-ci)). Il est sauté quand une pull request ne touche que des `.md` ou `docs/`, et rien ne tourne sur un commit poussé directement sur `develop`.
+Le workflow `Tests` (`.github/workflows/tests.yml`) tourne sur chaque pull request vers `main` / `develop`, à la demande, et avant la publication d'un tag (voir [Releases § 9](../../documentation/docs/administration/releases.md#9-ce-que-fait-la-ci)). Il est sauté quand une pull request ne touche que des `.md` ou `docs/`, et rien ne tourne sur un commit poussé directement sur `develop`.
 
 | Job | Contenu |
 |---|---|
@@ -103,10 +103,10 @@ Le workflow `Tests` (`.github/workflows/tests.yml`) tourne sur chaque pull reque
 | `build` | build de production Angular (budgets compris) |
 | `email-tests` | envoi réel par Mailpit, à la demande seulement |
 
-Un job en échec bloque la fusion. Avant un tag, rejouer en local ce que la CI ne voit pas sur `develop` : [Releases § 2](../documentation/docs/administration/releases.md#2-bumper-la-version-et-créer-le-tag).
+Un job en échec bloque la fusion. Avant un tag, rejouer en local ce que la CI ne voit pas sur `develop` : [Releases § 2](../../documentation/docs/administration/releases.md#2-bumper-la-version-et-créer-le-tag).
 
 ## 6. Hors CI
 
-- **Paquet Debian** : installation, mise à jour d'une version à l'autre en VM, avant chaque release — [packaging/TESTING.md](../packaging/TESTING.md) ;
-- **Banc VM** : installation et infrastructure complètes (dépôt APT, API de suivi, serveur de bases, hub) — [packaging/vm-bench/README.md](../packaging/vm-bench/README.md) ;
+- **Paquet Debian** : installation, mise à jour d'une version à l'autre en VM, avant chaque release — [packaging/TESTING.md](../../packaging/TESTING.md) ;
+- **Banc VM** : installation et infrastructure complètes (dépôt APT, API de suivi, serveur de bases, hub) — [packaging/vm-bench/README.md](../../packaging/vm-bench/README.md) ;
 - **Banc de la fédération** : contrat, scénarios et parité entre CICADA et le hub, sur les trois briques lancées — [MULTI_INSTANCE_LOCAL.md](MULTI_INSTANCE_LOCAL.md).

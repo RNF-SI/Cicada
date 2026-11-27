@@ -1,6 +1,6 @@
 # Jeu d'essai (seeders)
 
-> Référence du jeu d'essai : comptes de test, cas de recette et architecture des seeders. Pour lancer les tests, voir [TESTING.md](../TESTING.md).
+> Référence du jeu d'essai : comptes de test, cas de recette et architecture des seeders. Pour lancer les tests, voir [TESTING.md](../guides/TESTING.md).
 
 La commande `seed_testdata` crée un jeu de données cohérent pour le développement, la recette et les tests E2E. Elle est **idempotente** : on la relance sans créer de doublon. Les années des cas sensibles au temps (prolongations, suivi, planification) sont ancrées sur l'année courante.
 
@@ -13,7 +13,7 @@ docker compose exec web python manage.py seed_testdata --dry-run          # pré
 docker compose exec web python manage.py seed_testdata --only=users,plans # sélectif
 ```
 
-Les nomenclatures ne sont pas un seeder : elles sont importées au démarrage (`import_nomenclatures`). Les E2E relancent eux-mêmes `--reset` puis le seed, sauf avec `E2E_SEED_DATA=false` (voir [TESTING.md § 4](../TESTING.md#4-e2e-playwright)).
+Les nomenclatures ne sont pas un seeder : elles sont importées au démarrage (`import_nomenclatures`). Les E2E relancent eux-mêmes `--reset` puis le seed, sauf avec `E2E_SEED_DATA=false` (voir [TESTING.md § 4](../guides/TESTING.md#4-e2e-playwright)).
 
 ## 2. Comptes de test
 
