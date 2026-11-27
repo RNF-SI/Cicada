@@ -259,7 +259,7 @@
             <select formControlName="id_type_site">
               <option [ngValue]="null">-- {{ 'common.actions.select' | translate }} --</option>
               @if (isLoadingTypes()) {
-                <option disabled>{{ 'common.status.loading' | translate }}...</option>
+                <option disabled>{{ 'common.messages.loading' | translate }}</option>
               } @else {
                 @for (type of siteTypes(); track type.id_nomenclature) {
                   <option [ngValue]="type.id_nomenclature">{{ type.label }}{{ type.cd_nomenclature ? ' (' + type.cd_nomenclature + ')' : '' }}</option>

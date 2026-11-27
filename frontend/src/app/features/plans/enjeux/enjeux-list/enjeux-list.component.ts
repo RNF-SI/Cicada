@@ -5877,7 +5877,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
             next: () => {
               this.isSavingOoIndicateur.set(false);
               this.snackBar.open(
-                this.translate.instant('enjeux.indicateur.createSuccess'),
+                this.translate.instant('enjeux.indicateurs.createSuccess'),
                 this.translate.instant('common.actions.close'),
                 { duration: 3000 }
               );
@@ -5900,7 +5900,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         } else {
           this.isSavingOoIndicateur.set(false);
           this.snackBar.open(
-            this.translate.instant('enjeux.indicateur.createSuccess'),
+            this.translate.instant('enjeux.indicateurs.createSuccess'),
             this.translate.instant('common.actions.close'),
             { duration: 3000 }
           );
@@ -6044,8 +6044,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       width: '450px',
       data: {
-        title: this.translate.instant('enjeux.indicateur.deleteTitle'),
-        message: this.translate.instant('enjeux.indicateur.deleteConfirm'),
+        title: this.translate.instant('common.actions.delete'),
+        message: this.translate.instant('enjeux.indicateurs.deleteConfirm'),
         confirmText: this.translate.instant('common.actions.delete'),
         cancelText: this.translate.instant('common.actions.cancel'),
         confirmColor: 'warn'
@@ -6057,7 +6057,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         this.enjeuService.deleteIndicateur(indicateur.id_indicateur).subscribe({
           next: () => {
             this.snackBar.open(
-              this.translate.instant('enjeux.indicateur.deleteSuccess'),
+              this.translate.instant('enjeux.indicateurs.deleteSuccess'),
               this.translate.instant('common.actions.close'),
               { duration: 3000 }
             );

@@ -22,7 +22,7 @@
           <!-- Main Title — #710 : logo de la structure à gauche, textes personnalisables -->
           <div class="guest-hero__heading">
             @if (structureLogoUrl()) {
-              <img [src]="structureLogoUrl()" [alt]="'home.guest.structureLogoAlt' | translate"
+              <img [src]="structureLogoUrl()" [alt]="'auth.login.structureLogoAlt' | translate"
                    class="guest-hero__structure-logo" data-testid="home-structure-logo" />
             }
             <h1 class="guest-hero__title" data-testid="home-guest-title">{{ accueilTitre() || ('home.guest.title' | translate) }}</h1>

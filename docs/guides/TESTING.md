@@ -42,6 +42,7 @@ Ces tests repèrent une régression **sans connaître le bug d'avance**. Un nouv
 | `integrite/test_suppressions.py`, `test_suppression_suivi.py` | suppressions refusées (409) quand elles emporteraient du suivi ou des données protégées |
 | `integrite/test_cascades.py` + `cascades_relues.txt` | toute suppression en cascade a été relue |
 | `integrite/test_migrations.py` + `migrations_irreversibles.txt` | toute migration sans retour a été relue |
+| `integrite/test_structure.py` | aucun modèle sans sa migration (`makemigrations --check`) ; le schéma OpenAPI committé est celui du code (sinon : `scripts/export-openapi.sh`). Ce second contrôle a besoin du dossier `documentation/` : il tourne en CI et se saute dans le conteneur de développement, où seul `backend/` est monté |
 | `apps/core/test_seed_coherence_ventilation.py` | le jeu d'essai respecte les règles actuelles de programmation |
 
 **À faire quand on ajoute** :
@@ -67,6 +68,8 @@ npx jest src/app/core/services/auth.service.spec.ts
 Les dépendances d'un composant ou d'un service sont remplacées par des doublures dans `TestBed`. Un composant qui modifie des champs ordinaires (pas des signaux) doit déclarer `ChangeDetectionStrategy.Eager`, sinon le test ne voit pas l'affichage changer.
 
 `npx tsc --noEmit` (job `typecheck`) contrôle aussi les specs E2E.
+
+`shared/utils/cles-traduction.spec.ts` vérifie que chaque clé de traduction écrite en dur dans un gabarit ou un composant existe dans `fr.json` (une clé absente s'affiche brute à l'écran). Une clé construite à l'exécution n'est pas vue ; une exception se justifie dans la liste `EXCEPTIONS` du test.
 
 ## 4. E2E (Playwright)
 

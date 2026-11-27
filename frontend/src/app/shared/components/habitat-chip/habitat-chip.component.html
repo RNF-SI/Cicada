@@ -35,7 +35,7 @@
     }
 
     @if (loading()) {
-      <span class="hchip__muted">{{ 'common.status.loading' | translate }}…</span>
+      <span class="hchip__muted">{{ 'common.messages.loading' | translate }}</span>
     } @else if (relatedGroups().total > 0) {
       <!-- Habitats liés, regroupés par référentiel (#468) : on affiche le nom
            du référentiel de chaque habitat lié, en plus du code et du libellé. -->

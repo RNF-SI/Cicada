@@ -50,7 +50,7 @@ class FakeTranslateLoader implements TranslateLoader {
       'common.actions.save': 'Enregistrer',
       'common.actions.create': 'Creer',
       'common.actions.select': 'Selectionner',
-      'common.status.loading': 'Chargement',
+      'common.messages.loading': 'Chargement...',
       'modals.siteForm.duplicates.pendingOrgLinkBadge': 'Demande de lien en cours',
       'modals.siteForm.duplicates.pendingAccessBadge': 'Demande d\'acces en cours'
     });

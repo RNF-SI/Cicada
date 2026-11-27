@@ -56,7 +56,7 @@
       @if (isSearching()) {
         <mat-option disabled>
           <mat-spinner diameter="20"></mat-spinner>
-          <span class="loading-text">{{ 'common.status.loading' | translate }}...</span>
+          <span class="loading-text">{{ 'common.messages.loading' | translate }}</span>
         </mat-option>
       } @else {
         @for (item of searchResults(); track data.mode === 'organisme' ? $any(item).id_organisme : $any(item).id_role) {
