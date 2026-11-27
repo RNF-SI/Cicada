@@ -1,5 +1,5 @@
 ancien_code,nouveau_code,confiance,options,note
-CC1,CO.2.4,a_arbitrer,CO.2.4|GE.1.5|CO.2.1,Non cité par la correspondance officielle du 23/11/2026 : équivalents de ses sous-codes
+CC1,CO.2.4,a_arbitrer,CO.2.4|GE.1.5|CO.2.1,Non cité par la correspondance officielle du 23/11/2026 : équivalents de ses sous-codes ; confirmé par RNF le 27/11/2026
 CC1.1,CO.2.4,probable,CO.2.4|CO.2.3,Correspondance officielle du 23/11/2026 (Éq.) : CO.2.4 Supports et équipements d'information du public (n4 .1/.2) et CO.2.3 Outils pédagogiques
 CC1.1.1,CO.2.4,probable,CO.2.4|CO.2.3,Correspondance officielle du 23/11/2026 (Éq.) : CO.2.4 Supports et équipements d'information du public (n4 .1/.2) et CO.2.3 Outils pédagogiques — ligne du code parent (CC1.1.x)
 CC1.1.2,CO.2.4,probable,CO.2.4|CO.2.3,Correspondance officielle du 23/11/2026 (Éq.) : CO.2.4 Supports et équipements d'information du public (n4 .1/.2) et CO.2.3 Outils pédagogiques — ligne du code parent (CC1.1.x)
@@ -17,7 +17,7 @@ CI1.4,IP.6.1,a_arbitrer,IP.6.1|SP.2.1,Correspondance officielle du 23/11/2026 (I
 CI1.5,IP.6.1,a_arbitrer,IP.6.1|SP.2.1,Correspondance officielle du 23/11/2026 (Inc.) : IP.6.1 Interventions consécutives à un risque identifié (n4 .1 inondation) et SP.2.1 Surveillance d'un risque identifié — ligne du code parent (CI1.x)
 CI1.6,IP.6.1,a_arbitrer,IP.6.1|SP.2.1,Correspondance officielle du 23/11/2026 (Inc.) : IP.6.1 Interventions consécutives à un risque identifié (n4 .1 inondation) et SP.2.1 Surveillance d'un risque identifié — ligne du code parent (CI1.x)
 CI1.7,IP.6.1,a_arbitrer,IP.6.1|SP.2.1,Correspondance officielle du 23/11/2026 (Inc.) : IP.6.1 Interventions consécutives à un risque identifié (n4 .1 inondation) et SP.2.1 Surveillance d'un risque identifié — ligne du code parent (CI1.x)
-CI2,GE.1.1,a_arbitrer,GE.1.1|GE.1.5|CO.2.4|GE.1.3|GE.1.2,Non cité par la correspondance officielle du 23/11/2026 : équivalents de ses sous-codes
+CI2,GE.1.1,a_arbitrer,GE.1.1|GE.1.5|CO.2.4|GE.1.3|GE.1.2,Non cité par la correspondance officielle du 23/11/2026 : équivalents de ses sous-codes ; confirmé par RNF le 27/11/2026
 CI2.1,GE.1.1,sure,,Correspondance officielle du 23/11/2026 (Éq.) : GE.1.1 Infrastructures d'accueil (n4 .1 et .4)
 CI2.2,GE.1.1,sure,,Correspondance officielle du 23/11/2026 (Éq.) : GE.1.1 (n4 .2)
 CI2.3,GE.1.5,sure,,"Correspondance officielle du 23/11/2026 (Éq.) : GE.1.5 Création, entretien, renouvellement de la signalétique (feuille n3)"
@@ -85,8 +85,8 @@ CI8,IP.7.1,a_arbitrer,IP.7.1,Correspondance officielle du 23/11/2026 (Inc.) : IP
 CI9,IP.7.1,a_arbitrer,IP.7.1,Correspondance officielle du 23/11/2026 (Inc.) : IP.7.1 Interventions sur le patrimoine culturel bâti (feuille n3)
 CI10,IP.7.1,a_arbitrer,IP.7.1,Correspondance officielle du 23/11/2026 (Inc.) : IP.7.1 Interventions sur le patrimoine culturel bâti (feuille n3)
 CI11,IP.7.1,a_arbitrer,IP.7.1,Correspondance officielle du 23/11/2026 (Inc.) : IP.7.1 Interventions sur le patrimoine culturel bâti (feuille n3)
-CS1,CS.11.3,a_arbitrer,CS.11.3|CS.11.1|CS.11.2|CS.10.4|CS.10.1,Non cité par la correspondance officielle du 23/11/2026 : équivalents de ses sous-codes
-CS1.1,CS.11,probable,CS.11|CS.11.3|CS.11.1|CS.11.2,"Non cité par la correspondance officielle du 23/11/2026 : déduit de ses sous-codes, tous dans cette sous-catégorie"
+CS1,CS.11,sure,,Non cité par la correspondance officielle du 23/11/2026 : choix de RNF à la relecture du 27/11/2026
+CS1.1,CS.11,probable,CS.11|CS.11.3|CS.11.1|CS.11.2,"Non cité par la correspondance officielle du 23/11/2026 : déduit de ses sous-codes, tous dans cette sous-catégorie ; confirmé par RNF le 27/11/2026"
 CS1.1.1,CS.11.3,probable,CS.11.3|CS.11.1,Correspondance officielle du 23/11/2026 (Éq.) : CS.11.3 Fréquentation du site (n4 .2 suivi) et CS.11.1 Pratiques et usages
 CS1.1.2,CS.11.1,sure,,Correspondance officielle du 23/11/2026 (Éq.) : CS.11.1 (n4 .11 chemins parasites)
 CS1.1.3,CS.11.2,sure,,Correspondance officielle du 23/11/2026 (Éq.) : CS.11.2 Pressions multiples (n4 .1)
@@ -94,27 +94,27 @@ CS1.1.4,CS.11.1,probable,CS.11.1|CS.11.3,Correspondance officielle du 23/11/2026
 CS1.2,CS.11.2,sure,,Correspondance officielle du 23/11/2026 (Éq.) : CS.11.2 (n4 .2)
 CS1.3,CS.10.4,sure,,"Correspondance officielle du 23/11/2026 (Éq.) : CS.10.4 Études des EEE (n4 .1 suivis, .3 impacts, .4 cartographie)"
 CS1.4,CS.10.1,a_arbitrer,CS.10.1|CS.10.5,Correspondance officielle du 23/11/2026 (Inc.) : CS.10.1 et CS.10.5
-CS2,CS.8,probable,CS.8|CS.8.1|CS.8.2,"Non cité par la correspondance officielle du 23/11/2026 : déduit de ses sous-codes, tous dans cette sous-catégorie"
+CS2,CS.8,probable,CS.8|CS.8.1|CS.8.2,"Non cité par la correspondance officielle du 23/11/2026 : déduit de ses sous-codes, tous dans cette sous-catégorie ; confirmé par RNF le 27/11/2026"
 CS2.1,CS.8.1,a_arbitrer,CS.8.1|CS.8.2,Correspondance officielle du 23/11/2026 (Inc.) : CS.8.1 Distribution des habitats (n4 .1 carto) et CS.8.2 État des habitats
 CS2.2,CS.8.1,sure,,Correspondance officielle du 23/11/2026 (Éq.) : CS.8.1 (n4 .1/.2)
 CS2.3,CS.8.2,sure,,Correspondance officielle du 23/11/2026 (Éq.) : CS.8.2 État des habitats et végétations (n4 .1/.2)
-CS3,CS.8,probable,CS.8|CS.8.1|CS.8.2,"Non cité par la correspondance officielle du 23/11/2026 : déduit de ses sous-codes, tous dans cette sous-catégorie"
+CS3,CS.8,probable,CS.8|CS.8.1|CS.8.2,"Non cité par la correspondance officielle du 23/11/2026 : déduit de ses sous-codes, tous dans cette sous-catégorie ; confirmé par RNF le 27/11/2026"
 CS3.1,CS.8.1,a_arbitrer,CS.8.1|CS.8.2,Correspondance officielle du 23/11/2026 (Inc.) : CS.8.1 Distribution des habitats (n4 .1 carto) et CS.8.2 État des habitats
 CS3.2,CS.8.1,sure,,Correspondance officielle du 23/11/2026 (Éq.) : CS.8.1 (n4 .1/.2)
 CS3.3,CS.8.2,sure,,Correspondance officielle du 23/11/2026 (Éq.) : CS.8.2 État des habitats et végétations (n4 .1/.2)
 CS4,CS.5.3,probable,CS.5.3|CS.5|CS.5.4,Correspondance officielle du 23/11/2026 (Engl.) : CS.5.3 Plantes vasculaires (voire n2 : CS.5 Études floristiques) et CS.5.4 Multigroupes
 CS5,CS.5.3,probable,CS.5.3|CS.5|CS.5.4,Correspondance officielle du 23/11/2026 (Engl.) : CS.5.3 Plantes vasculaires (voire n2 : CS.5 Études floristiques) et CS.5.4 Multigroupes
-CS6,CS.7.1,a_arbitrer,CS.7.1|CS.5.2|CS.5.1,Non cité par la correspondance officielle du 23/11/2026 : équivalents de ses sous-codes
+CS6,CS.5.4,probable,,Non cité par la correspondance officielle du 23/11/2026 : choix de RNF à la relecture du 27/11/2026
 CS6.1,CS.7.1,probable,CS.7.1|CS.7.2,Correspondance officielle du 23/11/2026 (Engl.) : CS.7.1 et CS.7.2 (n2 : CS.7 Études des champignons)
 CS6.2,CS.5.2,sure,,Correspondance officielle du 23/11/2026 (Éq.) : CS.5.2 Inventaires et suivis des Bryophytes
 CS6.3,CS.7.1,a_arbitrer,CS.7.1|CS.7.2,Correspondance officielle du 23/11/2026 (Inc.) : CS.7.1 (n4 .5-.8) et CS.7.2 (n4 .5-.8)
 CS6.4,CS.5.1,sure,,Correspondance officielle du 23/11/2026 (Éq.) : CS.5.1 Inventaires et suivis des Algues (n4 rouges/vertes)
-CS7,CS.7.1,a_arbitrer,CS.7.1|CS.5.2|CS.5.1,Non cité par la correspondance officielle du 23/11/2026 : équivalents de ses sous-codes
+CS7,CS.5.4,a_arbitrer,CS.5.4,Non cité par la correspondance officielle du 23/11/2026 : choix de RNF à la relecture du 27/11/2026
 CS7.1,CS.7.1,probable,CS.7.1|CS.7.2,Correspondance officielle du 23/11/2026 (Engl.) : CS.7.1 et CS.7.2 (n2 : CS.7 Études des champignons)
 CS7.2,CS.5.2,sure,,Correspondance officielle du 23/11/2026 (Éq.) : CS.5.2 Inventaires et suivis des Bryophytes
 CS7.3,CS.7.1,a_arbitrer,CS.7.1|CS.7.2,Correspondance officielle du 23/11/2026 (Inc.) : CS.7.1 (n4 .5-.8) et CS.7.2 (n4 .5-.8)
 CS7.4,CS.5.1,sure,,Correspondance officielle du 23/11/2026 (Éq.) : CS.5.1 Inventaires et suivis des Algues (n4 rouges/vertes)
-CS8,CS.4,probable,CS.4|CS.4.6|CS.4.7|CS.4.9|CS.4.5|CS.4.8|CS.4.3,"Non cité par la correspondance officielle du 23/11/2026 : déduit de ses sous-codes, tous dans cette sous-catégorie"
+CS8,CS.4,sure,,Non cité par la correspondance officielle du 23/11/2026 : choix de RNF à la relecture du 27/11/2026
 CS8.1,CS.4.6,sure,,"Correspondance officielle du 23/11/2026 (Éq.) : CS.4.6 (mammifères), CS.4.7 (oiseaux), CS.4.9 (reptiles), CS.4.5 (amphibiens), CS.4.8 (poissons), CS.4.3 (insectes), CS.4.1 (arachnides), CS.4.2 (crustacés), CS.4.4 (myriapodes)"
 CS8.2,CS.4.7,sure,,"Correspondance officielle du 23/11/2026 (Éq.) : CS.4.6 (mammifères), CS.4.7 (oiseaux), CS.4.9 (reptiles), CS.4.5 (amphibiens), CS.4.8 (poissons), CS.4.3 (insectes), CS.4.1 (arachnides), CS.4.2 (crustacés), CS.4.4 (myriapodes)"
 CS8.3,CS.4.9,sure,,"Correspondance officielle du 23/11/2026 (Éq.) : CS.4.6 (mammifères), CS.4.7 (oiseaux), CS.4.9 (reptiles), CS.4.5 (amphibiens), CS.4.8 (poissons), CS.4.3 (insectes), CS.4.1 (arachnides), CS.4.2 (crustacés), CS.4.4 (myriapodes)"
@@ -131,7 +131,7 @@ CS8.13,CS.4.10,a_arbitrer,CS.4.10,Correspondance officielle du 23/11/2026 (Inc.)
 CS8.14,CS.4.10,a_arbitrer,CS.4.10,Correspondance officielle du 23/11/2026 (Inc.) : CS.4.10 Inventaires et suivis des Cnidaires (couvre scyphozoaires + anthozoaires) ; astéroïdes et échinoïdes sans n3 dédié
 CS8.15,CS.4.10,a_arbitrer,CS.4.10,Correspondance officielle du 23/11/2026 (Inc.) : CS.4.10 Inventaires et suivis des Cnidaires (couvre scyphozoaires + anthozoaires) ; astéroïdes et échinoïdes sans n3 dédié
 CS8.16,CS.4.10,a_arbitrer,CS.4.10,Correspondance officielle du 23/11/2026 (Inc.) : CS.4.10 Inventaires et suivis des Cnidaires (couvre scyphozoaires + anthozoaires) ; astéroïdes et échinoïdes sans n3 dédié
-CS9,CS.4,probable,CS.4|CS.4.6|CS.4.7|CS.4.9|CS.4.5|CS.4.8|CS.4.3,"Non cité par la correspondance officielle du 23/11/2026 : déduit de ses sous-codes, tous dans cette sous-catégorie"
+CS9,CS.4,sure,,Non cité par la correspondance officielle du 23/11/2026 : choix de RNF à la relecture du 27/11/2026
 CS9.1,CS.4.6,sure,,"Correspondance officielle du 23/11/2026 (Éq.) : CS.4.6 (mammifères), CS.4.7 (oiseaux), CS.4.9 (reptiles), CS.4.5 (amphibiens), CS.4.8 (poissons), CS.4.3 (insectes), CS.4.1 (arachnides), CS.4.2 (crustacés), CS.4.4 (myriapodes)"
 CS9.2,CS.4.7,sure,,"Correspondance officielle du 23/11/2026 (Éq.) : CS.4.6 (mammifères), CS.4.7 (oiseaux), CS.4.9 (reptiles), CS.4.5 (amphibiens), CS.4.8 (poissons), CS.4.3 (insectes), CS.4.1 (arachnides), CS.4.2 (crustacés), CS.4.4 (myriapodes)"
 CS9.3,CS.4.9,sure,,"Correspondance officielle du 23/11/2026 (Éq.) : CS.4.6 (mammifères), CS.4.7 (oiseaux), CS.4.9 (reptiles), CS.4.5 (amphibiens), CS.4.8 (poissons), CS.4.3 (insectes), CS.4.1 (arachnides), CS.4.2 (crustacés), CS.4.4 (myriapodes)"
@@ -141,23 +141,23 @@ CS9.6,CS.4.3,sure,,"Correspondance officielle du 23/11/2026 (Éq.) : CS.4.6 (mam
 CS9.7,CS.4.1,sure,,"Correspondance officielle du 23/11/2026 (Éq.) : CS.4.6 (mammifères), CS.4.7 (oiseaux), CS.4.9 (reptiles), CS.4.5 (amphibiens), CS.4.8 (poissons), CS.4.3 (insectes), CS.4.1 (arachnides), CS.4.2 (crustacés), CS.4.4 (myriapodes)"
 CS9.8,CS.4.2,sure,,"Correspondance officielle du 23/11/2026 (Éq.) : CS.4.6 (mammifères), CS.4.7 (oiseaux), CS.4.9 (reptiles), CS.4.5 (amphibiens), CS.4.8 (poissons), CS.4.3 (insectes), CS.4.1 (arachnides), CS.4.2 (crustacés), CS.4.4 (myriapodes)"
 CS9.9,CS.4.4,sure,,"Correspondance officielle du 23/11/2026 (Éq.) : CS.4.6 (mammifères), CS.4.7 (oiseaux), CS.4.9 (reptiles), CS.4.5 (amphibiens), CS.4.8 (poissons), CS.4.3 (insectes), CS.4.1 (arachnides), CS.4.2 (crustacés), CS.4.4 (myriapodes)"
-CS9.10,CS.4.11,a_arbitrer,CS.4.11,Non cité par la correspondance officielle du 23/11/2026 : proposition reprise de CS8.10 (« Inventaire des gastéropodes »)
-CS9.11,CS.4.11,a_arbitrer,CS.4.11,Non cité par la correspondance officielle du 23/11/2026 : proposition reprise de CS8.11 (« Inventaire des bivalves »)
-CS9.12,CS.4.11,a_arbitrer,CS.4.11,Non cité par la correspondance officielle du 23/11/2026 : proposition reprise de CS8.12 (« Inventaire des céphalopodes »)
-CS9.13,CS.4.10,a_arbitrer,CS.4.10,Non cité par la correspondance officielle du 23/11/2026 : proposition reprise de CS8.13 (« Inventaire des astéroïdes »)
-CS9.14,CS.4.10,a_arbitrer,CS.4.10,Non cité par la correspondance officielle du 23/11/2026 : proposition reprise de CS8.14 (« Inventaire des échinoïdes »)
-CS9.15,CS.4.10,a_arbitrer,CS.4.10,Non cité par la correspondance officielle du 23/11/2026 : proposition reprise de CS8.15 (« Inventaire des scyphozoaires »)
-CS9.16,CS.4.10,a_arbitrer,CS.4.10,Non cité par la correspondance officielle du 23/11/2026 : proposition reprise de CS8.16 (« Inventaire des anthozoaires »)
+CS9.10,CS.4.11,sure,,Non cité par la correspondance officielle du 23/11/2026 : choix de RNF à la relecture du 27/11/2026
+CS9.11,CS.4.11,sure,,Non cité par la correspondance officielle du 23/11/2026 : choix de RNF à la relecture du 27/11/2026
+CS9.12,CS.4.11,sure,,Non cité par la correspondance officielle du 23/11/2026 : choix de RNF à la relecture du 27/11/2026
+CS9.13,CS.4.14,sure,,Non cité par la correspondance officielle du 23/11/2026 : choix de RNF à la relecture du 27/11/2026
+CS9.14,CS.4.14,sure,,Non cité par la correspondance officielle du 23/11/2026 : choix de RNF à la relecture du 27/11/2026
+CS9.15,CS.4.10,sure,,Non cité par la correspondance officielle du 23/11/2026 : choix de RNF à la relecture du 27/11/2026
+CS9.16,CS.4.10,sure,,Non cité par la correspondance officielle du 23/11/2026 : choix de RNF à la relecture du 27/11/2026
 CS10,CS.4.13,a_arbitrer,CS.4.13|CS.4.14,Correspondance officielle du 23/11/2026 (Inc.) : CS.4.13 Faune multigroupe et CS.4.14 Autres inventaires faunistiques
 CS11,CS.4.14,a_arbitrer,CS.4.14|AP.2.6,Correspondance officielle du 23/11/2026 (Inc.) : CS.4.14 (voire AP.2.6 Gestion des connaissances)
 CS12,CS.8.1,a_arbitrer,CS.8.1,Correspondance officielle du 23/11/2026 (Inc.) : CS.8.1 (n4 .3 suivis par LIDAR) ; suivi photographique au sens large sans équivalent précis
 CS13,CS.12.2,sure,,Correspondance officielle du 23/11/2026 (Éq.) : CS.12.2 (n4 .2 dynamiques paysagères)
-CS14,CS.1.3,a_arbitrer,CS.1.3|CS.1.1|CS.3.1|CS.3.3,Non cité par la correspondance officielle du 23/11/2026 : équivalents de ses sous-codes
+CS14,CS.1.3,a_arbitrer,CS.1.3|CS.1.1|CS.3.1|CS.3.3,Non cité par la correspondance officielle du 23/11/2026 : équivalents de ses sous-codes ; confirmé par RNF le 27/11/2026
 CS14.1,CS.1.3,sure,,Correspondance officielle du 23/11/2026 (Éq.) : CS.1.3 Études de la qualité des eaux (n2 : CS.1 Études des eaux)
 CS14.2,CS.1.1,sure,,"Correspondance officielle du 23/11/2026 (Éq.) : CS.1.1 Études hydrologiques (n4 .1 niveaux, .2 piézo, .3 débits)"
 CS14.3,CS.3.1,sure,,Correspondance officielle du 23/11/2026 (Éq.) : CS.3.1 Études des paramètres météorologiques (n4 .1 à .8)
 CS14.4,CS.3.3,sure,,Correspondance officielle du 23/11/2026 (Éq.) : CS.3.3 Études de la qualité de l'air (n4 .1)
-CS15,CS.10,probable,CS.10|CS.10.4|CS.10.1,"Non cité par la correspondance officielle du 23/11/2026 : déduit de ses sous-codes, tous dans cette sous-catégorie"
+CS15,CS.10,a_arbitrer,CS.10,Non cité par la correspondance officielle du 23/11/2026 : choix de RNF à la relecture du 27/11/2026
 CS15.1,CS.10.4,sure,,"Correspondance officielle du 23/11/2026 (Éq.) : CS.10.4 Études des EEE (n4 .1 suivis, .3 impacts, .4 cartographie)"
 CS15.2,CS.10.1,a_arbitrer,CS.10.1|CS.10.5,Correspondance officielle du 23/11/2026 (Inc.) : CS.10.1 et CS.10.5
 EI1,CS.14.1,sure,,Correspondance officielle du 23/11/2026 (Éq.) : CS.14.1 Études d'identification des risques (n4 .1)
@@ -166,7 +166,7 @@ EI3,CS.1.3,a_arbitrer,CS.1.3|CS.1.1|CS.2.1,Non cité par la correspondance offic
 EI3.1,CS.1.3,sure,,Correspondance officielle du 23/11/2026 (Éq.) : CS.1.3 Études de la qualité des eaux (n3)
 EI3.2,CS.1.1,a_arbitrer,CS.1.1|CS.1.2|CS.1.4|CS.1.5,"Correspondance officielle du 23/11/2026 (Inc.) : CS.1.1 (niveau hydrologie), CS.1.2 Dynamiques hydrologiques, CS.1.4, CS.1.5"
 EI3.3,CS.2.1,sure,,Correspondance officielle du 23/11/2026 (Éq.) : CS.2.1 Études pédologiques (n4 .1/.2)
-EI4,CS.10,probable,CS.10|CS.10.4|CS.10.1,"Non cité par la correspondance officielle du 23/11/2026 : déduit de ses sous-codes, tous dans cette sous-catégorie"
+EI4,CS.10,probable,CS.10|CS.10.4|CS.10.1,"Non cité par la correspondance officielle du 23/11/2026 : déduit de ses sous-codes, tous dans cette sous-catégorie ; confirmé par RNF le 27/11/2026"
 EI4.1,CS.10.4,sure,,Correspondance officielle du 23/11/2026 (Éq.) : CS.10.4 Études des EEE (n4 .2 état des lieux)
 EI4.2,CS.10.1,a_arbitrer,CS.10.1|CS.10.5,Correspondance officielle du 23/11/2026 (Inc.) : CS.10.1 (espèces domestiques) et CS.10.5 (espèces introduites non envahissantes)
 EI5,AP.2.1,sure,,Correspondance officielle du 23/11/2026 (Éq.) : AP.2.1 Document de gestion (n4 .2 évaluation)
@@ -183,7 +183,7 @@ EI8,CO.2.4,a_arbitrer,CO.2.4,Correspondance officielle du 23/11/2026 (Inc.) : CO
 EI9,CS.12.1,sure,,Correspondance officielle du 23/11/2026 (Éq.) : CS.12.1 Ancrage territorial (n4 .1)
 EI10,CS.11.3,sure,,Correspondance officielle du 23/11/2026 (Éq.) : CS.11.3 Études de la fréquentation du site (n3)
 EI11,SP.1.4,sure,,Correspondance officielle du 23/11/2026 (Éq.) : SP.1.4 Amélioration de l'arsenal juridique (n4 .2 politique pénale)
-IP1,IP.2.1,a_arbitrer,IP.2.1|IP.2.2|IP.5.5|IP.2.6|IP.2.3|IP.8.3,Non cité par la correspondance officielle du 23/11/2026 : équivalents de ses sous-codes
+IP1,IP.2.1,a_arbitrer,IP.2.1,Non cité par la correspondance officielle du 23/11/2026 : choix de RNF à la relecture du 27/11/2026
 IP1.1,IP.2.1,sure,,Correspondance officielle du 23/11/2026 (Éq.) : IP.2.1 Interventions mécaniques sur la végétation (n4 .14)
 IP1.2,IP.2.1,probable,,"Correspondance officielle du 23/11/2026 (Engl.) : IP.2.1 (n4 .10 bûcheronnage, .11 abattage, .15/.16/.19)"
 IP1.3,IP.2.1,sure,,Correspondance officielle du 23/11/2026 (Éq.) : IP.2.1 (n4 .4 broyage)
@@ -198,7 +198,7 @@ IP1.8,IP.2.3,probable,IP.2.3|IP.8.3,Correspondance officielle du 23/11/2026 (Eng
 IP1.8.1,IP.2.3,probable,IP.2.3|IP.8.3,Correspondance officielle du 23/11/2026 (Engl.) : IP.2.3 (n4 .1 désartificialisation) et IP.8.3 Suppression/modification d'aménagements impactants (n2) — ligne du code parent (IP1.8 (et . 1/.2/.3))
 IP1.8.2,IP.8.3,probable,IP.8.3|IP.2.3,Correspondance officielle du 23/11/2026 (Engl.) : IP.2.3 (n4 .1 désartificialisation) et IP.8.3 Suppression/modification d'aménagements impactants (n2) — ligne du code parent (IP1.8 (et . 1/.2/.3))
 IP1.8.3,IP.2.3,probable,IP.2.3|IP.8.3,Correspondance officielle du 23/11/2026 (Engl.) : IP.2.3 (n4 .1 désartificialisation) et IP.8.3 Suppression/modification d'aménagements impactants (n2) — ligne du code parent (IP1.8 (et . 1/.2/.3))
-IP1.9,IP.2,probable,IP.2|IP.2.6|IP.2.3,"Non cité par la correspondance officielle du 23/11/2026 : déduit de ses sous-codes, tous dans cette sous-catégorie"
+IP1.9,IP.2,a_arbitrer,IP.2|IP.2.6|IP.2.3,Non cité par la correspondance officielle du 23/11/2026 : choix de RNF à la relecture du 27/11/2026
 IP1.9.1,IP.2.6,sure,,Correspondance officielle du 23/11/2026 (Éq.) : IP.2.6 (n4 .2 aménagement des berges)
 IP1.9.2,IP.2.3,a_arbitrer,IP.2.3,"Correspondance officielle du 23/11/2026 (Inc.) : IP.2.3 (n4 .2 microtopographie, .7 nivellement, .8 grattage, .3 décompactage)"
 IP2,IP.2,probable,IP.2|IP.2.1|IP.2.2|IP.2.6|IP.2.3,"Non cité par la correspondance officielle du 23/11/2026 : déduit de ses sous-codes, tous dans cette sous-catégorie"
