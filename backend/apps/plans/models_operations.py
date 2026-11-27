@@ -2228,7 +2228,10 @@ class PosteFonction(models.Model):
     )
     id_fonction = models.ForeignKey(
         Fonction,
-        on_delete=models.PROTECT,
+        # RESTRICT, pas PROTECT : une fonction portée par un poste ne se
+        # supprime pas seule, mais part avec son plan quand le poste part dans
+        # la même cascade (#836 — PROTECT rendait le plan impossible à supprimer).
+        on_delete=models.RESTRICT,
         related_name='postes',
         db_column='id_fonction',
         verbose_name=_("Fonction")

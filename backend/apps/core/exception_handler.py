@@ -11,6 +11,8 @@ import logging
 import traceback
 from typing import Optional
 
+from django.db import IntegrityError
+from django.db.models.deletion import ProtectedError, RestrictedError
 from django.http import Http404
 from rest_framework import status
 from rest_framework.exceptions import (
@@ -21,12 +23,29 @@ from rest_framework.exceptions import (
     ValidationError,
 )
 from rest_framework.response import Response
-from rest_framework.views import exception_handler as drf_exception_handler
+from rest_framework.views import exception_handler as drf_exception_handler, set_rollback
 
 from .middleware.logging import get_correlation_id
 
 
 logger = logging.getLogger('apps')
+
+
+def _conflit(exc: Exception, correlation_id) -> dict:
+    """Corps de la reponse 409 pour une contrainte de la base violee."""
+    if isinstance(exc, (ProtectedError, RestrictedError)):
+        objets = getattr(exc, 'protected_objects', None) or getattr(exc, 'restricted_objects', None) or []
+        utilise_par = sorted({str(type(o)._meta.verbose_name_plural) for o in objets})
+        detail = "Cet élément est utilisé ailleurs et ne peut pas être supprimé."
+        if utilise_par:
+            detail += f" Il est encore rattaché à : {', '.join(utilise_par)}."
+        return {'code': 'element_utilise', 'detail': detail, 'correlation_id': correlation_id}
+    return {
+        'code': 'conflit_de_donnees',
+        'detail': ("L'enregistrement est en conflit avec des données existantes "
+                   "(doublon, ou élément modifié entre-temps). Rechargez la page et recommencez."),
+        'correlation_id': correlation_id,
+    }
 
 
 def exception_handler(exc: Exception, context: dict) -> Optional[Response]:
@@ -90,6 +109,12 @@ def exception_handler(exc: Exception, context: dict) -> Optional[Response]:
             f"Not found: {request.path if request else 'unknown'}",
             extra=log_extra,
         )
+    elif isinstance(exc, (ProtectedError, RestrictedError)):
+        # Suppression d'un element encore utilise : refus attendu, niveau WARNING
+        logger.warning(
+            f"Suppression refusee par la base : {type(exc).__name__}",
+            extra=log_extra,
+        )
     elif isinstance(exc, APIException):
         # Autres erreurs API: niveau WARNING
         logger.warning(
@@ -108,6 +133,14 @@ def exception_handler(exc: Exception, context: dict) -> Optional[Response]:
 
     # Appeler le handler DRF par defaut
     response = drf_exception_handler(exc, context)
+
+    # Contrainte de la base violee (#836) : un refus lisible (409) plutot qu'une
+    # erreur 500. Le texte de la base (tables, valeurs) ne sort pas ; l'erreur
+    # reste journalisee ci-dessus avec son correlation_id.
+    if response is None and isinstance(exc, (ProtectedError, RestrictedError, IntegrityError)):
+        set_rollback()
+        response = Response(_conflit(exc, correlation_id), status=status.HTTP_409_CONFLICT)
+        return response
 
     # Si DRF n'a pas gere l'exception, creer une reponse 500
     if response is None:

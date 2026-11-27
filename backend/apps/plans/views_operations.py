@@ -2150,6 +2150,17 @@ class FonctionViewSet(viewsets.ModelViewSet):
                 {'detail': "Les fonctions du socle ne peuvent pas être supprimées."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        # #836 — une fonction portée par un poste ne se supprime pas : refus
+        # lisible, plutôt que l'erreur d'intégrité de la base.
+        postes = instance.postes.count()
+        if postes:
+            return Response(
+                {'code': 'element_utilise',
+                 'detail': (f"Cette fonction est portée par {postes} poste"
+                            f"{'s' if postes > 1 else ''} : retirez-la de ces postes "
+                            "avant de la supprimer.")},
+                status=status.HTTP_409_CONFLICT,
+            )
         return super().destroy(request, *args, **kwargs)
 
 

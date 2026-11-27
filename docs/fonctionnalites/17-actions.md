@@ -85,7 +85,7 @@ Le **mode de ventilation** (`Operation.ventilation_mode`) fixe la forme du table
 
 ## Postes et RH
 
-Postes (`Poste`) propres au plan : organisme, coût jour, fonctions, type de poste. Page « Postes / RH / Financeurs ». Un poste qui porte du suivi ou un ajustement annuel ne se supprime pas (409).
+Postes (`Poste`) propres au plan : organisme, coût jour, fonctions, type de poste. Page « Postes / RH / Financeurs ». Un poste qui porte du suivi ou un ajustement annuel ne se supprime pas (409). Une fonction propre au plan portée par un poste ne se supprime pas non plus (409 `element_utilise`) ; elle part avec le plan.
 
 ## Financeurs (#790)
 
