@@ -42,6 +42,8 @@ pytestmark = [pytest.mark.django_db, pytest.mark.integration]
 _EXCLUS_METRIQUE = {
     "id_metrique", "id_indicateur", "ordre", "date_ajout", "date_maj",
     "id_utilisateur_ajout", "id_utilisateur_maj",
+    # Une métrique importée est un nouvel objet : elle ouvre sa propre série (#491).
+    "uuid_serie",
 }
 _EXCLUS_BLOC = {"id_score_block", "id_metrique"}
 
