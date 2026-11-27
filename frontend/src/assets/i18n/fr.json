@@ -130,6 +130,29 @@
       "passwordPlaceholder": "Votre mot de passe",
       "submit": "Se connecter",
       "sessionExpiree": "Votre session a expiré. Reconnectez-vous : vous reviendrez sur la page que vous quittiez.",
+      "sso": {
+        "seConnecterAvec": "Se connecter avec {{libelle}}",
+        "ou": "ou",
+        "enCours": "Connexion en cours…",
+        "retourConnexion": "Revenir à la page de connexion",
+        "erreurs": {
+          "fournisseur_inconnu": "Ce mode de connexion n'est plus proposé. Choisissez-en un autre.",
+          "fournisseur_injoignable": "Le service de connexion ne répond pas. Réessayez dans quelques minutes.",
+          "configuration_invalide": "Ce mode de connexion est mal configuré. Prévenez l'administrateur de CICADA.",
+          "refus_fournisseur": "La connexion a été annulée ou refusée par le service de connexion.",
+          "session_expiree": "La connexion a pris trop de temps ou a été interrompue. Recommencez.",
+          "echange_refuse": "Le service de connexion a refusé la connexion. Recommencez ; si cela persiste, prévenez l'administrateur.",
+          "jeton_invalide": "La réponse du service de connexion n'a pas pu être vérifiée. Recommencez ; si cela persiste, prévenez l'administrateur.",
+          "acces_refuse": "Votre compte ne donne pas accès à CICADA. Demandez cet accès à votre administrateur.",
+          "email_absent": "Votre compte n'a pas d'adresse email : CICADA ne peut pas vous reconnaître.",
+          "email_non_verifie": "Votre adresse email n'est pas vérifiée auprès du service de connexion. Vérifiez-la, puis reconnectez-vous.",
+          "compte_deja_lie": "Un autre compte est déjà relié à votre compte CICADA. Contactez un administrateur.",
+          "compte_inconnu": "Aucun compte CICADA ne correspond à votre compte. Demandez-en un à votre administrateur.",
+          "compte_desactive": "Ce compte CICADA est désactivé.",
+          "compte_en_attente": "Votre compte CICADA est en attente de validation par un administrateur.",
+          "inconnue": "La connexion n'a pas abouti. Recommencez."
+        }
+      },
       "loading": "Connexion en cours...",
       "showPassword": "Afficher le mot de passe",
       "hidePassword": "Masquer le mot de passe",
@@ -1326,6 +1349,84 @@
             "choixDoublon": "Deux choix portent le même code.",
             "choixIncomplet": "Chaque choix a un libellé et un code."
           }
+        }
+      },
+      "fournisseurs": {
+        "titre": "Fournisseurs d'identité (Keycloak, Microsoft Entra ID…)",
+        "description": "Chaque fournisseur actif ajoute un bouton « Se connecter avec … » sur la page de connexion. La personne s'identifie chez lui, puis CICADA la rattache à son compte CICADA : ses rôles et ses droits restent ceux de CICADA.",
+        "vide": "Aucun fournisseur d'identité n'est déclaré.",
+        "ajouter": "Ajouter un fournisseur",
+        "tester": "Tester",
+        "testOk": "Le fournisseur répond, avec la bonne adresse.",
+        "testKo": "Le fournisseur ne répond pas correctement.",
+        "activer": "Activer",
+        "desactiver": "Désactiver",
+        "comptesLies": "Comptes déjà reliés",
+        "aucunRole": "Aucun : toute personne connue du fournisseur",
+        "etat": {
+          "actif": "Actif",
+          "inactif": "Inactif"
+        },
+        "nouveaux": {
+          "refuser": "Refusée (compte CICADA requis)",
+          "creer": "Compte créé"
+        },
+        "motDePasse": "Proposer la connexion par identifiant et mot de passe",
+        "motDePasseAide": "Décochée, la page de connexion ne montre plus que les boutons des fournisseurs, et le mot de passe oublié comme l'inscription dans CICADA sont fermés. Il faut un fournisseur actif, et vous devez vous y être connecté au moins une fois. Secours sur le serveur : python manage.py connexion_locale.",
+        "champs": {
+          "libelle": "Libellé du bouton",
+          "code": "Code",
+          "issuer": "Adresse du fournisseur (issuer)",
+          "clientId": "Identifiant du client",
+          "secret": "Secret du client",
+          "roleRequis": "Rôle ou groupe exigé",
+          "scopes": "Portées demandées",
+          "creer": "Créer le compte d'une personne inconnue de CICADA",
+          "nouveaux": "Personne sans compte CICADA",
+          "deconnexion": "Se déconnecter aussi du fournisseur",
+          "actif": "Actif",
+          "adresseRetour": "Adresse de retour",
+          "adresseApresDeconnexion": "Adresse après déconnexion"
+        },
+        "aides": {
+          "libelle": "Affiché sur le bouton : « Se connecter avec … ».",
+          "code": "Court, en minuscules : il entre dans l'adresse de retour à déclarer chez le fournisseur.",
+          "codeFige": "Ne se modifie plus : des comptes sont déjà reliés par cette adresse.",
+          "issuer": "Keycloak : l'adresse du « realm », par exemple https://…/realms/rnf.",
+          "clientId": "Le client créé pour CICADA chez le fournisseur (client confidentiel).",
+          "secret": "Chiffré, jamais réaffiché.",
+          "secretDefini": "Déjà enregistré : laissez vide pour le garder.",
+          "roleRequis": "Vide : toute personne connue du fournisseur. Sinon, seules celles qui ont ce rôle (du royaume ou du client) ou ce groupe entrent ; revérifié à chaque connexion.",
+          "scopes": "« openid » est obligatoire.",
+          "creer": "Décochée, seules les personnes qui ont déjà un compte CICADA (même adresse email) entrent. Cochée, les autres reçoivent un compte de simple utilisateur, sans organisme ni droit.",
+          "deconnexion": "En quittant CICADA, la personne est aussi déconnectée du fournisseur.",
+          "actif": "Le bouton apparaît sur la page de connexion."
+        },
+        "erreurs": {
+          "requis": "Ce champ est obligatoire.",
+          "code": "Lettres minuscules sans accent, chiffres et tirets.",
+          "issuer": "L'adresse commence par https://."
+        },
+        "dialog": {
+          "titreCreer": "Ajouter un fournisseur d'identité",
+          "titreModifier": "Modifier le fournisseur d'identité",
+          "intro": "Créez d'abord, chez le fournisseur, un client pour CICADA (client confidentiel, « authorization code »), puis recopiez ici son adresse, son identifiant et son secret.",
+          "chezLeFournisseur": "À déclarer dans le client, chez le fournisseur"
+        },
+        "suppression": {
+          "titre": "Supprimer ce fournisseur ?",
+          "message": "« {{libelle}} » disparaîtra de la page de connexion, et le lien de {{comptes}} compte(s) avec lui sera effacé. Les comptes CICADA eux-mêmes sont conservés."
+        },
+        "messages": {
+          "cree": "Fournisseur ajouté.",
+          "modifie": "Fournisseur modifié.",
+          "active": "Fournisseur activé : son bouton apparaît sur la page de connexion.",
+          "desactive": "Fournisseur désactivé.",
+          "supprime": "Fournisseur supprimé.",
+          "motDePasseAffiche": "La connexion par mot de passe est proposée.",
+          "motDePasseMasque": "La connexion par mot de passe n'est plus proposée.",
+          "erreur": "L'enregistrement a échoué.",
+          "erreurChargement": "Les fournisseurs d'identité n'ont pas pu être chargés."
         }
       }
     },

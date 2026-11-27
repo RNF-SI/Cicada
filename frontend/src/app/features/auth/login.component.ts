@@ -10,6 +10,13 @@ import { SettingsService } from '../../core/services/settings.service';
 import { LoginMode, LoginModeCode } from '../../core/models/user.model';
 import { FormFieldComponent } from '../../shared/components/form-field/form-field.component';
 
+/** #690 — raisons d'échec renvoyées par le retour du fournisseur d'identité. */
+export const SSO_ERREURS = [
+  'fournisseur_inconnu', 'fournisseur_injoignable', 'configuration_invalide', 'refus_fournisseur',
+  'session_expiree', 'echange_refuse', 'jeton_invalide', 'acces_refuse', 'email_absent',
+  'email_non_verifie', 'compte_deja_lie', 'compte_inconnu', 'compte_desactive', 'compte_en_attente',
+];
+
 @Component({
   selector: 'app-login',
   standalone: true,
@@ -47,6 +54,12 @@ export class LoginComponent {
   loginMode = signal<LoginMode>({ mode: 'local' });
   mode = computed<LoginModeCode>(() => this.loginMode().mode);
   libelle = computed(() => this.loginMode().libelle ?? '');
+  /** #690 — fournisseurs d'identité (Keycloak…), un bouton chacun. */
+  fournisseurs = computed(() => this.loginMode().fournisseurs ?? []);
+  /** #690 — formulaire identifiant / mot de passe (masquable depuis les paramètres). */
+  motDePasse = computed(() => this.loginMode().mot_de_passe !== false);
+  /** #690 — retour du fournisseur en échec : clé du message (`auth.login.sso.erreurs.*`). */
+  ssoErreur = signal<string | null>(null);
 
   constructor() {
     this.loginForm = this.fb.group({
@@ -64,7 +77,15 @@ export class LoginComponent {
 
   /** Motif d'arrivée sur la page (#856). */
   private lireMotif(): void {
-    this.sessionExpiree.set(this.route.snapshot.queryParams['raison'] === 'session-expiree');
+    const params = this.route.snapshot.queryParams;
+    this.sessionExpiree.set(params['raison'] === 'session-expiree');
+    const erreur = params['sso_erreur'];
+    this.ssoErreur.set(typeof erreur === 'string' && SSO_ERREURS.includes(erreur) ? erreur : erreur ? 'inconnue' : null);
+  }
+
+  /** #690 — adresse du bouton « Se connecter avec … » : retour à la page demandée. */
+  adresseFournisseur(code: string): string {
+    return this.authService.adresseConnexionFournisseur(code, this.route.snapshot.queryParams['returnUrl']);
   }
 
   onSubmit(): void {

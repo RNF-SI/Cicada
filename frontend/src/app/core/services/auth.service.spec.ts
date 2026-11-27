@@ -177,6 +177,49 @@ describe('AuthService', () => {
     }));
   });
 
+  // #690 — connexion par un fournisseur d'identité (Keycloak…).
+  describe('connexion par un fournisseur d’identité (#690)', () => {
+    const reponse = { ...{ access: 'a', refresh: 'r' }, user: mockUser,
+                      deconnexion: 'https://kc.example/realms/rnf/protocol/openid-connect/logout?client_id=cicada' };
+
+    it('adresse de départ : la page demandée suit, jamais une adresse extérieure', () => {
+      expect(service.adresseConnexionFournisseur('rnf', '/plans/x')).toBe('/api/auth/oidc/rnf/connexion/?suite=%2Fplans%2Fx');
+      expect(service.adresseConnexionFournisseur('rnf', '//evil.example')).toBe('/api/auth/oidc/rnf/connexion/');
+      expect(service.adresseConnexionFournisseur('rnf', null)).toBe('/api/auth/oidc/rnf/connexion/');
+    });
+
+    it('le ticket ouvre la session et retient la fin de session chez le fournisseur', fakeAsync(() => {
+      service.connexionParTicket('T').subscribe();
+      const req = httpMock.expectOne('/api/auth/oidc/ticket/');
+      expect(req.request.body).toEqual({ ticket: 'T' });
+      req.flush(reponse);
+      tick();
+      expect(service.isAuthenticated()).toBe(true);
+      expect(localStorage.getItem('auth_sso_logout')).toBe(reponse.deconnexion);
+    }));
+
+    it('la déconnexion ferme aussi la session chez le fournisseur', fakeAsync(() => {
+      const quitter = jest.spyOn(service, 'quitterVers').mockImplementation(() => undefined);
+      service.connexionParTicket('T').subscribe();
+      httpMock.expectOne('/api/auth/oidc/ticket/').flush(reponse);
+      tick();
+      service.logout().subscribe();
+      httpMock.expectOne('/api/auth/logout/').flush({});
+      tick();
+      expect(quitter).toHaveBeenCalledWith(reponse.deconnexion);
+      expect(localStorage.getItem('auth_sso_logout')).toBeNull();
+    }));
+
+    it('connecté par mot de passe : on reste dans CICADA', fakeAsync(() => {
+      const quitter = jest.spyOn(service, 'quitterVers').mockImplementation(() => undefined);
+      localStorage.setItem('auth_tokens', JSON.stringify(mockTokens));
+      service.logout().subscribe();
+      httpMock.expectOne('/api/auth/logout/').flush({});
+      tick();
+      expect(quitter).not.toHaveBeenCalled();
+    }));
+  });
+
   describe('refreshToken', () => {
     beforeEach(() => {
       localStorage.setItem('auth_tokens', JSON.stringify(mockTokens));

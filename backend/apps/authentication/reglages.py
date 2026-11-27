@@ -130,6 +130,10 @@ def ligne():
     return ConnexionGeoNature.charger()
 
 
+def ligne_ou_vierge():
+    return _ligne_ou_vierge()
+
+
 def _ligne_ou_vierge():
     """La ligne en base ; vierge si la table n'existe pas encore (avant migrate)."""
     from .models import ConnexionGeoNature

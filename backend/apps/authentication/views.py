@@ -150,14 +150,25 @@ class ModeConnexionView(APIView):
                 fields={
                     'mode': serializers.ChoiceField(choices=['local', 'geonature']),
                     'libelle': serializers.CharField(required=False, help_text="Nom de l'annuaire GeoNature (mode geonature seulement)"),
+                    'mot_de_passe': serializers.BooleanField(help_text="#690 — formulaire identifiant / mot de passe proposé"),
+                    'fournisseurs': serializers.ListField(child=serializers.DictField(), help_text="#690 — fournisseurs d'identité actifs : `code`, `libelle`"),
                 },
             ),
         },
     )
     def get(self, request):
+        from .models import FournisseurIdentite
+        from .providers import formulaire_mot_de_passe
+
+        # #690 — boutons des fournisseurs d'identité, et formulaire masquable.
+        commun = {
+            'mot_de_passe': formulaire_mot_de_passe(),
+            'fournisseurs': [{'code': f.code, 'libelle': f.libelle}
+                             for f in FournisseurIdentite.objects.filter(actif=True)],
+        }
         if mode_connexion() == GEONATURE:
-            return Response({'mode': GEONATURE, 'libelle': reglages.actuels().libelle})
-        return Response({'mode': 'local'})
+            return Response({'mode': GEONATURE, 'libelle': reglages.actuels().libelle, **commun})
+        return Response({'mode': 'local', **commun})
 
 
 class ConnexionGeoNatureView(APIView):
@@ -203,6 +214,10 @@ class ConnexionGeoNatureView(APIView):
         if mode_connexion() != GEONATURE:
             return Response({'detail': "Connexion GeoNature non activée sur cette instance."},
                             status=status.HTTP_404_NOT_FOUND)
+        from .providers import formulaire_mot_de_passe
+        if not formulaire_mot_de_passe():
+            return Response({'detail': "Sur cette instance, la connexion se fait avec un fournisseur d'identité."},
+                            status=status.HTTP_403_FORBIDDEN)
         if not usershub.est_active():
             logger.error("AUTH_PROVIDER=geonature sans base UsersHub configurée (USERSHUB_DB_*, "
                          "GEONATURE_AUTH_CODE_APPLICATION)")

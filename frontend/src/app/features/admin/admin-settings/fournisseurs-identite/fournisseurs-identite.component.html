@@ -1,0 +1,81 @@
+<!-- #690 — fournisseurs d'identité (Keycloak…). -->
+<section class="settings-section" data-testid="fournisseurs-identite">
+  <div class="section-header">
+    <h2 class="section-title">
+      <i class="fi fi-rr-key"></i>
+      {{ 'admin.settings.fournisseurs.titre' | translate }}
+    </h2>
+    <p class="section-description">{{ 'admin.settings.fournisseurs.description' | translate }}</p>
+  </div>
+
+  @if (chargement() && !fournisseurs().length) {
+    <div class="fournisseurs-chargement"><mat-spinner diameter="28"></mat-spinner></div>
+  } @else if (erreurChargement()) {
+    <div class="info-block info-block-error">
+      <div class="info-block-icon"></div>
+      <div class="info-block-content">
+        <p class="info-block-content-text">{{ 'admin.settings.fournisseurs.messages.erreurChargement' | translate }}</p>
+      </div>
+    </div>
+  } @else {
+    @for (f of fournisseurs(); track f.id) {
+      <div class="fournisseur" [class.inactif]="!f.actif" [attr.data-testid]="'fournisseur-' + f.code">
+        <div class="fournisseur-entete">
+          <div>
+            <span class="text-bold">{{ f.libelle }}</span>
+            <app-tag size="sm" [variant]="f.actif ? 'success' : 'muted'"
+                     [label]="(f.actif ? 'admin.settings.fournisseurs.etat.actif' : 'admin.settings.fournisseurs.etat.inactif') | translate"></app-tag>
+            <br>
+            <span class="text-mention"><code>{{ f.issuer }}</code></span>
+          </div>
+          <div class="fournisseur-actions">
+            <button mat-button type="button" class="btn-sm" (click)="tester(f)" [attr.data-testid]="'tester-' + f.code">
+              {{ 'admin.settings.fournisseurs.tester' | translate }}
+            </button>
+            <button mat-button type="button" class="btn-sm" (click)="ouvrir(f)">{{ 'common.actions.edit' | translate }}</button>
+            <button mat-button type="button" class="btn-sm" (click)="basculer(f)" [attr.data-testid]="'basculer-' + f.code">
+              {{ (f.actif ? 'admin.settings.fournisseurs.desactiver' : 'admin.settings.fournisseurs.activer') | translate }}
+            </button>
+            <button mat-button type="button" class="btn-sm" (click)="supprimer(f)">{{ 'common.actions.delete' | translate }}</button>
+          </div>
+        </div>
+        <dl class="fournisseur-details">
+          <dt>{{ 'admin.settings.fournisseurs.champs.roleRequis' | translate }}</dt>
+          <dd>{{ f.role_requis || ('admin.settings.fournisseurs.aucunRole' | translate) }}</dd>
+          <dt>{{ 'admin.settings.fournisseurs.champs.nouveaux' | translate }}</dt>
+          <dd>{{ 'admin.settings.fournisseurs.nouveaux.' + f.nouveaux_comptes | translate }}</dd>
+          <dt>{{ 'admin.settings.fournisseurs.comptesLies' | translate }}</dt>
+          <dd>{{ f.comptes_lies }}</dd>
+          <dt>{{ 'admin.settings.fournisseurs.champs.adresseRetour' | translate }}</dt>
+          <dd><code>{{ f.adresse_retour }}</code></dd>
+          <dt>{{ 'admin.settings.fournisseurs.champs.adresseApresDeconnexion' | translate }}</dt>
+          <dd><code>{{ f.adresse_apres_deconnexion }}</code></dd>
+        </dl>
+        @if (tests()[f.id]; as t) {
+          <p [class]="t.ok ? 'text-success' : 'text-error'" role="status" [attr.data-testid]="'test-' + f.code">
+            {{ t.ok ? ('admin.settings.fournisseurs.testOk' | translate) : (t.detail || ('admin.settings.fournisseurs.testKo' | translate)) }}
+          </p>
+        }
+      </div>
+    } @empty {
+      <p class="text-mention" data-testid="fournisseurs-vide">{{ 'admin.settings.fournisseurs.vide' | translate }}</p>
+    }
+
+    <button mat-flat-button color="primary" type="button" (click)="ouvrir()" data-testid="ajouter-fournisseur">
+      <i class="fi fi-rr-plus"></i>
+      {{ 'admin.settings.fournisseurs.ajouter' | translate }}
+    </button>
+
+    <div class="mot-de-passe">
+      <app-checkbox
+        [checked]="motDePasse()"
+        (checkedChange)="changerMotDePasse($event)"
+        [disabled]="enregistrementMotDePasse()"
+        [label]="'admin.settings.fournisseurs.motDePasse' | translate"
+        [mention]="'admin.settings.fournisseurs.motDePasseAide' | translate"></app-checkbox>
+      @if (erreurMotDePasse(); as message) {
+        <p class="text-error" role="alert" data-testid="mot-de-passe-erreur">{{ message }}</p>
+      }
+    </div>
+  }
+</section>

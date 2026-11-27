@@ -1,0 +1,101 @@
+<h2 mat-dialog-title class="fournisseur-dialog-titre">
+  <i class="fi fi-rr-key"></i>
+  {{ (f ? 'admin.settings.fournisseurs.dialog.titreModifier' : 'admin.settings.fournisseurs.dialog.titreCreer') | translate }}
+</h2>
+
+<form [formGroup]="form" (ngSubmit)="enregistrer()" novalidate>
+  <mat-dialog-content class="fournisseur-dialog-contenu">
+    <p>{{ 'admin.settings.fournisseurs.dialog.intro' | translate }}</p>
+
+    <div class="form-row-aligned">
+      <app-form-field [label]="'admin.settings.fournisseurs.champs.libelle' | translate"
+                      [helpText]="'admin.settings.fournisseurs.aides.libelle' | translate" [required]="true"
+                      [error]="erreur('libelle') ? (erreur('libelle')! | translate) : null">
+        <input type="text" formControlName="libelle" maxlength="100" data-testid="fournisseur-libelle" />
+      </app-form-field>
+      <app-form-field [label]="'admin.settings.fournisseurs.champs.code' | translate"
+                      [helpText]="(form.controls.code.disabled ? 'admin.settings.fournisseurs.aides.codeFige' : 'admin.settings.fournisseurs.aides.code') | translate"
+                      [required]="true" [error]="erreur('code') ? (erreur('code')! | translate) : null">
+        <input type="text" formControlName="code" maxlength="50" autocapitalize="none" spellcheck="false"
+               data-testid="fournisseur-code" />
+      </app-form-field>
+    </div>
+
+    <app-form-field [label]="'admin.settings.fournisseurs.champs.issuer' | translate"
+                    [helpText]="'admin.settings.fournisseurs.aides.issuer' | translate" [required]="true"
+                    [error]="erreur('issuer') ? (erreur('issuer')! | translate) : null">
+      <input type="url" formControlName="issuer" placeholder="https://keycloak.exemple.org/realms/rnf"
+             data-testid="fournisseur-issuer" />
+    </app-form-field>
+
+    <div class="form-row-aligned">
+      <app-form-field [label]="'admin.settings.fournisseurs.champs.clientId' | translate" [required]="true"
+                      [helpText]="'admin.settings.fournisseurs.aides.clientId' | translate"
+                      [error]="erreur('client_id') ? (erreur('client_id')! | translate) : null">
+        <input type="text" formControlName="client_id" autocapitalize="none" spellcheck="false"
+               data-testid="fournisseur-client-id" />
+      </app-form-field>
+      <app-form-field [label]="'admin.settings.fournisseurs.champs.secret' | translate" [required]="!f"
+                      [helpText]="(f?.secret_defini ? 'admin.settings.fournisseurs.aides.secretDefini' : 'admin.settings.fournisseurs.aides.secret') | translate"
+                      [error]="erreur('client_secret') ? (erreur('client_secret')! | translate) : null">
+        <input type="password" formControlName="client_secret" autocomplete="new-password"
+               data-testid="fournisseur-secret" />
+      </app-form-field>
+    </div>
+
+    <div class="form-row-aligned">
+      <app-form-field [label]="'admin.settings.fournisseurs.champs.roleRequis' | translate"
+                      [helpText]="'admin.settings.fournisseurs.aides.roleRequis' | translate"
+                      [error]="erreur('role_requis') ? (erreur('role_requis')! | translate) : null">
+        <input type="text" formControlName="role_requis" autocapitalize="none" spellcheck="false"
+               data-testid="fournisseur-role" />
+      </app-form-field>
+      <app-form-field [label]="'admin.settings.fournisseurs.champs.scopes' | translate"
+                      [helpText]="'admin.settings.fournisseurs.aides.scopes' | translate" [required]="true"
+                      [error]="erreur('scopes') ? (erreur('scopes')! | translate) : null">
+        <input type="text" formControlName="scopes" autocapitalize="none" spellcheck="false" />
+      </app-form-field>
+    </div>
+
+    <div class="fournisseur-dialog-cases">
+      <app-checkbox formControlName="creer"
+                    [label]="'admin.settings.fournisseurs.champs.creer' | translate"
+                    [mention]="'admin.settings.fournisseurs.aides.creer' | translate"></app-checkbox>
+      <app-checkbox formControlName="deconnexion_fournisseur"
+                    [label]="'admin.settings.fournisseurs.champs.deconnexion' | translate"
+                    [mention]="'admin.settings.fournisseurs.aides.deconnexion' | translate"></app-checkbox>
+      <app-checkbox formControlName="actif"
+                    [label]="'admin.settings.fournisseurs.champs.actif' | translate"
+                    [mention]="'admin.settings.fournisseurs.aides.actif' | translate"></app-checkbox>
+    </div>
+    @if (erreur('actif'); as message) {
+      <p class="text-error" role="alert">{{ message | translate }}</p>
+    }
+
+    <div class="info-block">
+      <div class="info-block-icon"></div>
+      <div class="info-block-content">
+        <p class="info-block-content-title">{{ 'admin.settings.fournisseurs.dialog.chezLeFournisseur' | translate }}</p>
+        <p class="info-block-content-text">{{ 'admin.settings.fournisseurs.champs.adresseRetour' | translate }} :
+          <code data-testid="fournisseur-adresse-retour">{{ adresseRetour() }}</code></p>
+        <p class="info-block-content-text">{{ 'admin.settings.fournisseurs.champs.adresseApresDeconnexion' | translate }} :
+          <code>{{ adresseApresDeconnexion() }}</code></p>
+      </div>
+    </div>
+
+    @if (erreurs()['general']; as message) {
+      <div class="info-block info-block-error" role="alert">
+        <div class="info-block-icon"></div>
+        <div class="info-block-content"><p class="info-block-content-text">{{ message | translate }}</p></div>
+      </div>
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-stroked-button type="button" (click)="annuler()">{{ 'common.actions.cancel' | translate }}</button>
+    <button mat-flat-button color="primary" type="submit" data-testid="fournisseur-enregistrer" [disabled]="envoi()">
+      @if (envoi()) { <mat-spinner diameter="18" class="bouton-spinner"></mat-spinner> }
+      {{ 'common.actions.save' | translate }}
+    </button>
+  </mat-dialog-actions>
+</form>

@@ -367,6 +367,8 @@ class Role(AbstractUser):
         self.champs_addi = None
         self.usershub_id_role = None
         self.pass_plus = None
+        # #690 — plus aucun fournisseur d'identité ne doit pouvoir rouvrir ce compte.
+        self.comptes_fournisseurs.all().delete()
 
         # Supprimer le mot de passe
         self.set_unusable_password()

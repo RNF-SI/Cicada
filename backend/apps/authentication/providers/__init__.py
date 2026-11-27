@@ -22,8 +22,13 @@ def mode_connexion():
     return reglages.actuels().mode
 
 
+def formulaire_mot_de_passe():
+    """#690 — le formulaire identifiant / mot de passe est-il proposé ?"""
+    return reglages.ligne_ou_vierge().formulaire_mot_de_passe
+
+
 def connexion_locale_active():
-    return mode_connexion() == LOCAL
+    return mode_connexion() == LOCAL and formulaire_mot_de_passe()
 
 
 def message_connexion_externe():
@@ -62,4 +67,7 @@ class ConnexionLocaleActive(BasePermission):
             return True
         # Levée ici plutôt que « return False » : pour un visiteur anonyme, DRF
         # répondrait 401, que le frontend lit comme une session expirée.
+        if not formulaire_mot_de_passe():
+            raise PermissionDenied(_("Sur cette instance, la connexion se fait avec un fournisseur d'identité "
+                                     "(boutons de la page de connexion)."))
         raise PermissionDenied(message_connexion_externe())

@@ -128,6 +128,7 @@ export const connexionLocaleGuard: CanActivateFn = () => {
   const authService = inject(AuthService);
   const router = inject(Router);
   return authService.getLoginMode().pipe(
-    map(mode => mode.mode === 'local' ? true : router.createUrlTree(['/auth/login']))
+    // #690 — formulaire de mot de passe masqué : ni mot de passe oublié, ni inscription locale.
+    map(mode => mode.mode === 'local' && mode.mot_de_passe !== false ? true : router.createUrlTree(['/auth/login']))
   );
 };

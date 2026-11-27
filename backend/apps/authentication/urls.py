@@ -25,12 +25,23 @@ from .views_connexion import (
     ConnexionGeoNatureReglagesView,
     ConnexionGeoNatureTestView,
 )
+from .views_oidc import (
+    FormulaireMotDePasseView,
+    FournisseurIdentiteViewSet,
+    OidcConnexionView,
+    OidcRetourView,
+    OidcTicketView,
+)
+from rest_framework.routers import SimpleRouter
 from apps.notifications.views import (
     public_registration_view,
     check_registration_status_view
 )
 
 app_name = 'authentication'
+
+routeur = SimpleRouter()
+routeur.register('fournisseurs-identite', FournisseurIdentiteViewSet, basename='fournisseur-identite')
 
 urlpatterns = [
     # Authentification JWT
@@ -43,6 +54,11 @@ urlpatterns = [
     path('connexion-geonature/activer/', ConnexionGeoNatureActiverView.as_view(), name='connexion_geonature_activer'),
     path('connexion-geonature/desactiver/', ConnexionGeoNatureDesactiverView.as_view(),
          name='connexion_geonature_desactiver'),
+    # #690 — fournisseurs d'identité OpenID Connect (Keycloak…)
+    path('oidc/ticket/', OidcTicketView.as_view(), name='oidc_ticket'),
+    path('oidc/<slug:code>/connexion/', OidcConnexionView.as_view(), name='oidc_connexion'),
+    path('oidc/<slug:code>/retour/', OidcRetourView.as_view(), name='oidc_retour'),
+    path('formulaire-mot-de-passe/', FormulaireMotDePasseView.as_view(), name='formulaire_mot_de_passe'),
     path('refresh/', CustomTokenRefreshView.as_view(), name='token_refresh'),
     path('logout/', logout_view, name='logout'),
 
@@ -70,3 +86,5 @@ urlpatterns = [
     # Public stats (accessible without authentication)
     path('stats/', public_stats_view, name='public_stats'),
 ]
+
+urlpatterns += routeur.urls

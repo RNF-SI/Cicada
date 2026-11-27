@@ -13,12 +13,36 @@
       <p class="subtitle">{{ 'auth.login.subtitle' | translate }}</p>
     </div>
 
-    @if (mode() === 'geonature') {
+    @if (ssoErreur(); as cle) {
+      <div class="error-banner" role="alert" data-testid="sso-erreur">
+        <i class="fi fi-rr-exclamation"></i>
+        <span>{{ 'auth.login.sso.erreurs.' + cle | translate }}</span>
+      </div>
+    }
+
+    <!-- #690 — fournisseurs d'identité (Keycloak…) : navigation complète vers le fournisseur. -->
+    @if (fournisseurs().length) {
+      <div class="sso-boutons" data-testid="sso-fournisseurs">
+        @for (f of fournisseurs(); track f.code) {
+          <a mat-flat-button color="primary" class="sso-bouton" [href]="adresseFournisseur(f.code)"
+             [attr.data-testid]="'sso-' + f.code">
+            <i class="fi fi-rr-key"></i>
+            {{ 'auth.login.sso.seConnecterAvec' | translate:{ libelle: f.libelle } }}
+          </a>
+        }
+      </div>
+      @if (motDePasse()) {
+        <p class="sso-separateur"><span>{{ 'auth.login.sso.ou' | translate }}</span></p>
+      }
+    }
+
+    @if (mode() === 'geonature' && motDePasse()) {
       <p class="login-mode-hint" data-testid="login-mode-geonature">
         {{ 'auth.login.modes.geonatureHint' | translate:{ libelle: libelle() } }}
       </p>
     }
 
+    @if (motDePasse()) {
     <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="login-form">
       @if (sessionExpiree() && !errorMessage()) {
         <div class="info-block info-block-warning" role="status" data-testid="session-expiree">
@@ -90,20 +114,30 @@
         }
       </button>
     </form>
+    } @else if (sessionExpiree()) {
+      <div class="info-block info-block-warning" role="status" data-testid="session-expiree">
+        <i class="fi fi-rr-time-past"></i>
+        <span>{{ 'auth.login.sessionExpiree' | translate }}</span>
+      </div>
+    }
 
     <div class="login-footer">
       <!-- Mot de passe et inscription CICADA : sans objet en connexion externe. -->
-      @if (mode() === 'local') {
+      @if (mode() === 'local' && motDePasse()) {
         <p class="forgot-password-link">
           <a routerLink="/auth/forgot-password">{{ 'auth.login.forgotPassword' | translate }}</a>
         </p>
+      }
+      <!-- #724 — l'inscription sur une plateforme externe vaut quel que soit le mode (#690). -->
+      @if (inscriptionExterne(); as url) {
         <p class="register-link">
           {{ 'auth.login.noAccount' | translate }}
-          @if (inscriptionExterne(); as url) {
-            <a [href]="url" target="_blank" rel="noopener noreferrer" data-testid="register-link">{{ 'auth.login.createAccount' | translate }}</a>
-          } @else {
-            <a routerLink="/auth/register" data-testid="register-link">{{ 'auth.login.createAccount' | translate }}</a>
-          }
+          <a [href]="url" target="_blank" rel="noopener noreferrer" data-testid="register-link">{{ 'auth.login.createAccount' | translate }}</a>
+        </p>
+      } @else if (mode() === 'local' && motDePasse()) {
+        <p class="register-link">
+          {{ 'auth.login.noAccount' | translate }}
+          <a routerLink="/auth/register" data-testid="register-link">{{ 'auth.login.createAccount' | translate }}</a>
         </p>
       }
       <a routerLink="/accueil" class="back-link">

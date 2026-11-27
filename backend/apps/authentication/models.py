@@ -116,6 +116,13 @@ class ConnexionGeoNature(models.Model):
     db_user = models.CharField("Compte de lecture", max_length=100, blank=True, default='')
     db_password_chiffre = models.TextField("Mot de passe (chiffré)", blank=True, default='')
     db_sslmode = models.CharField("Chiffrement", max_length=20, blank=True, default='')
+    # #690 — Formulaire identifiant / mot de passe de la page de connexion
+    # (comptes CICADA, ou GeoNature selon le mode). Masquable quand un
+    # fournisseur d'identité (Keycloak…) le remplace ; la commande
+    # `connexion_locale` le rétablit en secours.
+    formulaire_mot_de_passe = models.BooleanField(
+        "Connexion par identifiant et mot de passe", default=True,
+    )
     modifie_le = models.DateTimeField("Modifié le", auto_now=True)
     modifie_par = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
@@ -134,3 +141,94 @@ class ConnexionGeoNature(models.Model):
 
     def __str__(self):
         return f"Connexion GeoNature ({self.mode or 'selon le serveur'})"
+
+
+class FournisseurIdentite(models.Model):
+    """
+    Fournisseur d'identité OpenID Connect (Keycloak, Microsoft Entra ID…) — #690.
+
+    Réglé dans Administration > Paramètres > Connexion, sans redémarrage. Chaque
+    fournisseur actif ajoute un bouton « Se connecter avec … » à la page de
+    connexion. La personne s'authentifie chez lui, puis CICADA la rattache à
+    un compte CICADA (`CompteFournisseur`) et ouvre une session CICADA
+    ordinaire : ses rôles et ses droits restent ceux de CICADA.
+
+    Le secret du client est chiffré (clé dérivée de la ``SECRET_KEY``) et n'est
+    jamais renvoyé par l'API. Règles : ``apps.authentication.providers.oidc``.
+    """
+
+    NOUVEAUX_REFUSER = 'refuser'
+    NOUVEAUX_CREER = 'creer'
+    NOUVEAUX_CHOICES = [
+        (NOUVEAUX_REFUSER, "Refuser : seules les personnes qui ont déjà un compte CICADA entrent"),
+        (NOUVEAUX_CREER, "Créer leur compte (simple utilisateur, sans organisme)"),
+    ]
+
+    code = models.SlugField("Code", max_length=50, unique=True,
+                            help_text="Court et stable : il entre dans l'adresse de retour déclarée chez le fournisseur.")
+    libelle = models.CharField("Libellé du bouton", max_length=100)
+    issuer = models.URLField("Adresse du fournisseur (issuer)", max_length=500,
+                             help_text="Keycloak : https://…/realms/<realm>")
+    client_id = models.CharField("Identifiant du client", max_length=200)
+    client_secret_chiffre = models.TextField("Secret du client (chiffré)", blank=True, default='')
+    scopes = models.CharField("Portées demandées", max_length=200, default='openid email profile')
+    role_requis = models.CharField(
+        "Rôle ou groupe exigé", max_length=200, blank=True, default='',
+        help_text="Vide : toute personne connue du fournisseur. Sinon, seules celles qui portent "
+                  "ce rôle (de royaume ou du client) ou ce groupe entrent ; revérifié à chaque connexion.",
+    )
+    nouveaux_comptes = models.CharField(
+        "Personne sans compte CICADA", max_length=20, choices=NOUVEAUX_CHOICES, default=NOUVEAUX_REFUSER,
+    )
+    deconnexion_fournisseur = models.BooleanField(
+        "Se déconnecter aussi du fournisseur", default=True,
+        help_text="À la déconnexion de CICADA, fermer aussi la session chez le fournisseur.",
+    )
+    actif = models.BooleanField("Actif", default=False)
+    ordre = models.PositiveIntegerField("Ordre", default=0)
+    cree_le = models.DateTimeField(auto_now_add=True)
+    modifie_le = models.DateTimeField(auto_now=True)
+    modifie_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='+', verbose_name="Modifié par",
+    )
+
+    class Meta:
+        db_table = '"ccd_commons"."t_fournisseurs_identite"'
+        db_table_comment = "Fournisseurs d'identité OpenID Connect de l'instance (#690)"
+        ordering = ['ordre', 'id']
+        verbose_name = "Fournisseur d'identité"
+        verbose_name_plural = "Fournisseurs d'identité"
+
+    def __str__(self):
+        return f"{self.libelle} ({self.code})"
+
+
+class CompteFournisseur(models.Model):
+    """
+    Lien entre un compte CICADA et son identité chez un fournisseur (#690).
+
+    Le rapprochement se fait d'abord par cet identifiant (`sujet` = claim
+    ``sub``, stable chez le fournisseur), jamais seulement par l'email : un
+    email peut changer de main, un ``sub`` non.
+    """
+
+    compte = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                               related_name='comptes_fournisseurs', verbose_name="Compte CICADA")
+    fournisseur = models.ForeignKey(FournisseurIdentite, on_delete=models.CASCADE,
+                                    related_name='comptes', verbose_name="Fournisseur")
+    sujet = models.CharField("Identifiant chez le fournisseur (sub)", max_length=255)
+    lie_le = models.DateTimeField(auto_now_add=True)
+    derniere_connexion = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = '"ccd_commons"."cor_compte_fournisseur"'
+        verbose_name = "Compte chez un fournisseur d'identité"
+        verbose_name_plural = "Comptes chez un fournisseur d'identité"
+        constraints = [
+            models.UniqueConstraint(fields=['fournisseur', 'sujet'], name='uq_compte_fournisseur_sujet'),
+            models.UniqueConstraint(fields=['fournisseur', 'compte'], name='uq_compte_fournisseur_compte'),
+        ]
+
+    def __str__(self):
+        return f"{self.compte_id} @ {self.fournisseur_id}"

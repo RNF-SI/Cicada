@@ -15,6 +15,7 @@ La page s'ouvre depuis Administration > Paramètres, ou directement par « Param
 - **Fixer la taille maximale d'un document** (onglet « Fonctionnalités », section « Documents des plans de gestion ») : de 1 à 1024 Mo, 20 Mo par défaut. Elle vaut pour les fichiers joints au plan et aux enjeux ; un fichier plus lourd est refusé ;
 - **Ouvrir l'API publique des métadonnées des plans** : permet à une application tierce de gestion documentaire de lire les métadonnées des plans (jamais leur contenu, leur budget ni les brouillons) ;
 - **Brancher la connexion sur GeoNature / UsersHub** (onglet « Connexion ») : les utilisateurs se connectent alors avec leur compte GeoNature, et seuls ceux qui ont un profil sur l'application CICADA dans UsersHub entrent. Voir ci-dessous ;
+- **Proposer la connexion par un fournisseur d'identité** (Keycloak, Microsoft Entra ID…, onglet « Connexion ») : un bouton « Se connecter avec … » par fournisseur. Voir ci-dessous ;
 - **Partager les plans avec l'exploration nationale** : voir ci-dessous.
 
 <p class="lead">Champs additionnels :</p>
@@ -31,6 +32,18 @@ L'onglet « Connexion » guide le branchement en quatre étapes, sans fichier à
 4. **Tester, puis activer** : « Tester » vérifie la connexion et indique combien de comptes pourront se connecter, combien seront refusés (et pourquoi), et si **votre** compte pourra se connecter. « Activer » est refusé si le test échoue ou si votre propre compte ne pourrait pas entrer ; si des comptes seront refusés, une confirmation est demandée.
 
 Une fois activée, la connexion par mot de passe CICADA, l'inscription et « Mot de passe oublié » sont fermées. « Revenir aux comptes CICADA » les rouvre (les comptes créés par GeoNature passent alors par « Mot de passe oublié »). Ajouter ou retirer un groupe dans UsersHub vaut dès la connexion suivante. Détails techniques : [Connexion par un GeoNature / UsersHub](../administration/connexion-geonature.md).
+
+<p class="lead">Connexion par un fournisseur d'identité (Keycloak…) :</p>
+
+Dans l'onglet « Connexion », la section « Fournisseurs d'identité » ajoute à la page de connexion un bouton « Se connecter avec … » par fournisseur. La personne s'identifie chez le fournisseur (par exemple le Keycloak de votre structure), puis CICADA la reconnaît à son adresse email et ouvre **son** compte CICADA, avec ses droits : le fournisseur dit qui elle est, jamais ce qu'elle peut faire dans CICADA.
+
+1. **Chez le fournisseur**, l'administrateur crée un client pour CICADA et y déclare les deux adresses que CICADA affiche (adresse de retour, adresse après déconnexion). Il vous transmet l'adresse du fournisseur, l'identifiant et le secret du client ;
+2. **« Ajouter un fournisseur »** : libellé du bouton, code, adresse, identifiant et secret (jamais réaffiché) ;
+3. **Rôle ou groupe exigé** (facultatif) : seules les personnes qui ont ce rôle chez le fournisseur entrent. C'est chez le fournisseur que l'on donne ou retire l'accès, et cela vaut dès la connexion suivante ;
+4. **Créer le compte d'une personne inconnue** : décochée, seules les personnes qui ont déjà un compte CICADA (même adresse email) entrent ; cochée, les autres reçoivent un compte de simple utilisateur, sans organisme ni droit, à compléter dans *Administration › Utilisateurs*. À cocher quand l'accès est réservé par un rôle ;
+5. **« Tester »**, puis **« Activer »** : le bouton apparaît sur la page de connexion.
+
+La connexion par mot de passe reste proposée à côté des boutons. Une fois le fournisseur éprouvé, vous pouvez la retirer (case « Proposer la connexion par identifiant et mot de passe ») : CICADA le refuse tant que vous ne vous êtes pas vous-même connecté une fois par le fournisseur, pour ne pas fermer la porte à tout le monde. Un compte désactivé dans CICADA n'entre plus, même par le fournisseur. Détails techniques et exemple Keycloak : [Connexion par un fournisseur d'identité](../administration/fournisseurs-identite.md).
 
 <p class="lead">Mise à jour :</p>
 

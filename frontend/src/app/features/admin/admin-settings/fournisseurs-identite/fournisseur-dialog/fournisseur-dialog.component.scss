@@ -1,0 +1,38 @@
+@import 'variables';
+
+.fournisseur-dialog-titre {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  color: $primary-color;
+}
+
+.fournisseur-dialog-contenu {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  color: $black;
+
+  p {
+    margin: 0;
+  }
+
+  code {
+    word-break: break-all;
+  }
+}
+
+.fournisseur-dialog-cases {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: $spacing-md;
+
+  @media (max-width: $breakpoint-tablet) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bouton-spinner {
+  display: inline-block;
+  margin-right: $spacing-xs;
+}

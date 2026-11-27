@@ -1,0 +1,100 @@
+@import 'variables';
+
+.settings-section {
+  background: $white;
+  border-radius: 11px;
+  padding: $spacing-lg;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  margin-top: $spacing-lg;
+}
+
+.section-header {
+  margin-bottom: $spacing-lg;
+}
+
+.section-title {
+  font-family: $font-family;
+  font-size: $font-size-h4;
+  font-weight: 700;
+  color: $primary-color;
+  margin: 0 0 $spacing-xs;
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+
+  i {
+    font-size: $font-size-h3;
+    color: $secondary-yellow;
+  }
+}
+
+.section-description {
+  font-size: $font-size-small;
+  color: $gray-dark;
+  margin: 0;
+}
+
+.fournisseurs-chargement {
+  display: flex;
+  justify-content: center;
+  padding: $spacing-lg;
+}
+
+.fournisseur {
+  border: 1px solid $gray-light;
+  border-radius: $border-radius-sm;
+  padding: $spacing-md;
+  margin-bottom: $spacing-md;
+  color: $black;
+
+  &.inactif {
+    color: $gray-dark;
+  }
+
+  app-tag {
+    margin-left: $spacing-xs;
+  }
+
+  code {
+    word-break: break-all;
+  }
+}
+
+.fournisseur-entete {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: $spacing-md;
+  flex-wrap: wrap;
+}
+
+.fournisseur-actions {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.fournisseur-details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: $spacing-xxs $spacing-md;
+  margin: $spacing-sm 0 0;
+  font-size: $font-size-small;
+
+  dt {
+    color: $gray-dark;
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  @media (max-width: $breakpoint-tablet) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.mot-de-passe {
+  margin-top: $spacing-lg;
+  padding-top: $spacing-md;
+  border-top: 1px solid $gray-light;
+}

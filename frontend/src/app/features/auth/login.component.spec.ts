@@ -50,7 +50,9 @@ describe('LoginComponent', () => {
     const authServiceMock = {
       login: loginMock,
       getLoginMode: jest.fn().mockReturnValue(of(loginMode)),
-      isLoading: isLoadingSignal.asReadonly()
+      isLoading: isLoadingSignal.asReadonly(),
+      adresseConnexionFournisseur: (code: string, suite?: string | null) =>
+        `/api/auth/oidc/${code}/connexion/${suite ? '?suite=' + encodeURIComponent(suite) : ''}`,
     };
 
     const activatedRouteMock = {
@@ -442,6 +444,55 @@ describe('LoginComponent', () => {
 
       expect(fixture.nativeElement.querySelector('[data-testid="login-structure-logo"]')).toBeNull();
       expect(fixture.nativeElement.querySelector('img[alt="CICADA"]')).not.toBeNull();
+    });
+  });
+
+  // #690 — fournisseurs d'identité (Keycloak…).
+  describe('fournisseurs d’identité (#690)', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
+    const KEYCLOAK: LoginMode = {
+      mode: 'local', mot_de_passe: true, fournisseurs: [{ code: 'rnf', libelle: 'Compte RNF' }],
+    };
+
+    it('sans fournisseur, la page reste celle d’avant', async () => {
+      await setupTestBed();
+      expect(el().querySelector('[data-testid="sso-fournisseurs"]')).toBeNull();
+      expect(el().querySelector('form.login-form')).not.toBeNull();
+    });
+
+    it('un bouton par fournisseur, qui ramène à la page demandée', async () => {
+      await setupTestBed('/plans/camargue', KEYCLOAK);
+      const bouton = el().querySelector('[data-testid="sso-rnf"]') as HTMLAnchorElement;
+      expect(bouton).not.toBeNull();
+      expect(bouton.getAttribute('href')).toBe('/api/auth/oidc/rnf/connexion/?suite=%2Fplans%2Fcamargue');
+      expect(el().querySelector('form.login-form')).not.toBeNull();
+    });
+
+    it('formulaire masqué : seuls les boutons restent, ni mot de passe oublié ni inscription locale', async () => {
+      await setupTestBed(null, { ...KEYCLOAK, mot_de_passe: false });
+      expect(el().querySelector('form.login-form')).toBeNull();
+      expect(el().querySelector('[data-testid="sso-rnf"]')).not.toBeNull();
+      expect(el().querySelector('.forgot-password-link')).toBeNull();
+      expect(el().querySelector('[data-testid="register-link"]')).toBeNull();
+    });
+
+    it('l’inscription sur une plateforme externe reste proposée, formulaire masqué', async () => {
+      inscriptionExterne.set('https://plateformes.reserves-naturelles.org/inscription');
+      await setupTestBed(null, { ...KEYCLOAK, mot_de_passe: false });
+      const lien = el().querySelector('[data-testid="register-link"]') as HTMLAnchorElement;
+      expect(lien.getAttribute('href')).toBe('https://plateformes.reserves-naturelles.org/inscription');
+      inscriptionExterne.set(null);
+    });
+
+    it('affiche la raison d’un retour en échec', async () => {
+      await setupTestBed(null, KEYCLOAK, { sso_erreur: 'acces_refuse' });
+      expect(component.ssoErreur()).toBe('acces_refuse');
+      expect(el().querySelector('[data-testid="sso-erreur"]')).not.toBeNull();
+    });
+
+    it('une raison inconnue n’affiche pas une clé de traduction inventée', async () => {
+      await setupTestBed(null, KEYCLOAK, { sso_erreur: '<script>' });
+      expect(component.ssoErreur()).toBe('inconnue');
     });
   });
 });

@@ -197,7 +197,7 @@ Prépare le raccordement au **hub national**, qui permet de chercher dans les pl
 - **Jetons** : laissez-les vides. L'adhésion se demande depuis *Administration > Paramètres* une fois l'installation terminée, et RNF la valide.
 - **Relayer l'exploration** : décoché, l'exploration ne montre que vos propres plans.
 
-Tout cela se règle aussi plus tard dans *Administration > Paramètres > Exploration fédérée*, sans accès au serveur : une structure qui laisse la case décochée et change d'avis y renseigne l'identité de son instance, puis demande l'adhésion (voir [Une structure qui rejoint l'exploration après coup](hub.md#une-structure-qui-rejoint-lexploration-apres-coup)).
+Tout cela se règle aussi plus tard dans *Administration > Paramètres > Exploration fédérée*, sans accès au serveur : une structure qui laisse la case décochée et change d'avis y renseigne l'identité de son instance, puis demande l'adhésion (voir [Une structure qui rejoint l'exploration après coup](hub.md#une-structure-qui-rejoint-lexploration-après-coup)).
 
 ### 3.7 Mode de connexion
 

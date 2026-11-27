@@ -72,6 +72,16 @@ export interface LoginMode {
   mode: LoginModeCode;
   /** Nom affiché du système de connexion externe (« RNF »…). */
   libelle?: string;
+  /** #690 — formulaire identifiant / mot de passe proposé (absent = oui). */
+  mot_de_passe?: boolean;
+  /** #690 — fournisseurs d'identité actifs (Keycloak…), un bouton chacun. */
+  fournisseurs?: FournisseurConnexion[];
+}
+
+/** #690 — fournisseur d'identité proposé sur la page de connexion. */
+export interface FournisseurConnexion {
+  code: string;
+  libelle: string;
 }
 
 /**

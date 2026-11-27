@@ -30,6 +30,8 @@ export function sessionRefusee(err: unknown): boolean {
 const TOKEN_KEY = 'auth_tokens';
 const USER_KEY = 'current_user';
 const TOKEN_TIMESTAMP_KEY = 'auth_token_timestamp';
+/** #690 — adresse de fin de session chez le fournisseur d'identité (connexion par Keycloak…). */
+const SSO_LOGOUT_KEY = 'auth_sso_logout';
 const IMPERSONATION_KEY = 'impersonation_info';
 const ORIGINAL_TOKENS_KEY = 'original_auth_tokens';
 const ORIGINAL_USER_KEY = 'original_user';
@@ -224,6 +226,46 @@ export class AuthService {
   }
 
   /**
+   * #690 — Adresse qui démarre la connexion chez un fournisseur d'identité.
+   * Navigation complète (pas un appel HTTP) : le fournisseur reprend la main.
+   */
+  adresseConnexionFournisseur(code: string, suite?: string | null): string {
+    const params = suite && /^\/(?!\/)/.test(suite) ? `?suite=${encodeURIComponent(suite)}` : '';
+    return `${this.apiUrl}/oidc/${encodeURIComponent(code)}/connexion/${params}`;
+  }
+
+  /**
+   * #690 — Retour du fournisseur d'identité : échange le ticket à usage unique
+   * contre la session CICADA (mêmes jetons qu'une connexion par mot de passe).
+   * Le ticket est lié à ce navigateur par un cookie posé au retour.
+   */
+  connexionParTicket(ticket: string): Observable<User> {
+    this.isLoadingSignal.set(true);
+    return this.http
+      .post<LoginResponse & { deconnexion?: string }>(`${this.apiUrl}/oidc/ticket/`, { ticket })
+      .pipe(
+        tap(response => {
+          this.storeTokens({ access: response.access, refresh: response.refresh });
+          this.storeUser(response.user);
+          this.updateVerificationTimestamp();
+          if (response.deconnexion) {
+            localStorage.setItem(SSO_LOGOUT_KEY, response.deconnexion);
+          } else {
+            localStorage.removeItem(SSO_LOGOUT_KEY);
+          }
+          this.currentUserSignal.set(response.user);
+          this.isInitializedSignal.set(true);
+          this.isLoadingSignal.set(false);
+        }),
+        map(response => response.user),
+        catchError(error => {
+          this.isLoadingSignal.set(false);
+          return this.handleError(error);
+        })
+      );
+  }
+
+  /**
    * #689 — Mode de connexion de l'instance (public, un seul à la fois).
    * Lu une fois par session : il ne change qu'au redémarrage du serveur.
    */
@@ -235,6 +277,12 @@ export class AuthService {
       shareReplay(1)
     );
     return this.loginMode$;
+  }
+
+  /** #690 — relu au serveur (après un changement dans les paramètres). */
+  getLoginModeFrais(): Observable<LoginMode> {
+    this.loginMode$ = undefined;
+    return this.getLoginMode();
   }
 
   /**
@@ -279,20 +327,39 @@ export class AuthService {
    */
   logout(): Observable<void> {
     const tokens = this.getStoredTokens();
+    // #690 — connecté par un fournisseur d'identité : sa session aussi se ferme,
+    // sinon « Se connecter avec … » rouvrirait CICADA sans rien demander.
+    const finFournisseur = localStorage.getItem(SSO_LOGOUT_KEY);
+    localStorage.removeItem(SSO_LOGOUT_KEY);
+    const quitterLeFournisseur = () => {
+      if (finFournisseur && /^https?:\/\//.test(finFournisseur)) {
+        this.quitterVers(finFournisseur);
+      }
+    };
 
     if (tokens?.refresh) {
       return this.http.post<void>(`${this.apiUrl}/logout/`, { refresh: tokens.refresh }).pipe(
-        tap(() => this.clearAuthData()),
+        tap(() => {
+          this.clearAuthData();
+          quitterLeFournisseur();
+        }),
         catchError(() => {
           // Even if API call fails, clear local data
           this.clearAuthData();
+          quitterLeFournisseur();
           return of(undefined);
         })
       );
     }
 
     this.clearAuthData();
+    quitterLeFournisseur();
     return of(undefined);
+  }
+
+  /** #690 — navigation hors de l'application (fin de session chez le fournisseur). */
+  quitterVers(url: string): void {
+    window.location.assign(url);
   }
 
   /**

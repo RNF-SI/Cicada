@@ -21,6 +21,8 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         enregistrement = reglages.ligne()
         enregistrement.mode = reglages.LOCAL
+        # #690 — le formulaire identifiant / mot de passe revient aussi.
+        enregistrement.formulaire_mot_de_passe = True
         enregistrement.save()
         reglages._journaliser(None, 'deactivate', "Retour aux comptes CICADA (commande connexion_locale)", {})
         self.stdout.write("Connexion par comptes CICADA rétablie (sans redémarrage). Les réglages UsersHub "

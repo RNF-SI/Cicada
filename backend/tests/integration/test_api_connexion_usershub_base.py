@@ -21,6 +21,9 @@ from rest_framework.test import APIClient
 
 from apps.users.models import BibOrganismes, Role
 
+# #690 — la page de connexion reçoit aussi le formulaire et les fournisseurs d'identité.
+SANS_FOURNISSEUR = {'mot_de_passe': True, 'fournisseurs': []}
+
 URL = '/api/auth/login-geonature/'
 SCHEMA = 'uh_test_764'
 UUID_RNF = uuid.UUID('6c7a3b0e-0d1f-4a8e-9a55-2f7f2b1f1001')
@@ -397,14 +400,14 @@ class TestReglagesDepuisLesParametres:
         config_en_base(settings)
         ajouter_compte(146, 'cdupont', groupes=[900])
         _, client = super_admin()
-        assert APIClient().get('/api/auth/mode/').json() == {'mode': 'local'}
+        assert APIClient().get('/api/auth/mode/').json() == {'mode': 'local', **SANS_FOURNISSEUR}
 
         res = client.post(REGLAGES + 'activer/', {}, format='json')
 
         assert res.status_code == 200, res.json()
         assert res.json()['chiffree'] is not None
         # AUTH_PROVIDER=local dans le .env : le choix fait à l'écran l'emporte.
-        assert APIClient().get('/api/auth/mode/').json() == {'mode': 'geonature', 'libelle': 'RNF'}
+        assert APIClient().get('/api/auth/mode/').json() == {'mode': 'geonature', 'libelle': 'RNF', **SANS_FOURNISSEUR}
         assert connecter().status_code == 200
 
     def test_activation_refusee_si_elle_enferme_celui_qui_active(self, settings):
@@ -413,7 +416,7 @@ class TestReglagesDepuisLesParametres:
         res = client.post(REGLAGES + 'activer/', {'confirmer': True}, format='json')
         assert res.status_code == 409
         assert res.json()['code'] == 'enfermement'
-        assert APIClient().get('/api/auth/mode/').json() == {'mode': 'local'}
+        assert APIClient().get('/api/auth/mode/').json() == {'mode': 'local', **SANS_FOURNISSEUR}
 
     def test_confirmation_quand_des_comptes_seront_refuses(self, settings):
         config_en_base(settings)
@@ -478,7 +481,7 @@ class TestReglagesDepuisLesParametres:
         res = client.post(REGLAGES + 'desactiver/', {}, format='json')
         assert res.status_code == 409 and res.json()['code'] == 'mot_de_passe_requis'
         assert client.post(REGLAGES + 'desactiver/', {'confirmer': True}, format='json').json()['mode'] == 'local'
-        assert APIClient().get('/api/auth/mode/').json() == {'mode': 'local'}
+        assert APIClient().get('/api/auth/mode/').json() == {'mode': 'local', **SANS_FOURNISSEUR}
         journal = ActivityLog.objects.filter(entity_type='instance').order_by('pk')
         assert [j.action for j in journal] == ['activate', 'deactivate']
         assert all(j.visibility == 'system' and j.actor == admin for j in journal)
@@ -488,4 +491,4 @@ class TestReglagesDepuisLesParametres:
         config_en_base(settings, mode='geonature')
         settings.AUTH_PROVIDER = 'geonature'
         call_command('connexion_locale', stdout=__import__('io').StringIO())
-        assert APIClient().get('/api/auth/mode/').json() == {'mode': 'local'}
+        assert APIClient().get('/api/auth/mode/').json() == {'mode': 'local', **SANS_FOURNISSEUR}

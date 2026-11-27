@@ -16,6 +16,9 @@ from apps.authentication.providers.usershub import IdentiteUsersHub
 from apps.users.models import BibOrganismes, Role
 from tests.factories.users import AdminOrganismeFactory, OrganismeFactory, RoleFactory
 
+# #690 — la page de connexion reçoit aussi le formulaire et les fournisseurs d'identité.
+SANS_FOURNISSEUR = {'mot_de_passe': True, 'fournisseurs': []}
+
 URL = '/api/auth/login-geonature/'
 LECTURE = 'apps.authentication.providers.usershub_base.authentifier'
 
@@ -67,11 +70,11 @@ class TestUnSeulModeDeConnexion:
     def test_mode_geonature_annonce(self):
         res = APIClient().get('/api/auth/mode/')
         assert res.status_code == 200
-        assert res.json() == {'mode': 'geonature', 'libelle': 'RNF'}
+        assert res.json() == {'mode': 'geonature', 'libelle': 'RNF', **SANS_FOURNISSEUR}
 
     def test_mode_local_par_defaut(self, settings):
         settings.AUTH_PROVIDER = 'local'
-        assert APIClient().get('/api/auth/mode/').json() == {'mode': 'local'}
+        assert APIClient().get('/api/auth/mode/').json() == {'mode': 'local', **SANS_FOURNISSEUR}
         # La connexion GeoNature n'existe pas en mode local, même réglée.
         res = APIClient().post(URL, {'login': 'x', 'password': 'y'}, format='json')
         assert res.status_code == 404

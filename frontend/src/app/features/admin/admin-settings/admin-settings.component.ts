@@ -19,6 +19,7 @@ import { CheckboxComponent } from '../../../shared/components/checkbox/checkbox.
 import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
 import { FederationRaccordementComponent } from './federation-raccordement/federation-raccordement.component';
 import { ConnexionGeoNatureComponent } from './connexion-geonature/connexion-geonature.component';
+import { FournisseursIdentiteComponent } from './fournisseurs-identite/fournisseurs-identite.component';
 import { ChampsAdditionnelsAdminComponent } from './champs-additionnels-admin/champs-additionnels-admin.component';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 
@@ -49,7 +50,8 @@ import { ExplorationService } from '../../../core/services/exploration.service';
     FormFieldComponent,
     FederationRaccordementComponent,
     ConnexionGeoNatureComponent,
-    ChampsAdditionnelsAdminComponent
+    ChampsAdditionnelsAdminComponent,
+    FournisseursIdentiteComponent
 ],
   templateUrl: './admin-settings.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,

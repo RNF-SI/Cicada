@@ -149,6 +149,7 @@ nav:
       - Référentiels et nomenclatures: administration/referentiels.md
       - Envoi des emails: administration/email.md
       - Connexion par GeoNature: administration/connexion-geonature.md
+      - Connexion par Keycloak et autres fournisseurs: administration/fournisseurs-identite.md
       - Mesure d'audience: administration/mesure-audience.md
       - Hub d'exploration fédérée: administration/hub.md
       - Champs additionnels: administration/champs-additionnels.md

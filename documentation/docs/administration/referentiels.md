@@ -339,7 +339,7 @@ Conséquences pratiques :
 - **L'instance doit pouvoir joindre `geonature.fr` en HTTPS** au démarrage qui suit la mise à jour. Sans accès sortant, l'import échoue sans bloquer le démarrage : l'instance garde l'ancienne version. Voir [Troubleshooting](#taxref--import-échoue-au-téléchargement) pour déposer l'archive à la main.
 - **Chaque instance passe à son rythme**, quand son administrateur installe la release. Deux instances peuvent donc avoir des versions différentes de TaxRef pendant un temps. La fédération n'en souffre pas : le hub garde toutes les versions et leurs correspondances.
 - **Les taxons déjà saisis ne sont jamais perdus** par le rechargement : les plans conservent le `cd_nom` et une copie du nom, pas une clé étrangère vers `taxonomie.taxref`. Tant que l'étape 4 n'est pas faite, ils affichent simplement le nom de l'ancienne version.
-- Une instance **en retard de plus d'une version** passe sans aide : seule la table du dernier passage est livrée (voir [Un seul passage livré par référentiel](#un-seul-passage-livré-par-référentiel-791)).
+- Une instance dont la version en service n'a **aucune table livrée** passe sans aide (voir [Un seul dossier par référentiel, une table par version de départ](#un-seul-dossier-par-référentiel-une-table-par-version-de-départ-791)).
 
 ### Tables
 
