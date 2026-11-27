@@ -8,7 +8,8 @@ L'API utilise des jetons **JWT** (JSON Web Token) : un jeton d'accès à durée 
 |----------|------|
 | `POST /api/auth/login/` | Connexion par identifiant ou e-mail et mot de passe |
 | `POST /api/auth/login-geonature/` | Connexion avec un compte GeoNature / UsersHub (instances reliées à GeoNature) |
-| `GET /api/auth/mode/` | Mode de connexion de l'instance : comptes CICADA **ou** GeoNature, jamais les deux |
+| `GET /api/auth/oidc/{code}/connexion/`, `POST /api/auth/oidc/ticket/` | Connexion par un fournisseur d'identité OpenID Connect (Keycloak…), proposée à côté du mot de passe |
+| `GET /api/auth/mode/` | Mode de connexion par mot de passe (`local` ou `geonature`), formulaire proposé ou non (`mot_de_passe`), fournisseurs d'identité actifs (`fournisseurs`) |
 | `POST /api/auth/refresh/` | Nouveau jeton d'accès à partir du jeton de rafraîchissement |
 | `POST /api/auth/logout/` | Déconnexion : le jeton de rafraîchissement est mis sur liste noire |
 | `GET /api/auth/me/` | L'utilisateur connecté, son rôle et ses rattachements |
@@ -36,8 +37,8 @@ S'y ajoute un **niveau d'accès**, indépendant du rôle : être **référent** 
 ## Règles transverses
 
 - **Verrouillage hors brouillon** : toute écriture sur un plan dont le statut n'est pas `draft`, ou sur l'un de ses éléments (enjeux, objectifs, indicateurs, actions, suivis, fichiers), est refusée avec `403`, quel que soit le rôle. Seules les actions de cycle de vie (`change-status`, `duplicate`, `create-evaluation`, `extend-duration`, `start-revision`…) et la gestion des sites, référents et membres restent possibles.
-- **Lecture seule élargie** : un utilisateur lié à un plan sans en être référent (membre, rattaché à un site du plan, membre d'un organisme rédacteur ou gestionnaire) consulte toute son arborescence en lecture seule. Le membre du plan et l'utilisateur rattaché à l'un de ses sites consultent aussi ses suivis (bilan, réalisations) ; la saisie et les exports restent aux référents et gestionnaires.
-- **Lecture d'exploration** : un plan validé est consultable par tout utilisateur connecté depuis l'exploration des données, sans ses données sensibles (budget, ressources humaines, mesures, réalisations, fichiers, personnes). Les réponses sont alors marquées `acces_exploration: true`.
+- **Lecture seule élargie** : un utilisateur lié à un plan sans en être référent (membre, rattaché à un site du plan, membre d'un organisme gestionnaire ; appartenir à un organisme seulement rédacteur ne donne aucun accès) consulte toute son arborescence en lecture seule. Le membre du plan et l'utilisateur rattaché à l'un de ses sites consultent aussi ses suivis (bilan, réalisations) ; la saisie et les exports restent aux référents et gestionnaires.
+- **Lecture d'exploration** : un plan validé est consultable par tout utilisateur connecté depuis l'exploration des données, sans ses données sensibles (budget, ressources humaines, mesures, réalisations, personnes). Ses documents restent consultables, sans leur auteur ni leur chemin sur le serveur. Les réponses sont alors marquées `acces_exploration: true`.
 - **Exports** : réservés aux référents du plan et aux gestionnaires (administrateur d'organisme, rédacteur général, super administrateur). Les classeurs **exemples** (`example-*-xlsx`) restent ouverts à tout utilisateur authentifié.
 - **Périmètre invisible** : un objet hors périmètre renvoie `404`, pas `403`.
 - **Impersonation** : pendant une session de visualisation, toute écriture est refusée.

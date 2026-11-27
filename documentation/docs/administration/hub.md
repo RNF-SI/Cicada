@@ -489,7 +489,7 @@ sur le `ServerName`, taille et durée des dépôts.
 par `docker exec` sur des noms de conteneurs figés (`cicada_web`,
 `cicada_hub_api`) : les variables `BENCH_*_API` ne déplacent que la partie HTTP.
 Il ne peut donc pas viser un hub déployé sur un autre hôte. C'est lui qui couvre
-le contrat et la **parité des 14 requêtes** entre les deux `filters.py` — à
+le contrat et la **parité des requêtes** entre les deux `filters.py` — à
 lancer avant de tagger, pas après avoir déployé :
 
 ```bash
