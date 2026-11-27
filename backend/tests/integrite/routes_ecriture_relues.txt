@@ -5,6 +5,7 @@
 # --- Authentification : publiques par nature, limitées par adresse et par compte
 POST CustomTokenObtainPairView            # public ; echecs.py + AuthRateThrottle
 POST ConnexionGeoNatureView               # public ; idem, UsersHub vérifie
+POST OidcTicketView                       # public ; ticket signé à usage unique (60 s), lié au navigateur par cookie, AuthRateThrottle
 POST CustomTokenRefreshView               # le jeton fait foi ; sessions.RafraichissementSerializer
 POST PasswordResetRequestView             # public ; réponse identique, 3 envois / h par compte
 POST PasswordResetConfirmView             # jeton signé à usage unique (1 h)
