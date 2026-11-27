@@ -151,7 +151,7 @@ L'instance émettrice est déduite du **jeton**, jamais du corps de la requête,
 la purge est bornée à l'instance du lot. Sans ces deux bornes, un jeton valide
 suffirait à purger l'index de quelqu'un d'autre.
 
-### Lecture — jeton partagé (`X-Hub-Token`)
+### Lecture — jeton de lecture de l'instance (`X-Hub-Token`)
 
 | Appel | Effet |
 |---|---|

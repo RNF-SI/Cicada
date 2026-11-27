@@ -1176,5 +1176,5 @@ docker compose exec db psql -U cicada_user -d cicada
 
 ---
 
-Pour les **spécifications métier** complètes, voir `claude.md`  
+Pour les **spécifications métier** complètes, voir les fiches de [docs/fonctionnalites/](docs/FONCTIONNALITES.md).
 Pour l'**utilisation Claude Code**, voir `CLAUDE.md`

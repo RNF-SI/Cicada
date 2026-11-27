@@ -284,7 +284,7 @@ class MonModel(models.Model):
 | `_typography.scss` | Styles de texte |
 | `_material-overrides.scss` | Personnalisation Angular Material |
 | `_components.scss` | Composants custom (jauges, tuiles...) |
-| `_filters.scss` | Filtres et pagination |
+| `_tables.scss` | Tableaux d'administration |
 
 ---
 

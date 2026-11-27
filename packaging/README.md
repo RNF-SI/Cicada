@@ -8,18 +8,24 @@ Ce répertoire contient tous les fichiers nécessaires pour créer le package De
 
 ```
 packaging/
-├── debian/              # Structure du package Debian
-│   ├── DEBIAN/          # Métadonnées et scripts du package
-│   ├── etc/             # Fichiers de configuration système
-│   ├── usr/             # Binaires et fichiers partagés
-│   └── var/             # Données persistantes
-├── installer/            # Interface d'installation web (Flask)
-│   ├── app.py           # Application Flask principale
-│   ├── install_service.py  # Service d'installation
-│   ├── templates/       # Templates HTML
-│   └── static/          # CSS et JavaScript
-└── build-deb.sh         # Script de construction du package
+├── debian/                          # arbre du paquet, copié tel quel par build-deb.sh
+│   ├── DEBIAN/                      # control, preinst, postinst (lance cicada-update deploy), prerm, postrm
+│   ├── etc/                         # cicada.conf, logrotate, unités systemd (sauvegarde, heartbeat, reprise)
+│   └── usr/
+│       ├── bin/                     # cicada-update, cicada-backup, cicada-restore, cicada-prepare-db,
+│       │                            # cicada-usershub-lecture, cicada-heartbeat, cicada-updater (ancien)
+│       └── share/cicada/
+│           ├── docker-compose*.yml  # compose livrés (base, frontend-ports, traefik) + compose-files.sh
+│           ├── install/             # installateur web (Flask) : la seule copie packagée
+│           └── maintenance/         # module de mise à jour sûre (#796)
+├── tests/                           # tests du paquet (pytest) : installateur, compose, maintenance
+├── apt-repo/                        # dépôt APT : init-repo.sh, publish.sh, install.sh, clé publique
+├── vm-bench/                        # banc VM Multipass (installation de A à Z)
+├── check-installer.sh               # pyflakes + tests du paquet, lancé par build-deb.sh et la CI
+└── build-deb.sh                     # construction du .deb
 ```
+
+> ⚠️ `packaging/installer/` et `packaging/docker-compose.yml` sont d'anciennes copies, **non packagées** : ne pas les modifier, c'est `debian/usr/share/cicada/` qui part dans le paquet.
 
 ## Construction du package
 

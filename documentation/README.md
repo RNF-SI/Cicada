@@ -9,7 +9,7 @@ Trois ensembles, trois onglets :
 | Onglet | Contenu | Source |
 |--------|---------|--------|
 | **Guide utilisateur** | la notice d'utilisation (contexte, rôles, puis 4 notices : utilisateur, référent de PG, administrateur d'organisme, administrateur d'instance) | reprise **à l'identique** de la notice PDF « Notice mise en page V3 » (texte, tableaux, encadrés, 64 figures) |
-| **Administration technique** | installation, infrastructure, hub, releases | à reprendre depuis `docs/*.md` (squelette pour l'instant) |
+| **Administration technique** | installation, infrastructure, mise à jour, référentiels, e-mail, connexion (GeoNature, fournisseurs d'identité), mesure d'audience, hub, champs additionnels | rédigé dans `docs/administration/` : source unique depuis #743, `docs/` du dépôt n'en garde qu'un renvoi |
 | **API** | authentification, API publique des métadonnées, référence des endpoints | pages rédigées + schéma OpenAPI généré (`docs/api/openapi.json`) |
 
 ## Où est-elle servie ?
@@ -63,8 +63,8 @@ changement d'endpoint :
 scripts/export-openapi.sh
 ```
 
-Sur une instance, le schéma vivant est servi à `/api/schema/` et Swagger UI à `/api/docs/`
-(utilisateur authentifié).
+Sur une instance, le schéma vivant est servi à `/api/schema/` et Swagger UI à `/api/docs/`,
+ouverts sans connexion (#750) : les appels, eux, demandent un jeton (bouton « Authorize »).
 
 ## Figures de la notice
 

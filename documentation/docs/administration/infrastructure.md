@@ -41,7 +41,7 @@ flowchart LR
     APP -->|② docker pull| GHCR
     APP -->|③ SQL 5432| PG
     SYS -->|④ enregistrement, heartbeat 03:00| SUIVI
-    APP -->|⑤ publication 02:30, recherche| HUB
+    APP -->|⑤ publication de nuit, recherche| HUB
     HUB -->|docker pull| GHCR
     PG -.->|⑥ script de préparation, une fois| SYS
 ```
@@ -59,7 +59,7 @@ préparation auprès de l'installateur (⑥), le temps de l'installation.
 | ② | Instance → GHCR (`ghcr.io`) | 443 | installation, mise à jour | rien (images publiques) | les conteneurs ne peuvent pas être téléchargés |
 | ③ | Instance → serveur de bases | 5432 | en permanence | formulaire d'installation ; côté base : `cicada-prepare-db --client <ip>` (une ligne `pg_hba.conf`) | l'application ne démarre pas |
 | ④ | Instance → API de suivi (`tracking.cicada.reserves-naturelles.org/api`) | 443 | à l'installation, puis chaque nuit vers 03:00 | URL gravée dans le paquet à sa construction (`/etc/cicada/cicada.conf`) ; jeton dans `/etc/cicada/instance_token` | l'instance fonctionne, mais n'apparaît plus dans le suivi et n'est plus prévenue des mises à jour |
-| ⑤ | Instance → hub | 443 | publication chaque nuit à 02:30 ; recherche à chaque exploration si le relais est actif | section « Exploration fédérée » du formulaire (`CICADA_HUB_*` dans `/var/lib/cicada/.env`) + case « partage » dans Administration → Paramètres | rien n'est publié ; avec le relais actif, l'exploration répond 502 |
+| ⑤ | Instance → hub | 443 | publication chaque nuit, à une heure propre à l'instance entre 1 h et 5 h ; recherche à chaque exploration si le relais est actif | section « Exploration fédérée » du formulaire (`CICADA_HUB_*` dans `/var/lib/cicada/.env`) ou *Administration › Paramètres › Exploration fédérée*, + case « partage » au même endroit | rien n'est publié ; avec le relais actif, l'exploration répond 502 |
 | ⑥ | Serveur de bases → installateur de l'instance | 4567 | une fois, à l'installation | commande affichée par le formulaire | copier le script à la main (guide, étape 3) |
 | — | Navigateur de l'opérateur → installateur | 4567 | à l'installation | — | pas de formulaire (tunnel SSH possible) |
 | — | Navigateurs → Apache de l'instance → frontend | 443 → 8080 | en permanence | vhost : tout vers `127.0.0.1:8080`, **jamais** `/api` vers 8000 (#231) | application inaccessible |
@@ -137,7 +137,7 @@ Voir [packaging/vm-bench/README.md](https://github.com/RNF-SI/Cicada/blob/main/p
 | Pour… | Lire |
 |---|---|
 | installer ou mettre à jour une instance | [Installation](installation.md) |
-| publier une version (tag, dépôt APT, API de suivi) | [Releases et mises à jour](releases.md), [RELEASE_PIPELINE.md](https://github.com/RNF-SI/Cicada/blob/main/docs/RELEASE_PIPELINE.md) |
+| publier une version (tag, dépôt APT, API de suivi) | [Releases et mises à jour](releases.md) |
 | déployer le hub, enrôler une instance | [Hub d'exploration fédérée](hub.md), [hub/README.md](https://github.com/RNF-SI/Cicada/blob/main/hub/README.md) |
 | installer l'API de suivi | [tracking-api/INSTALLATION.md](https://github.com/RNF-SI/Cicada/blob/main/tracking-api/INSTALLATION.md) |
 | construire le paquet Debian | [packaging/README.md](https://github.com/RNF-SI/Cicada/blob/main/packaging/README.md) |

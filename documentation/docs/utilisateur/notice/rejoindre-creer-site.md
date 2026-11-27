@@ -1,6 +1,6 @@
 # 3.5. Rejoindre ou créer un nouveau site
 
-Si vous souhaitez avoir accès à un nouveau site, sur la page d'accueil du module « Mes sites », cliquez sur **chercher ou créer un site** (Figure 13).
+Si vous souhaitez avoir accès à un nouveau site, sur la page d'accueil du module « Mes sites », cliquez sur « **Rechercher ou créer** » (Figure 13).
 
 Dans un premier temps il est nécessaire de vérifier si le site que vous souhaitez ajouter existe déjà ou non dans CICADA. Pour cela, allez dans la fenêtre « **Rechercher un site ou en créer un nouveau** ». Vous pouvez rechercher un site existant (Figure 16) :
 

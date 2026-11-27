@@ -5,7 +5,7 @@
 La page s'ouvre depuis Administration > Paramètres, ou directement par « Paramètres » dans votre menu utilisateur (en haut à droite).
 
 
-- Personnaliser l'image d'accueil de l'application et sa position (haut, centre, bas). « Rétablir l'image par défaut » (comme le retrait du logo) **supprime définitivement** l'image déposée : une confirmation est demandée ;
+- Personnaliser l'image d'accueil de l'application et sa position (haut, centre, bas). « Restaurer l'image par défaut » (comme le retrait du logo) **supprime définitivement** l'image déposée : une confirmation est demandée ;
 - Choisir la couleur du bandeau (couleurs proposées ou personnalisée, avec aperçu) et ajouter le logo de la structure, affiché en haut à gauche ;
 - Choisir la couleur des exports Excel et Word (les couleurs des scores ne changent pas) ;
 - Mesure d'audience et raccordement manuel au hub ;
@@ -62,7 +62,7 @@ La page *Administration › Référentiels* indique, pour chaque référentiel, 
 2. **Appliquer le passage**, après confirmation. C'est seulement à ce moment que les plans changent :
     - correspondance **sûre** ou **probable** : le nouveau code est posé d'office. Le référent peut le corriger ensuite, même dans un plan validé ou archivé ;
     - correspondance **à arbitrer** (plusieurs équivalents possibles, ou aucun) : l'élément garde son ancien code, marqué « à actualiser », avec les équivalents proposés.
-3. **Les référents choisissent** : ils sont prévenus par une notification, et par un e-mail s'ils ont des choix à faire (sauf si vous cochez « Notifications dans l'application seulement »). Un bandeau s'affiche sur toutes leurs pages, et la page « Actions à actualiser » liste ce qui attend ([§ 4.8.3](../referent/actions.md#483-les-types-daction-à-actualiser)). Quand il n'y a qu'un équivalent, ils peuvent accepter toutes les propositions d'un coup.
+3. **Les référents choisissent** : ils sont prévenus par une notification, et par un e-mail s'ils ont des choix à faire (sauf si vous cochez « Notifications dans l'application seulement »). Un bandeau s'affiche sur toutes leurs pages, et la page « Référentiels : éléments à actualiser » liste ce qui attend ([§ 4.8.3](../referent/actions.md#483-les-types-daction-à-actualiser)). Quand il n'y a qu'un équivalent, ils peuvent accepter toutes les propositions d'un coup.
 4. **Suivre la transition** : la page indique combien d'éléments attendent encore un choix. Pendant ce temps, ces éléments gardent leur ancienne valeur et les deux versions cohabitent.
 
 Un passage peut être **annulé** tant qu'aucune version suivante n'a été appliquée : l'instance revient à la version de départ, et les choix déjà faits par les référents sont défaits.

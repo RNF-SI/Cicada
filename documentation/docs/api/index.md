@@ -16,7 +16,7 @@ Jetons JWT, mode de connexion de l'instance, rôles et règles d'accès transver
 
 <a href="reference/" class="tile--salmon">
 <strong>Référence complète</strong>
-Les 300 endpoints dans une seule interface Swagger, avec filtre.
+Tous les endpoints dans une seule interface Swagger, avec filtre.
 </a>
 
 </div>

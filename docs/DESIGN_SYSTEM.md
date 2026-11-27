@@ -318,7 +318,8 @@ Les styles du design system sont definis dans les fichiers suivants :
 | `src/assets/scss/_responsive.scss` | **Mixins responsive** (breakpoints, containers, grids) |
 | `src/assets/scss/_material-overrides.scss` | Personnalisation Angular Material |
 | `src/assets/scss/_components.scss` | Composants custom (jauges, tuiles, etc.) |
-| `src/assets/scss/_filters.scss` | Filtres et pagination |
+| `src/assets/scss/_tables.scss` | Tableaux d'administration responsive |
+| `src/app/shared/components/filters/` | Filtres (`_filters.scss` supprimé, #592) |
 | `src/styles.scss` | Styles globaux et utilitaires responsive |
 
 ### Import dans les composants

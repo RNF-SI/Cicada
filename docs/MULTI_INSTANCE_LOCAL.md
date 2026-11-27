@@ -175,13 +175,16 @@ Ajouter une instance ne demande donc qu'un fichier d'environnement avec un
 
 ## Configurer la fédération
 
-Côté hub (`.env.hub`), un jeton **par instance** — révoquer l'accès d'une
-instance compromise ne doit pas interrompre la publication des autres :
+Côté hub (`.env.hub`), un jeton de dépôt et un jeton de lecture **par instance** —
+révoquer l'accès d'une instance compromise ne doit pas interrompre les autres :
 
 ```bash
 HUB_FEDERATION_TOKENS=rnf:jeton-rnf,cen:jeton-cen
-HUB_READ_TOKEN=jeton-lecture
+HUB_READ_TOKENS=rnf:lecture-rnf,cen:lecture-cen
 ```
+
+Ces variables servent d'amorce au banc. En production, les jetons sont délivrés par
+`enroler_instance` et tenus dans le registre du hub ([hub/README.md](../hub/README.md)).
 
 Côté instance (`.env`, `.env.cen`) :
 
@@ -190,7 +193,7 @@ CICADA_INSTANCE_ID=cen
 CICADA_PUBLIC_URL=http://localhost:8081
 CICADA_HUB_URL=http://host.docker.internal:8002
 CICADA_HUB_PUSH_TOKEN=jeton-cen
-CICADA_HUB_READ_TOKEN=jeton-lecture
+CICADA_HUB_READ_TOKEN=lecture-cen
 CICADA_EXPLORATION_SOURCE=local     # `hub` pour basculer la recherche
 ```
 
@@ -394,8 +397,8 @@ tranchée, seule l'ingestion soit à toucher.
 
 ### Non résolu
 
-- **Authentification.** Des jetons partagés, suffisants pour tester le
-  transport, à ne pas déployer tels quels. Dépend de #514 (OAuth2 / OIDC).
+- **Authentification.** Des jetons propres à chaque instance, tenus dans le
+  registre du hub (empreinte seule). Une bascule vers OAuth2 / OIDC dépend de #514.
 - **Identité nationale des organismes.** Décision de maîtrise d'ouvrage
   (SIRET ? annuaire RNF ?), pas un problème technique.
 - **Doublons inter-instances.** Deux instances peuvent légitimement porter le

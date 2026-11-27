@@ -6,14 +6,14 @@ Cette note décrit les étapes pour publier une nouvelle version : images Docker
 
 ## Vue d’ensemble
 
-- Les **images Docker** (backend, frontend) sont construites et poussées sur GHCR lors d’un **push de tag** `v*` (ex. `v0.1.13`) — voir `.github/workflows/docker-publish.yml`. Le tag est posé **sur `develop`** (cf. §2).
+- Les **images Docker** (backend, frontend, hub) sont construites et poussées sur GHCR lors d’un **push de tag** `v*` (ex. `v0.1.13`) — voir `.github/workflows/docker-publish.yml`. Le tag est posé **sur `develop`** (cf. §2).
 - Le **package .deb** est construit par la CI au **même moment** (workflow `.github/workflows/build-deb.yml`) : un seul tag déclenche images Docker + .deb avec la même version.
 - Le paquet est ensuite **publié dans le dépôt APT** (cf. §4) : les instances le reçoivent par `apt` ou par le bouton « Mettre à jour ». L'installation directe du .deb (`dpkg -i`, §7) reste possible, notamment pour les instances d'une version antérieure à la 0.1.51, qui n'ont pas encore la clé actuelle du dépôt.
 
 ## 1. Préparer la version
 
 - Décider du numéro de version (ex. `0.1.21`).
-- **`version.txt`** : doit être mis à jour manuellement — le versionnage est **manuel**, `release-please` est désynchronisé et son échec sur `main` est sans conséquence.
+- **`version.txt`** : à mettre à jour à la main, le versionnage est **manuel**.
 - **`packaging/debian/DEBIAN/control`** et **`packaging/debian/etc/cicada/cicada.conf`** : écrasés automatiquement par la CI lors du build .deb. Les mettre à jour est optionnel (utile uniquement pour les builds locaux).
 
 ## 2. Bumper la version et créer le tag
@@ -247,63 +247,37 @@ sudo dpkg -i cicada_X.Y.Z_amd64.deb
 
 ### 7.4 Vérifications post-déploiement
 
-Les commandes `docker` passent toutes par `sudo` (l’utilisateur de service n’est pas dans le groupe `docker`) et par les fichiers compose combinés. Un alias évite de les retaper — il n’est **pas persistant**, à redéfinir à chaque session SSH.
-
-⚠️ **Le saisir sur une seule ligne.** Entre quotes simples, les `\` de continuation ne sont pas interprétés par le shell : ils finissent dans la valeur de la variable, et docker répond `unknown docker command: "compose \"`.
+Les commandes `docker` passent par `sudo` et par la fonction `cicada_compose`, à définir à chaque session SSH ([Installation § 8](installation.md#8-modifier-la-configuration)).
 
 ```bash
-ccd='sudo docker compose -f /usr/share/cicada/docker-compose.yml -f /usr/share/cicada/docker-compose.db.yml -f /usr/share/cicada/docker-compose.frontend-ports.yml --env-file /var/lib/cicada/.env'
-
-sudo cicada-update status   # version en service, issue de la mise à jour, sauvegarde prise avant
-$ccd ps                      # les images doivent porter le tag :X.Y.Z
-$ccd logs web --tail=40      # attendre « === Initialisation terminée === »
-grep CICADA_VERSION /var/lib/cicada/.env
-
+sudo cicada-update status          # version en service, issue de la mise à jour, sauvegarde prise avant
+cicada_compose ps                  # les images portent le tag :X.Y.Z, services « Up (healthy) »
+cicada_compose logs web --tail=40  # attendre « === Initialisation terminée === »
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/   # → 200
 ```
 
-> **La version déployée ne se vérifie ni par `/api/health/`** (qui ne renvoie aucune version) **ni par la page « Informations système »** : celle-ci affiche `0.0.0`, parce que `version.txt` est à la racine du dépôt alors que le contexte de build Docker est `./backend` — le fichier n’existe donc pas dans l’image et le backend retombe sur sa valeur par défaut. Les tags d’images (`$ccd ps`) et `CICADA_VERSION` font foi.
+La version en service s'affiche aussi en pied du menu d'administration et sur la page *Administration › Mise à jour*.
 
-Si la release introduit de nouvelles permissions ou de nouveaux groupes Django :
-
-```bash
-$ccd exec web python manage.py create_permissions
-```
-
-#### Mise à jour des libellés de nomenclatures (issue #268)
-
-Si la release modifie des libellés ou définitions dans `backend/nomenclatures_data/` (fichiers `nomenclatures_inserts.sql` et `types_inserts.sql`), exécuter explicitement :
-
-```bash
-docker compose -f docker-compose.prod.yml exec web python manage.py import_nomenclatures --force
-```
-
-**Pourquoi :** au démarrage du conteneur, `import_nomenclatures` est lancé sans `--force`. Si la base est déjà complètement peuplée (cas prod après une release), le script **skip** silencieusement et n'applique aucun `UPDATE`. Les libellés affichés dans l'UI restent dans leur version pré-correction.
-
-**Sécurité :** la commande est idempotente grâce au `ON CONFLICT DO UPDATE` — safe à exécuter à chaque release. Coût : ~700 `UPDATE` (négligeable).
-
-**Quand sauter cette étape :** uniquement si la release ne touche **aucun** fichier sous `backend/nomenclatures_data/`. En cas de doute, exécuter la commande.
-
-> **Note :** une amélioration long terme (détection automatique par hash des fichiers SQL) est tracée dans l'issue #268.
+**Rien n'est à lancer à la main après une mise à jour.** Migrations, nomenclatures, référentiels et index de recherche sont traités au démarrage du conteneur `web`. Règle pour les développeurs : une release qui modifie des données existantes (libellés de nomenclatures, permissions, groupes, réparation) le fait par une **migration de données**. Modifier seulement les fichiers de `backend/nomenclatures_data/` ne change rien sur une instance déjà peuplée : `import_nomenclatures` ne les relit pas au démarrage si la base est complète. Une release qui demanderait une commande manuelle est à corriger avant le tag.
 
 ### 7.5 Pièges courants
 
-Les commandes de la colonne « Solution » supposent l’alias `ccd` défini en §7.4.
+Les commandes de la colonne « Solution » supposent la fonction `cicada_compose` définie (§ 7.4).
 
 | Problème | Cause | Solution |
 |----------|-------|----------|
-| 503 sur `/api` | Le vhost Apache ne pointe pas au bon endroit | `/api` doit aller sur le **port du frontend** (`FRONTEND_PORT`, ex. 8080) : c’est le conteneur frontend qui proxifie `/api` vers le backend. Viser 8000 ne marche que si le backend est exposé sur l’hôte |
+| 503 sur `/api` | Le vhost Apache ne pointe pas au bon endroit | `/api` doit aller sur le **port du frontend** (`FRONTEND_PORT`, ex. 8080) : c'est le conteneur frontend qui proxifie `/api` vers le backend. Viser 8000 ne marche que si le backend est exposé sur l'hôte |
 | Le port 80 est déjà pris / Apache ne démarre plus | `TRAEFIK_ENABLED=true` | Mettre `false` dans `/var/lib/cicada/.env` et utiliser le compose `frontend-ports` |
-| `docker: permission denied` | L’utilisateur de service n’est pas dans le groupe `docker` | Toujours préfixer par `sudo` (l’alias `ccd` le fait) |
+| `docker: permission denied` | L'utilisateur de service n'est pas dans le groupe `docker` | Toujours préfixer `docker` par `sudo` (`cicada_compose` le fait) |
 | 503 sur le frontend | Le port du frontend a changé | Vérifier `FRONTEND_PORT` dans `/var/lib/cicada/.env` et que Apache pointe vers le bon port |
-| `DisallowedHost` dans les logs | Domaine absent de `ALLOWED_HOSTS` | Ajouter le domaine dans `.env` puis `$ccd up -d web` |
-| CORS errors dans le navigateur | Domaine absent de `CORS_ALLOWED_ORIGINS` | Ajouter `https://votre-domaine` dans `.env` puis recréer le conteneur web |
+| `DisallowedHost` dans les logs | Domaine absent de `ALLOWED_HOSTS` | Ajouter le domaine dans `.env` puis `cicada_compose up -d web` |
+| CORS errors dans le navigateur | Domaine absent de `CORS_ALLOWED_ORIGINS` | Ajouter `https://votre-domaine` dans `.env` puis `cicada_compose up -d web` |
 | `password authentication failed` | Le conteneur web pointe vers le mauvais PostgreSQL | Vérifier `POSTGRES_HOST` et `POSTGRES_PORT` dans `.env` (adresse du serveur de base telle que le serveur CICADA la joint, jamais `localhost`) |
 | `doit être le propriétaire de la fonction public.unaccent` | Extensions créées par `postgres`, pas par l'utilisateur applicatif | `sudo -u postgres psql -d cicada -c "ALTER FUNCTION public.unaccent(text) OWNER TO cicada_user;"` |
 | `apt-get update` : `Missing key 20D13929…` ; le bouton « Mettre à jour » échoue | L'instance n'a que l'**ancienne clé** du dépôt (changée le 2026-10-05) : paquet antérieur à 0.1.51 | Mettre à jour **une fois** par `sudo dpkg -i --force-confold cicada_X.Y.Z_amd64.deb` (le paquet apporte la nouvelle clé) ; les mises à jour suivantes repassent par le bouton |
-| Variables `.env` non prises en compte | `docker compose restart` ne relit pas le `.env` | Utiliser `$ccd up -d` (recrée le conteneur) |
-| `No space left` pendant le `pull` | L’extraction demande plus de place que le disque n’en offre, même avec quelques Go libres (le backend pèse ~1,9 Go décompressé) | `$ccd down`, supprimer les anciennes images (`docker image rm`), `docker system prune -af`, puis tirer le backend **seul** avant de relancer |
-| Référentiels vides (TaxRef, HabRef) | Imports non exécutés au premier démarrage | Voir section "Import des référentiels" dans [Installation](installation.md) |
+| Variables `.env` non prises en compte | `docker compose restart` ne relit pas le `.env` | `cicada_compose up -d` (recrée le conteneur) |
+| `No space left` pendant le `pull` | L'extraction demande plus de place que le disque n'en offre, même avec quelques Go libres (le backend pèse ~1,9 Go décompressé) | La mise à jour contrôle l'espace avant de commencer et s'annule sans rien changer. Libérer de la place (`sudo docker image prune -a`), puis relancer depuis le bouton ou `sudo cicada-update retry` |
+| Référentiels vides (TaxRef, HabRef) | Imports en échec au premier démarrage | `cicada_compose logs web` (lignes `WARN: import_…`), puis [Référentiels](referentiels.md) |
 
 ### 7.6 Configuration Apache rappel
 

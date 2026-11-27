@@ -81,7 +81,7 @@ Pour ne pas enfermer tout le monde dehors, CICADA refuse de masquer le formulair
     Si le fournisseur devient injoignable alors que le formulaire est masqué, la commande suivante, sur le serveur, le rétablit sans redémarrage :
 
     ```bash
-    docker exec cicada_web python manage.py connexion_locale
+    sudo docker exec cicada_prod_web python manage.py connexion_locale
     ```
 
 ## Déconnexion

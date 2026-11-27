@@ -30,7 +30,7 @@ Deux façons de les poser (#769) :
 
 **Garde-fous de l'activation** : refusée si le test échoue (400 `test_echoue`, avec une cause lisible — mot de passe refusé, ligne `pg_hba.conf` manquante, port filtré…) ou si le super admin qui active ne pourrait pas se connecter lui-même (409 `enfermement`) ; confirmation demandée quand des comptes actifs seront refusés (409 `confirmation_requise`). Connexion déjà active : une modification des réglages est testée avant d'être enregistrée. Activation et retour sont journalisés (historique d'activité, visibilité « système »).
 
-**Secours** : `python manage.py connexion_locale` (`sudo docker exec cicada_prod_web python manage.py connexion_locale`) remet les comptes CICADA sans redémarrage, en gardant les réglages UsersHub.
+**Secours** : `python manage.py connexion_locale` (`sudo docker exec cicada_prod_web python manage.py connexion_locale` sur le serveur) remet les comptes CICADA sans redémarrage, en gardant les réglages UsersHub.
 
 API (super admin) : `GET`/`PATCH /api/auth/connexion-geonature/`, `POST …/tester/`, `…/activer/` (`{confirmer}`), `…/desactiver/` (`{confirmer}`).
 
@@ -44,13 +44,13 @@ Variables du `.env` :
 | `GEONATURE_AUTH_TIMEOUT` | délai de connexion à la base UsersHub, en secondes (défaut 10) |
 | `GEONATURE_AUTH_CODE_APPLICATION`, `USERSHUB_DB_*` | application CICADA et base UsersHub : voir [Vérification par la base UsersHub](#verification-par-la-base-usershub) |
 
-Après modification : `docker compose up -d web`.
+Après modification : `cicada_compose up -d` ([Installation § 8](installation.md#8-modifier-la-configuration)).
 
 `AUTH_PROVIDER=geonature` sans base UsersHub ni code d'application = **plus personne ne peut se connecter** : avertissement `authentication.W004` au démarrage, et la page de connexion répond « connexion non configurée » (503).
 
 ## Changer de mode après l'installation
 
-Modifier `AUTH_PROVIDER` dans `/var/lib/cicada/.env` puis `docker compose up -d web`.
+Depuis *Administration › Paramètres › Connexion* : « Activer » passe en mode GeoNature, « Revenir aux comptes CICADA » repasse en mode local. Le mode de l'écran prime sur `AUTH_PROVIDER`.
 
 - **local → geonature** : les comptes existants sont retrouvés par leur **email** à la première connexion GeoNature. Ceux qui n'ont pas de compte UsersHub doivent en demander un **avec la même adresse email** ; sinon un second compte CICADA, vide, serait créé.
 - **geonature → local** : les comptes créés par GeoNature n'ont pas de mot de passe CICADA ; ils passent par « Mot de passe oublié » (rouvert en mode local).
@@ -184,13 +184,13 @@ Pour passer une instance en service à la vérification par la base :
    La commande lit la base UsersHub et liste les comptes CICADA actifs qui seront **refusés** : pas de compte UsersHub (ni par son id, ni par son email), compte désactivé, ou pas de profil sur l'application. Elle indique aussi combien de super-utilisateurs pourront se connecter. Donner les profils manquants dans UsersHub, puis relancer la commande. Codes retour : 0 = personne n'est refusé, 1 = des comptes seraient refusés, 2 = base injoignable.
 4. **Relancer web** :
    ```bash
-   sudo bash -c '. /usr/share/cicada/compose-files.sh && cd /usr/share/cicada && docker compose $(compose_files_args) --env-file /var/lib/cicada/.env up -d web'
+   cicada_compose up -d    # fonction définie en Installation § 8
    ```
    Tester avec un compte qui a le profil (200), puis avec un compte qui ne l'a pas (« n'a pas accès à CICADA »). Les anciennes lignes `GEONATURE_AUTH_URL`, `GEONATURE_AUTH_ID_APPLICATION` et `GEONATURE_AUTH_SOURCE` peuvent être supprimées. Les comptes CICADA ne sont pas touchés : le lien `usershub_id_role` est le même.
 
 Parcours rejoué sur le banc VM (`packaging/vm-bench`, scénario `usershub-base`) : GeoNature et sa base sur le serveur CICADA, compte créé par le script, test du formulaire, installation, puis vraies connexions (profil par un groupe, md5, droit GeoNature seul, aucun droit, compte désactivé, base arrêtée → 502).
 
-## ⚠️ Limites — solution transitoire, cible : Keycloak (#690)
+## ⚠️ Limites de la connexion par UsersHub
 
 Cicada ne peut pas utiliser pypnusershub directement : c'est une bibliothèque **Flask**, liée à l'application GeoNature, inutilisable dans Django. Cicada refait donc la vérification en lisant la base UsersHub, ce qui a un coût :
 
@@ -199,7 +199,7 @@ Cicada ne peut pas utiliser pypnusershub directement : c'est une bibliothèque *
 - **Le mot de passe transite par le serveur Cicada**, qui le compare à l'empreinte. Avec Keycloak (OpenID Connect), la personne le saisit sur la page du fournisseur d'identité et Cicada ne le voit jamais.
 - **Pas de session partagée** : se connecter à GeoNature ne connecte pas à Cicada, et inversement.
 
-La cible est un **fournisseur d'identité standard (Keycloak, OpenID Connect, #690)**, qui lève ces limites. Le rattachement compte / organisme posé ici (`usershub_id_role`, uuid d'organisme) sera réutilisé : seul le moyen de vérifier l'identité changera. Il suffira d'ajouter un mode `AUTH_PROVIDER=oidc`.
+Un **fournisseur d'identité OpenID Connect** (Keycloak, Microsoft Entra ID…) lève ces limites : il se règle à côté, dans le même onglet, sans changer de mode ([Connexion par Keycloak et autres fournisseurs](fournisseurs-identite.md)).
 
 ## Mise en place sur l'instance RNF
 

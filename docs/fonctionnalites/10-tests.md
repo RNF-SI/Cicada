@@ -92,7 +92,7 @@ npm run e2e:headed   # Tests visibles dans le navigateur
 
 ### CI/CD
 
-À chaque push ou pull request sur `main` / `develop`, et à chaque tag `v*`, GitHub Actions (`.github/workflows/tests.yml`) :
+Le workflow `Tests` (`.github/workflows/tests.yml`) tourne sur chaque **pull request** vers `main` / `develop`, à la demande (`workflow_dispatch`), et avant la publication d'un tag `v*` (appelé par `docker-publish.yml`). Il est **sauté** quand une pull request ne touche que des `.md`, `docs/` ou `KitUI/`, et rien ne tourne sur un commit poussé directement sur `develop`. Il :
 
 1. lance les tests backend (pytest, avec PostgreSQL/PostGIS) ;
 2. lance les tests frontend (Jest) et le contrôle de types, E2E compris ;

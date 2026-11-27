@@ -16,12 +16,15 @@ Ce document décrit la stratégie de tests, les outils utilisés, et les fonctio
 
 ## Vue d'ensemble
 
-| Stack | Framework | Tests | Couverture | Type |
-|-------|-----------|-------|------------|------|
-| Backend | pytest + pytest-django | 317 | 62% | Unitaires + Intégration |
-| Frontend | Jest + jest-preset-angular | 55 | 10% global, 100% auth | Unitaires |
-| **E2E** | **Playwright** | **~80** | **Voir détail ci-dessous** | **End-to-End** |
-| **Total** | - | **~452** | - | - |
+| Stack | Framework | Type |
+|-------|-----------|------|
+| Backend | pytest + pytest-django + Factory Boy | Unitaires + intégration |
+| Frontend | Jest + jest-preset-angular | Unitaires |
+| E2E | Playwright | Bout en bout, contre le stack Docker |
+| Hub | pytest + pytest-django | Unitaires + intégration (projet `hub/`) |
+| Paquet Debian | pytest | Installateur, compose livrés, mise à jour (`packaging/tests/`) |
+
+Ordre de grandeur au 27/11/2026 : 3 700 tests backend, 3 200 frontend, 500 E2E, 140 hub. Les nombres par dossier donnés plus bas datent de la première version de ce guide : ne pas s'y fier.
 
 ### Architecture des tests
 

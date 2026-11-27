@@ -17,7 +17,7 @@ Cette référence est **générée automatiquement depuis le code** (schéma Ope
 
     1. Ouvrir `/api/docs/` sur l'instance (par exemple `https://<instance>/api/docs/`).
     2. Déplier `POST /api/auth/login/`, « Try it out », saisir identifiant (ou e-mail) et mot de passe, « Execute » : copier la valeur `access` de la réponse.
-    3. Bouton **Authorize** en haut de page : coller le jeton (sans le préfixe `Bearer`), « Authorize ». Le cadenas des endpoints se ferme ; le jeton est conservé si la page est rechargée, et vaut 60 minutes.
+    3. Bouton **Authorize** en haut de page : coller le jeton (sans le préfixe `Bearer`), « Authorize ». Le cadenas des endpoints se ferme ; le jeton est conservé si la page est rechargée, et vaut 30 minutes.
 
     Les requêtes partent avec **vos** droits, sur les données réelles de l'instance.
 

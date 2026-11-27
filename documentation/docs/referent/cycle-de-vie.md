@@ -28,7 +28,7 @@ Selon le statut et vos droits, vous disposez d'**actions de cycle de vie** :
 - **Modifier ce plan de gestion** (sur un plan validé) : une fenêtre vous recommande de créer une nouvelle version (le contenu est copié dans un nouveau brouillon, la version validée reste intacte) plutôt que de remettre cette version en brouillon (qui provoque une annulation de la validation et le suivi n'est plus accessible) ;
 - **Étendre la durée du plan** (+1 ou +2 ans) : CICADA crée un brouillon de version étendue, à compléter (actions sur les années ajoutées) puis à valider. Vous pouvez annuler l'extension ;
 - **Marquer en cours de révision** : Vous pouvez créer le brouillon du plan du rang suivant, le lier à un brouillon déjà existant, ou marquer le plan sans lien. Vous pouvez annuler la révision
-- **Évaluation mi-parcours** : crée (ou lie) un nouveau brouillon, copié sur le plan précédent, afin de permettre d'intégrer les modifications issues de l'évaluation. Une seule version évaluation mi-parcours est possible par plan ;
+- **Lancer les modifications après l'évaluation mi-parcours** : crée (ou lie) un nouveau brouillon, copié sur le plan précédent, afin de permettre d'intégrer les modifications issues de l'évaluation. Une seule version évaluation mi-parcours est possible par plan ;
 - **Terminer / Réactiver le plan.**
 
 **Le suivi suit le plan d'une version à l'autre.** Au même rang, une nouvelle version est le même plan de gestion : à sa validation, le suivi déjà saisi (réalisation des actions, mesures des indicateurs, planification annuelle) y passe, et la version précédente renvoie vers elle. Voir [§ 4.9.5](suivi.md#495-le-suivi-dune-version-à-lautre).

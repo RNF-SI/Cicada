@@ -238,49 +238,12 @@ Style global défini dans `assets/scss/_components.scss` (`.lock-banner`).
 
 ## Permissions
 
-### Méthode `_can_manage_plan(user, plan)`
+Les droits sur un plan sont décrits une seule fois, dans [23. Rôles et droits](23-droits.md). En bref :
 
-La gestion d'un plan (sites, utilisateurs, cycle de vie) utilise une vérification objet :
-
-```python
-def _can_manage_plan(user, plan):
-    """Autorisé si admin_og+ OU référent du plan spécifique."""
-    if user.is_admin_organisme():
-        return True
-    return plan.referents.filter(pk=user.pk).exists()
-```
-
-### Matrice des permissions
-
-| Action | Super admin | Admin organisme | Référent du plan | Membre du plan | Utilisateur |
-|--------|:-----------:|:---------------:|:----------------:|:--------------:|:-----------:|
-| **Consulter** (GET) | ✅ | ✅ (son org) | ✅ | ✅ | ✅ (plans validés) |
-| **Créer** (POST) | ✅ | ✅ | ❌ | ❌ | ❌ |
-| **Modifier** (PATCH) | ✅ | ✅ | ✅ | ❌ | ❌ |
-| **Supprimer** (DELETE) | ✅ | ❌ | ❌ | ❌ | ❌ |
-| **Changer le statut** | ✅ | ✅ | ✅ | ❌ | ❌ |
-| **Créer une évaluation** | ✅ | ✅ | ✅ | ❌ | ❌ |
-| **Dupliquer** | ✅ | ✅ | ❌ | ❌ | ❌ |
-| **Ajouter/retirer un site** | ✅ | ✅ | ✅ | ❌ | ❌ |
-| **Ajouter/retirer un membre** | ✅ | ✅ | ✅ | ❌ | ❌ |
-| **Ajouter/retirer un référent** | ✅ | ✅ | ✅ | ❌ | ❌ |
-| **Demander un lien plan-site** | ✅ | ✅ | ✅ | ✅ (via validation) | ❌ |
-
-> **Important** : La permission est vérifiée au niveau du **plan spécifique**. Un référent d'un plan A ne peut pas gérer un plan B.
-
-### Visibilité des enjeux, indicateurs et opérations
-
-Les enjeux, indicateurs et opérations d'un plan sont visibles par :
-
-| Rôle | Accès |
-|------|-------|
-| Super admin | Tous |
-| Admin organisme | Plans de son organisme |
-| Membre ou référent du plan (via `CorRolePlan`) | Plans auxquels il est lié |
-| Utilisateur lié à un site du plan (via `CorRoleSite`) | Plans liés à ses sites |
-| Tout utilisateur | Plans validés uniquement |
-
-> **Note** : Les membres (non-référents) du plan ont accès en lecture aux enjeux, indicateurs et opérations. Cela permet la collaboration sans donner des droits de gestion.
+- **Écrire dans un plan** = droit sur **ce** plan : `user_can_write_plan()` (`apps/plans/access.py`) — référents du plan, admin d'un organisme gestionnaire, rédacteur principal, super admin. `PlanGestionViewSet._can_manage_plan()` y délègue (#714 : appartenir à un organisme rédacteur ne donne aucun droit) ;
+- **Lire** : `plan_scope_q()` / `scope_by_plan()` (même fichier). Voir le plan implique voir son contenu (#610) ; un plan validé s'ouvre aussi en lecture d'exploration, sans données sensibles (#683) ;
+- **Suivis** : `suivi_scope_q(user, lecture=…)` (#740) ; le rédacteur externe n'y accède jamais ;
+- **Verrou hors brouillon** : `CanModifyOnlyDraftPlan` (§ ci-dessus).
 
 ---
 

@@ -13,7 +13,7 @@
 
 | # | Type (id) | Mnémonique | Nb valeurs | Origine |
 |---|-----------|------------|------------|---------|
-| 1 | Espace naturel (1) | `Espace naturel` | 8 | ODASE + CICADA |
+| 1 | Espace naturel (1) | `Espace naturel` | 9 | ODASE + CICADA |
 | 2 | Évaluation PG (2) | `Evaluation PG` | 3 | ODASE |
 | 3 | Rédacteur type (3) | `Rédacteur type` | 3 | ODASE + CICADA |
 | 4 | Réalisation DAT (4) | `Réalisation DAT` | 4 | ODASE |
@@ -30,7 +30,7 @@
 | 15 | Accueil public (15) | `Accueil public` | 4 | ODASE |
 | 16 | Aménagements adaptés (16) | `Aménagements adaptés` | 7 | ODASE |
 | 17 | Documents accueil public (17) | `Documents accueil public` | 2 | ODASE |
-| 18 | Infrastructures d'accueil (18) | — | 0 | ODASE |
+| 18 | Infrastructures d'accueil (18) | `Infrastructures d'accueil` | 7 | ODASE |
 | 19 | Activités sportives et loisirs (19) | `Activités sportives et de loisirs` | 54 | ODASE |
 | 20 | Encadrement activités (20) | `Encadrement des activités` | 2 | ODASE |
 | 21 | Types de pâturages (21) | `Types de paturages` | 4 | ODASE |
@@ -45,20 +45,31 @@
 | 30 | Niveau de responsabilité (41) | `NIVEAU_RESPONSABILITE` | 4 | CICADA |
 | 31 | Catégorie d'enjeu (42) | `CATEGORIE_ENJEU` | 2 | CICADA |
 | 32 | Importance de l'enjeu (43) | `IMPORTANCE_ENJEU` | 3 | CICADA |
-| 33 | Catégorie de FCR (44) | `CATEGORIE_FCR` | 4 | CICADA |
+| 33 | Catégorie de FCR (44) | `CATEGORIE_FCR` | 5 | CICADA |
 | 34 | Type d'indicateur (46) | `TYPE_INDICATEUR` | 3 | CICADA |
-| 35 | Type de métrique (48) | `TYPE_METRIQUE` | 3 | CICADA |
+| 35 | Type de métrique (48) | `TYPE_METRIQUE` | 4 | CICADA |
 | 36 | Priorité d'opération (50) | `PRIORITE_OPERATION` | 3 | CICADA |
 | 37 | Type d'action (51) | `TYPE_ACTION` | 318 | CICADA (Eden 62) |
 | 38 | Type d'opérateur (52) | `OPERATEUR_TYPE` | 4 | CICADA |
-| 39 | Catégorie de financement (53) | `CATEGORIE_FINANCE` | 7 | CICADA |
+| 39 | Catégorie de financement (53) | `CATEGORIE_FINANCE` | 14 | CICADA |
 | 40 | Type de document plan (55) | `Type document plan` | 3 | CICADA |
 | 41 | Type de suivi (56) | `TYPE_SUIVI` | 3 | CICADA |
 | 42 | Statut de suivi (57) | `STATUT_SUIVI` | 3 | CICADA |
-| 43 | Objectif de suivi (58) | `OBJECTIF_SUIVI` | 4 | CICADA |
-| 44 | Cible de suivi (59) | `CIBLE_SUIVI` | 5 | CICADA |
+| 43 | Objectif de suivi (58) | `OBJECTIF_SUIVI` | 11 | CICADA |
+| 44 | Cible de suivi (59) | `CIBLE_SUIVI` | 7 | CICADA |
+| 45 | Période de suivi (60) | `PERIODE_SUIVI` | 12 | CICADA |
+| 46 | Fréquence - emboîtements (61) | `FREQUENCE_EMBOITEMENT` | 10 | CICADA |
+| 47 | Bancarisation et stockage de la donnée (62) | `BANCARISATION_STOCKAGE` | 5 | CICADA |
+| 48 | Outil de saisie (63) | `OUTIL_SAISIE` | 3 | CICADA |
+| 49 | Type de pression (64) | `TYPE_PRESSION` | 52 | CICADA/CARET |
+| 50 | Type d'organisme (65) | `TYPE_ORGANISME` | 7 | CICADA |
+| 51 | Catégorie d'action réserve (66) | `CATEGORIE_ACTION_RESERVE` | 9 | CICADA/CT88 |
+| 52 | Niveau de réalisation (67) | `NIVEAU_REALISATION` | 7 | CICADA |
+| 53 | Type d'objet géologique (68) | `TYPE_OBJET_GEOLOGIQUE` | 19 | CICADA/PatriNat |
+| 54 | Format de métrique (69) | `FORMAT_METRIQUE` | 2 | CICADA |
+| 55 | Type de poste (70) | `TYPE_POSTE` | 5 | CICADA |
 
-**Total : 44 types, ~280 valeurs**
+**Total : 55 types, 743 valeurs** (compte des fichiers SQL au 27/11/2026, hors types d'action des référentiels versionnés). Le détail par type ci-dessous peut être en retard : les fichiers SQL font foi.
 
 ---
 

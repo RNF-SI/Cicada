@@ -235,12 +235,12 @@ sudo -u postgres psql -d tracking -c "DELETE FROM tracking_instances WHERE versi
 
 ### 10. Mise à jour de l'URL dans CICADA
 
-Une fois l'API déployée, mettre à jour l'URL dans `/etc/cicada/cicada.conf` sur chaque instance :
+L'URL est gravée dans le paquet à sa construction (`TRACKING_API_URL` de `build-deb.sh`) : une instance installée après le déploiement de l'API n'a rien à faire.
 
-```ini
-[CICADA]
-TRACKING_API_URL=https://tracking.cicada.reserves-naturelles.org/api
-```
+Pour pointer une instance déjà installée vers une autre adresse, l'URL est lue à **deux endroits**, à modifier ensemble :
+
+- `/etc/cicada/cicada.conf` (section `[CICADA]`, `TRACKING_API_URL=…`) : lu par le heartbeat de la nuit (`cicada-heartbeat`). Fichier de configuration du paquet : une mise à jour garde la valeur modifiée ;
+- `/var/lib/cicada/.env` (`TRACKING_API_URL=…`) : lu en premier par l'application (version disponible, bouton « Mettre à jour »). Après modification, `cicada_compose up -d` ([Installation § 8](../documentation/docs/administration/installation.md#8-modifier-la-configuration)).
 
 ## Maintenance
 

@@ -12,6 +12,6 @@ Deux colonnes facultatives évitent de rattacher tout un import à une seule str
 Un fichier produit par l'export GeoJSON des sites ([§ 3.4](../utilisateur/notice/consulter-sites.md)), y compris depuis une autre instance CICADA, se réimporte sans retouche : ses colonnes sont reconnues d'office à l'étape de correspondance, le type de site y figure par son code (« RNN ») et les organismes gestionnaires par leur nom, gestionnaire principal en tête. Un site dont le code INPN existe déjà est signalé comme doublon : rattachez alors le plan au site existant plutôt que de le recréer.
 
 <figure markdown="span">
-![Import en masse de plan de gestion - étape de vérification](../assets/figures/fig59.webp){ loading=lazy }
-<figcaption>Figure 59 : Import en masse de plan de gestion - étape de vérification</figcaption>
+![Import en masse de sites - étape de vérification](../assets/figures/fig59.webp){ loading=lazy }
+<figcaption>Figure 59 : Import en masse de sites - étape de vérification</figcaption>
 </figure>

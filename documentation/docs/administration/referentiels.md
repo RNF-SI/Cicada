@@ -11,7 +11,7 @@ Ce document explique l'intégration et la gestion des données de référence da
 | Référentiel | Schema PostgreSQL | Source | Taille | Chargement |
 |---|---|---|---|---|
 | **Nomenclatures** | `ref_nomenclatures` | Fichiers SQL internes | ~500 entrées | Automatique au démarrage |
-| **HabRef** (habitats) | `ref_habitats` | INPN via geonature.fr | ~35 000 habitats | Automatique au démarrage |
+| **HabRef** (habitats) | `ref_habitats` | INPN via geonature.fr | ~29 000 habitats | Automatique au démarrage |
 | **TaxRef** (taxonomie) | `taxonomie` | INPN via geonature.fr | ~700 000 taxons | Automatique au démarrage |
 | **INPG** (géologie) | `ref_inpg` | Projet socle (base INPG de l'INPN) | ~3 956 sites | Automatique au démarrage |
 | **CAMPanule** (protocoles) | `ref_campanule` | INPN (PatriNat) | ~4 500 entrées | Automatique au démarrage |
@@ -60,12 +60,15 @@ docker compose exec web python manage.py seed_testdata
 
 1. `python manage.py migrate` — Crée les schemas et tables (dont `taxonomie`, `ref_habitats` et `ref_inpg`)
 2. `python manage.py import_nomenclatures` — Charge les nomenclatures métier
-3. `python manage.py import_habref` — Charge le référentiel HabRef (~35k habitats)
+3. `python manage.py import_habref` — Charge le référentiel HabRef (~29 000 habitats)
 4. `python manage.py import_taxref` — Charge le référentiel TaxRef (~700k taxons)
 5. `python manage.py import_inpg` — Charge l'INPG (~3 956 sites géologiques)
 6. `python manage.py import_campanule` — Charge CAMPanule (~4 500 entrées protocoles/méthodes/techniques)
-7. `python create_superuser.py` — Crée le superutilisateur
-8. `python manage.py collectstatic` — Fichiers statiques
+7. `python manage.py import_ref_geo` — Charge les régions et départements (`ref_geo`)
+8. `python manage.py rebuild_search_index --if-stale` — Reconstruit l'index de l'exploration s'il est périmé
+9. `python manage.py collectstatic` — Fichiers statiques
+
+En développement seulement (`DEBUG=True` et `DJANGO_SUPERUSER_EMAIL` renseigné), l'entrypoint crée aussi un superutilisateur. En production, le compte administrateur est créé par l'installeur.
 
 **Pour accélérer le démarrage en développement**, ajouter dans `.env` :
 ```bash
@@ -161,8 +164,8 @@ rnn = Nomenclature.objects.get(mnemonique='RNN')
 
 ### API REST
 
-- `GET /api/nomenclatures/types/` — Liste des types
-- `GET /api/nomenclatures/` — Liste des nomenclatures (filtrage et recherche)
+- `GET /api/nomenclatures/` — liste des nomenclatures : `?type=<mnémonique du type>`, `?search=`, `?prefix=`, `?ordering=`
+- `GET /api/nomenclatures/{id}/` — une nomenclature
 
 ### Fichiers de données
 

@@ -1,5 +1,7 @@
 # Pipeline de release
 
+> ⚠️ **Document en partie périmé.** `release-please` et le secret `RELEASE_PAT` ont été supprimés (12/11/2026) : la version est posée à la main dans `version.txt`, et le déploiement passe par le paquet Debian, pas par `docker compose`. **La procédure à suivre est [Releases et mises à jour](../documentation/docs/administration/releases.md).** Restent valables ici : la convention de commits (§ 1) et l'inventaire des dépendances (§ 6, SBOM).
+
 Ce document explique le pipeline de release de CICADA : convention de commits, versioning automatique, build d'images Docker et deploiement en production.
 
 > Voir aussi : [RELEASE_PROCEDURE.md](../documentation/docs/administration/releases.md) (gestes d'une release : tag, dépôt APT, API de suivi) et [INFRASTRUCTURE.md](../documentation/docs/administration/infrastructure.md) (les serveurs concernés et le cycle d'une release en schéma).

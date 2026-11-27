@@ -6,8 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **CICADA** - Web application for managing conservation area management plans, developed for CEN (Conservatoire d'Espaces Naturels) and RNF (Réserves Naturelles de France).
 
-- **Current Status**: Plans de Gestion models implemented, Django admin configured
-- **Architecture Documentation**: See `claude.md` for detailed specifications
+- **Documentation** : point d'entrée [docs/README.md](docs/README.md) ; règles métier par fonctionnalité dans [docs/FONCTIONNALITES.md](docs/FONCTIONNALITES.md) ; aide utilisateur, exploitant et API dans `documentation/`
 - **Repository**: https://github.com/RNF-SI/Cicada
 
 ## ⚠️ RÈGLE OBLIGATOIRE : Design System
@@ -46,7 +45,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Technology Stack
 
 ### Backend
-- Django 5.0+ with Django REST Framework 3.14+
+- Django 5.2 with Django REST Framework 3.18
 - PostgreSQL 17+ with PostGIS 3.5+ for spatial data
 - Python 3.11+
 - Celery + Redis for async tasks (email notifications)
@@ -59,13 +58,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Design System**: Custom SCSS based on Kit UI CICADA (11/2025)
   - **Source de référence**: `KitUI/` (PNG des maquettes)
   - **Status**: ⚠️ 95% complet
-  - **Fichiers SCSS**: 6 fichiers (~3500 lignes)
+  - **Fichiers SCSS** (`frontend/src/assets/scss/`) :
     - `_variables.scss` - Tokens (couleurs, spacing, typography, breakpoints)
     - `_typography.scss` - Styles typographiques + responsive
     - `_responsive.scss` - **Mixins responsive** (breakpoints, containers, grids)
     - `_material-overrides.scss` - Personnalisation Angular Material
     - `_components.scss` - Composants custom (jauges, tuiles, breadcrumb, etc.)
-    - `_filters.scss` - Filtres et pagination
+    - `_tables.scss` - Tableaux d'administration responsive
+    - `_sites-common.scss` - Styles partagés des pages sites
+    - Filtres : composants `shared/components/filters/` (`_filters.scss` supprimé, #592)
   - **Couleurs**: Conformes Kit UI 11/2025
     - Primary: #025359 (Bleu-vert)
     - Secondary: #FEC180 (Jaune), #F5B399 (Orange saumon), #B74D5D (Terra Cotta), #C0E3CF (Vert pâle)
@@ -713,13 +714,15 @@ docker compose exec web python manage.py seed_testdata --only=users,plans
 
 #### Résumé de la couverture
 
-| Stack | Framework | Tests | Couverture |
-|-------|-----------|-------|------------|
-| Backend | pytest + pytest-django + Factory Boy | 356 | 56% |
-| Frontend (unitaires) | Jest + jest-preset-angular | 132 | 7% |
-| **Frontend (E2E)** | **Playwright** | **438** | **Admin + Features + Enjeux + Plans + Access** |
-| Hub d'exploration fédérée | pytest + pytest-django | 55 | Socle, dépôt, lecture |
-| **Total** | | **~974** | |
+| Stack | Framework | Où |
+|-------|-----------|----|
+| Backend | pytest + pytest-django + Factory Boy | `backend/tests/` |
+| Frontend (unitaires) | Jest + jest-preset-angular | `frontend/src/**/*.spec.ts` |
+| Frontend (E2E) | Playwright | `frontend/e2e/tests/` |
+| Hub d'exploration fédérée | pytest + pytest-django | `hub/tests/` |
+| Paquet Debian | pytest | `packaging/tests/` |
+
+Ne pas écrire de nombre de tests dans la documentation : il périme en quelques semaines. Ordre de grandeur au 27/11/2026 : 3 700 backend, 3 200 frontend, 500 E2E, 140 hub.
 
 Le hub ayant son propre projet, sa suite se lance à part :
 
@@ -762,7 +765,7 @@ backend/tests/
 ├── apps/               # Tests unitaires
 │   ├── users/          # test_models.py, test_permissions.py, test_middleware.py
 │   ├── plans/          # test_views.py, test_filters.py
-│   ├── core/           # test_activity.py (45 tests - model, service, API, signals)
+│   ├── core/           # test_activity.py (model, service, API, signals)
 │   └── notifications/  # test_email_integration.py (tests envoi email réel)
 └── integration/        # Tests API
     ├── test_api_auth.py
@@ -793,7 +796,7 @@ print('Email envoyé! Voir http://localhost:8025')
 "
 ```
 
-**Tests disponibles (27 tests) :**
+**Tests disponibles :**
 - `TestNotificationEmailIntegration` : welcome, validation_request, account_deactivated, site_association
 - `TestRegistrationEmailIntegration` : pending, approved, rejected
 - `TestFullWorkflowEmailIntegration` : workflow complet inscription, accès site
@@ -814,14 +817,14 @@ npm run test:watch
 npm run test:coverage
 ```
 
-**Tests frontend disponibles :**
-- `auth.service.spec.ts` - Login, logout, tokens, rôles, impersonation (27 tests)
-- `auth.guard.spec.ts` - authGuard, roleGuard, adminGuard, guestGuard (15 tests)
-- `auth.interceptor.spec.ts` - Injection token, refresh 401 (13 tests)
-- `deactivate-user-modal.component.spec.ts` - Modal de désactivation utilisateur (21 tests)
-- `score-icon.component.spec.ts` - Composant ScoreIcon (22 tests)
-- `action-icon.component.spec.ts` - Composant ActionIcon (10 tests)
-- `navigation-tile.component.spec.ts` - Composant NavigationTile (24 tests)
+**Exemples de suites frontend :**
+- `auth.service.spec.ts` - Login, logout, tokens, rôles, impersonation
+- `auth.guard.spec.ts` - authGuard, roleGuard, adminGuard, guestGuard
+- `auth.interceptor.spec.ts` - Injection token, refresh 401
+- `deactivate-user-modal.component.spec.ts` - Modal de désactivation utilisateur
+- `score-icon.component.spec.ts` - Composant ScoreIcon
+- `action-icon.component.spec.ts` - Composant ActionIcon
+- `navigation-tile.component.spec.ts` - Composant NavigationTile
 
 #### Frontend E2E (Playwright)
 
@@ -843,55 +846,55 @@ npm run e2e:debug
 
 **Prérequis** : Stack Docker en cours (`docker compose up -d`) + données de test (`seed_testdata`).
 
-**Tests E2E disponibles (438 tests) :**
+**Principaux fichiers E2E (liste non exhaustive) :**
 
-*Authentication & Access (26 tests) :*
-- `auth/login.spec.ts` - Login valide/invalide, champs vides, returnUrl (5 tests)
-- `auth/logout.spec.ts` - Déconnexion, suppression tokens (3 tests)
-- `auth/register.spec.ts` - Inscription, validation, email doublon (5 tests)
-- `access/role-access.spec.ts` - Contrôle d'accès par rôle, redirection referent/user (8 tests)
-- `access/data-scope.spec.ts` - Scope données par organisme, isolation users/sites (5 tests)
+*Authentication & Access :*
+- `auth/login.spec.ts` - Login valide/invalide, champs vides, returnUrl
+- `auth/logout.spec.ts` - Déconnexion, suppression tokens
+- `auth/register.spec.ts` - Inscription, validation, email doublon
+- `access/role-access.spec.ts` - Contrôle d'accès par rôle, redirection referent/user
+- `access/data-scope.spec.ts` - Scope données par organisme, isolation users/sites
 
-*Admin (51 tests) :*
-- `admin/users-list.spec.ts` - Liste utilisateurs, recherche, filtres (6 tests)
-- `admin/users-actions.spec.ts` - Activation/désactivation, assign site (5 tests)
-- `admin/users-sites.spec.ts` - Associations sites/plans (4 tests)
-- `admin/sites-list.spec.ts` - Liste sites, recherche, filtres (5 tests)
-- `admin/sites-crud.spec.ts` - Création site, validation formulaire (5 tests)
-- `admin/sites-orgs.spec.ts` - Liens organismes/sites (3 tests)
-- `admin/validations.spec.ts` - Liste, filtres, approbation (6 tests)
-- `admin/validation-workflow.spec.ts` - Workflow multi-utilisateurs : demande → vue admin → approbation/rejet → vérification (10 tests)
-- `admin/organismes.spec.ts` - Grille, détail, recherche (4 tests)
-- `admin/dashboard.spec.ts` - Statistiques, accès (3 tests)
+*Admin :*
+- `admin/users-list.spec.ts` - Liste utilisateurs, recherche, filtres
+- `admin/users-actions.spec.ts` - Activation/désactivation, assign site
+- `admin/users-sites.spec.ts` - Associations sites/plans
+- `admin/sites-list.spec.ts` - Liste sites, recherche, filtres
+- `admin/sites-crud.spec.ts` - Création site, validation formulaire
+- `admin/sites-orgs.spec.ts` - Liens organismes/sites
+- `admin/validations.spec.ts` - Liste, filtres, approbation
+- `admin/validation-workflow.spec.ts` - Workflow multi-utilisateurs : demande → vue admin → approbation/rejet → vérification
+- `admin/organismes.spec.ts` - Grille, détail, recherche
+- `admin/dashboard.spec.ts` - Statistiques, accès
 
-*Enjeux & Arborescence (152 tests) :*
-- `features/enjeux.spec.ts` - Navigation, détail, CRUD facteurs/pressions, onglets OLT/Opérations, CRUD OLT/NE (58 tests)
-- `features/enjeu-forms.spec.ts` - Formulaires enjeu/FCR : création, édition, validation, champs conditionnels (28 tests)
-- `features/enjeux-roles-access.spec.ts` - Accès par rôle : super admin, admin_og, referent, user, isolation cross-org (22 tests)
-- `features/enjeux-olt-hierarchy.spec.ts` - Hiérarchie OLT : état actuel → OLT → NE, affichage, CRUD imbriqué (17 tests)
-- `features/enjeux-operations-hierarchy.spec.ts` - Hiérarchie opérations : métriques, opérations, CRUD, liens (21 tests)
-- `features/enjeux-cascade-delete.spec.ts` - Suppression en cascade : enjeu, facteur, pression avec confirmation (6 tests)
+*Enjeux & Arborescence :*
+- `features/enjeux.spec.ts` - Navigation, détail, CRUD facteurs/pressions, onglets OLT/Opérations, CRUD OLT/NE
+- `features/enjeu-forms.spec.ts` - Formulaires enjeu/FCR : création, édition, validation, champs conditionnels
+- `features/enjeux-roles-access.spec.ts` - Accès par rôle : super admin, admin_og, referent, user, isolation cross-org
+- `features/enjeux-olt-hierarchy.spec.ts` - Hiérarchie OLT : état actuel → OLT → NE, affichage, CRUD imbriqué
+- `features/enjeux-operations-hierarchy.spec.ts` - Hiérarchie opérations : métriques, opérations, CRUD, liens
+- `features/enjeux-cascade-delete.spec.ts` - Suppression en cascade : enjeu, facteur, pression avec confirmation
 
-*Plans (71 tests) :*
-- `features/plan-create.spec.ts` - Création plan : formulaire, sélection sites, rédacteurs, permissions (31 tests)
-- `features/plan-views.spec.ts` - Vues plan : tableau de bord, timeline, bilan, suivi actions (28 tests)
-- `features/plans-list.spec.ts` - Liste plans, recherche, filtres, tri (12 tests)
+*Plans :*
+- `features/plan-create.spec.ts` - Création plan : formulaire, sélection sites, rédacteurs, permissions
+- `features/plan-views.spec.ts` - Vues plan : tableau de bord, timeline, bilan, suivi actions
+- `features/plans-list.spec.ts` - Liste plans, recherche, filtres, tri
 
-*Opérations & Suivis (60 tests) :*
-- `features/operations.spec.ts` - CRUD opérations, lien métriques, filtres, tri (30 tests)
-- `features/inventaires.spec.ts` - CRUD suivis/inventaires, formulaires, listes (23 tests)
-- `features/planification-annuelle.spec.ts` - Planification annuelle ajustée (#794) : tableau de l'année, ajustement (revue), aperçu du report, détail par type de coût sans changer le total, Budget du suivi des actions, « Reportée » proposé à la saisie, consultation seule (7 tests)
+*Opérations & Suivis :*
+- `features/operations.spec.ts` - CRUD opérations, lien métriques, filtres, tri
+- `features/inventaires.spec.ts` - CRUD suivis/inventaires, formulaires, listes
+- `features/planification-annuelle.spec.ts` - Planification annuelle ajustée (#794) : tableau de l'année, ajustement (revue), aperçu du report, détail par type de coût sans changer le total, Budget du suivi des actions, « Reportée » proposé à la saisie, consultation seule
 
-*Autres Features (68 tests) :*
-- `features/profile.spec.ts` - Page profil, infos utilisateur, RGPD, mes demandes (18 tests)
-- `features/activity.spec.ts` - Timeline activité, onglets par rôle, filtres, pagination (15 tests)
-- `features/bulk-import.spec.ts` - Import en masse sites, stepper, upload, mapping (11 tests)
-- `features/impersonation.spec.ts` - Impersonation admin, bannière, navigation (9 tests)
-- `features/duplicate-detection.spec.ts` - Détection doublons INPN et noms similaires (8 tests)
-- `features/notifications.spec.ts` - Liste notifications, marquer lu, état vide (7 tests)
+*Autres Features :*
+- `features/profile.spec.ts` - Page profil, infos utilisateur, RGPD, mes demandes
+- `features/activity.spec.ts` - Timeline activité, onglets par rôle, filtres, pagination
+- `features/bulk-import.spec.ts` - Import en masse sites, stepper, upload, mapping
+- `features/impersonation.spec.ts` - Impersonation admin, bannière, navigation
+- `features/duplicate-detection.spec.ts` - Détection doublons INPN et noms similaires
+- `features/notifications.spec.ts` - Liste notifications, marquer lu, état vide
 
-*Navigation (4 tests) :*
-- `navigation/navigation.spec.ts` - Header, sidebar, liens (4 tests)
+*Navigation :*
+- `navigation/navigation.spec.ts` - Header, sidebar, liens
 
 **Helpers E2E :**
 - `helpers/plan.helper.ts` - Helpers API authentifiés (findPlan, findFirstEnjeu, apiGet/Post/Patch/Delete)
@@ -900,7 +903,7 @@ npm run e2e:debug
 
 #### CI/CD
 
-Les tests s'exécutent automatiquement via GitHub Actions sur chaque push/PR vers `main` ou `develop`, et sur les tags de release `v*`.
+Le workflow `Tests` s'exécute sur chaque **pull request** vers `main` ou `develop` (sauf si elle ne touche que des `.md`, `docs/`, `KitUI/`…), à la demande (`workflow_dispatch`), et **avant la publication d'un tag** `v*` (appelé par `docker-publish.yml` : les images ne partent que s'il est vert). Un commit poussé directement sur `develop` ne déclenche aucune CI.
 Configuration : `.github/workflows/tests.yml`
 
 #### Tests de packaging (avant release, local uniquement)
@@ -962,7 +965,7 @@ The Angular application follows a modular structure:
 
 - **core module**: Singleton services (auth, API client, interceptors)
 - **shared module**: Reusable components, pipes, directives, design system components
-- **feature modules**: Plans, users, auth (lazy loaded)
+- **features**: composants standalone par domaine (`features/plans`, `features/admin`…), chargés à la demande par les routes (`loadComponent` / `loadChildren`)
 - **State management**: RxJS-based with services as stores
 - **Design System**: Voir section "Technology Stack > Frontend" et [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)
 
@@ -1003,15 +1006,7 @@ The Angular application follows a modular structure:
 - Pagination: `.pagination-custom`, `.pagination-custom-btn`
 - Contrôles: `.segmented-control`
 
-**`_filters.scss`** - Filtres et recherche
-- Panneau filtres: `.filter-panel`, `.filter-panel-horizontal`, `.filter-panel-collapsible`
-- Filtres actifs: `.active-filters`, `.filter-chip`
-- Sidebar filtres: `.sidebar-filters`
-- Barre recherche: `.search-filter-bar`
-- Quick filters: `.quick-filters`, `.quick-filter-btn`
-- Pagination: `.pagination-container`, `.pagination`, `.page-btn`
-- Tri: `.sort-controls`, `.view-switcher`
-- Mobile: `.filter-drawer`
+**Filtres** : composants `shared/components/filters/` (`filter-dropdown`, `filter-option-list`) ; l'ancien `_filters.scss` a été supprimé (#592).
 
 **`styles.scss`** - Utilitaires globaux
 - Spacing: `.m-{size}`, `.p-{size}`, `.mx-{size}`, `.my-{size}`, `.px-{size}`, `.py-{size}`
@@ -1038,7 +1033,9 @@ The backend follows a modular architecture with distinct Django apps:
 - **campanule**: Catalogue des protocoles CAMPanule (INPN/PatriNat) — schema `ref_campanule`, protocoles/méthodes/techniques, autocomplete. **Côté UI on parle de « protocole standardisé » (plus de « Campanule »).** Inclut aussi les 5 protocoles standardisés **MhéO** (#565, zones humides) chargés dans les mêmes tables via `data_mheo.py` (codes `>= 900000`, cf. `MHEO_BASE`), et les 3 protocoles **RNF** (#781 : Diagnostic d'ancrage territorial, Natur'Adapt diagnostic et plan d'adaptation) via `data_rnf.py` (codes `> 900100`, `RNF_BASE`) — le top-up de `import_campanule` se déclenche dès qu'un protocole attendu manque ou que sa fiche a changé (`_mheo_installed()` compare chaque champ). Hors INPN : pas de `url_perm` (libellé « Lien permanent INPN »), références dans `docs_web`/`prot_biblio_rel` (`references` du détail, affichées sous les liens), informations pratiques dans `infos_complementaires`
 - **geo**: Découpage administratif (régions/départements) — schema `ref_geo`, structure GeoNature (`bib_areas_types` + `l_areas`), rattachement des sites calculé par intersection PostGIS (`cor_site_area`). Voir [documentation/docs/administration/referentiels.md](documentation/docs/administration/referentiels.md#découpage-administratif-ref_geo)
 - **search**: Index de recherche du contenu des plans — schema `ccd_search`, table dénormalisée + `tsvector`/`pg_trgm`. Alimente l'**exploration des données**. Voir [docs/RECHERCHE.md](docs/RECHERCHE.md). Porte aussi la **publication vers le hub fédéré** (`push.py`, `relay.py`, commande `push_federation`) — voir « Exploration fédérée » ci-dessous
-- **api**: Public API endpoints with token auth *(à venir)*
+- **geology** : référentiel INPG des sites géologiques (schéma `ref_inpg`)
+- **system** : version, mise à jour, sauvegardes et supervision des tâches de fond (page *Administration › Mise à jour*)
+- **API publique** (servie par `plans`, pas d'app dédiée) :
   - **API publique des métadonnées des plans (#645)** : `/api/public/plans/` — ouverte (sans authentification), en lecture seule, destinée à une application tierce de gestion documentaire (DOCenCEN côté CEN). Servie par **l'instance** et non par le hub (#636), qui ne stocke ni rédacteurs ni dates de validation. Coupée par défaut : interrupteur `SiteConfiguration.api_publique_plans` dans `/administration/parametres`. Chaque plan porte un identifiant stable `PlanGestion.uuid_plan` et une référence `cicada:<instance>:<uuid>` (ni `id_pg` ni `slug` ne conviennent : séquence locale pour l'un, suit le nom pour l'autre). **Métadonnées uniquement** — le contenu, le budget, les RH et le suivi n'y passent jamais ; les brouillons non plus. Voir [docs/API_PUBLIQUE_PLANS.md](docs/API_PUBLIQUE_PLANS.md).
 - **core**: Shared utilities, base models (nomenclatures), common middleware
   - See [documentation/docs/administration/referentiels.md](documentation/docs/administration/referentiels.md) for reference data management (nomenclatures, TaxRef, HabRef, CAMPanule)
@@ -1766,7 +1763,7 @@ class UsersConfig(AppConfig):
   - Signals: `apps/core/activity_signals.py` (auto-logging on model changes)
   - API: `apps/core/views.py` → `ActivityViewSet`
 
-- Tests: `tests/apps/core/test_activity.py` (45 tests)
+- Tests: `tests/apps/core/test_activity.py`
 
 ### Frontend Features
 
@@ -1948,7 +1945,7 @@ import { TranslateModule } from '@ngx-translate/core';
 ### Backend (Django avec gettext)
 
 **Configuration :**
-- Répertoire locale : `backend/locale/fr/LC_MESSAGES/`
+- Répertoire locale : aucun aujourd'hui (français seul, chaînes dans le code) ; `backend/locale/fr/LC_MESSAGES/` serait à créer pour une autre langue
 - Import : `from django.utils.translation import gettext_lazy as _`
 
 **Fichiers de traduction Django :**
@@ -2027,4 +2024,4 @@ msgstr "Email address"  # EN: traduction anglaise
 4. **Ajouter les traductions** dans `fr.json` AVANT de les utiliser
 5. **Vérifier** que TranslateModule est importé dans les composants standalone
 
-For detailed specifications, model definitions, and full documentation, refer to `claude.md`.
+Pour les règles métier détaillées, voir [docs/FONCTIONNALITES.md](docs/FONCTIONNALITES.md).
