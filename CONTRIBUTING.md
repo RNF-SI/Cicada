@@ -33,7 +33,7 @@ docker compose exec web python manage.py makemigrations --check --dry-run
 cd frontend && npm test && npx tsc --noEmit && npm run build:prod   # frontend, types, budgets
 ```
 
-Lancez aussi les E2E de la partie touchée (`npm run e2e -- tests/<dossier>`). La CI rejoue tout, mais une pull request qui ne touche que des `.md` ne déclenche pas les tests : vérifiez le site d'aide vous-même avec `docker compose up docs`. Détail des suites : [docs/guides/TESTING.md](docs/guides/TESTING.md).
+Lancez aussi les E2E de la partie touchée (`npm run e2e -- tests/<dossier>`). Pour la documentation : `python3 scripts/check-doc-links.py` (liens et ancres des `.md` du dépôt) et `docker compose up docs` pour relire le site d'aide ; le workflow `Documentation` fait les deux contrôles sur toute pull request qui touche la doc. Détail des suites : [docs/guides/TESTING.md](docs/guides/TESTING.md).
 
 ## 4. Règles du code
 

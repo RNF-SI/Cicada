@@ -90,7 +90,7 @@ npm run e2e -- tests/features/plan-create.spec.ts
 
 ## 5. Ce que lance la CI
 
-Le workflow `Tests` (`.github/workflows/tests.yml`) tourne sur chaque pull request vers `main` / `develop`, à la demande, et avant la publication d'un tag (voir [Releases § 9](../../documentation/docs/administration/releases.md#9-ce-que-fait-la-ci)). Il est sauté quand une pull request ne touche que des `.md` ou `docs/`, et rien ne tourne sur un commit poussé directement sur `develop`.
+Le workflow `Tests` (`.github/workflows/tests.yml`) tourne sur chaque pull request vers `main` / `develop`, à la demande, et avant la publication d'un tag (voir [Releases § 9](../../documentation/docs/administration/releases.md#9-ce-que-fait-la-ci)). Il est sauté quand une pull request ne touche que des `.md` ou `docs/` : c'est alors le workflow `Documentation` (`.github/workflows/documentation.yml`) qui contrôle les liens et ancres des `.md` du dépôt (`scripts/check-doc-links.py`) et construit le site d'aide en mode strict. Rien ne tourne sur un commit poussé directement sur `develop`.
 
 | Job | Contenu |
 |---|---|

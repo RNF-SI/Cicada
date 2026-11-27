@@ -284,6 +284,7 @@ Si vous publiez une version sans tag (ou sans CI) :
 | Workflow | Déclencheur | Rôle |
 |---|---|---|
 | `tests.yml` | pull request vers `main` / `develop` (sauf `.md` et `docs/` seuls), à la demande, et appelé par `docker-publish.yml` | backend (pytest), frontend (Jest, contrôle de types E2E compris), E2E Playwright, construction stricte du site d'aide |
+| `documentation.yml` | pull request qui touche `documentation/`, `docs/` ou un `.md`, à la demande | liens et ancres des `.md` du dépôt, site d'aide construit en mode strict |
 | `commitlint.yml` | pull request vers `main` / `develop` | messages de commit au format [Conventional Commits](https://github.com/RNF-SI/Cicada/blob/develop/CONTRIBUTING.md#2-commits) |
 | `docker-publish.yml` | tag `v*` | rejoue `tests.yml`, puis construit et pousse les images `cicada-backend`, `cicada-frontend` et `cicada-hub` sur GHCR (tag de version et `latest`) |
 | `build-deb.yml` | tag `v*` | construit le `.deb` de la même version (artefact `cicada-deb-X.Y.Z`) |

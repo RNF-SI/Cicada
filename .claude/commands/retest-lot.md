@@ -83,7 +83,8 @@ Procédure :
         convention qui y est décrit ; une seule source (`CONTRIBUTING.md` § 5).
         CLAUDE.md seulement pour une règle de code que tout agent doit connaître.
       - Nouvelle page → entrée dans `nav:` de `documentation/mkdocs.yml`.
-      - Si `documentation/` a bougé : `docker compose exec docs mkdocs build --strict -d /tmp/site`
+      - Si `documentation/` a bougé : `docker compose exec docs mkdocs build --strict -d /tmp/site` ;
+        un `.md` du dépôt modifié ou déplacé : `python3 scripts/check-doc-links.py`
         (lien ou ancre cassé = build de l'image en échec).
       Rien à changer → note « RAS » et ce que tu as vérifié (récap).
    g. EXPORTS — OBLIGATOIRE dès que la correction touche une donnée, un

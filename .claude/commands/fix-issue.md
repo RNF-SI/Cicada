@@ -149,7 +149,8 @@ Procédure :
    - Ajout d'une page → entrée dans `nav:` de `documentation/mkdocs.yml`.
    - Si `documentation/` a bougé, vérifie le build strict (lien ou ancre
      cassé = build de l'image en échec) :
-     `docker compose exec docs mkdocs build --strict -d /tmp/site`.
+     `docker compose exec docs mkdocs build --strict -d /tmp/site` ; un `.md` du dépôt
+     modifié ou déplacé : `python3 scripts/check-doc-links.py`.
    Rien à changer → dis-le explicitement dans le récap (« doc : RAS, vérifié
    <pages regardées> »), ne saute pas l'étape en silence.
 

@@ -110,6 +110,8 @@ scripts/*
 !scripts/generate-sbom.sh
 !scripts/export-openapi.sh
 !scripts/check-doc-frame-headers.sh
+!scripts/check-doc-links.py
+!scripts/notes-de-version.py
 
 # Packages Debian
 cicada_*.deb
