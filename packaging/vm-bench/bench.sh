@@ -25,6 +25,7 @@
 #                     votre navigateur (implique --keep)
 #   --no-degraded     ne pas simuler un serveur « degraded » (voir guest/run-scenario.sh)
 #   --no-prepull      ne pas pré-télécharger les images Docker dans la base
+#   --frontend-image TAR image frontend (docker save) chargée dans la VM, même usage
 #   --backend-image TAR  image backend (docker save) chargée dans la VM : un
 #                     scénario peut ainsi tester un backend non encore publié
 #
@@ -41,6 +42,7 @@ OS="debian12"
 DEB=""
 FROM_DEB=""
 BACKEND_IMAGE=""
+FRONTEND_IMAGE=""
 KEEP=false
 DEGRADED=true
 MANUAL=false
@@ -295,6 +297,10 @@ run_scenario() {
         info "Transfert de l'image backend $(basename "$BACKEND_IMAGE")"
         multipass transfer "$BACKEND_IMAGE" "$vm:$GUEST_DIR/backend-image.tar"
     fi
+    if [ -n "$FRONTEND_IMAGE" ]; then
+        info "Transfert de l'image frontend $(basename "$FRONTEND_IMAGE")"
+        multipass transfer "$FRONTEND_IMAGE" "$vm:$GUEST_DIR/frontend-image.tar"
+    fi
 
     local tvm="" tracking_ip=""
     if grep -q '^# TRACKING_VM: oui' "$scenario_file"; then
@@ -491,6 +497,7 @@ while [ $# -gt 0 ]; do
         --deb)         DEB="$(realpath "$2")"; shift 2 ;;
         --from-deb)    FROM_DEB="$(realpath "$2")"; shift 2 ;;
         --backend-image) BACKEND_IMAGE="$(realpath "$2")"; shift 2 ;;
+        --frontend-image) FRONTEND_IMAGE="$(realpath "$2")"; shift 2 ;;
         --keep)        KEEP=true; shift ;;
         --manuel)      MANUAL=true; KEEP=true; shift ;;
         --no-degraded) DEGRADED=false; shift ;;

@@ -50,6 +50,9 @@ LABEL org.opencontainers.image.licenses="GPL-3.0"
 # Note: mod_rewrite est deja inclus dans httpd:2.4-alpine
 COPY frontend/docker/apache/httpd.conf /usr/local/apache2/conf/httpd.conf
 COPY frontend/docker/apache/.htaccess /usr/local/apache2/htdocs/
+# Sous-réseau Docker relevé au démarrage (X-Forwarded-For, cf. httpd.conf)
+COPY --chmod=755 frontend/docker/apache/reseau-docker.sh /usr/local/bin/reseau-docker.sh
+ENTRYPOINT ["/usr/local/bin/reseau-docker.sh"]
 
 # Copie des fichiers buildés depuis le stage précédent
 COPY --from=builder /app/dist/cicada/browser/ /usr/local/apache2/htdocs/

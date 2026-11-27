@@ -119,6 +119,15 @@ def test_acces_direct_au_port_un_seul_proxy(service, tmp_path):
     env = read_env(tmp_path)
     assert env['TRAEFIK_ENABLED'] == 'false'
     assert env['NUM_PROXIES'] == '1'
+@pytest.mark.parametrize('configuration, attendu', [
+    ('traefik', 'true'), ('apache_https_base_docker', 'true'),
+    ('apache_http', 'false'), ('acces_direct_port', 'false'),
+])
+def test_enable_ssl_suit_l_acces_choisi(service, tmp_path, configuration, attendu):
+    """Site publié en HTTPS (Traefik, ou Apache / Nginx avec certificat) :
+    cookies sécurisés et HSTS côté application."""
+    service.run_installation({**BASE, **CONFIGURATIONS[configuration]})
+    assert read_env(tmp_path)['ENABLE_SSL'] == attendu
 
 
 def test_champs_requis_manquants(service):

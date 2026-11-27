@@ -67,6 +67,9 @@ services:
       # X-Forwarded-For (limite des essais de connexion) : 2 = Apache / Nginx
       # d'entrée + Apache du conteneur frontend ; 1 = Traefik seul.
       - NUM_PROXIES=${NUM_PROXIES:-2}
+      # Site publié en HTTPS : cookies sécurisés et HSTS côté application. La
+      # redirection vers HTTPS reste au proxy d'entrée (Apache, Traefik).
+      - ENABLE_SSL=${ENABLE_SSL:-false}
       # --- Exploration federee (#636) ---
       # Vides par defaut : sans elles, l'instance ne publie rien et sert son
       # exploration depuis son propre index. Renseignees a l'installation ou
@@ -143,6 +146,11 @@ services:
     image: ghcr.io/rnf-si/cicada-frontend:${CICADA_VERSION:-latest}
     container_name: cicada_prod_frontend
     logging: *journaux
+    environment:
+      # Reverse proxy d'une autre machine qui joint ce port directement
+      # (adresses ou plages CIDR, séparées par des virgules) : son
+      # X-Forwarded-For est cru. Le proxy de l'hôte et Traefik le sont déjà.
+      - FRONTEND_PROXYS_CONFIANCE=${FRONTEND_PROXYS_CONFIANCE:-}
     depends_on:
       web:
         condition: service_healthy

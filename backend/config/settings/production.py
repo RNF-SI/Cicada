@@ -22,9 +22,12 @@ STATIC_ROOT = '/app/static/'
 MEDIA_ROOT = '/app/media/'
 
 # Security middleware
-# Desactiver SSL_REDIRECT si pas de certificat SSL configure (ENABLE_SSL=false dans .env)
+# Site publié en HTTPS (ENABLE_SSL=true, écrit par l'installateur) : cookies
+# sécurisés et HSTS. La redirection vers HTTPS est faite par le proxy d'entrée
+# (Apache, Traefik) : la faire ici bouclerait derrière un proxy qui ne transmet
+# pas X-Forwarded-Proto, Django voyant alors chaque requête en clair.
 _enable_ssl = os.environ.get('ENABLE_SSL', 'false').lower() == 'true'
-SECURE_SSL_REDIRECT = _enable_ssl
+SECURE_SSL_REDIRECT = False
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 SECURE_BROWSER_XSS_FILTER = True
 SECURE_CONTENT_TYPE_NOSNIFF = True

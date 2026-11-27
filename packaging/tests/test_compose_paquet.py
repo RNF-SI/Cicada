@@ -138,3 +138,44 @@ def test_les_controles_du_worker_et_de_beat_testent_le_service():
     assert 'inspect ping' in worker and '$$HOSTNAME' in worker
     beat = ' '.join(services['celery-beat']['healthcheck']['test'])
     assert 'celerybeat-schedule' in beat
+
+
+# --- HTTPS et adresse du client -------------------------------------------
+
+TRAEFIK = RACINE / 'packaging/debian/usr/share/cicada/docker-compose.traefik.yml'
+HTTPD_FRONTEND = RACINE / 'frontend/docker/apache/httpd.conf'
+
+
+def test_enable_ssl_atteint_l_application():
+    """Le réglage HTTPS (cookies sécurisés, HSTS) doit arriver au conteneur web :
+    sans `env_file`, seule une variable listée sous `environment` y parvient."""
+    assert 'ENABLE_SSL' in _environnement(_services()['web'])
+
+
+def test_traefik_pose_hsts_sur_ses_routeurs_https():
+    """Traefik termine le TLS : c'est à lui de dire au navigateur de ne jamais
+    revenir en clair (rien d'autre ne pose HSTS dans cette topologie)."""
+    services = yaml.safe_load(TRAEFIK.read_text())['services']
+    labels = [lab for s in services.values() for lab in (s.get('labels') or [])]
+    assert any('.headers.stsseconds=' in lab.lower() for lab in labels)
+    for routeur in ('cicada-frontend', 'cicada-api'):
+        lignes = [lab for lab in labels if lab.startswith(f'traefik.http.routers.{routeur}.middlewares=')]
+        assert lignes and 'hsts' in lignes[0], routeur
+
+
+def test_l_apache_du_frontend_ne_croit_x_forwarded_for_que_du_proxy_d_entree():
+    """Un client qui joint le port du frontend directement ne choisit pas
+    l'adresse que lit l'application (limite des essais de connexion) :
+    l'en-tête n'est gardé que s'il vient du pont Docker (proxy de l'hôte)."""
+    conf = HTTPD_FRONTEND.read_text()
+    assert 'RequestHeader unset X-Forwarded-For' in conf
+    # Règle écrite au démarrage d'après le sous-réseau que Docker a attribué
+    assert 'IncludeOptional conf/reseau-docker.conf' in conf
+    dockerfile = (RACINE / 'frontend/Dockerfile').read_text()
+    assert 'ENTRYPOINT ["/usr/local/bin/reseau-docker.sh"]' in dockerfile
+
+
+def test_les_proxys_de_confiance_du_frontend_se_reglent():
+    """Un reverse proxy d'une autre machine qui joint le port du frontend doit
+    pouvoir être déclaré, sinon tous les utilisateurs partagent son adresse."""
+    assert 'FRONTEND_PROXYS_CONFIANCE' in _environnement(_services()['frontend'])

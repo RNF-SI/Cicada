@@ -83,7 +83,7 @@ Derrière des proxys, l'adresse du client se lit dans l'en-tête `X-Forwarded-Fo
 | Apache ou Nginx d'entrée → Traefik (ports de Traefik déplacés) | `2` |
 | Reverse proxy de la structure → Apache d'entrée → conteneur frontend | `3` |
 
-L'installateur écrit `2` en mode Apache / Nginx, `1` en accès direct au port (« http://domaine:port »), `1` avec Traefik seul et `2` avec Traefik derrière un proxy. En mode Apache / Nginx, le port du frontend reste joignable en direct tant que `FRONTEND_BIND` n'est pas posé : une requête qui contourne l'Apache d'entrée fait lire à l'application une adresse fournie par le client. Une fois le virtual host en place, mettez `FRONTEND_BIND=127.0.0.1` ([Installation § 4](installation.md#4-publier-le-site-derrière-apache-ou-nginx)). Vérifiez la valeur si votre topologie diffère : comptez un proxy de plus pour chaque intermédiaire (répartiteur de charge, pare-feu applicatif). Chaque proxy doit **ajouter** l'adresse à l'en-tête : Apache le fait par défaut ; Nginx demande `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
+L'installateur écrit `2` en mode Apache / Nginx, `1` en accès direct au port (« http://domaine:port »), `1` avec Traefik seul et `2` avec Traefik derrière un proxy. Une requête qui joint le port du frontend directement, en contournant l'Apache d'entrée, ne choisit pas l'adresse lue : l'Apache du conteneur frontend efface son `X-Forwarded-For`. Il ne croit cet en-tête que venant du réseau Docker de l'instance (le proxy de ce serveur y arrive, Traefik y est branché) et des adresses de `FRONTEND_PROXYS_CONFIANCE`. Un reverse proxy installé sur **une autre machine** et qui joint le port directement doit donc y être déclaré, par exemple `FRONTEND_PROXYS_CONFIANCE=10.0.30.5` : sinon tous les utilisateurs partagent son adresse. Une fois le virtual host en place, mettez quand même `FRONTEND_BIND=127.0.0.1` ([Installation § 4](installation.md#4-publier-le-site-derrière-apache-ou-nginx)) : le port cesse d'être servi en clair sur le réseau. Vérifiez la valeur si votre topologie diffère : comptez un proxy de plus pour chaque intermédiaire (répartiteur de charge, pare-feu applicatif). Chaque proxy doit **ajouter** l'adresse à l'en-tête : Apache le fait par défaut ; Nginx demande `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
 
 Une valeur fausse a un effet visible :
 
@@ -116,11 +116,11 @@ Le conteneur frontend écoute en HTTP. Le chiffrement se fait devant lui :
     Header always set Strict-Transport-Security "max-age=31536000"
     ```
 
-- **Traefik** : il obtient le certificat Let's Encrypt et redirige HTTP vers HTTPS.
+- **Traefik** : il obtient le certificat Let's Encrypt, redirige HTTP vers HTTPS et pose l'en-tête HSTS (un an).
 
 Si l'Apache ou le Nginx d'entrée est sur le même serveur, mettez `FRONTEND_BIND=127.0.0.1` dans `/var/lib/cicada/.env` (défaut : `0.0.0.0`), puis `cicada_compose up -d`. Le port du frontend n'est alors joignable que par le proxy, et plus depuis le réseau en contournant le HTTPS.
 
-Django sait aussi poser lui-même HSTS, la redirection vers HTTPS et des cookies `Secure` (réglage `ENABLE_SSL`, défaut : `false`). Les fichiers compose du paquet ne transmettent pas ce réglage au conteneur ([valeurs fixées dans le paquet](configuration.md#fixe-dans-le-paquet)) : sur une instance installée par le paquet, ces protections se règlent sur le proxy d'entrée, comme ci-dessus.
+L'application sait de son côté qu'elle est servie en HTTPS par le réglage `ENABLE_SSL` ([Configuration](configuration.md#reglages)), que l'installateur écrit à `true` avec Traefik ou en accès Apache / Nginx `https`. Elle marque alors ses cookies `Secure` et pose HSTS sur ses réponses quand le proxy annonce le HTTPS (`X-Forwarded-Proto: https`). Elle ne redirige jamais elle-même vers HTTPS : derrière un proxy qui n'envoie pas cet en-tête, elle verrait chaque requête en clair et la redirection bouclerait. La redirection reste au proxy d'entrée, comme ci-dessus.
 
 ### En-têtes posés par le conteneur frontend
 

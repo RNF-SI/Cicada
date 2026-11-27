@@ -104,6 +104,8 @@ Les fournisseurs d'identité (Keycloak, Entra ID…) ne se règlent qu'à l'écr
 | `NUM_PROXIES` | nombre de proxys devant l'application, pour lire l'adresse réelle du client (limite des essais de connexion). `2` derrière Apache / Nginx ; `1` avec Traefik seul ; `2` avec Traefik derrière un Apache (installateur) | `2` | [Installation § 8](installation.md#8-modifier-la-configuration) |
 | `FRONTEND_PORT` | port de l'hôte où le frontend est publié (sans Traefik) | `80` ; installateur : port choisi | [Installation § 4](installation.md#4-publier-le-site-derrière-apache-ou-nginx) |
 | `FRONTEND_BIND` | interface de ce port. `127.0.0.1` quand l'Apache / Nginx d'entrée est sur ce serveur : le port n'est plus joignable depuis le réseau | `0.0.0.0` | [Installation § 4](installation.md#4-publier-le-site-derrière-apache-ou-nginx) |
+| `FRONTEND_PROXYS_CONFIANCE` | reverse proxy d'**une autre machine** qui joint ce port directement : adresses ou plages CIDR, séparées par des virgules, dont l'en-tête `X-Forwarded-For` est cru. Le proxy de ce serveur et Traefik le sont sans réglage | vide | [Sécurité § 2](securite-supervision.md#num-proxies) |
+| `ENABLE_SSL` | `true` : site publié en HTTPS. Cookies `Secure` et en-tête HSTS côté application (la redirection vers HTTPS reste au proxy d'entrée). Écrit par l'installateur : `true` avec Traefik ou en accès Apache / Nginx `https` | `false` | [Sécurité § 3](securite-supervision.md#3-https-et-en-têtes) |
 | `TRAEFIK_ENABLED` | `true` : Traefik publie le site en HTTPS (Let's Encrypt) à la place du port du frontend. Choisit les fichiers Compose | `false` | [Installation § 3.2](installation.md#32-configuration-du-site) |
 | `CICADA_DOMAIN` | avec Traefik : nom de domaine du site | installateur | [Installation § 3.2](installation.md#32-configuration-du-site) |
 | `ACME_EMAIL` | avec Traefik : adresse de contact Let's Encrypt. **Obligatoire avec Traefik** | installateur | [Installation § 3.2](installation.md#32-configuration-du-site) |
@@ -151,7 +153,6 @@ Ces valeurs ne se règlent pas dans le `.env` d'une instance installée par le p
 | Mode de l'application | production, jamais en mode débogage | `DEBUG` |
 | Durée d'une session | jeton d'accès 30 min, renouvelé seul ; reconnexion obligatoire au bout de 7 jours | `JWT_SESSION_DUREE_MAX_JOURS` |
 | Impersonation (« se connecter en tant que ») | lecture seule, 1 h au plus | `IMPERSONATION_ECRITURE` |
-| HTTPS | assuré par Apache / Nginx (certbot) ou Traefik, devant l'application ; en-tête HSTS à poser dans le virtual host ([Installation § 4](installation.md#4-publier-le-site-derrière-apache-ou-nginx)) | `ENABLE_SSL` |
 | Durée maximale d'une requête SQL du serveur web | 90 s | `CICADA_DB_STATEMENT_TIMEOUT_MS` |
 | Délai de connexion à la base UsersHub | 10 s | `GEONATURE_AUTH_TIMEOUT` |
 | Schéma des tables UsersHub | `utilisateurs` | `USERSHUB_DB_SCHEMA` |

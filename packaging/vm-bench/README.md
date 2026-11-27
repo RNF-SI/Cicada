@@ -15,6 +15,7 @@ cd packaging/vm-bench
 ./bench.sh run upgrade --from-deb ~/cicada_0.1.47_amd64.deb   # mise à jour depuis un paquet publié
 ./bench.sh run external-db-remote --manuel        # tout prêt, vous remplissez le formulaire
 ./bench.sh run usershub-base --backend-image /tmp/backend.tar   # backend construit en local (docker save)
+./bench.sh run proxy-https --backend-image ~/b.tar --frontend-image ~/f.tar   # images locales, sous le dossier personnel (multipass en snap ne voit pas /tmp)
 ./bench.sh shell                                  # entrer dans la VM (état du dernier run)
 ./bench.sh base --role tracking                   # préparer une VM (cicada, db, hub, tracking)
 ./bench.sh clean [--all]                          # arrêter / supprimer les VM
@@ -88,6 +89,7 @@ problèmes d'une installation, pas seulement le premier.
 | `usershub-base` | **connexion par la base UsersHub** : GeoNature et sa base (PostgreSQL hors Docker) sur le serveur CICADA. `cicada-usershub-lecture --docker-local` (refus puis succès selon `listen_addresses`, droits par colonne), « Tester la base UsersHub », installation, puis vraies connexions : profil par un groupe, md5, droit GeoNature seul, aucun droit, désactivé, base arrêtée (502). Le backend non publié se passe par `--backend-image` | #764 |
 | `upgrade` | installe `--from-deb` (ancien paquet, ex. l'artefact CI 0.1.47), crée des données, puis `dpkg -i` du paquet testé comme sur le staging et la prod : redéploiement, images, migrations, données conservées | #222 |
 | `behind-apache` | Apache de l'hôte devant CICADA + « GeoNature » sur `:8000` : vhost de l'ancien guide (consigné) puis vhost du guide actuel (contrôlé) | #231 |
+| `proxy-https` | Apache de l'hôte devant CICADA en accès `https` : `ENABLE_SSL` écrit et transmis, connexion sans boucle de redirection, HSTS de l'application ; adresse du client lue à travers Apache, puis par un client extérieur (espace de noms réseau) qui joint le port directement avec un `X-Forwarded-For` forgé, puis avec `FRONTEND_PROXYS_CONFIANCE`. Images testées par `--backend-image` / `--frontend-image` | — |
 | `remove` | installation standard puis `apt remove` : plus aucun conteneur, volume de la base conservé | — |
 | `upgrade-rollback` | **mise à jour sûre**, base en conteneur : depuis une version publiée (`--from-deb`, son ancien service de mise à jour), clic « Mettre à jour » vers le paquet testé (dépôt APT local) dont une migration échoue après une autre validée → retour automatique, base d'avant, `dpkg --configure -a` sans nouvelle tentative, `cicada-update status` ; puis bon backend et `cicada-update retry`, sauvegarde / restauration / vérification, retour à la version initiale depuis une de ses sauvegardes (`cicada-restore --avec-sa-version`), défait par `rollback`, puis remise à jour, services. Backend testé par `--backend-image` | #796, #800 |
 | `upgrade-rollback-external` | même déroulé, PostgreSQL existant préparé par `cicada-prepare-db` : compte de l'application sans super-utilisateur | #796 |

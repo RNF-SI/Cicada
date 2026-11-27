@@ -56,6 +56,9 @@ services:
       - "traefik.http.routers.cicada-frontend.entrypoints=websecure"
       - "traefik.http.routers.cicada-frontend.tls=true"
       - "traefik.http.routers.cicada-frontend.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.cicada-frontend.middlewares=cicada-hsts"
+      # Traefik termine le TLS : c'est lui qui interdit au navigateur de revenir en clair.
+      - "traefik.http.middlewares.cicada-hsts.headers.stsSeconds=31536000"
       - "traefik.http.services.cicada-frontend.loadbalancer.server.port=80"
 
   web:
@@ -66,6 +69,7 @@ services:
       - "traefik.http.routers.cicada-api.entrypoints=websecure"
       - "traefik.http.routers.cicada-api.tls=true"
       - "traefik.http.routers.cicada-api.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.cicada-api.middlewares=cicada-hsts@docker"
       - "traefik.http.services.cicada-api.loadbalancer.server.port=8000"
 
 volumes:

@@ -447,6 +447,7 @@ class InstallService:
             # Traefik envoie /api à Django ; derrière un Apache / Nginx
             # (ports déplacés), un proxy de plus.
             env_lines.append(f"NUM_PROXIES={2 if (thp or thsp) else 1}")
+            env_lines.append("ENABLE_SSL=true")
         else:
             env_lines.append("")
             env_lines.append("TRAEFIK_ENABLED=false")
@@ -457,6 +458,10 @@ class InstallService:
             # trop, et c'est une adresse fournie par le client qui est lue.
             acces_direct = data.get('public_access') == 'port'
             env_lines.append(f"NUM_PROXIES={1 if acces_direct else 2}")
+            # Cookies sécurisés et HSTS côté application quand le site est
+            # publié en HTTPS (certificat sur l'Apache / Nginx d'entrée).
+            https = (data.get('public_access') or 'https') == 'https'
+            env_lines.append(f"ENABLE_SSL={'true' if https else 'false'}")
 
         env_path = Path("/var/lib/cicada/.env")
         env_path.touch(mode=0o600, exist_ok=True)

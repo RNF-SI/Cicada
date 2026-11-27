@@ -353,9 +353,10 @@ else
     pkg_check "Enregistrement de l'instance reçu par l'API de suivi" grep -q '/instances/register/' "$FAKE_TRACKING_LOG"
 fi
 pkg_check ".env (secrets) lisible par root seul" test "$(stat -c %a /var/lib/cicada/.env)" = 600
-# Fermé (403, sans jeton) puis arrêté deux minutes après l'installation (000).
+# Verrouillé (503 : jeton effacé à la fin de l'installation, ou 403 sans
+# jeton) puis arrêté deux minutes après l'installation (000).
 pkg_check "Installateur fermé après installation" bash -c \
-    'c=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 http://127.0.0.1:4567/); [ "$c" = 403 ] || [ "$c" = 000 ]'
+    'c=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 http://127.0.0.1:4567/); [ "$c" = 503 ] || [ "$c" = 403 ] || [ "$c" = 000 ]'
 
 scenario_checks
 
