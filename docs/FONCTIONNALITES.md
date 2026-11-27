@@ -22,6 +22,7 @@ Comment fonctionne CICADA, fonctionnalité par fonctionnalité : les règles, le
 | # | Page | En bref |
 |---|------|---------|
 | 23 | [Rôles et droits](fonctionnalites/23-droits.md) | Qui lit, écrit, saisit le suivi, exporte — et où c'est vérifié |
+| 24 | [Connexion et sessions](fonctionnalites/24-connexion.md) | Comptes locaux, GeoNature / UsersHub, OpenID Connect ; jetons, durée de session, CGU |
 | 08 | [Pages d'administration](fonctionnalites/08-administration.md) | Pages `/administration/…` et ce que voit chaque rôle |
 | 03 | [Validations](fonctionnalites/03-validations.md) | Demandes d'accès et de rattachement, qui valide |
 | 07 | [Sites](fonctionnalites/07-sites.md) | Sites, géométries, doublons INPN |
@@ -34,11 +35,11 @@ Comment fonctionne CICADA, fonctionnalité par fonctionnalité : les règles, le
 
 | # | Page | En bref |
 |---|------|---------|
-| 02 | [Notifications](fonctionnalites/02-notifications.md) | In-app et e-mail, signaux, tâches Celery planifiées |
+| 02 | [Notifications](fonctionnalites/02-notifications.md) | In-app et e-mail (mis en file après commit), signaux, tâches Celery planifiées |
 | 04 | [Historique d'activité](fonctionnalites/04-activite.md) | Journal des actions, visibilité par rôle |
 | 01 | [Logs](fonctionnalites/01-logs.md) | Journaux, identifiant de corrélation, audit |
 | 11 | [Configuration de l'instance](fonctionnalites/11-configuration.md) | Apparence, CGU, Matomo, API publique, partage |
-| 22 | [Mise à jour sûre](fonctionnalites/22-mise-a-jour.md) | Sauvegarde vérifiée, retour arrière automatique |
+| 22 | [Mise à jour sûre](fonctionnalites/22-mise-a-jour.md) | Sauvegarde vérifiée, retour arrière automatique, supervision des tâches de fond |
 | 10 | [Tests](TESTING.md) | guide unique des tests : suites, filets transverses, CI |
 | 13 | [Données de test](fonctionnalites/13-seeders.md) | `seed_testdata` et ses seeders |
 

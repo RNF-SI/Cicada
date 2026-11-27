@@ -2,7 +2,12 @@
 
 Ce document decrit les regles du design system de l'application CICADA, basees sur le Kit UI Biodiv (11/2025).
 
-**Source de reference** : `KitUI/` (maquettes PNG) et Figma (voir `FIGMA_LINKS.md` - non versionné)
+**Source de reference** : `KitUI/` (maquettes PNG) et Figma (voir `FIGMA_LINKS.md` - non versionné ; à demander à l'équipe design)
+
+Sommaire : palette et accessibilité, tags, graphiques, fichiers SCSS et thème
+Material, typographie, icônes, responsive, boutons, formulaires, tableaux,
+accordéons, autres composants, iconographie, classes globales,
+[catalogue des composants](#catalogue-des-composants).
 
 ## Palette de couleurs
 
@@ -41,9 +46,37 @@ Ce document decrit les regles du design system de l'application CICADA, basees s
 | Gris fonce | `#746F6E` | `$gray-dark` | Textes secondaires, mentions |
 | Gris | `#C6C6C6` | `$gray` | Etats inactifs |
 | Gris clair | `#E4E4E4` | `$gray-light` | Filets separateurs |
-| Gris tres clair | `#F6F6F6` | `$gray-lighter` | Background tableau |
+| Gris clair (alias) | `#E4E4E4` | `$gray-lighter` | Fond de tableau, survol ; même valeur que `$gray-light` |
+| Gris tres clair | `#F6F6F6` | `$gray-lightest` | Fond de panneau, carte en lecture seule |
 | Beige | `#F8F5F1` | `$beige` | Background page |
 | Blanc | `#FFFFFF` | `$white` | Background cartes |
+
+### Autres jetons de couleur (`_variables.scss`)
+
+| Variable | Valeur | Usage |
+|----------|--------|-------|
+| `$primary-hover` / `$primary-active` | primaire éclaircie de 8 % / 15 % | Survol / clic |
+| `$primary-bg-soft` … `$primary-bg-medium` | primaire à 5, 8, 10, 12, 20 % | Fonds discrets, bague de focus, filets légers |
+| `$secondary-yellow-light` | `#FEDAB3` | Sous-totaux des tableaux (#643) |
+| `$tag-*` | voir [Tags](#tagschips-de-statut) | Fonds des tags uniquement |
+| `$gauge-*`, `$action-*` | alias de couleurs existantes | Jauges et indicateurs d'action |
+
+**Ne pas utiliser** : le bleu Material (`#3f51b5`) ou tout autre bleu pour les
+actions (→ `$primary-color`) ; le noir pur `#000000` pour le texte (→ `$black`).
+
+### Espacements, rayons, ombres
+
+| Jeton | Valeurs |
+|-------|---------|
+| `$spacing-xxs` → `$spacing-xxl` | 4, 7, 11, 14, 22, 29, 43 px |
+| `$page-gutter` / `$content-gutter` | 65 / 72 px (marges du hero et du contenu) |
+| `$border-radius-sm` / `-md` / `-lg` / `-xl` | 4 / 7 / 14 / 18 px (inputs, cartes, tags, tuiles) |
+| `$border-radius-pill` / `-round` | 22 px / 50 % |
+| `$shadow-light` / `-medium` / `-heavy`, `$shadow-xs`, `$shadow-dropdown` | ombres |
+| `$transition-fast` / `-base` / `-slow` | 150 / 250 / 350 ms |
+
+Les tailles du kit sont réduites à 90 % pour la densité (d'où ces valeurs
+non rondes) : toujours passer par le jeton, jamais par la valeur.
 
 ---
 
@@ -103,78 +136,36 @@ Les couleurs suivantes ne doivent etre utilisees que pour des elements decoratif
 - Textes non gras > 18pt (24px)
 - Textes gras > 14pt (18.5px)
 
+Les classes `.text-warning`, `.text-info`, `.text-secondary-yellow` et
+`.text-secondary-orange` (`_typography.scss`) existent mais posent ces couleurs
+en texte : pas sur fond blanc, sauf texte large.
+
+Sur fond tag pastel (`$tag-*`), le texte est noir `#343433` uniquement.
+
 ---
 
 ## Chips et badges de statut
 
-### Niveaux d'erreur (logs, alertes)
+Un statut s'affiche avec `<app-tag>`, un statut de plan avec `<app-status-chip>`
+(voir [Tags](#tagschips-de-statut) et le [catalogue](#catalogue-des-composants)).
+L'apparence de chaque statut (variante + icône) vient de
+`shared/utils/tag-icons.ts` — ne jamais redéfinir ce mapping dans un composant :
 
-```scss
-// WARNING: Orange avec texte noir
-.status-warning {
-  --mat-chip-elevated-container-color: #FA9965;  // $warning-color
-  --mat-chip-label-text-color: #343433;          // $black
-  color: #343433;
-}
+| Domaine | Constante / helper |
+|---------|--------------------|
+| Statut de plan | `PLAN_STATUS_TAG`, `getPlanStatusTag()` |
+| Demande de validation | `VALIDATION_STATUS_TAG`, `getValidationStatusTag()` |
+| Rôle / statut d'un compte | `USER_ROLE_TAG`, `getUserRoleTag()`, `USER_STATUS_TAG` |
+| Niveau d'un log | `LOG_LEVEL_TAG`, `getLogLevelTag()` |
+| Statut de planification annuelle (#794) | `PLANIFICATION_STATUT_TAG` |
+| Priorité d'action | `getPrioriteLevel()` (rendu par `<app-priority-badge>`) |
+| Repli | `NEUTRAL_TAG` |
 
-// ERROR: Rouge avec texte blanc
-.status-error {
-  --mat-chip-elevated-container-color: #E12329;  // $error-color
-  --mat-chip-label-text-color: #FFFFFF;          // $white
-  color: #FFFFFF;
-}
-
-// CRITICAL: Bleu-vert primaire avec texte blanc
-.status-critical {
-  --mat-chip-elevated-container-color: #025359;  // $primary-color
-  --mat-chip-label-text-color: #FFFFFF;          // $white
-  color: #FFFFFF;
-}
-```
-
-### Statuts de validation
-
-> ⚠️ **Obsolete** : ne plus ecrire de `mat-chip` + `.status-*` pour un statut.
-> Utiliser `<app-tag>` (ou `<app-status-chip>` pour un statut de plan) — voir
-> « Tags/Chips de statut » plus bas. Les classes `.status-*` restent definies
-> dans `_material-overrides.scss`, realignees sur la palette pastel des tags,
-> uniquement comme filet de securite pour le code non encore migre.
-
-```scss
-// Valide / Approuve       → <app-tag variant="success" icon="fi-rr-check">
-// En attente / Brouillon  → <app-tag variant="warning" icon="fi-rr-edit">
-// Rejete / Erreur         → <app-tag variant="error" icon="fi-rr-cross">
-// Neutre                  → <app-tag variant="neutral">  (sans icone)
-```
-
-### Scores (jauges, evaluations)
-
-```scss
-.score-very-bad {
-  --mat-chip-elevated-container-color: #FF7579;
-  --mat-chip-label-text-color: #343433;  // Texte noir
-}
-
-.score-bad {
-  --mat-chip-elevated-container-color: #FA9965;
-  --mat-chip-label-text-color: #343433;  // Texte noir
-}
-
-.score-neutral {
-  --mat-chip-elevated-container-color: #F7D35C;
-  --mat-chip-label-text-color: #343433;  // Texte noir
-}
-
-.score-good {
-  --mat-chip-elevated-container-color: #82DB8A;
-  --mat-chip-label-text-color: #343433;  // Texte noir
-}
-
-.score-very-good {
-  --mat-chip-elevated-container-color: #81C9D8;
-  --mat-chip-label-text-color: #343433;  // Texte noir
-}
-```
+Les classes `.status-success`, `.status-valide`, `.status-error`,
+`.status-warning`, `.status-info`, `.status-neutre` et `.score-*` posées sur un
+`mat-chip` (`_material-overrides.scss`) ne sont qu'un filet de sécurité pour le
+code non migré : fond pastel des tags (ou couleur de score), texte noir. Ne pas
+en écrire de nouvelles. Il n'existe pas de `.status-critical` ni de `.priority-*`.
 
 ---
 
@@ -309,20 +300,24 @@ Une courbe annoncee par un carre plein ne se reconnait pas dans le graphe.
 
 ## Fichiers SCSS du design system
 
-Les styles du design system sont definis dans les fichiers suivants :
+Les styles du design system sont definis dans les fichiers suivants (chemins sous `frontend/`) :
 
 | Fichier | Description |
 |---------|-------------|
-| `src/assets/scss/_variables.scss` | Tokens (couleurs, spacing, typography, breakpoints) |
+| `src/assets/scss/_variables.scss` | Tokens (couleurs, spacing, typography, breakpoints) + mixins `plan-page-hero*` |
 | `src/assets/scss/_typography.scss` | Styles typographiques + responsive typography |
 | `src/assets/scss/_responsive.scss` | **Mixins responsive** (breakpoints, containers, grids) |
 | `src/assets/scss/_material-overrides.scss` | Personnalisation Angular Material |
-| `src/assets/scss/_components.scss` | Composants custom (jauges, tuiles, etc.) |
+| `src/assets/scss/_components.scss` | Composants custom (tuiles, info-blocks, breadcrumb, icônes, etc.) |
 | `src/assets/scss/_tables.scss` | Tableaux d'administration responsive |
+| `src/assets/scss/_sites-common.scss` | Styles partagés des pages sites |
 | `src/app/shared/components/filters/` | Filtres (`_filters.scss` supprimé, #592) |
-| `src/styles.scss` | Styles globaux et utilitaires responsive |
+| `src/styles.scss` | Thème Material, styles globaux et utilitaires |
 
 ### Import dans les composants
+
+`angular.json` ajoute `src/assets/scss` aux chemins d'import : `@import 'variables';`
+suffit dans tout SCSS de composant.
 
 ```scss
 // Dans un fichier .scss de composant
@@ -335,47 +330,67 @@ Les styles du design system sont definis dans les fichiers suivants :
 }
 ```
 
+### Thème Angular Material
+
+Le thème est défini dans `src/styles.scss` :
+
+- palette de base `mat.$cyan-palette`, la plus proche de `#025359` — **jamais**
+  `mat.$blue-palette` ni une autre palette bleue ;
+- jetons `--mat-sys-*` redéfinis dans `:root` pour imposer `#025359` ;
+- jetons propres aux composants (boutons, cases, radios, datepicker…) dans
+  `styles.scss` et `_material-overrides.scss`.
+
+Les couleurs sont gérées globalement : pas d'override `!important` dans un
+composant. Si un composant doit vraiment changer une couleur Material, passer
+par ses jetons CSS :
+
+```scss
+.my-component {
+  --mat-button-filled-container-color: #{$primary-color};
+  --mat-checkbox-selected-icon-color: #{$primary-color};
+}
+```
+
+Un bouton ou une case qui s'affiche en bleu : vérifier la palette du thème,
+puis les jetons de `:root` (`styles.scss`), puis `_material-overrides.scss`.
+
+### Modales (MatDialog)
+
+Largeur standard : `width: '1300px', maxWidth: '95vw', maxHeight: '90vh'`.
+Éviter `width: '600px'`, trop étroit pour les mises en page de l'application.
+
 ---
 
 ## Typographie
 
 **Police principale** : Nunito (Google Font)
 
-| Style | Font | Size | Weight | Line Height | Usage |
-|-------|------|------|--------|-------------|-------|
-| H1 | Nunito | 34px | Bold (700) | 1.165 | Titres de page |
-| H2 | Nunito | 24px | Bold (700) | 1.2 | Titres de section |
-| H3 | Nunito | 18px | Bold (700) | 1.3 | Sous-titres |
-| Body | Nunito | 15px | Regular (400) | 24px | Texte courant |
-| Small | Nunito | 12px | Regular (400) | 1.4 | Mentions, labels |
+Chargée par `<link>` dans `index.html`. Tailles et graisses : jetons
+`$font-size-*`, `$line-height-*`, `$font-weight-*` de `_variables.scss`,
+appliqués par `_typography.scss` (base `html` à 14px).
+
+| Style | Classe | Jeton | Taille / interligne | Graisse | Usage |
+|-------|--------|-------|---------------------|---------|-------|
+| H1 | `h1`, `.h1` | `$font-size-h1` | 43 / 65px | Bold (700) | Titres de page |
+| H2 | `h2`, `.h2` | `$font-size-h2` | 29 / 43px | Bold (700) | Titres de section |
+| H3 | `h3`, `.h3` | `$font-size-h3` | 22 / 32px | Bold (700) | Sous-titres |
+| H4 | `h4`, `.h4` | `$font-size-h4` | 18 / 27px | Bold (700) | Intertitres |
+| Subtitle | `.subtitle` | `$font-size-subtitle` | 14px, majuscules, espacement 0.2em | Bold (700) | Surtitres |
+| Body | `.text-regular`, `.text-bold` | `$font-size-base` | 14 / 23px | Regular / Bold | Texte courant |
+| Small | `.text-small`, `.text-mention` (gris foncé) | `$font-size-small` | 13 / 20px | Regular (400) | Mentions, labels |
+
+Liens : `.link-default`, `.link-survol`, `.link-inactif`. Listes à puces :
+voir [Liste à puces](#liste-a-puces-colorees).
 
 ---
 
 ## Icones
 
-### Flaticon Uicons (Rounded Regular)
+Bibliothèque, icônes personnalisées et classes utilitaires : voir
+[Iconographie](#iconographie).
 
 ```html
-<!-- Utilisation -->
 <i class="fi fi-rr-document"></i>
-<i class="fi fi-rr-check"></i>
-<i class="fi fi-rr-cross-circle"></i>
-```
-
-### Classes utilitaires pour les icones
-
-```scss
-.icon-xs   { font-size: 0.75rem; }
-.icon-sm   { font-size: 0.875rem; }
-.icon-md   { font-size: 1rem; }     // Defaut
-.icon-lg   { font-size: 1.25rem; }
-.icon-xl   { font-size: 1.5rem; }
-.icon-xxl  { font-size: 2rem; }
-
-.icon-primary { color: $primary-color; }
-.icon-success { color: $success-color; }
-.icon-error   { color: $error-color; }
-.icon-warning { color: $warning-color; }
 ```
 
 ---
@@ -387,6 +402,7 @@ Les styles du design system sont definis dans les fichiers suivants :
 3. **Importer `variables`** - Dans chaque fichier SCSS de composant
 4. **Consulter Figma** - Pour toute question sur le design, verifier la source de verite
 5. **Penser mobile-first** - Tester sur petits ecrans, utiliser les mixins responsive
+6. **Réutiliser un composant partagé** avant d'en écrire un (voir le [catalogue](#catalogue-des-composants)), et préférer les composants du kit UI aux équivalents Material
 
 ---
 
@@ -431,24 +447,28 @@ Importer le fichier pour utiliser les mixins :
 | `@include tablet { }` | 768px et moins |
 | `@include tablet-only { }` | Entre 577px et 768px |
 | `@include desktop { }` | 1024px et moins |
+| `@include desktop-only { }`, `@include extra-wide { }` | Plages complémentaires (voir `_responsive.scss`) |
 | `@include wide { }` | 1025px et plus |
 
 **Mixins de layout :**
 
 | Mixin | Description |
 |-------|-------------|
-| `@include container-padding` | Padding adaptatif (48px > 32px > 24px > 16px) |
-| `@include responsive-grid(4, 2, 1)` | Grille 4 > 2 > 1 colonnes |
+| `@include container-padding` | Padding horizontal adaptatif (`$spacing-xxl` > `xl` > `lg` > `md`) |
+| `@include container-padding-compact` | Idem, compact (`$spacing-lg` > `md` > `sm`) |
+| `@include responsive-grid(4, 2, 1)` | Grille 4 > 3 (petit desktop) > 2 > 1 colonnes |
 | `@include responsive-flex-row` | Row > column sur mobile |
-| `@include responsive-sidebar-layout(300px)` | Sidebar + content adaptatif |
+| `@include responsive-sidebar-layout(270px)` | Sidebar + content adaptatif (270px par défaut) |
+| `@include responsive-modal(720px)`, `@include responsive-map-container(450px)` | Modale et carte adaptatives |
+| `@include hide-mobile`, `hide-tablet`, `show-mobile-only`, `show-tablet-only` | Masquage par breakpoint |
 | `@include responsive-table` | Table scrollable sur mobile |
 
 **Mixins de typographie :**
 
 | Mixin | Description |
 |-------|-------------|
-| `@include responsive-page-title` | H1 adaptatif (48px > 36px > 28px) |
-| `@include responsive-section-title` | H2 adaptatif (32px > 28px > 22px) |
+| `@include responsive-page-title` | H1 adaptatif (`$font-size-h1` > 32px > 25px) |
+| `@include responsive-section-title` | H2 adaptatif (`$font-size-h2` > 25px > 20px) |
 | `@include responsive-font(18px, 16px, 14px)` | Taille custom par breakpoint |
 
 ### Classes utilitaires responsive
@@ -475,14 +495,14 @@ Importer le fichier pour utiliser les mixins :
 
 ```html
 <div class="mb-lg mb-tablet-md mb-mobile-sm">
-  Marge-bottom: 24px > 16px > 12px
+  Marge-bottom: $spacing-lg > md > sm
 </div>
 ```
 
 | Suffixe | Mobile | Tablette |
 |---------|--------|----------|
-| `-mobile-xs/sm/md` | 8px / 12px / 16px | - |
-| `-tablet-sm/md` | - | 12px / 16px |
+| `-mobile-0/xs/sm/md` | 0 / `$spacing-xs` / `sm` / `md` | - |
+| `-tablet-sm/md` | - | `$spacing-sm` / `md` |
 
 **Flex responsive :**
 
@@ -508,7 +528,7 @@ Importer le fichier pour utiliser les mixins :
 
 | Classe | Desktop | Tablette | Mobile |
 |--------|---------|----------|--------|
-| `.grid-responsive-4` | 4 cols | 2 cols | 1 col |
+| `.grid-responsive-4` | 4 cols (3 sous 1024px) | 2 cols | 1 col |
 | `.grid-responsive-3` | 3 cols | 2 cols | 1 col |
 | `.grid-responsive-2` | 2 cols | 2 cols | 1 col |
 
@@ -516,11 +536,11 @@ Importer le fichier pour utiliser les mixins :
 
 ```html
 <div class="container-responsive">
-  <!-- Padding: 48px > 32px > 24px > 16px -->
+  <!-- Padding horizontal : $spacing-xxl > xl > lg -->
 </div>
 
 <div class="container-responsive-compact">
-  <!-- Padding: 24px > 16px > 12px -->
+  <!-- Padding horizontal : $spacing-lg > md > sm -->
 </div>
 ```
 
@@ -543,14 +563,15 @@ Importer le fichier pour utiliser les mixins :
 
 Les titres s'adaptent automatiquement :
 
-| Element | Desktop | Tablette | Mobile |
+| Element | Desktop | Tablette (≤ 768px) | Mobile (≤ 576px) |
 |---------|---------|----------|--------|
-| H1 | 48px | 36px | 28px |
-| H2 | 32px | 28px | 24px |
-| H3 | 24px | 20px | 18px |
-| H4 | 20px | 18px | 16px |
-| Body | 15px | 14px | 14px |
-| Small | 13px | 13px | 12px |
+| Base `html` | 14px | 13px | 13px |
+| H1 | 43px | 32px | 25px |
+| H2 | 29px | 25px | 22px |
+| H3 | 22px | 18px | 16px |
+| H4 | 18px | 16px | 14px |
+| Subtitle | 14px | 12px | 11px |
+| Small / mention | 13px | 13px | 11px |
 
 **Classes de taille par breakpoint :**
 
@@ -562,10 +583,8 @@ Les titres s'adaptent automatiquement :
 
 | Classe | Taille |
 |--------|--------|
-| `.text-mobile-lg` | 16px sur mobile |
-| `.text-mobile-md` | 14px sur mobile |
-| `.text-mobile-sm` | 12px sur mobile |
-| `.text-tablet-lg/md/sm` | Idem pour tablette |
+| `.text-mobile-lg/md/sm` | 14 / 13 / 11px sur mobile |
+| `.text-tablet-lg/md/sm` | 15 / 14 / 12px sur tablette seule |
 
 ### Exemple complet
 
@@ -658,6 +677,7 @@ Action discrete, texte seul sans fond ni bordure.
 |--------|--------|-------|
 | Medium (M) | - | Defaut, actions principales |
 | Small (S) | `.btn-sm` | Actions secondaires, tableaux |
+| Large (L) | `.btn-lg` | Appels à l'action mis en avant |
 
 ### Variantes de boutons
 
@@ -703,7 +723,8 @@ border-color: $primary-color; // #025359
 
 ### Champ obligatoire
 
-Le label est suivi d'un asterisque rouge.
+Le label est suivi d'un astérisque rouge. Avec `<app-form-field>`, écrire
+`[required]="true"` (voir le [catalogue](#formfieldcomponent-app-form-field)).
 
 ```html
 <label>Champ obligatoire <span class="text-error">*</span></label>
@@ -758,7 +779,7 @@ decale alors le champ de droite.
 | Date | Format JJ/MM/AAAA avec icone calendrier |
 | Recherche dropdown | Icone loupe + chevron |
 | Textarea | Champ multiligne avec resize |
-| Frequence | Input numerique avec boutons +/- |
+| Frequence | Input numerique avec boutons +/- (maquette ; pas de composant partagé à ce jour) |
 
 ### Checkbox et Radio
 
@@ -804,16 +825,19 @@ border-color: $primary-color;
 
 | Element | Fond | Bordure |
 |---------|------|---------|
-| Ligne impaire | Blanc | - |
-| Ligne paire | `#F6F6F6` (gris tres clair) | - |
+| Ligne | Blanc | - |
+| Ligne alternée (`.striped`) | `$beige` à 50 % (lignes impaires) | - |
 | Filet separateur vertical | - | `#E4E4E4` (fin) |
 | Contour tableau | - | `#E4E4E4`, border-radius 4px |
 
-```scss
-// Zebra striping
-.table-row:nth-child(even) {
-  background: $gray-lighter; // #F6F6F6
-}
+Tableaux d'administration : classe `.admin-table` (`_tables.scss`), avec
+`.striped` pour l'alternance, `.clickable-row` pour une ligne cliquable,
+cellules `.cell-primary`, `.cell-badge`, `.cell-date`, `.cell-actions`,
+`.cell-truncate`, colonnes `.col-hide-mobile` / `-tablet` / `-laptop`,
+conteneur `.table-responsive`, première colonne figée `.table-sticky-first`.
+
+```html
+<table class="admin-table striped">…</table>
 ```
 
 ### Types de cellules
@@ -842,6 +866,9 @@ Si une colonne est fixee a gauche lors du scroll horizontal :
 ## Accordeons
 
 > **Source Figma** : Accordeons (voir `FIGMA_LINKS.md`)
+
+Composant : `<app-accordion>` (voir le [catalogue](#accordioncomponent-app-accordion)) ;
+chevron bas replié, haut déplié (#297).
 
 ### Accordeon Large
 
@@ -926,6 +953,12 @@ padding `2px 10px`, libelle Nunito Regular 13px, icone 12px.
 | `warning` / `draft` | `#FFE6CC` | `$tag-orange` | `fi-rr-edit` / `fi-rr-star` | Brouillon, En attente, Referent |
 | `neutral` | `#F9CFBE` | `$tag-salmon` | **aucune** | Libelle neutre |
 | `muted` | `#E4E4E4` | `$tag-gray` | `fi-rr-box` | Archive |
+| `score-very-bad` … `score-very-good` | palette de scores | `$score-*` | - | Scores |
+
+Les icônes ci-dessus sont celles des statuts usuels : la liste exacte par statut
+est dans `tag-icons.ts`. Taille `sm` (20px de haut, 11px) pour les tableaux denses.
+Un statut de plan passe par `<app-status-chip [statut]="plan.statut">`, qui
+ajoute le libellé traduit et une infobulle.
 
 **Regles issues des annotations de la maquette :**
 
@@ -942,65 +975,43 @@ padding `2px 10px`, libelle Nunito Regular 13px, icone 12px.
    pour un tag : ce sont des couleurs pleines qui exigent du texte blanc.
    Elles restent valables pour les messages et les puces, pas pour les tags.
 4. Verifier qu'une icone existe dans le set **Uicons Rounded Regular 2.6.0**
-   avant usage : le nom de la maquette ne correspond pas toujours a un glyphe
+   (celui que charge `index.html`) avant usage : le nom de la maquette ne correspond pas toujours a un glyphe
    reel (ex. `fi-rr-file-check` n'existe pas → `fi-rr-memo-circle-check`).
 
 ### Separateur
 
-Ligne horizontale simple.
-
-```scss
-.separator {
-  border-bottom: 1px solid $gray-light; // #E4E4E4
-  margin: $spacing-md 0;
-}
-```
+Ligne horizontale simple. Pas de classe globale : `border-bottom: 1px solid $gray-light;`.
 
 ### Liste a puces colorees
 
-Puces carrees avec couleur semantique.
+Puces carrées du kit, en images (`assets/images/puces/puce-<couleur>.png`).
 
-| Type | Couleur puce |
-|------|--------------|
-| Positif/Fait | `#04854B` (vert) |
-| Negatif/A faire | `#E12329` (rouge) |
-| Neutre | `#025359` (primary) |
+| Classe | Fichier | Puce |
+|--------|---------|------|
+| `.list-custom` sur `<ul>` | `_typography.scss` | primaire ; variantes `.list-puce-terra-cotta`, `-salmon`, `-yellow`, `-pale-green` |
+| `.list-bullets` + `.list-bullets-item` | `_components.scss` | terra cotta, item cliquable (survol souligné) |
 
-```scss
-.list-colored-bullets {
-  li::before {
-    content: '';
-    width: 8px;
-    height: 8px;
-    background: $success-color; // ou $error-color
-    margin-right: $spacing-sm;
-  }
-}
+```html
+<ul class="list-custom list-puce-terra-cotta">
+  <li>Élément</li>
+</ul>
 ```
 
 ### Jauges de progression
 
-| Etat | Couleur barre | Description |
-|------|---------------|-------------|
-| Non demarre | `#81C9D8` (bleu clair) | Barre vide ou tres courte |
-| Mi-parcours | `#82DB8A` (vert clair) | Barre a ~50% |
-| Parcours termine | `#FA9965` (orange) | Barre complete |
-| Parcours depasse | `#E12329` (rouge) | Barre complete + indicateur depassement |
+Avancement d'un plan dans sa période : composant `<app-plan-gauge>`
+(`shared/components/plan-gauge/`). Pas de classe globale `.gauge-*`.
+Hors `not-started`, un trait marque le mi-parcours et un pointeur l'année courante.
 
-```scss
-.gauge {
-  height: 8px;
-  border-radius: 4px;
-  background: $gray-light;
+| `status` | Couleur | Rendu |
+|----------|---------|-------|
+| `not-started` | primaire | Barre vide |
+| `first-half` | primaire (`$gauge-first-half`) | Remplie au prorata des années écoulées |
+| `second-half` | terra cotta (`$gauge-second-half`) | Idem |
+| `exceeded` | terra cotta (`$gauge-exceeded`) | Pleine + points de dépassement |
 
-  .gauge-fill {
-    border-radius: 4px;
-    &.not-started { background: $score-very-good; width: 10%; }
-    &.mid-progress { background: $score-good; width: 50%; }
-    &.completed { background: $warning-color; width: 100%; }
-    &.exceeded { background: $error-color; width: 100%; }
-  }
-}
+```html
+<app-plan-gauge status="first-half" [startYear]="2022" [endYear]="2032"></app-plan-gauge>
 ```
 
 ### Bloc info/conseil
@@ -1034,9 +1045,13 @@ L'icone est posee par la feuille globale sur `<div class="info-block-icon"></div
 | Bouton FILTRER | Primary filled |
 | Dropdowns | Fond blanc, bordure grise, chevron |
 | Dropdown ouvert | Liste checkbox avec labels |
-| Badge compteur | Cercle primary avec nombre |
+| Badge compteur | Cercle primary avec nombre (`activeCount` de `<app-filter-dropdown>`) |
+
+Composants : voir [Filtres](#filtres-app-filter-) dans le catalogue.
 
 ### Tuiles de navigation
+
+Composant : `<app-navigation-tile>` (voir le catalogue).
 
 | Element | Style |
 |---------|-------|
@@ -1055,6 +1070,9 @@ L'icone est posee par la feuille globale sur `<div class="info-block-icon"></div
 
 ### Pagination
 
+Composant : `<app-pagination>` (voir le catalogue). La classe `.pagination-custom`
+(`_components.scss`) reste pour les pages non migrées.
+
 | Element | Style |
 |---------|-------|
 | Page active | Fond primary `#025359`, texte blanc |
@@ -1062,20 +1080,6 @@ L'icone est posee par la feuille globale sur `<div class="info-block-icon"></div
 | Ellipsis | "..." |
 | Fleches | Chevrons primary |
 
-```scss
-.pagination {
-  .page-btn {
-    min-width: 32px;
-    height: 32px;
-    border-radius: 4px;
-
-    &.active {
-      background: $primary-color;
-      color: white;
-    }
-  }
-}
-```
 
 ---
 
@@ -1085,100 +1089,392 @@ L'icone est posee par la feuille globale sur `<div class="info-block-icon"></div
 
 ### Bibliotheque principale : UICONS by Flaticon
 
-**Style** : Rounded Corners (`fi-rr-*`)
+**Style** : Rounded Regular (`fi-rr-*`), version **2.6.0**, chargée par
+`frontend/src/index.html` :
 
-**Integration CDN** : Ajouter dans le `<head>` ou via `angular.json` :
 ```html
-<link rel="stylesheet" href="https://cdn-uicons.flaticon.com/uicons-regular-rounded/css/uicons-regular-rounded.css">
+<link rel="stylesheet" href="https://cdn-uicons.flaticon.com/2.6.0/uicons-regular-rounded/css/uicons-regular-rounded.css">
 ```
 
-**Usage** :
 ```html
-<i class="fi fi-rr-home"></i>
 <i class="fi fi-rr-document"></i>
-<i class="fi fi-rr-user"></i>
-<i class="fi fi-rr-search"></i>
-<i class="fi fi-rr-settings"></i>
 ```
+
+Avant d'utiliser une icône, vérifier qu'elle existe dans cette version : le nom
+d'une maquette ne correspond pas toujours à un glyphe réel (`fi-rr-file-check`
+n'existe pas → `fi-rr-memo-circle-check`).
 
 ### Icones personnalisees
 
-Icones creees specifiquement pour le projet.
+| Besoin | Rendu |
+|--------|-------|
+| Réalisation d'une action (5 statuts) | `<app-action-icon>` (SVG dessiné par le composant) |
+| Score / évaluation (smileys) | `<app-score-icon>` ; badges `assets/images/icons/score-badges/score-*.svg` |
+| Icône propre à une tuile d'accueil | `assets/images/icons/<nom>.svg`, appelée par `uicon="custom:<nom>"` |
 
-#### Indicateurs de realisation d'actions
+Statuts et couleurs de ces deux composants : voir le
+[catalogue](#scoreiconcomponent-app-score-icon).
 
-| Statut | Description | Fichier |
-|--------|-------------|---------|
-| Action prevue | Cercle pointille | `action-planned.svg` |
-| Prevue et realisee | Cercle plein + check | `action-planned-realized.svg` |
-| Prevue partiellement realisee | Demi-cercle + check | `action-planned-partial.svg` |
-| Realisee non prevue | Cercle + X | `action-realized-unplanned.svg` |
-| Partiellement realisee non prevue | Demi-cercle + X | `action-partial-unplanned.svg` |
+### Classes utilitaires pour icones (`_components.scss`)
 
-#### Icones de jauges
+| Classe | Effet |
+|--------|-------|
+| `.icon-xs` | 11px |
+| `.icon-sm` / `-md` / `-lg` / `-xl` / `-xxl` | taille de `$font-size-base` / `-h4` / `-h3` / `-h2` / `-h1` |
+| `.icon-primary`, `-secondary` (gris foncé), `-success`, `-warning`, `-error`, `-info`, `-white`, `-muted` | couleur |
+| `.icon-text` | icône + texte alignés |
+| `.icon-btn` (+ `.icon-btn-primary`, `-sm`, `-lg`) | bouton icône carré, gris foncé, primaire au survol |
+| `.icon-circle` (+ `-primary`, `-success`, `-warning`, `-error`, `-sm`, `-lg`) | icône dans un disque |
+| `.help-icon`, `.field-hint` | aide contextuelle d'un champ |
 
-Icones colorees pour les etats de progression (voir section Jauges).
+### Images et textures
 
-### Scores (Smileys)
+Fonds et formes du kit dans `frontend/src/assets/images/` : `tile-backgrounds/`
+et `corner-shapes/` (tuiles d'accueil), `ellipses/`, `puces/`, `banner-waves.png`
+(hero des pages d'un plan, mixin `plan-page-hero-pattern`), `data-waves.png`.
 
-Icones SVG pour l'evaluation.
+---
 
-| Score | Couleur | Description |
-|-------|---------|-------------|
-| Tres mauvais | `#FF7579` | Smiley tres mecontent |
-| Mauvais | `#FA9965` | Smiley mecontent |
-| Moyen | `#F7D35C` | Smiley neutre |
-| Bon | `#82DB8A` | Smiley content |
-| Tres bon | `#81C9D8` | Smiley tres content |
-| Sans donnee | `#DADADA` | Smiley gris |
+## Classes globales
 
-**Composant Angular** : `ScoreIconComponent`
+Classes disponibles sans import, par fichier (chemins sous `frontend/src/`).
+
+| Fichier | Classes |
+|---------|---------|
+| `assets/scss/_typography.scss` | `h1`-`h4` / `.h1`-`.h4`, `.subtitle`, `.text-regular`, `.text-bold`, `.text-small`, `.text-mention`, `.link-default`, `.link-survol`, `.link-inactif`, `.list-custom` (+ `.list-puce-*`), `.text-primary`, `.text-success`, `.text-error`, `.text-muted`, `.text-white`, alignement et casse (`.text-center`, `.text-uppercase`…) |
+| `assets/scss/_material-overrides.scss` | `.btn-sm`, `.btn-lg` ; sur `mat-chip` : `.status-*`, `.score-*` (filet, voir [Chips](#chips-et-badges-de-statut)) ; accordéons Material : `.border-primary`, `.border-secondary`, `.border-success`, `.border-error` |
+| `assets/scss/_components.scss` | `.action-indicator` (+ `.action-planned`, `.action-planned-realized`, `.action-planned-partial`, `.action-realized-unplanned`, `.action-partial-unplanned`), `.score-emoji` (+ `.score-*`, `.score-no-data`), `.tile` (`-image`, `-content`, `-title`, `-arrow`), `.info-block` (+ `-success`, `-warning`, `-error`), `.breadcrumb` (`-home`, `-separator`, `-item`), `.action-bar` (+ `.with-sidebar`, `.with-sidebar-collapsed`), `.sidebar-menu` (`-section`, `-item`, `-dropdown`, `.submenu`), `.segmented-control` (`-option`), `.list-bullets` (`-item`), `.documents-list` (`-title`, `-item`, `-add`), `.pagination-custom` (`-btn`, `-ellipsis`), classes d'icônes, `.help-icon`, `.field-hint`, `.lock-banner` (bandeau « plan verrouillé ») |
+| `assets/scss/_tables.scss` | `.admin-table` (voir [Tableaux](#tableaux)), `.table-responsive`, `.table-card-view`, `.count-badge` |
+| `styles.scss` | espacements `.m-*`, `.mt-*`, `.mb-*`, `.p-*`… (`xxs` → `xxl`) et leurs variantes responsive ; `.form-row-aligned` (champs côte à côte, #527) ; `.d-none`, `.d-flex`, `.d-block`, `.d-grid` ; `.flex-row`, `.flex-column`, `.justify-content-*`, `.align-items-*` ; `.bg-primary`, `.bg-success`, `.bg-error`, `.bg-beige`, `.bg-score-*`… ; `.rounded`, `.rounded-sm`, `.rounded-lg`, `.rounded-circle` ; `.shadow-sm`, `.shadow`, `.shadow-lg` ; utilitaires responsive (voir [Responsive](#responsive-design)) |
+
+Un fond `.bg-*` impose sa couleur de texte : voir les combinaisons AA plus haut.
+
+---
+
+## Catalogue des composants
+
+Composants standalone de `frontend/src/app/shared/components/`, à préférer aux
+équivalents Angular Material (revue design 05/2026, issues #298 à #304).
+
+Règles communes :
+
+- **Détection de changements** : depuis Angular 22, un composant sans
+  `changeDetection` est en `OnPush`. Les composants existants portent
+  `ChangeDetectionStrategy.Eager` (l'ancien défaut) ; un nouveau composant qui
+  modifie des champs ordinaires (pas des signaux) doit faire de même, sinon
+  l'affichage ne suit pas.
+- **Booléens** : lier en `[input]="true"` tout input booléen déclaré sans `booleanAttribute` (cas de tous les composants ci-dessous, sauf les filtres). Un attribut nu vaut `""` et
+  casse le build de production (AOT strict), sans que Jest ni `tsc` le voient.
+- **Textes** : les libellés passés aux inputs viennent de `fr.json` (`| translate`).
+
+### NavigationTileComponent (`app-navigation-tile`)
+
+Tuile de l'accueil : fond coloré à vagues, coin arrondi avec icône, titre et flèche. Dossier `navigation-tile/`.
+
+| Input | Défaut | Rôle |
+|-------|--------|------|
+| `title` | `''` | Titre en bas de la tuile |
+| `uicon` | `'fi-rr-folder'` | Icône Uicons, ou `custom:<nom>` pour `assets/images/icons/<nom>.svg` |
+| `link` | `'/'` | Route |
+| `color` | `'primary'` | `primary`, `salmon`, `terra-cotta`, `yellow` |
+
+Images lues : `assets/images/tile-backgrounds/bg-<color>.png` et
+`corner-shapes/corner-<color>.png`. Le type accepte aussi `pale-green`, mais
+aucun fond `bg-pale-green.png` n'est livré : ne pas l'utiliser sans l'ajouter.
+
+```html
+<app-navigation-tile title="Mes plans de gestion" uicon="fi-rr-document" link="/plans" color="primary"></app-navigation-tile>
+```
+
+### EllipseIconButtonComponent (`app-ellipse-icon-button`)
+
+Ellipse colorée portant une icône (décor de titres et de boutons). Dossier `ellipse-icon-button/`.
+
+| Input | Défaut | Rôle |
+|-------|--------|------|
+| `icon` | `'fi-rr-document'` | Icône Uicons |
+| `ellipseColor` (alias `color`) | `'primary'` | `primary`, `salmon`, `terra-cotta`, `yellow`, `pale-green`, `white`, `beige`, `gray`, `gray-light` |
+| `iconColor` | `'white'` | `white` ou `primary` — respecter les combinaisons AA du fond |
+| `size` | `'md'` | `xs` à `xl` |
+| `showBorder` / `showShadow` | `true` | Bordure blanche / ombre |
+
+```html
+<app-ellipse-icon-button icon="fi-rr-search" ellipseColor="white" iconColor="primary" size="lg"></app-ellipse-icon-button>
+```
+
+`<app-section-title>` (`section-title/`) combine cette ellipse et un titre de
+section (`title`, `icon`, `ellipseColor`, `titleColor`, `linkText` / `linkUrl`, `tooltip`).
+
+### ScoreIconComponent (`app-score-icon`)
+
+Smiley SVG d'un score. Fichiers `icons/score-icon.component.*`.
+
+| Input | Défaut | Rôle |
+|-------|--------|------|
+| `level` | `'neutral'` | `very-bad` (#FF7579), `bad` (#FA9965), `neutral` (#F7D35C), `good` (#82DB8A), `very-good` (#81C9D8), `no-data` (#DADADA) |
+| `size` | `20` | Taille en px |
+
 ```html
 <app-score-icon level="good" [size]="24"></app-score-icon>
 ```
 
-### Classes utilitaires pour icones
+### ActionIconComponent (`app-action-icon`)
 
-```scss
-// Tailles
-.icon-xs   { font-size: 0.75rem; }   // 12px
-.icon-sm   { font-size: 0.875rem; }  // 14px
-.icon-md   { font-size: 1rem; }      // 16px (defaut)
-.icon-lg   { font-size: 1.25rem; }   // 20px
-.icon-xl   { font-size: 1.5rem; }    // 24px
-.icon-xxl  { font-size: 2rem; }      // 32px
+Indicateur SVG du statut d'une action. Fichiers `icons/action-icon.component.*`.
 
-// Couleurs
-.icon-primary { color: $primary-color; }
-.icon-success { color: $success-color; }
-.icon-error   { color: $error-color; }
-.icon-warning { color: $warning-color; }
-.icon-muted   { color: $gray; }
+| Input | Défaut | Rôle |
+|-------|--------|------|
+| `status` | `'planned'` | `planned` (cercle pointillé), `planned-realized` (cercle plein + ✓), `planned-partial` (demi-cercle + ✓), `realized-unplanned` (cercle + ✗), `partial-unplanned` (demi-cercle + ✗) |
+| `size` | `28` | Taille en px |
 
-// Bouton icone
-.icon-btn {
-  cursor: pointer;
-  &:hover { color: darken($primary-color, 10%); }
-}
-
-// Icone circulaire
-.icon-circle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: $primary-color;
-  color: white;
-}
+```html
+<app-action-icon status="planned-realized" [size]="28"></app-action-icon>
 ```
 
-### Images et textures
+### TagComponent (`app-tag`)
 
-Le kit inclut des formes decoratives :
-- **Forme arriere** : Texture de feuille (PNG ou SVG modifiable)
-- **Forme fluidon** : Forme abstraite pour fonds
+Tag unifié (#296) : pastille sans bordure, remplace `mat-chip` + `.status-*` / `.score-*`. Dossier `tag/`.
+Variantes, couleurs et règles d'usage : [Tags](#tagschips-de-statut).
 
-Usage recommande : fonds de tuiles, headers de sections.
+| Input | Défaut | Rôle |
+|-------|--------|------|
+| `variant` | `'neutral'` | `success`, `error`, `info` / `primary`, `warning` / `draft`, `neutral`, `muted`, `score-*` |
+| `label` | `''` | Texte |
+| `icon` | — | Classe Uicons, seulement pour un statut principal |
+| `size` | `'md'` | `sm` pour les tableaux denses |
+| `clickable` | `false` | Curseur et survol ; sans lui, aucun effet au survol |
+
+```html
+<app-tag [variant]="tag.variant" [icon]="tag.icon" [label]="'plans.status.valide' | translate"></app-tag>
+```
+
+où `tag = getPlanStatusTag(plan.statut)` (`shared/utils/tag-icons.ts`).
+
+Dérivés :
+
+- `<app-status-chip [statut]="plan.statut" size="sm">` (`status-chip/`) : statut de plan, libellé traduit et infobulle.
+- `<app-priority-badge [label]="op.priorite_label" [showLabel]="false">` (`priority-badge/`) : priorité d'une action, pastille ronde 1 rouge / 2 jaune / 3 bleu, chiffre noir (#566).
+- `<app-provenance-tag [libelle]="…" [instanceId]="…" [datePublication]="…">` (`provenance-tag/`) : structure d'origine d'un résultat d'exploration (#692).
+
+### EuFundingNoticeComponent (`app-eu-funding-notice`)
+
+Bloc de financement européen en pied de page de l'accueil. Dossier `eu-funding-notice/`, sans input.
+
+Il affiche le bloc marque officiel UE + LIFE BIODIV'FRANCE
+(`assets/images/bloc-marque-ue-life-biodiv.jpg`, logos à ne jamais recomposer)
+et la mention UE obligatoire (clé `euFunding.disclaimer`) dans un encart.
+**Obligation contractuelle du financement LIFE** : toute modification du texte
+ou du visuel doit être validée par la coordination communication du LIFE BIODIV'FRANCE.
+
+### HeaderComponent (`app-header`)
+
+Barre de navigation principale : logo, menus, cloche de notifications, lien
+« Aide », et les bandeaux globaux (impersonation, types d'action à actualiser
+#751). Dossier `header/`, sans input. Chaque page le pose en tête de son
+gabarit : `<app-header></app-header>`.
+
+### SearchBarComponent (`app-search-bar`)
+
+Barre de recherche (#298). Dossier `search-bar/`. Le texte d'aide se place avant le champ (accessibilité).
+
+| Input | Défaut | Rôle |
+|-------|--------|------|
+| `mode` | `'auto'` | `auto` : filtre à la frappe ; `manual` : bouton de recherche |
+| `value` | `''` | Liaison double (`[(value)]`) |
+| `placeholder`, `helpText`, `ariaLabel` | `''`, —, `'Rechercher'` | Textes |
+| `disabled` | `false` | — |
+
+Sorties : `valueChange`, `search` (mode manuel), `cleared`.
+
+```html
+<app-search-bar mode="manual" helpText="Entrez au moins 2 caractères" (search)="onSearch($event)"></app-search-bar>
+```
+
+### CheckboxComponent (`app-checkbox`)
+
+Case à cocher du kit (carré arrondi, sans le halo Material, #299), compatible Reactive Forms. Dossier `checkbox/`.
+
+| Input | Défaut | Rôle |
+|-------|--------|------|
+| `checked` | `false` | Liaison double (`[(checked)]`), ou `formControlName` |
+| `label` / `mention` | `''` / — | Libellé et texte d'appoint sous le libellé |
+| `indeterminate` | `false` | Tiret, `aria-checked="mixed"` (case maître) |
+| `size` | `'sm'` | `sm` 18px ; `md` 20px, spec des filtres (#592) |
+| `theme` | `'light'` | `dark` sur fond primaire (sidebar des filtres) |
+| `disabled` | `false` | — |
+
+```html
+<app-checkbox formControlName="active" label="Site actif"></app-checkbox>
+```
+
+### FormFieldComponent (`app-form-field`)
+
+Champ compact (#300) : libellé au-dessus, astérisque rouge si requis, aide, erreur, suffixe. Dossier `form-field/`.
+Le `<input>` / `<select>` / `<textarea>` est projeté : `formControlName` ou `ngModel` se posent sur lui.
+
+| Input | Défaut | Rôle |
+|-------|--------|------|
+| `label` | `''` | Libellé |
+| `required` | `false` | Astérisque — écrire `[required]="true"`, jamais l'attribut nu |
+| `helpText` | — | Aide entre libellé et champ |
+| `error` | — | Message ; active l'état erreur |
+| `suffix` | — | Unité (`ha`, `€`) |
+
+```html
+<app-form-field label="Surface" suffix="ha" [required]="true" [error]="erreurSurface()">
+  <input type="number" formControlName="surface" />
+</app-form-field>
+```
+
+Plusieurs champs sur une ligne : [Champs côte à côte](#champs-cote-a-cote).
+
+### StepperComponent (`app-stepper`)
+
+Étapes numérotées d'un processus (import en masse…, #301). Dossier `stepper/`.
+
+| Input | Défaut | Rôle |
+|-------|--------|------|
+| `steps` | `[]` | `StepperStep[]` : `{ id, label, completed? }` |
+| `currentStep` | `1` | Étape active (id ou rang à partir de 1) |
+| `allowGoBack` | `true` | Étapes terminées cliquables |
+
+Sortie : `stepClick` (l'étape cliquée).
+
+```html
+<app-stepper [steps]="etapes" [currentStep]="3" (stepClick)="goToStep($event)"></app-stepper>
+```
+
+### EntityTileComponent (`app-entity-tile`)
+
+Tuile compacte d'un site, d'un utilisateur ou d'un organisme (#302). Dossier `entity-tile/`.
+
+| Input | Défaut | Rôle |
+|-------|--------|------|
+| `icon` | `'fi-rr-document'` | Icône Uicons |
+| `name` / `subtitle` | `''` / — | Nom (gras), sous-ligne (gris foncé) |
+| `routerLink` / `href` | — | Rend la tuile cliquable (lien interne / externe) |
+| `clickable` | `false` | Survol + sortie `tileClick`, sans navigation |
+| `locked` | `false` | Cadenas, opacité réduite, non cliquable (site sans accès) |
+
+Slots : `[tileAction]` à droite (bouton, tag), contenu libre sous le nom.
+
+```html
+<app-entity-tile icon="fi-rr-user" name="Marie Dupont" subtitle="marie@test.fr">
+  <app-tag tileAction variant="warning" label="Référent"></app-tag>
+</app-entity-tile>
+```
+
+### AccordionComponent (`app-accordion`)
+
+Accordéon générique, chevron bas / haut (#297, #303). Dossier `accordion/`.
+
+| Input | Défaut | Rôle |
+|-------|--------|------|
+| `title` | `''` | Titre de l'en-tête |
+| `variant` | `'default'` | `default`, `enjeu` (terra cotta), `fcr` (saumon), `subtle` (gris clair), `section` (titre sombre en majuscules, sans bande latérale, #334) |
+| `size` | `'md'` | `sm`, `md`, `lg` |
+| `expanded` | `false` | État ; liaison double via `expandedChange` |
+| `disabled` | `false` | En-tête non cliquable |
+
+Slots : `[accordionIcon]` (à gauche du titre), `[accordionActions]` (à droite, près du chevron), corps par défaut.
+
+```html
+<app-accordion variant="enjeu" title="Enjeu 3 : Préservation" [(expanded)]="isOpen">
+  <i accordionIcon class="fi fi-rr-mountains"></i>
+  <p>Détails…</p>
+</app-accordion>
+```
+
+### AnchorNavComponent (`app-anchor-nav`)
+
+Navigation par ancres internes : boutons tertiaires séparés par `/`, défilement doux (#304). Dossier `anchor-nav/`.
+
+| Input | Défaut | Rôle |
+|-------|--------|------|
+| `items` | `[]` | `AnchorNavItem[]` : `{ id, label, icon? }` |
+| `activeId` | — | Élément mis en évidence |
+| `scrollOnClick` | `true` | Défile jusqu'à l'élément d'`id` correspondant |
+
+Sortie : `itemClick`. Chaque section ciblée porte l'`id` de son entrée (`<section id="overview">`).
+
+```html
+<app-anchor-nav [items]="sections" [activeId]="currentSection"></app-anchor-nav>
+```
+
+### PaginationComponent (`app-pagination`)
+
+Pagination d'une liste. Dossier `pagination/`. Inputs signaux : `totalItems` (requis),
+`pageSize` (20), `currentPage` (1) ; sortie `pageChange`.
+
+```html
+<app-pagination [totalItems]="total()" [currentPage]="page()" (pageChange)="page.set($event)"></app-pagination>
+```
+
+### Filtres (`app-filter-*`)
+
+Composants de `filters/` (#592), importables par le barrel `shared/components/filters`.
+
+| Composant | Rôle | Inputs essentiels |
+|-----------|------|-------------------|
+| `app-filter-bar` | Barre horizontale, responsive intégré | `showReset` ; sortie `reset` |
+| `app-filter-dropdown` | Déclencheur + panneau (CDK overlay) | `label` (requis), `variant` (`inline` / `field`), `activeCount` (pastille compteur), `summary`, `placeholder`, `theme`, `[(open)]` |
+| `app-filter-option-list` | Liste d'options à cocher | `options` (requis), `[(selected)]`, `multiple`, `searchable` |
+| `app-filter-tree` | Options en arbre | `searchable`, `cascade` |
+
+Le contenu du panneau se déclare dans `<ng-template appFilterPanel>` ; `HighlightMatchPipe` surligne le terme cherché.
+
+```html
+<app-filter-bar [showReset]="filters.hasActive()" (reset)="filters.reset()">
+  <app-filter-dropdown label="Enjeu" [activeCount]="filters.enjeux().length">
+    <ng-template appFilterPanel>…</ng-template>
+  </app-filter-dropdown>
+</app-filter-bar>
+```
+
+### Graphiques (`shared/components/charts/`)
+
+Graphiques SVG maison, sans dépendance, pilotés par les données, issus de la page
+Figma « Graphiques ». Importer par le barrel `shared/components/charts`. Utilisés
+par la page Bilan de la gestion (`features/plans/suivis/plan-bilan.component`).
+Couleurs, motifs et mesures : [Graphiques](#graphiques-page-bilan-de-la-gestion).
+
+| Composant | Sélecteur | Inputs essentiels |
+|-----------|-----------|-------------------|
+| `ChartCardComponent` | `app-chart-card` | `title`, `subtitle`, `accent` (fond vert pâle) ; slot `[cardActions]` |
+| `ChartLegendComponent` | `app-chart-legend` | `items` (`LegendItem[]`), `inline` |
+| `DonutChartComponent` | `app-donut-chart` | `slices` (`DonutSlice[]`), `size`, `thickness`, `legendPosition`, `legendValue`, `centerValue` / `centerLabel` |
+| `BarChartComponent` | `app-bar-chart` | `data` (`BarDatum[]`), `mode` (`simple`, `stacked` par défaut, `grouped`), `maxY`, `yLabel`, `showValues` |
+| `LineChartComponent` | `app-line-chart` | `xLabels`, `series` (`LineSeries[]`), `band` (`LineBand` : min–max + écart-type), `yMin` / `yMax` |
+| `RadarChartComponent` | `app-radar-chart` | `axes` (`RadarAxis[]`), `max`, `rainbow` (fond dégradé des scores) |
+
+- **Motifs** : `DonutSlice`, `BarSegment` et `LegendItem` acceptent
+  `pattern?: 'solid' | 'hatch' | 'cross' | 'dots'`. `ChartDefsComponent`
+  (`<svg:g ccdChartDefs [defs]="…">`) rend les `<pattern>`, uniques par
+  instance grâce à `PatternRegistry`.
+- **Infobulles** : `BarDatum.title` et `RadarAxis.title` portent le nom complet
+  derrière un libellé court (« Enjeu 1 », #753).
+- **Helpers** (`chart.types.ts`) : `SCORE_PALETTE` (0 = sans donnée … 5),
+  `scoreColor(v)` (couleur du score le plus proche), `smoothPath()` (courbes de
+  Bézier), `nextChartUid()`.
+
+```html
+<app-chart-card title="Taux de réalisation des actions">
+  <app-donut-chart [slices]="slices" legendPosition="side"></app-donut-chart>
+</app-chart-card>
+```
+
+### Autres composants partagés
+
+Composants métier, à réutiliser plutôt qu'à réécrire : `app-plan-gauge`
+(voir [Jauges](#jauges-de-progression)), `app-plan-version-timeline`,
+`app-view-scope-toggle`, `app-notification-bell`, `app-partners-band`,
+`app-cgu-gate`, `app-champs-additionnels-form`, cartes `app-leaflet-map` /
+`app-leaflet-map-edit` / `app-emprise-editor`, référentiels
+`app-taxon-autocomplete`, `app-taxon-detail`, `app-habitat-autocomplete`,
+`app-habitat-chip`, `app-reference-item-list`, métriques `app-metrique-block`,
+`app-metrique-form`, `app-metrique-grid-display`, `app-confirm-dialog`,
+`app-access-request-dialog`, `app-module-access-request-dialog`, et les
+modales de `modals/`.
 
 ---
 

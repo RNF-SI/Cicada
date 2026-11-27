@@ -90,8 +90,8 @@ Procédure :
    avant de commencer : `git checkout develop && git pull`.
 
 4. Si la correction n'est pas triviale, expose d'abord un plan court
-   (fichiers visés + approche) avant de coder. Respecte les conventions
-   du CLAUDE.md (architecture, i18n, design system).
+   (fichiers visés + approche) avant de coder. Respecte les règles du CLAUDE.md et la fiche du domaine
+   (`docs/fonctionnalites/`).
 
 5. Bac A : ÉCRIS (ou mets à jour) LE TEST AVANT LA CORRECTION, et LANCE-LE :
    il doit ÉCHOUER pour la bonne raison. Un test jamais vu en échec ne prouve
@@ -122,8 +122,8 @@ Procédure :
    - Seed idempotent (relançable), années ancrées sur l'année courante, noms
      sans années quand ils doivent rester stables.
    - Lance-le : `docker compose exec web python manage.py seed_testdata --only=<seeder>`.
-   - Mets à jour la section « Test Data Available » du CLAUDE.md (comptes,
-     plans, demandes ajoutés).
+   - Mets à jour `docs/fonctionnalites/13-seeders.md` (comptes, cas de recette
+     ajoutés).
    - Cite les données à utiliser dans les étapes « À vérifier » du commentaire.
 
 6ter. DOCUMENTATION — OBLIGATOIRE dès que la correction change ce qu'un lecteur
@@ -142,8 +142,10 @@ Procédure :
      JSON (`openapi.json` + `openapi/<domaine>.json`) ; adapte la page
      d'usage du domaine si le texte ne colle plus.
    - Docs techniques (`docs/*.md` : `fonctionnalites/*.md`, `RECHERCHE.md`,
-     `TESTING.md`, `DESIGN_SYSTEM.md`, …) et CLAUDE.md — règle métier,
-     endpoint, composant partagé ou convention qui y est décrit.
+     `TESTING.md`, `DESIGN_SYSTEM.md`, …) — règle métier, endpoint, composant
+     partagé ou convention qui y est décrit. Une information n'est écrite qu'à
+     un endroit (tableau de `CONTRIBUTING.md` § 5). CLAUDE.md seulement pour
+     une règle de code que tout agent doit connaître, en une ligne + pointeur.
    - Ajout d'une page → entrée dans `nav:` de `documentation/mkdocs.yml`.
    - Si `documentation/` a bougé, vérifie le build strict (lien ou ancre
      cassé = build de l'image en échec) :

@@ -46,6 +46,16 @@ complète d'un plan distant sans recopier ici la moitié d'`apps.plans`.
 
 Contrepartie assumée : la fiche vieillit jusqu'à la publication suivante.
 
+Même principe pour les **écrans** d'un plan (#683, #693, `PlanIndexe.ecrans`) :
+les réponses d'API de sa page, de son arborescence et de ses fiches action,
+publiées par l'instance pour qu'un plan distant s'ouvre dans les écrans réels
+d'une autre. Le hub les range sans les lire.
+
+Le hub **élague** tout de même fiche et écrans à l'ingestion
+(`CLES_DE_GESTION`, `apps/index/federation.py` : budget, financement, RH,
+mesures, réalisations). Les instances le font déjà (`CLES_SENSIBLES`) ; le hub
+ne dépend pas de leur discipline ni de leur version.
+
 Il connaît en revanche les **référentiels nationaux** — `ref_geo` (régions,
 départements) et `ref_nomenclatures` — parce que les facettes de l'exploration
 s'appuient dessus et que ces référentiels sont identiques dans toutes les
@@ -151,13 +161,27 @@ L'instance émettrice est déduite du **jeton**, jamais du corps de la requête,
 la purge est bornée à l'instance du lot. Sans ces deux bornes, un jeton valide
 suffirait à purger l'index de quelqu'un d'autre.
 
+**Régulation (#701)** — toutes les instances publient la nuit :
+
+| Réglage | Effet |
+|---|---|
+| `HUB_LOTS_CONCURRENTS_MAX` | au-delà de ce nombre d'autres instances en cours de dépôt, `POST /lots/` répond **429** |
+| `HUB_LOTS_PAR_INSTANCE_MAX` | lots ouverts à la fois par une même instance (une publication et un retrait qui la croise) ; au-delà, 429 |
+| `HUB_RETRY_AFTER_SECONDES` | valeur de l'en-tête `Retry-After` du 429 |
+| `HUB_LOT_DUREE_MAX_MINUTES` | un lot ouvert depuis plus longtemps est tenu pour expiré et ne compte plus |
+| `HUB_RETARD_PUBLICATION_HEURES` | au-delà sans publication réussie, `GET /api/federation/instances/` marque l'instance `en_retard` |
+
+La relance côté instance est décrite dans
+[21. Exploration fédérée](../docs/fonctionnalites/21-federation.md#régulation-et-relance-701-847).
+
 ### Lecture — jeton de lecture de l'instance (`X-Hub-Token`)
 
 | Appel | Effet |
 |---|---|
 | `GET /api/exploration/contenus/` | recherche dans le contenu, avec compteurs d'onglets |
 | `GET /api/exploration/plans/` | recherche d'un plan par nom, site ou zone |
-| `GET /api/exploration/plans/{instance}:{slug}/` | fiche publiée d'un plan |
+| `GET /api/exploration/plans/{instance}:{slug}/` | fiche publiée d'un plan, servie **à plat** comme sur une instance, provenance à côté |
+| `GET /api/exploration/plans/{instance}:{slug}/ecrans/` | écrans publiés du plan (#693) ; 404 si l'instance ne les a pas publiés |
 | `GET /api/exploration/instances/` | les structures qui alimentent la recherche |
 | `GET /api/geo/zones/` | arbre régions → départements, pour le filtre |
 
@@ -198,6 +222,14 @@ Ces vues n'appliquent aucun périmètre utilisateur : le hub ne connaît pas les
 utilisateurs. Ce qui borne l'exploration, c'est l'index lui-même et le jeton de
 lecture. C'est l'instance qui relaie qui reste responsable d'authentifier son
 utilisateur.
+
+**Réciprocité (`PeutLire`)** : le jeton de lecture d'une instance n'est accepté
+que si elle a des plans déposés. On ne lit que si l'on donne ; la règle est
+tenue ici parce qu'une instance peut toujours rallumer son propre relais.
+
+**Parité** : `apps/index/filters.py`, `equivalences.py` et `surlignage.py` ont
+leur pendant dans `backend/apps/search/`. Toute évolution se reporte des deux
+côtés ; le banc (`tests/federation/bench.py`) compare les réponses.
 
 ## Démarrer
 

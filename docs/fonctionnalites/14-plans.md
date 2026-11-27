@@ -1,1043 +1,246 @@
-# 14. Module Plans de Gestion
+# 14. Plans de gestion
 
-Ce document décrit le fonctionnement du module de gestion des plans de gestion dans CICADA.
+Cycle de vie, versions et rangs, verrouillage, lecture et création d'un plan de gestion. Les droits sont décrits une seule fois, dans [23. Rôles et droits](23-droits.md) ; le contenu du plan dans [16. Arborescence](16-arborescence.md) ; le suivi dans [18. Suivi](18-suivi.md).
 
-## Table des matières
+## En bref
 
-1. [Vue d'ensemble](#vue-densemble)
-2. [Cycle de vie](#cycle-de-vie)
-3. [Permissions](#permissions)
-4. [Liste des plans](#liste-des-plans)
-5. [Création d'un plan](#création-dun-plan)
-6. [Liaison avec les sites](#liaison-avec-les-sites)
-7. [Validation plan-site link](#validation-plan-site-link)
-8. [Liaison avec les utilisateurs (membres et référents)](#liaison-avec-les-utilisateurs-membres-et-référents)
-9. [Notifications liées aux plans](#notifications-liées-aux-plans)
-10. [Gestion des sites en attente](#gestion-des-sites-en-attente)
-11. [Réassignation de site](#réassignation-de-site)
-12. [Rédacteurs et relecteurs](#rédacteurs-et-relecteurs)
-13. [Duplication d'un plan / nouvelle version](#duplication-dun-plan--nouvelle-version)
-14. [Page « Paramètres du plan de gestion »](#page--paramètres-du-plan-de-gestion--348)
-15. [Gestion depuis la page site](#gestion-depuis-la-page-site)
-16. [API Endpoints](#api-endpoints)
+- Un plan de gestion couvre **au moins un site** (`CorSitePg`, le premier par `rang` est le site principal, `get_principal_site()`).
+- Il a un **rang** (1er, 2e… plan de gestion du site) et une **version** dans ce rang. Les versions d'un même plan sont reliées par `plan_parent`.
+- **Seul le brouillon (`draft`) se modifie** (#248). Pour changer un plan validé : le repasser en brouillon (s'il n'a pas de version ultérieure) ou en créer une nouvelle version.
+- Une nouvelle version **copie tout** le plan (métadonnées et contenu, #377), en une transaction (#830). Au même rang, le suivi passe d'une version à l'autre à la validation (#803).
+- Voir le plan, c'est voir tout son contenu (#610). Un plan validé s'ouvre aussi, sans données sensibles, à tout utilisateur connecté depuis l'exploration (#683).
 
----
+## Statuts et attributs
 
-## Vue d'ensemble
+Le statut (`PlanGestion.statut`) prend **quatre valeurs** :
 
-Un **plan de gestion** est un document stratégique qui définit les objectifs et actions pour la gestion d'un ou plusieurs espaces naturels protégés (sites).
-
-### Contraintes fondamentales
-
-| Règle | Description |
-|-------|-------------|
-| Site obligatoire | Un plan doit toujours être lié à **au moins un site** |
-| Multi-sites | Un plan peut être lié à plusieurs sites |
-| Pas d'orphelins | Un plan ne peut pas exister sans site valide |
-
-### Statuts d'un plan
-
-| Statut | Label | Description |
-|--------|-------|-------------|
-| `draft` | Brouillon | Seul statut **modifiable** (#248) |
-| `avis_csrpn` | Avis CSRPN | Envoyé pour avis (circuit #277), lecture seule |
-| `comite_consultatif` | Comité consultatif | Avis rendu, en attente de validation par le comité |
-| `arrete_pref` | Arrêté préfectoral | Validé par le comité, en attente d'arrêté (réserves naturelles nationales seulement) |
+| Statut | Libellé | Sens |
+|--------|---------|------|
+| `draft` | Brouillon | Seul statut modifiable |
 | `valide` | Validé | Première version validée d'un rang |
 | `modifie` | Modifié | Version validée qui succède à une version validée **du même rang** (#275) |
-| `archive` | Archivé | Terminé, inactif |
+| `archive` | Terminé | Inactif, gardé pour l'historique |
 
-Trois **attributs** s'ajoutent au statut, sans le changer ni débloquer l'édition :
+Constantes du modèle : `VALIDATED_STATUSES` (`valide`, `modifie`, `archive` : le plan a été validé), `EXTENDABLE_STATUSES` (`valide`, `modifie` : prolongation, révision), `DRAFTABLE_PARENT_STATUSES` (`valide`, `modifie`, `archive` : peut recevoir un brouillon enfant).
 
-| Attribut | Sens |
-|----------|------|
-| `annees_extension` (0, 1, 2) | Plan prolongé (#250) |
-| `en_revision` (+ `next_rang_plan`) | Le plan du rang suivant est en préparation (#278) |
-| `is_mi_parcours` | Cette version est l'évaluation mi-parcours, une seule par chaîne (#276) |
+Des **attributs** s'ajoutent au statut. Aucun ne le change, aucun ne débloque l'édition :
 
----
+| Attribut | Sens | Helper |
+|----------|------|--------|
+| `annees_extension` (0, 1, 2) | Plan prolongé (#250). Fin effective : `annee_fin_effective` | `is_extended()` |
+| `en_revision` + `next_rang_plan` | Le plan du rang suivant est en préparation (#278), avant ou après `annee_fin` | `is_in_revision()` |
+| `is_mi_parcours` | Cette version est l'évaluation à mi-parcours. **Une seule par chaîne** (#276) | `is_mid_term()`, `chain_has_mi_parcours()` |
+| Dates `date_avis_csrpn`, `date_validation_comite`, `date_arrete_pref`, `numero_arrete_pref` | Validations administratives (#347), voir plus bas | — |
+| `suivi_poursuivi_dans` | Le suivi de cette version se poursuit dans une version plus récente du même rang (#803) | — |
 
-## Cycle de vie
+Le libellé de l'extension dépend du type de site principal : « Prolongé » (RNN, RNR), « En renouvellement » (PNR), « Étendu » (ENS) — `getExtensionBadgeKey()` (`shared/utils/plan-status.utils.ts`, #281).
 
-Usage pas à pas : notice référent, [§ Cycle de vie](../../documentation/docs/referent/cycle-de-vie.md).
+### Transitions (`POST …/change-status/`)
 
-### Transitions de statut
+| De | Vers | Règle |
+|----|------|-------|
+| `draft` | `valide` | Routé vers `modifie` si `is_modification()` (parent validé **et** de même rang). Refusé si un plan plus ancien de la chaîne est encore en brouillon : pas de validation en cascade |
+| `valide`, `modifie` | `draft` | Seulement sur la **feuille** de la chaîne (aucune version enfant) |
+| `valide`, `modifie` | `archive` | — |
+| `archive` | `valide` | Réactivation |
 
-```mermaid
-stateDiagram-v2
-    draft --> avis_csrpn : Envoyer pour avis
-    avis_csrpn --> comite_consultatif : Avis CSRPN rendu
-    comite_consultatif --> arrete_pref : Validé par le comité (RNN)
-    comite_consultatif --> valide : Validé par le comité (hors RNN)
-    arrete_pref --> valide : Arrêté signé
-    draft --> valide : Valider
-    valide --> draft : Remettre en brouillon (feuille de chaîne)
-    valide --> archive : Archiver
-    archive --> valide : Réactiver
-    avis_csrpn --> draft : Annuler
-    comite_consultatif --> draft : Annuler
-    arrete_pref --> draft : Annuler
-```
+- `is_mi_parcours` n'est accepté qu'à la validation d'un brouillon enfant d'un plan validé ; refusé (400) si la chaîne a déjà sa mi-parcours.
+- À la validation (`draft → valide/modifie`), `transferer_suivi()` déplace le suivi des versions antérieures du même rang ; la réponse le résume dans `suivi_repris`.
+- Les validations administratives ne sont ni effacées ni exigées par un changement de statut.
+- Chaque geste du cycle de vie est journalisé (#837).
 
-- Une validation devient **`modifie`** (ou mi-parcours) quand le plan parent est validé et du même rang : le routage est fait par le serveur.
-- **Pas de validation en cascade** : valider un brouillon dont un plan plus ancien de la chaîne est encore en brouillon est refusé.
-- `valide → draft` n'est permis que sur la **feuille** de la chaîne ; sinon, créer une nouvelle version.
-- À la validation, l'écran propose d'**archiver la version précédente** encore validée (#246).
-- Endpoint : `POST /api/plans/plans/{id}/change-status/` (`new_status`, dates et numéro d'arrêté selon l'étape). Chaque étape CSRPN notifie les référents du plan.
+### À l'écran (`plan-detail`)
 
-### Permissions du cycle de vie
+Les boutons du cycle de vie sont dans la barre d'actions de la page du plan, affichés si `canManageLifecycle()` :
 
-Réservé aux **référents du plan**, à l'**admin organisme**, au **rédacteur principal** et au **super admin** (`can_manage_plan_lifecycle()`, vérifié pour ce plan dans la vue). Voir [23. Rôles et droits](23-droits.md).
-
-### Chaîne de versions et rangs
-
-- Un plan a un **rang** (1er plan de gestion du site, 2e…) et une **version** dans ce rang. La version repart à 1 à chaque nouveau rang.
-- `plan_parent` relie les versions ; `id_type_document` dit ce qu'est le document :
-
-| Type | Mnémonique |
-|------|-----------|
-| Plan initial | `PLAN_INITIAL` |
-| Évaluation mi-parcours | `EVAL_MI_PARCOURS` |
-| Plan révisé | `PLAN_REVISE` |
-
-- **Un seul brouillon enfant** par plan ; un brouillon ne se crée que sur un plan qui a été validé (`valide`, `modifie`, `archive`).
-- Une **prolongation** (#250) crée un brouillon de version étendue (même rang, cumul de 2 ans au plus), à valider comme les autres.
-
-Exemple :
-
-```
-Rang 1 : v1 (archivé) → v2 étendue (modifié)
-Rang 2 : v1 (brouillon, en préparation pendant la révision du rang 1)
-```
-
-### Création d'une évaluation mi-parcours
-
-L'action "Lancer une évaluation mi-parcours" est disponible uniquement :
-- Si le plan courant est **validé** (`statut = valide`)
-- Si le plan courant **n'est pas lui-même une évaluation** (`type_document ≠ EVAL_MI_PARCOURS`)
-
-L'action crée un nouveau plan avec :
-- `plan_parent` = plan courant
-- `type_document` = `EVAL_MI_PARCOURS`
-- `statut` = `draft`
-- `version` = version suivante dans le rang (entier : 1 → 2)
-- Copie des sites, référents **et de tout le contenu** du plan parent (#377 — voir « Duplication d'un plan / nouvelle version »)
-
-### Timeline de versions (interface)
-
-La page détail d'un plan affiche une **timeline verticale** des versions dans la colonne latérale, **regroupées par rang** (rang précédent, actuel, à venir), visible dès que la chaîne a plus d'un élément (`PlanVersionTimelineComponent`).
-
-Chaque nœud affiche la version, le type de document, le statut et un badge « actuel » ; les nœuds sont cliquables.
-
-**Boutons d'action contextuels** (référents du plan, admin organisme, rédacteur principal, super admin) :
-
-| Statut courant | Actions disponibles |
-|----------------|---------------------|
-| Brouillon | Valider le plan, Envoyer pour avis CSRPN |
-| Étapes CSRPN | Étape suivante (dates, numéro d'arrêté), Annuler |
-| Validé / modifié | Remettre en brouillon (feuille de chaîne), Créer une nouvelle version, Lancer l'évaluation mi-parcours, Prolonger, Démarrer la révision, Archiver |
+| Statut | Boutons |
+|--------|---------|
+| Brouillon | Valider |
+| Validé / modifié | Remettre en brouillon (sans version enfant), Lancer l'évaluation à mi-parcours, Lancer / arrêter la révision, Prolonger (`peut_etre_etendu`), Retirer la prolongation, Archiver |
 | Archivé | Réactiver |
 
-### Pop-up d'archivage du plan précédent (#246)
+- **Remettre en brouillon** ouvre d'abord `ToDraftChoiceDialogComponent` (#436), qui recommande de créer une nouvelle version plutôt que de rouvrir la version validée.
+- **Valider** un brouillon enfant d'un plan validé : `MiParcoursPromptDialogComponent` demande s'il s'agit de la mi-parcours, sauf si le brouillon l'est déjà, est une version prolongée, ou si la chaîne a déjà sa mi-parcours (`shouldPromptMiParcours()`).
+- **Après la validation**, `ArchivePreviousPlanDialogComponent` (#246) propose d'archiver la version précédente : `findPreviousValidatedPlan()` retient, dans `version_chain`, le plan au statut `valide` le plus récent **avant** le plan courant (rang puis version, #395). Un plan `modifie` n'est pas proposé.
+- La colonne latérale montre la chaîne (`PlanVersionTimelineComponent`) : un accordéon par rang, du plus récent au plus ancien, le rang du plan consulté ouvert. Masquée tant que la chaîne n'a qu'un plan.
 
-Lorsqu'un utilisateur valide un plan (`draft → valide`) et qu'un autre plan de la **même chaîne de versions** (`plan_parent`) est encore au statut `valide`, une modale propose d'**archiver automatiquement le plan précédent**.
+## Versions et rangs
 
-**Composant** : `shared/components/modals/archive-previous-plan-dialog/`
+### Principes
 
-**Logique côté frontend** :
-1. Avant l'appel API, on capture le candidat à archiver via `findPreviousValidatedPlan(currentId, version_chain)`.
-2. Au succès du `change-status`, si un candidat existe → ouverture de la modale.
-3. Confirmation → second appel `change-status` (`new_status: 'archive'`) sur le plan précédent + snackbar dédié.
+- **Rang** = un plan de gestion distinct (1er, 2e…). **Version** = itération d'un même plan au sein d'un rang. La version est un entier qui **repart à 1 à chaque rang** : `get_next_version()` = max des versions du même rang + 1 ; `get_first_version_for_next_rang()` = `'1'` (#279).
+- `id_type_document` (nomenclature) : `PLAN_INITIAL`, `EVAL_MI_PARCOURS`, `PLAN_REVISE`.
+- `version_chain` (détail du plan, `get_version_chain()`) : toute la chaîne depuis la racine, triée par rang puis version.
+- **Un seul brouillon enfant par plan** (`has_draft_child()`), et seulement sur un plan déjà validé (`can_have_new_draft_child()`, exposé en `can_create_modification`). Ces deux règles s'appliquent aux gestes ci-dessous ; le rattachement manuel à la création (`plan_parent_id`) ne les vérifie pas.
 
-**Critère V1** : limité à la même `version_chain` (lien `plan_parent`). Le cas « nouveau rang sans `plan_parent` partageant un site » sera couvert ultérieurement.
+### Créer une version
 
-**Helper exporté** : `findPreviousValidatedPlan(currentId, version_chain)` — réutilisable dans `plan-detail.component.ts` et `plans-list.component.ts`.
+| Geste | Endpoint | Ce qui est créé |
+|-------|----------|-----------------|
+| Nouvelle version | `POST …/duplicate/` | Brouillon enfant, même rang, nom « [En cours d'élaboration] … ». Options : sites, référents, fichiers (non par défaut), enjeux, sous-éléments (`PlanDuplicateOptionsSerializer`) |
+| Évaluation à mi-parcours | `POST …/create-evaluation/` | Brouillon `EVAL_MI_PARCOURS`, même rang, **marqué mi-parcours dès sa création** si la chaîne n'en a pas (#349) |
+| Prolongation | `POST …/extend-duration/` (`years` 1 ou 2) | Brouillon de version étendue, même rang, `annees_extension` cumulé (2 ans au plus, #250) |
+| Rang suivant | `POST …/create-next-rang/` | Brouillon `PLAN_REVISE`, rang + 1, version 1, période par défaut `annee_fin + 1 → annee_fin + 10` |
 
----
+Conditions communes : plan source dans `DRAFTABLE_PARENT_STATUSES` (`EXTENDABLE_STATUSES` pour la prolongation), sans brouillon enfant. La prolongation demande aussi `annee_fin` renseignée et l'année courante dans `[échéance effective − 1, échéance effective + 2]` ; `peut_etre_etendu` reflète ces règles. Une prolongation d'un an se reconduit d'un an depuis la version étendue validée.
 
-## Verrouillage des modifications hors brouillon (#248)
+L'écran « Lancer l'évaluation à mi-parcours » (`StartMiParcoursDialogComponent`) crée le brouillon ou ouvre un brouillon existant ; le bouton n'apparaît que sur un plan `valide` / `modifie` sans mi-parcours dans la chaîne ni brouillon enfant (`canStartMiParcours`).
 
-À partir du moment où un plan **n'est plus en brouillon**, il **ne peut plus être modifié ou réorganisé directement**. Pour modifier un plan validé/archivé, l'utilisateur doit :
-- Soit **repasser le plan en brouillon** via les actions de cycle de vie (`valide → draft`).
-- Soit **créer une nouvelle version** (duplication ou évaluation mi-parcours).
+`remove-extension` (ancien geste) remet `annees_extension` à 0 sur le plan lui-même. `start-revision` (`next_rang_plan_id` facultatif, plan que l'on peut écrire) et `end-revision` posent ou retirent `en_revision` sans toucher au statut.
 
-### Permission backend `CanModifyOnlyDraftPlan`
+### Ce que la copie emporte (#377)
 
-Fichier : `apps/plans/permissions.py`
+- **Toutes les métadonnées** du plan, validations administratives comprises (`build_version_plan()`). Ne sont pas repris : le statut (→ `draft`), `uuid_plan` (nouveau tirage, #645), les champs additionnels « non repris » (#126), la géométrie (recalculée), `is_mi_parcours`, `en_revision`, `next_rang_plan`, `annees_extension` (sauf surcharge par le geste).
+- **Tout le contenu** : enjeux et leurs liens, hiérarchie complète, indicateurs, métriques et blocs de score, postes, suivis / inventaires, actions re-reliées aux copies (`copy_content()`).
+- **Jamais** les données empiriques : mesures, réalisations. Au même rang, elles suivent le plan à la validation (ci-dessous).
+- Chaque action, indicateur, métrique et poste copié pointe sur son original (`origine`). Le clone générique `_dup()` remet `origine` et `suivi_poursuivi_dans` à `None` : seule la copie d'une version pose `origine`. Une action copiée dans le même plan (`ElementCopyService`) part donc sans lien.
+- Le créateur de la version en devient référent, sauf super admin et rédacteur principal (#736).
 
-```python
-class CanModifyOnlyDraftPlan(BasePermission):
-    """Bloque POST/PUT/PATCH/DELETE quand le plan associé n'est pas en draft."""
-```
+Deux chemins dans `PlanDuplicationService` (`apps/plans/services.py`), tous deux atomiques :
+- `creer_version()` — prolongation, rang suivant, évaluation : plan, sites, référents, **membres** et contenu en **tout ou rien** (#830) ;
+- `duplicate_plan()` — « Nouvelle version », avec ses options ; copie les référents, pas les autres membres.
 
-**Actions exemptées** (autorisées hors brouillon) :
-- Cycle de vie : `change_status`, `duplicate`, `create_evaluation`.
-- Associations : `assign_site`, `remove_site`, `replace_site`, `assign_referent`, `remove_referent`, `assign_member`, `remove_member`.
-- Endpoints de consultation (GET) : `by_plan`, `by_ne`, `by_oo`, `by_resultat`, `by_enjeu`, `by_indicateur`, `by_metrique`.
+### Le suivi suit la version au même rang (#803)
 
-**Mécanisme** :
-1. **Vue objet** (`has_object_permission`) — retrouve le plan via `obj.get_plan_de_gestion()` (méthode ajoutée sur tous les modèles concernés) puis vérifie `plan.statut == 'draft'`.
-2. **Vue création** (`has_permission` + POST) — chaque ViewSet racine expose `get_plan_for_payload(data)` pour résoudre le plan depuis le corps de la requête avant désérialisation.
+Une nouvelle version au même rang est le même plan qui continue : son suivi ne vit qu'à un endroit.
 
-**ViewSets concernés** : `PlanGestionViewSet`, `CorPgFichierViewSet`, `EnjeuViewSet`, `FacteurInfluenceViewSet`, `PressionViewSet`, `ObjectifLongTermeViewSet`, `NiveauExigenceViewSet`, `ObjectifOperationnelViewSet`, `ResultatAttenduViewSet`, `IndicateurViewSet`, `MetriqueViewSet`, `MesureViewSet`, `OperationViewSet`, `SuiviInventaireViewSet`.
+- Pendant la rédaction du brouillon, le suivi continue sur la version en vigueur.
+- À la validation, `transferer_suivi()` **déplace** (sans copier) le suivi des versions antérieures du même rang ; elles sont marquées `suivi_poursuivi_dans` (toujours la version qui porte le suivi). Leur suivi n'est plus saisissable, même par un super admin, et leurs pages Suivis affichent `SuiviPoursuiviBannerComponent`.
+- Correspondance par `origine`. Une action supprimée garde son suivi sur l'ancienne version ; une action ajoutée part vide ; une année déjà saisie sur la nouvelle version prime.
+- Supprimer la version qui porte le suivi le rend à la précédente (`rendre_suivi()`, appelé par `destroy` et `delete-version`).
+- Un nouveau rang ne reprend rien.
 
-`ResponsabiliteViewSet` est **exclue** : une responsabilité est rattachée à un site, pas à un plan.
+Règles dans `apps/plans/suivi_version.py` (paramétrable par modèles, pour la migration de rattrapage `plans.0153` qui apparie les anciennes versions par code et libellé). Ce que le suivi contient : [18. Suivi](18-suivi.md).
 
-### Méthode `get_plan_de_gestion()` sur les modèles
+### Supprimer une version (`POST …/delete-version/`, #348)
 
-Chaque modèle remontant la chaîne FK retourne le plan associé (ou `None` si non rattaché). Exemples :
+- Depuis la page « Paramètres du plan de gestion » (`/plans/:slug/parametres`, `PlanSettingsComponent`, sous-entrée de « Vue d'ensemble » visible des gestionnaires). On ne supprime que la version affichée ; la page sert aussi aux imports ([19. Exports et imports](19-exports-imports.md)).
+- **Seul un brouillon se supprime** ; une version validée ou archivée s'archive. Exception : le super admin (409 `version_non_brouillon` sinon). Même règle à l'écran (`canDeleteVersion`).
+- Efface le plan et tout son contenu (cascade), pas les sites, comptes ni organismes liés. Les enfants sont rattachés au parent du plan supprimé, puis les versions sont renumérotées par rang (`renumber_versions_per_rang()`). Les acteurs du plan sont notifiés.
+- `DELETE /api/plans/plans/{id}/` suit la règle de verrou commune : brouillon seulement, pour tous.
 
-```python
-class Enjeu(models.Model):
-    def get_plan_de_gestion(self):
-        return self.id_pg
+## Validations administratives (CSRPN)
 
-class Pression(models.Model):
-    def get_plan_de_gestion(self):
-        return self.id_facteur_influence.id_enjeu.id_pg
+Les anciens statuts `avis_csrpn`, `comite_consultatif` et `arrete_pref` **n'existent plus** : le circuit est devenu un attribut (`validation_step`, #277), puis des validations **indépendantes** (#347).
 
-class Operation(models.Model):
-    def get_plan_de_gestion(self):
-        # Priorité au suivi (id_pg direct), fallback sur les métriques
-        if self.id_suivi_id and self.id_suivi.id_pg is not None:
-            return self.id_suivi.id_pg
-        first_metrique = self.metriques.first()
-        return first_metrique.get_plan_de_gestion() if first_metrique else None
-```
+- `POST …/admin-validation/` : `key` (`avis_csrpn`, `comite_consultatif`, `arrete_pref`), `date` (`null` efface), `numero_arrete_pref` pour l'arrêté. Dans n'importe quel ordre, **quel que soit le statut** du plan.
+- Réservé aux réserves naturelles (RNN, RNR, RNC, `is_reserve_naturelle()`, #406) ; l'arrêté préfectoral aux seules RNN (`is_rnn()`). Effacer reste toujours permis.
+- `validation_step` est tenu à jour pour compatibilité (étape la plus avancée renseignée) et ne pilote plus l'écran.
+- À l'écran : panneau des validations administratives de `plan-detail` (`adminValidations`, `openAdminValidationDialog()`), saisie par `CsrpnStepDialogComponent`.
+- `POST …/csrpn-step/` (circuit ordonné) existe encore mais est **déprécié** et n'est plus appelé par l'interface. C'est le seul geste qui notifie les référents (`notify_csrpn_transition`).
 
-### Réponse 403 type
+## Verrouillage et suppressions
 
-```json
-{
-  "detail": "Le plan de gestion associé n'est pas en brouillon. Pour modifier ce plan, repassez-le en brouillon ou créez une nouvelle version.",
-  "correlation_id": "..."
-}
-```
+### Verrou hors brouillon (#248)
 
-### Désactivation UI côté frontend
+`CanModifyOnlyDraftPlan` (`apps/plans/permissions.py`) refuse toute écriture (403) quand le plan visé n'est pas en `draft`, quel que soit le rôle (`EDITABLE_STATUSES = {"draft"}`).
 
-- `plan-detail.component.ts` : `canEditPlan()` inclut désormais `isPlanDraft()`. `canManageLifecycle()` reste **inchangé** (les actions de cycle de vie restent accessibles hors brouillon).
-- `enjeux-list.component.ts` : nouveau signal `planStatut` alimenté par `enjeux/by-plan/` (qui retourne maintenant `plan_statut`). `canEditPlan()` étendu de la même manière.
-- Tous les usages de `canEditPlan()` (≈25 emplacements dans `plan-detail.html` et `enjeux-list.html`) bénéficient automatiquement du verrou — aucun ajout de check explicite dans le HTML.
+- **Objet modifié** : le plan est retrouvé par `get_plan_de_gestion()`, méthode que porte chaque modèle de contenu.
+- **Création** : le ViewSet expose `get_plan_for_payload(data)` ; à défaut, `DraftPlanRequiredMixin` contrôle dans `perform_create/update/destroy`.
+- **Plan d'arrivée** : chaque plan désigné par les clés reçues (`id_pg`, `id_olt`, `pression_ids`…, `plans_vises()` d'`apps/plans/ecriture.py`) doit aussi être un brouillon.
+- **Actions exemptées** : `EXEMPT_ACTIONS` — cycle de vie et versions, associations sites et utilisateurs, exports en POST, `actualiser_type` (#751), consultations `by_*`.
+- Une `@action` qui déclare ses propres `permission_classes` remplace celles du ViewSet et n'a donc plus le verrou : c'est voulu pour les gestes du cycle de vie (`change-status`, `delete-version`…), à reposer pour toute autre écriture.
 
-### Bannière `.lock-banner` (lecture seule)
+Verrouillés : `PlanGestionViewSet`, enjeux, facteurs, pressions, OLT, NE, OO, RA, indicateurs, métriques, actions, suivis / inventaires, documents d'un enjeu (`CorEnjeuFichierViewSet`). **Non verrouillés**, parce qu'ils se saisissent pendant la vie du plan : documents du plan (`CorPgFichierViewSet`, #713), mesures (`MesureViewSet`), réalisations et autres données de suivi ; responsabilités (rattachées à un site).
 
-Affichée en haut de `plan-detail` et `enjeux-list` quand `plan.statut !== 'draft'` :
+À l'écran : `canEditPlan()` (dans `plan-detail` et `enjeux-list`) exige `isPlanDraft()` ; `canManageLifecycle()` ne l'exige pas. `enjeux/by-plan/` renvoie `plan_statut`. Bannière `.lock-banner` hors brouillon (`plans.lifecycle.lockedBanner.*`, style dans `_components.scss`).
 
-> 🔒 **Plan verrouillé en lecture seule**
-> Ce plan n'est pas en brouillon. Pour le modifier, repassez-le en brouillon depuis le cycle de vie ou créez une nouvelle version (duplication / évaluation mi-parcours).
+### Suppression qui emporterait du suivi (#829)
 
-Style global défini dans `assets/scss/_components.scss` (`.lock-banner`).
+Un plan repassé en brouillon redevient modifiable alors qu'il porte le suivi. `SuppressionSansPerteDeSuiviMixin` (`apps/plans/suivi_porte.py`) refuse donc, en **409 `porte_du_suivi`**, la suppression d'un élément de l'arborescence dont la cascade emporterait du suivi réalisé (réalisations, niveau global forcé, mesures, scores ou évaluation forcés d'un indicateur). Ce qui partirait est lu par le `Collector` de Django ; la réponse liste les éléments (`elements` : `type`, `libelle`, `suivi`, `ou`). Le prévu (programmation, ajustements annuels) part avec l'action.
 
-### Limites V1
+- Appliqué aux ViewSets enjeu, facteur, pression, OLT, NE, OO, RA, indicateur, métrique, action, et aux `unlink` qui suppriment le dernier rattachement (`refuser_si_suivi()`).
+- À l'écran : `ouvrirSiSuppressionRefusee(dialog, err)` (`shared/components/modals/suppression-refusee-dialog/`).
+- La suppression du plan lui-même n'y passe pas : elle relève du verrou brouillon et de `rendre_suivi()`.
 
-- **Détection automatique de nouveau rang** (création d'un plan sur un site déjà couvert) : non implémentée. Le rang reste saisi manuellement dans le formulaire de création.
-- **Formulaires d'édition** (`operation-form`, `enjeu-form`, etc.) : pas désactivés au sein du formulaire. Inaccessibles via les boutons désactivés en amont ; le backend rejette de toute façon les écritures en 403.
+## Lecture
 
----
+Le détail des droits est dans [23. Rôles et droits](23-droits.md). Côté plan :
 
-## Permissions
+- **Périmètre** : `plan_scope_q()`, `scope_by_plan()`, `user_can_access_plan()` (`apps/plans/access.py`). Tous les `get_queryset()` de l'arborescence y passent. `PlanGestionViewSet._q_lecture()` en est le pendant pour le plan lui-même ; super admin et rédacteur principal sortent **avant** (accès global).
+- **Lecture seule pour tout utilisateur lié** (#610) : membre `CorRolePlan`, rattaché à un site du plan, membre d'un organisme gestionnaire — pas d'un organisme rédacteur (#714). `IsReferentOrReadOnly` ouvre les lectures, l'écriture passe par `user_can_write_plan()`. L'ancien filtre `Q(id_pg__statut='valide')`, qui ouvrait tout plan validé à n'importe quel compte, a été retiré.
+- **Lecture d'exploration** (#683) : un plan de `VALIDATED_STATUSES` s'ouvre à tout connecté, sur les seules actions listées dans `actions_exploration` (pour le plan : `retrieve`, `by_slug`, `mindmap`, `mindmap_inverse`, `geojson`), réponse élaguée des clés sensibles et marquée `acces_exploration`. À l'écran, `accesExploration` coupe tous les droits (`canManageLifecycle()` faux). Mécanisme : `apps/plans/exploration.py`, voir [12. Exploration](12-exploration.md).
+- **Suivis** (#740) : consultables par les utilisateurs liés, saisissables par les référents et gestionnaires (`suivi_scope_q(user, lecture=…)`), jamais par le rédacteur externe. Le détail du plan expose `peut_voir_suivis`, `peut_saisir_suivis`, `peut_exporter`.
 
-Les droits sur un plan sont décrits une seule fois, dans [23. Rôles et droits](23-droits.md). En bref :
-
-- **Écrire dans un plan** = droit sur **ce** plan : `user_can_write_plan()` (`apps/plans/access.py`) — référents du plan, admin d'un organisme gestionnaire, rédacteur principal, super admin. `PlanGestionViewSet._can_manage_plan()` y délègue (#714 : appartenir à un organisme rédacteur ne donne aucun droit) ;
-- **Lire** : `plan_scope_q()` / `scope_by_plan()` (même fichier). Voir le plan implique voir son contenu (#610) ; un plan validé s'ouvre aussi en lecture d'exploration, sans données sensibles (#683) ;
-- **Suivis** : `suivi_scope_q(user, lecture=…)` (#740) ; le rédacteur externe n'y accède jamais ;
-- **Verrou hors brouillon** : `CanModifyOnlyDraftPlan` (§ ci-dessus).
-
----
-
-## Liste des plans
-
-La page `/plans` affiche les plans de gestion organisés en plusieurs sections.
+## Création
 
-### Structure de la page
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│  Bannière avec titre et bouton "Créer un plan"              │
-├─────────────────────────────────────────────────────────────┤
-│  Onglets : [Actifs] [Inactifs]    [Scope Toggle]*           │
-├─────────────────────────────────────────────────────────────┤
-│                                                             │
-│  Section 1 : Mes plans de gestion                           │
-│  └─ Plans selon le scope sélectionné                        │
-│                                                             │
-├─────────────────────────────────────────────────────────────┤
-│                                                             │
-│  Section 2 : Plans en attente de validation                 │
-│  └─ Demandes d'accès en cours (pending)                     │
-│  └─ Affichée uniquement si demandes en attente              │
-│                                                             │
-├─────────────────────────────────────────────────────────────┤
-│                                                             │
-│  Section 3 : Demander l'accès à un plan                     │
-│  └─ Plans sans accès ou rejetés (none/rejected)             │
-│  └─ Barre de recherche                                      │
-│                                                             │
-└─────────────────────────────────────────────────────────────┘
-
-* Le Scope Toggle est visible uniquement pour admin_og et super_admin
-```
-
-### Scope Toggle (affichage selon le rôle)
-
-Le toggle de scope permet de filtrer les plans affichés selon différents périmètres :
-
-| Rôle | Scopes disponibles |
-|------|-------------------|
-| **Super Admin** | Mes plans, Plans de mes sites, Plans de mon organisme, Tous les plans |
-| **Admin Organisme** | Mes plans, Plans de mes sites, Plans de mon organisme |
-| **Référent / Utilisateur** | Mes plans, Plans de mes sites |
-
-**Définition des scopes :**
-
-| Scope | Label affiché | Description |
-|-------|---------------|-------------|
-| `mine` | **Mes plans** | Plans où l'utilisateur est membre direct (via `CorRolePlan`) |
-| `sites` | **Plans de mes sites** | Plans des sites auxquels l'utilisateur est lié (via `CorRoleSite`) |
-| `organisme` | **Plans de mon organisme** | Plans liés aux sites de l'organisme (admin_og+) |
-| `all` | **Tous les plans** | Tous les plans accessibles (super_admin uniquement) |
-
-> **Note** : "Mes plans" affiche les plans où l'utilisateur est directement lié via la table `CorRolePlan`, qu'il soit référent ou simple membre du plan.
-
-### Statuts d'accès aux plans
-
-| Statut | Description | Section affichée |
-|--------|-------------|------------------|
-| `granted` | Accès accordé (référent du plan, accès via site, ou demande approuvée) | Mes plans |
-| `pending` | Demande d'accès en attente de validation | Plans en attente |
-| `rejected` | Demande d'accès refusée (peut redemander) | Demander l'accès |
-| `none` | Aucune demande faite | Demander l'accès |
-
-### Détermination de l'accès
-
-L'accès à un plan est automatiquement accordé (`granted`) si :
-1. L'utilisateur est **super administrateur**
-2. L'utilisateur est **membre du plan** (dans `CorRolePlan`, référent ou membre simple)
-3. L'utilisateur a **accès à un des sites** liés au plan (via `CorRoleSite`)
-4. Une **demande d'accès a été approuvée** pour ce plan
-
-```
-Accès = super_admin OU membre_plan OU membre_site OU demande_approuvée
-```
-
-Cette logique permet aux utilisateurs qui ont déjà accès à un site de voir automatiquement les plans de gestion associés sans avoir à faire de demande.
-
-### Section "Plans en attente de validation"
-
-Cette section apparaît uniquement si l'utilisateur a des demandes d'accès en cours.
-
-**Colonnes du tableau :**
-
-| Colonne | Description |
-|---------|-------------|
-| Nom du plan | Nom du plan de gestion |
-| Période | Années début-fin du plan |
-| Site | Premier site lié (+N autres si multi-sites) |
-| Date de demande | Date à laquelle la demande a été faite |
-| Statut | Badge "En attente" (orange) |
+### Règles serveur
 
-**Style visuel :**
-- En-têtes de tableau : fond orange pâle (`rgba($secondary-orange-salmon, 0.15)`)
-- Lignes alternées : fond orange très pâle
-- Badge compteur : fond orange saumon, texte noir (WCAG AA)
-
----
-
-## Création d'un plan
-
-### Champs obligatoires
-
-| Champ | Type | Description |
-|-------|------|-------------|
-| `nom` | Texte | Nom du plan de gestion |
-| `sites_ids` | Liste | IDs des sites liés (minimum 1) |
-| `rang` | Entier | Numéro du plan (1er, 2ème...) |
-| `ct88` | Booléen | Méthode de rédaction CT88 |
-| `annee_debut` | Entier | Année de début |
-| `annee_fin` | Entier | Année de fin |
-
-### Champs optionnels
-
-| Champ | Type | Description |
-|-------|------|-------------|
-| `surface` | Décimal | Surface en hectares |
-| `date_validation_cspn` | Date | Date de validation CSPN |
-| `champs_additionnels` | Objet | Valeurs des champs additionnels définis par l'instance (#126), par nom technique — l'ancien `id_docgestion_fcen` en est un |
-| `id_redacteur_type` | ID | Type d'organisme rédacteur (nomenclature) |
-| `redacteur_nom` | Texte | Nom de l'organisme rédacteur |
-| `redacteurs` | JSON | Liste des rédacteurs |
-| `relecteurs` | JSON | Liste des relecteurs |
-
-### Workflow de création
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│  Utilisateur ouvre /plans/nouveau                           │
-├─────────────────────────────────────────────────────────────┤
-│  1. Remplit les informations obligatoires                   │
-│  2. Sélectionne un ou plusieurs sites                       │
-│     └─ Option: Créer un nouveau site via modal              │
-│  3. Ajoute les rédacteurs/relecteurs (optionnel)            │
-│  4. Clique sur "Valider"                                    │
-├─────────────────────────────────────────────────────────────┤
-│  → Plan créé avec statut "draft"                            │
-│  → Redirection vers la page de détail du plan               │
-└─────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Liaison avec les sites
-
-### Modèle de données
-
-La relation plan-site est gérée par la table `CorSitePg` :
-
-```
-PlanGestion (1) ←→ (N) CorSitePg (N) ←→ (1) Site
-```
-
-| Champ | Description |
-|-------|-------------|
-| `plan_de_gestion` | FK vers PlanGestion |
-| `site` | FK vers Site |
-| `rang` | Ordre du site dans le plan (1 = principal) |
-| `commentaire` | Note optionnelle |
-| `date_association` | Date d'association automatique |
-
-### Actions disponibles
-
-| Action | Endpoint | Permission |
-|--------|----------|------------|
-| Ajouter un site (direct) | `POST /api/plans/{id}/assign_site/` | Référent du plan, admin_og, super_admin |
-| Retirer un site | `DELETE /api/plans/{id}/remove_site/` | Référent du plan, admin_og, super_admin |
-| Remplacer un site | `POST /api/plans/{id}/replace_site/` | Référent du plan, admin_og, super_admin |
-| Demander un lien plan-site | `POST /api/validations/request_plan_site_link/` | Référent/membre du plan, référent/membre du site, admin_og+ |
-
-> **Note** : L'ajout direct via `assign_site` ne passe pas par le workflow de validation. Pour le workflow avec validation, voir la section [Validation plan-site link](#validation-plan-site-link).
-
-### Interface sur la page plan
-
-La section "Sites" de la page plan affiche :
-- La liste des sites liés avec bouton "Retirer" (si `canManageLifecycle`)
-- Un bouton "Gérer les sites" ouvrant la modale `LinkPlanSiteModalComponent`
-- Une section **"Sites en attente de validation"** montrant les demandes `plan_site_link` en pending (bordure pointillée, badge "En attente", icône sablier)
-
----
-
-## Validation plan-site link
-
-### Principe
-
-La liaison d'un site à un plan peut nécessiter une **validation** selon les droits du demandeur. Ce workflow permet à un référent du plan de proposer l'ajout d'un site qu'il ne gère pas, à un membre du plan de proposer un lien qui sera validé par les référents, ou à un utilisateur lié au site de proposer un lien avec un plan.
-
-### Endpoint
-
-`POST /api/validations/request_plan_site_link/`
-
-**Body :**
-```json
-{
-  "plan_id": 123,
-  "site_id": 456,
-  "justification": "Ce site est pertinent pour le plan car..."
-}
-```
-
-### Qui peut utiliser cet endpoint ?
-
-| Rôle | Autorisé |
-|------|----------|
-| Super admin | ✅ |
-| Admin organisme | ✅ |
-| Référent du plan | ✅ |
-| Membre du plan (via `CorRolePlan`) | ✅ |
-| Référent du site | ✅ |
-| Membre du site (via `CorRoleSite`) | ✅ |
-| Autre | ❌ (403) |
-
-### Lien direct vs validation
-
-Selon les droits du demandeur, le lien peut être créé **directement** (sans validation) ou soumis à **validation** :
-
-| Demandeur | Résultat | Réponse `direct` |
-|-----------|----------|:-----------------:|
-| Super admin | Lien direct | `true` |
-| Admin organisme + référent du site | Lien direct | `true` |
-| Référent du plan + référent du site | Lien direct | `true` |
-| Référent du plan (pas référent du site) | **Validation requise** | `false` |
-| Membre du plan | **Validation requise** | `false` |
-| Référent/membre du site (pas lié au plan) | **Validation requise** | `false` |
+- `POST /api/plans/plans/` : `CanCreatePlan` (admin organisme et au-dessus sur tout site ; un utilisateur rattaché à un site, sur ses seuls sites ; jamais le rédacteur externe). Au moins un site (`sites_ids`), nom unique.
+- `perform_create` est atomique. Le créateur devient référent, sauf super admin et rédacteur principal (#736).
+- **Rattachement au rang précédent** : `plan_parent_id` facultatif, posé seulement si `_is_valid_rang_parent()` (rang strictement inférieur, au moins un site en commun) et si le créateur peut écrire dans ce parent. Le statut du parent n'est pas contraint : un parent en brouillon est accepté, pour éviter les doublons. Sinon le lien est ignoré.
+- En modification, `plan_parent_id` établit ou remplace le lien (mêmes contrôles, plus `_would_create_cycle()`), `null` le retire (#506). Absent : inchangé.
 
-### Choix des validateurs
+### À l'écran (`/plans/nouveau`, `PlanCreateComponent`)
 
-Les validateurs dépendent du rôle du demandeur :
+- À chaque sélection de sites, `GET /api/plans/plans/for-sites/?site_ids=…` charge les plans de ces sites, **tous statuts**, groupés par site et triés par rang, dans les limites du périmètre de l'utilisateur (`existingPlansBySite`).
+- Bloc dépliable : les plans existants par site et par rang.
+- Avertissement non bloquant si un plan du rang saisi existe déjà (`sameRangConflicts()`).
+- Case « Rattacher ce plan à la suite de … », cochée par défaut (`linkToParentEnabled`) : parent proposé par `suggestedParent()` — rang le plus élevé sous le rang saisi, plan validé préféré à un brouillon, puis version la plus haute.
+- Un site créé depuis le formulaire peut être lié tout de suite, même en attente de validation (voir « Sites » ci-dessous).
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│  SI le demandeur est RÉFÉRENT du plan :                     │
-│  → Le plan est d'accord, il faut l'accord du SITE          │
-│  → Validateurs : référents du site + admin_og du site       │
-│                                                             │
-│  SINON (membre du plan, référent/membre du site) :           │
-│  → Il faut l'accord du PLAN                                 │
-│  → Validateurs : référents du plan                          │
-│                                                             │
-│  (Fallback : super_admin si aucun validateur trouvé)        │
-└─────────────────────────────────────────────────────────────┘
-```
-
-### Approbation
-
-Quand un validateur approuve la demande (`POST /api/validations/{id}/approve/`) :
-
-1. Le lien `CorSitePg` est créé
-2. Le demandeur est notifié (validation approuvée)
-3. Les autres validateurs sont notifiés (demande traitée)
-4. Les **référents du plan** sont notifiés que le site a été lié
+## Sites, utilisateurs et rédacteurs
 
-### Vérifications préalables
-
-L'endpoint vérifie avant de créer la demande :
-- Le site n'est pas déjà lié au plan (`CorSitePg` existant)
-- Il n'y a pas déjà une demande en attente pour ce couple plan-site
-- Le demandeur a un lien avec le plan ou le site
-
-### Affichage sur la page plan
-
-Les demandes en attente sont affichées dans une section dédiée sous la liste des sites :
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│  Sites en attente de validation                             │
-│  ┌─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─┐                                  │
-│  │ ⏳ Nom du site         │ Badge "En attente"               │
-│  └─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─┘                                  │
-│  (bordure pointillée, opacité réduite)                      │
-└─────────────────────────────────────────────────────────────┘
-```
+### Sites du plan
 
----
+| Geste | Endpoint | Qui |
+|-------|----------|-----|
+| Ajouter un site | `POST /api/plans/plans/{id}/assign_site/` | Qui peut écrire dans le plan **et** gère le site (sinon 403 `lien_a_demander`) |
+| Retirer un site | `DELETE …/remove_site/` | Qui peut écrire dans le plan |
+| Remplacer un site | `POST …/replace_site/` (`old_site_id`, `new_site_id`) | Qui peut écrire dans le plan **et** gère le nouveau site |
+| Demander un lien | `POST /api/validations/request_plan_site_link/` | Référent ou membre du plan ou du site, admin organisme |
 
-## Liaison avec les utilisateurs (membres et référents)
+La demande est approuvée d'office pour le super admin, le rédacteur principal, l'admin organisme dans son périmètre, ou qui est à la fois référent du plan et gestionnaire du site ; sinon elle part en validation. Circuit et validateurs : [03. Validations](03-validations.md). Les demandes en attente s'affichent sous la liste des sites (« Sites en attente de validation »).
 
-### Principe
+Un site rejeté par un administrateur déclenche `notify_plans_need_reassignment()` (admins de l'organisme, référents des plans concernés, super admins) : le plan doit être rattaché à un autre site.
 
-Similairement aux sites (qui utilisent `CorRoleSite`), les plans de gestion disposent d'une table de liaison `CorRolePlan` qui permet d'associer directement des utilisateurs à un plan, avec deux niveaux d'accès : **membre** ou **référent**.
+### Membres et référents
 
-### Modèle de données
+- `CorRolePlan` (`general.cor_role_plan`) lie un utilisateur au plan, `referent` vrai ou faux. `PlanGestion.referents` et `CorRolePlan(referent=True)` sont tenus ensemble par signaux (#789) : retirer le rôle garde la ligne membre, supprimer la ligne retire le rôle.
+- Gestes : `assign_referent`, `remove_referent`, `assign_member`, `remove_member`, `assign-redacteur-externe` (#714), `redacteurs-externes` (#737). Modale `LinkPlanReferentModalComponent`.
+- Un nouveau membre est signalé aux référents du plan (`notify_plan_referents_new_member`) ; un nouveau référent reçoit `user_associated_plan`.
 
-La relation utilisateur-plan est gérée par la table `CorRolePlan` :
+### Rédacteurs et relecteurs
 
-```
-Role (1) ←→ (N) CorRolePlan (N) ←→ (1) PlanGestion
-```
+- `redacteurs` / `relecteurs` : liste JSON mêlant comptes (`type: user`, `user_id`) et noms libres (`type: text`), saisie par puces avec autocomplétion.
+- Organismes rédacteurs : `organismes_redacteurs_ids` + `organisme_redacteur_principal_id` (#739) ; rattacher un rédacteur externe ajoute son organisme en secondaire (`apps/plans/redacteurs.py`). Être organisme rédacteur n'ouvre aucun droit (#714).
 
-| Champ | Type | Description |
-|-------|------|-------------|
-| `id_role` | FK | Clé étrangère vers Role (utilisateur) |
-| `plan_de_gestion` | FK | Clé étrangère vers PlanGestion |
-| `referent` | Boolean | `true` = référent, `false` = membre simple |
-| `date_association` | DateTime | Date d'association (auto) |
-| `commentaire` | Text | Note optionnelle |
-
-**Table SQL** : `general.cor_role_plan`
-
-### Types de liens
-
-| Type | Champ | Description | Permissions |
-|------|-------|-------------|-------------|
-| **Référent** | `referent=true` | Responsable du plan | Lecture, modification, gestion des membres |
-| **Membre** | `referent=false` | Participant au plan | Lecture seule |
-
-### Comparaison avec les sites
-
-| Aspect | Sites (`CorRoleSite`) | Plans (`CorRolePlan`) |
-|--------|----------------------|----------------------|
-| Table | `utilisateurs.cor_role_site` | `general.cor_role_plan` |
-| Champ référent | `referent` (boolean) | `referent` (boolean) |
-| Champ validé | `referent_valid` | - (pas de validation) |
-| Champ conservateur | `conservateur` | - (pas applicable) |
-
-### Affichage dans l'interface
-
-Sur la liste des plans, un badge **★ Référent** s'affiche à côté du nom du plan si l'utilisateur est référent (et non simple membre).
-
-### Différence avec l'accès via les sites
-
-Un utilisateur peut accéder à un plan de deux façons :
-
-1. **Accès direct** (via `CorRolePlan`) : L'utilisateur est explicitement lié au plan
-   - Visible dans le scope "Mes plans"
-   - Peut être référent ou membre simple
-
-2. **Accès indirect** (via `CorRoleSite`) : L'utilisateur est lié à un site du plan
-   - Visible dans le scope "Plans de mes sites"
-   - Accès en lecture par défaut
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│  Utilisateur                                                │
-│       │                                                     │
-│       ├─── CorRolePlan ──→ Plan (accès direct)              │
-│       │         └─ referent: true/false                     │
-│       │                                                     │
-│       └─── CorRoleSite ──→ Site ──→ Plan (accès indirect)   │
-│                 └─ referent: true/false                     │
-└─────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Notifications liées aux plans
-
-### Notifications automatiques
-
-| Événement | Destinataires | Type | Signal/Méthode |
-|-----------|---------------|------|----------------|
-| Membre ajouté au plan | Référents du plan (sauf le nouveau membre) | `info` | Signal `post_save` sur `CorRolePlan` |
-| Référent ajouté au plan | L'utilisateur ajouté comme référent | `user_associated_plan` | Signal `m2m_changed` sur `PlanGestion.referents` |
-| Site lié au plan (direct) | Référents du plan (sauf l'utilisateur courant) | `info` | Dans `request_plan_site_link` |
-| Site lié au plan (validation approuvée) | Référents du plan (sauf validateur et demandeur) | `info` | Dans `approve_plan_site_link` |
-| Demande plan-site link créée | Validateurs (référents site ou plan selon le cas) | `validation_request` | Signal `post_save` sur `ValidationRequest` |
-| Demande plan-site approuvée | Demandeur | `validation_approved` | Dans `approve_plan_site_link` |
-| Plan à réassigner (site rejeté) | Admin_og, référents des plans concernés, super_admin | `plan_needs_reassignment` | `notify_plans_need_reassignment()` |
-
-### Signal `notify_plan_referents_new_member`
-
-Déclenché automatiquement lors de la création d'un `CorRolePlan` (ajout d'un membre ou référent au plan).
-
-**Comportement :**
-- Notifie chaque référent du plan (sauf le nouvel utilisateur lui-même)
-- Message : "{nom} a été ajouté comme {membre/référent} du plan de gestion {nom_plan}"
-- Priorité : `low`
-- Lien vers la page du plan
-
-**Fichier** : `apps/notifications/signals.py`
-
----
-
-## Gestion des sites en attente
-
-### Principe
-
-Un utilisateur peut **créer un site** et l'associer **immédiatement** à un plan, même si le site est en attente de validation par un administrateur.
-
-### Workflow
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│  Création de plan avec site en attente                      │
-├─────────────────────────────────────────────────────────────┤
-│                                                             │
-│  1. Utilisateur crée un site via modal                      │
-│     → Site créé avec statut "en attente de validation"      │
-│                                                             │
-│  2. Site automatiquement sélectionné dans le formulaire     │
-│     → Indicateur visuel : bordure orange pointillée         │
-│     → Badge : "En attente de validation"                    │
-│                                                             │
-│  3. Utilisateur valide la création du plan                  │
-│     → Plan créé avec lien vers le site (même en attente)    │
-│                                                             │
-├─────────────────────────────────────────────────────────────┤
-│  Suite possible :                                           │
-│                                                             │
-│  CAS A : Admin valide le site                               │
-│     → Lien plan-site confirmé ✓                             │
-│     → Aucune action nécessaire                              │
-│                                                             │
-│  CAS B : Admin rejette le site                              │
-│     → Notification envoyée aux admin_og et référents        │
-│     → Message : "Plan(s) à réassigner"                      │
-│     → Admin doit réassigner le plan à un autre site         │
-│                                                             │
-└─────────────────────────────────────────────────────────────┘
-```
-
-### Affichage dans l'interface
-
-Les sites en attente sont affichés différemment :
-
-| État | Style | Sélectionnable |
-|------|-------|----------------|
-| Site validé | Fond blanc, bordure grise | Oui |
-| Site en attente | Fond orange clair, bordure pointillée orange | Oui |
-| Site sélectionné | Fond primaire léger, bordure primaire | - |
-| Site en attente sélectionné | Fond orange, bordure orange pleine | - |
-
----
-
-## Réassignation de site
-
-### Quand réassigner ?
-
-La réassignation est nécessaire quand :
-- Un site lié au plan est **rejeté** par l'administrateur
-- Un site est **supprimé** ou devient **invalide**
-- L'utilisateur souhaite **changer** le site principal
-
-### Notification automatique
-
-Quand un site est rejeté, le système :
-
-1. **Détecte** tous les plans liés au site
-2. **Notifie** automatiquement :
-   - Les admin_og de l'organisme concerné
-   - Les référents des plans concernés
-   - Les super_admins
-3. **Envoie un email** avec priorité haute
-
-### Format de la notification
-
-```
-Titre : Plans à réassigner : site [nom_site]
-
-Message : Le site '[nom_site]' a été rejeté ou supprimé.
-X plan(s) de gestion doi(ven)t être réassigné(s) à un autre site:
-[liste des plans]. Un plan de gestion doit toujours être lié à
-au moins un site valide.
-
-Action URL : /plans/{plan_id}
-```
-
-### API de réassignation
-
-**Endpoint** : `POST /api/plans/{id}/replace_site/`
-
-**Body** :
-```json
-{
-  "old_site_id": 123,
-  "new_site_id": 456
-}
-```
-
-**Réponse** :
-```json
-{
-  "message": "Site remplacé avec succès",
-  "plan_id": 42,
-  "old_site_id": 123,
-  "new_site_id": 456,
-  "new_site_name": "Nouveau Site"
-}
-```
-
-**Permissions** : Référent du plan, `admin_og` ou `super_admin`
-
----
-
-## Rédacteurs et relecteurs
-
-### Système hybride
-
-Les champs `redacteurs` et `relecteurs` supportent un **système hybride** :
-
-| Type | Description | Icône |
-|------|-------------|-------|
-| `user` | Utilisateur de l'application (lié à un compte) | Utilisateur |
-| `text` | Texte libre (personne externe sans compte) | Stylo |
-
-### Format de stockage (JSON)
-
-```json
-[
-  {
-    "type": "user",
-    "user_id": 123,
-    "name": "Jean Dupont",
-    "email": "jean.dupont@example.fr"
-  },
-  {
-    "type": "text",
-    "name": "Marie Martin (Bureau d'études XYZ)"
-  }
-]
-```
-
-### Interface utilisateur
-
-L'interface utilise un **mat-chip-grid** avec autocomplete :
-
-1. **Taper** un nom → suggestions d'utilisateurs existants
-2. **Sélectionner** un utilisateur → ajout avec icône utilisateur
-3. **Appuyer Entrée** (ou virgule) → ajout en texte libre avec icône stylo
-4. **Cliquer sur ×** → suppression du chip
+## Liste des plans (`/plans`)
 
-### Organisme rédacteur
+- `PlansListComponent` : « Mes plans », plans en attente d'accès, plans à demander. Le sélecteur de périmètre (`ViewScopeToggleComponent` : mes plans, mon organisme, tous) dépend du rôle.
+- Statut d'accès de chaque plan : `granted`, `pending`, `rejected`, `none`. Un plan de l'organisme sans lien s'ouvre en lecture seule (#712).
+- Depuis la page d'un site : « Lier un plan » (`LinkPlanToSiteDialogComponent`, passe par `request_plan_site_link`) et « Demander l'accès à un plan » (`AccessRequestDialogComponent`).
 
-Le champ `redacteur_nom` suit la même logique hybride :
+## Où dans le code
 
-| Type | Description |
-|------|-------------|
-| Organisme existant | Sélectionné via autocomplete sur `BibOrganismes` |
-| Texte libre | Saisi manuellement si l'organisme n'existe pas |
-
----
+| Sujet | Backend (`backend/apps/plans/`) | Frontend (`frontend/src/app/`) |
+|-------|---------------------------------|--------------------------------|
+| Modèle, statuts, chaîne | `models.py` (`PlanGestion`, `get_version_chain()`, `is_modification()`, `get_next_version()`) | `core/models/admin.model.ts` (`PlanVersionChainItem`) |
+| Cycle de vie | `views.py` : `change_status`, `admin_validation`, `csrpn_step`, `extend_duration`, `remove_extension`, `start_revision`, `end_revision`, `duplicate`, `create_evaluation`, `create_next_rang`, `delete_version` | `features/plans/plan-detail.component.*`, `core/services/admin.service.ts` |
+| Copie de version | `services.py` (`PlanDuplicationService`) | `features/plans/plan-duplicate.component.*`, `shared/components/modals/duplicate-plan-dialog/` |
+| Suivi entre versions | `suivi_version.py` | `features/plans/suivis/suivi-poursuivi-banner/` |
+| Verrou, création | `permissions.py` (`CanModifyOnlyDraftPlan`, `CanCreatePlan`, `IsReferentOrReadOnly`, `PeutEcrireLePlan`), `ecriture.py` | `canEditPlan()`, `.lock-banner` |
+| Suppressions | `suivi_porte.py` | `shared/components/modals/suppression-refusee-dialog/` |
+| Lecture | `access.py`, `exploration.py` | `accesExploration` |
+| Création | `views.py` (`perform_create`, `_is_valid_rang_parent`, `for_sites`) | `features/plans/plan-create.component.*` |
+| Paramètres | — | `features/plans/plan-settings.component.*` |
+| Modales du cycle de vie | — | `shared/components/modals/` : `to-draft-choice-dialog`, `mi-parcours-prompt-dialog`, `start-mi-parcours-dialog`, `extend-duration-dialog`, `start-revision-dialog`, `csrpn-step-dialog`, `archive-previous-plan-dialog`, `status-change-dialog` ; `shared/components/plan-version-timeline/` |
 
-## Duplication d'un plan / nouvelle version
+Traductions : `plans.lifecycle.*`, `plans.adminValidations.*`, `plans.settings.*`, `plans.duplicate.*`, `modals.planForm.versionChain.*`.
 
-Le bouton « Créer une nouvelle version » duplique un plan validé pour produire
-un brouillon enfant éditable (même rang).
+## Tests
 
-### Options de duplication
+- Cycle de vie : `backend/tests/apps/plans/test_views.py` (`TestPlanGestionChangeStatus`, `TestPlanGestionExtendDuration`, `TestPlanGestionCreateEvaluation`), `test_historique_cycle_de_vie.py` (#837), `tests/integration/test_plan_prolongation_annees.py`.
+- Copie : `tests/apps/plans/test_duplication.py`, `tests/integrite/test_creation_version.py` (#830).
+- Suivi entre versions : `tests/integrite/test_suivi_version.py`.
+- Suppressions : `tests/integrite/test_suppressions.py` (version validée), `test_suppression_suivi.py` (#829).
+- Droits et lecture : `tests/integrite/test_droits_ecriture.py`, `tests/integration/test_api_plan_read_access.py`, `tests/apps/plans/test_lecture_exploration.py`.
+- Création et rangs : `tests/integration/test_api_plans.py` (`TestPlansForSitesEndpoint`, `TestPlansAutoLinkParent`, `TestPlansUpdateParentLink`), `plan-create.component.spec.ts`.
+- E2E : `frontend/e2e/tests/features/plan-edit-lock.spec.ts`, `plan-archive-prompt.spec.ts`, `plan-create.spec.ts`, `plan-views.spec.ts`, `plans-list.spec.ts`.
 
-| Option | Description | Défaut |
-|--------|-------------|--------|
-| Sites | Copier les associations de sites | Oui |
-| Référents | Copier les référents du plan | Oui |
-| Fichiers | Copier les fichiers (documents, cartes…) | Non |
-| Enjeux | Copier les enjeux/FCR et leurs liens | Oui |
-| Sous-éléments | Copier toute la hiérarchie sous les enjeux | Oui |
+## Pages d'aide liées
 
-### Copie complète du contenu (#377)
-
-Avec les options par défaut (enjeux + sous-éléments), la duplication réalise une
-**copie profonde et intégrale** : chaque élément est cloné en une entité
-indépendante et les liens internes sont re-câblés vers les copies, de sorte que
-**l'édition de la nouvelle version n'a aucun impact sur les versions précédentes**.
-
-Sont copiés : enjeux/FCR (tous les champs + liens taxon/habitat/géologie),
-facteurs → pressions → objectifs opérationnels → résultats attendus, OLT →
-niveaux d'exigence, indicateurs, métriques (seuils, ordre, niveaux inactifs,
-parenthésage **+ blocs de score complémentaires #247**), **suivis/inventaires**,
-et **opérations** (re-reliées aux nouveaux indicateurs/métriques, avec années de
-programmation, financements, ventilation par organisme et sites).
-
-Sont **exclues** (propres à la version source) : les données empiriques —
-mesures, saisies annuelles d'indicateurs et réalisations d'opérations.
-
-**Métadonnées du plan** : le nouveau plan copie aussi toutes les métadonnées du
-plan source — y compris les **validations administratives** (dates avis CSRPN /
-comité / arrêté préfectoral, n° d'arrêté), années, surface, rédacteurs,
-commentaire, etc. **Seul le statut n'est pas copié** (la nouvelle version repart
-en brouillon) ; les attributs de cycle de vie (mi-parcours, révision, extension)
-ne sont pas hérités.
-
-> Les actions **« Lancer une évaluation mi-parcours »** (`create-evaluation`) et
-> **« Créer le rang suivant »** (`create-next-rang`) appliquent la même copie
-> complète du contenu **et des métadonnées**.
-
-### Workflow
-
-1. L'utilisateur clique sur « Créer une nouvelle version » depuis la page détail du plan
-2. Une modale présente les options de duplication avec un résumé du plan source
-3. L'utilisateur sélectionne les éléments à copier et confirme
-4. Le nouveau plan est créé en statut `draft`, nom « [En cours d'élaboration] … »
-5. L'utilisateur est redirigé vers le nouveau plan
-
----
-
-## Page « Paramètres du plan de gestion » (#348)
-
-Accessible depuis la sidebar du plan : l'entrée **« Vue d'ensemble » est
-dépliable** et révèle un sous-élément **« Paramètres »**, visible uniquement pour
-les **gestionnaires** (référent du plan, admin organisme, super admin).
-
-Cette page permet la **gestion avancée des versions** — actuellement la
-**suppression de la version affichée**. Pour éviter les suppressions par erreur,
-on ne peut supprimer que le plan courant ; les autres versions de la chaîne sont
-affichées en lecture seule (contexte). Pour en supprimer une autre, on l'ouvre
-puis on va dans ses paramètres.
-
-Au clic sur « Supprimer cette version », une **modale de confirmation** s'affiche.
-La suppression (endpoint `delete-version`) :
-- efface le plan et **tout son contenu** (enjeux, opérations, suivis) ainsi que
-  ses liens (sites, utilisateurs, organismes) — les entités liées elles-mêmes
-  sont conservées ;
-- **répare la chaîne** : les enfants sont re-rattachés au parent du plan
-  supprimé, puis les versions du rang sont **renumérotées** (1..N) ;
-- supprimer la version mi-parcours annule l'évaluation à mi-parcours.
-
-Supprimer la version affichée redirige vers la liste des plans.
-
----
-
-## Gestion depuis la page site
-
-### Bouton "Lier un plan"
-
-Sur la page de détail d'un site (`/sites/:slug`), les référents du site et admin_og+ peuvent lier un plan existant au site.
-
-**Condition d'affichage** : `canLinkPlan` — référent du site (`current_user_is_referent`) ou admin_og+.
-
-**Workflow :**
-
-1. L'utilisateur clique sur "Lier un plan" dans la section "Plans de gestion"
-2. La modale `LinkPlanToSiteDialogComponent` s'ouvre
-3. Les plans disponibles sont chargés via `adminService.getPlans({ scope: 'mine' })` (plans où l'utilisateur est membre ou référent)
-4. L'utilisateur sélectionne un plan via l'autocomplete
-5. L'appel passe par `validationService.requestPlanSiteLink(planId, siteId)`
-6. Selon les droits, le lien est créé directement ou une demande de validation est soumise
-7. Un message contextuel est affiché (lien direct vs demande en attente)
-
-### Bouton "Demander l'accès à un plan"
-
-Pour les utilisateurs qui ne sont pas référents du site, un bouton "Demander l'accès à un plan" est disponible. Il ouvre le dialog `AccessRequestDialogComponent` avec `type: 'plan'`.
-
----
-
-## API Endpoints
-
-### Plans de gestion
-
-| Méthode | Endpoint | Description |
-|---------|----------|-------------|
-| `GET` | `/api/plans/plans/` | Liste paginée des plans |
-| `POST` | `/api/plans/plans/` | Créer un plan |
-| `GET` | `/api/plans/plans/{id}/` | Détail d'un plan |
-| `PATCH` | `/api/plans/plans/{id}/` | Modifier un plan |
-| `DELETE` | `/api/plans/plans/{id}/` | Supprimer un plan |
-| `GET` | `/api/plans/plans/{id}/geojson/` | Plan au format GeoJSON |
-
-### Cycle de vie
-
-| Méthode | Endpoint | Description | Permission |
-|---------|----------|-------------|------------|
-| `POST` | `/api/plans/plans/{id}/change-status/` | Changer le statut | Référent, admin_og, super_admin |
-| `POST` | `/api/plans/plans/{id}/create-evaluation/` | Créer une évaluation mi-parcours (copie le contenu #377) | Référent, admin_og, super_admin |
-| `POST` | `/api/plans/plans/{id}/create-next-rang/` | Créer le rang suivant (copie le contenu #377) | Référent, admin_og, super_admin |
-| `POST` | `/api/plans/plans/{id}/duplicate/` | Nouvelle version — copie complète du contenu (#377) | Référent, admin_og, super_admin |
-| `POST` | `/api/plans/plans/{id}/delete-version/` | Supprimer une version (cascade + renumérotation #348) | Référent, admin_og, super_admin |
-
-### Gestion des sites
-
-| Méthode | Endpoint | Description | Permission |
-|---------|----------|-------------|------------|
-| `POST` | `/api/plans/plans/{id}/assign_site/` | Ajouter un site (direct) | Référent du plan, admin_og, super_admin |
-| `DELETE` | `/api/plans/plans/{id}/remove_site/` | Retirer un site | Référent du plan, admin_og, super_admin |
-| `POST` | `/api/plans/plans/{id}/replace_site/` | Remplacer un site | Référent du plan, admin_og, super_admin |
-
-### Validation plan-site
-
-| Méthode | Endpoint | Description | Permission |
-|---------|----------|-------------|------------|
-| `POST` | `/api/validations/request_plan_site_link/` | Demander un lien plan-site | Référent/membre du plan, référent/membre du site, admin_og+ |
-
-### Gestion des membres et référents
-
-| Méthode | Endpoint | Description | Permission |
-|---------|----------|-------------|------------|
-| `POST` | `/api/plans/plans/{id}/assign_referent/` | Ajouter un référent | Référent du plan, admin_og, super_admin |
-| `DELETE` | `/api/plans/plans/{id}/remove_referent/` | Retirer un référent | Référent du plan, admin_og, super_admin |
-| `POST` | `/api/plans/plans/{id}/assign_member/` | Ajouter un membre | Référent du plan, admin_og, super_admin |
-| `DELETE` | `/api/plans/plans/{id}/remove_member/` | Retirer un membre | Référent du plan, admin_og, super_admin |
-
-**Note** : Les membres et référents sont gérés via la table `CorRolePlan`. Un référent est un membre avec `referent=true`. Retirer un référent le passe en simple membre (l'association est conservée).
-
-#### Format de réponse (champ `membres`)
-
-L'API retourne le champ `membres` dans les réponses de liste et détail :
-
-```json
-{
-  "id_pg": 1,
-  "nom": "Plan de gestion 2020-2030 - Camargue",
-  "membres": [
-    {
-      "id_role": 1,
-      "email": "admin@test.fr",
-      "nom_role": "Admin",
-      "prenom_role": "Super",
-      "nom_complet": "Super Admin",
-      "referent": true,
-      "date_association": "2026-01-28T12:05:45Z",
-      "commentaire": null
-    },
-    {
-      "id_role": 2,
-      "email": "user@test.fr",
-      "nom_role": "Dupont",
-      "prenom_role": "Marie",
-      "nom_complet": "Marie Dupont",
-      "referent": false,
-      "date_association": "2026-01-28T12:05:45Z",
-      "commentaire": null
-    }
-  ],
-  "referents": [...]
-}
-```
-
-> **Rétrocompatibilité** : Le champ `referents` (ManyToMany) est maintenu pour la compatibilité. Il contient uniquement les utilisateurs avec `referent=true`.
-
-### Filtres disponibles
-
-| Paramètre | Description |
-|-----------|-------------|
-| `statut` | Filtrer par statut |
-| `annee_debut` | Année de début minimum |
-| `annee_fin` | Année de fin maximum |
-| `site_id` | Plans liés à un site spécifique |
-| `search` | Recherche textuelle |
-
----
-
-## Fichiers concernés
-
-### Backend
-
-| Fichier | Description |
-|---------|-------------|
-| `apps/plans/models.py` | Modèles PlanGestion, CorSitePg, CorRolePlan, CorPgFichier |
-| `apps/plans/views.py` | ViewSet avec actions personnalisées, `_can_manage_plan()` |
-| `apps/plans/views_enjeux.py` | ViewSet enjeux (accès élargi aux membres via `CorRolePlan`) |
-| `apps/plans/views_indicateurs.py` | ViewSet indicateurs (idem) |
-| `apps/plans/views_operations.py` | ViewSet opérations (idem) |
-| `apps/plans/permissions.py` | Permission `CanModifyOnlyDraftPlan` (#248) — verrouillage hors brouillon |
-| `apps/plans/serializers.py` | Serializers (CorRolePlanSerializer, etc.) |
-| `apps/notifications/services.py` | Validation plan-site, notifications, réassignation |
-| `apps/notifications/signals.py` | Signal `notify_plan_referents_new_member` |
-| `apps/notifications/views.py` | Endpoint `request_plan_site_link` |
-| `apps/core/management/commands/seeders/plans_seeder.py` | Données de test |
-
-### Frontend
-
-| Fichier | Description |
-|---------|-------------|
-| `features/plans/plan-create.component.*` | Formulaire de création |
-| `features/plans/plan-detail.component.*` | Page de détail (sites, utilisateurs, timeline, pending) |
-| `features/plans/plan-duplicate.component.*` | Formulaire de duplication |
-| `features/plans/plans-list.component.*` | Liste des plans avec scope toggle |
-| `features/sites/site-detail.component.*` | Boutons lier plan / demander accès |
-| `shared/components/view-scope-toggle/` | Composant de sélection du scope |
-| `shared/components/plan-version-timeline/` | Timeline de versions (cycle de vie) |
-| `shared/components/modals/duplicate-plan-dialog/` | Modale de duplication |
-| `shared/components/modals/archive-previous-plan-dialog/` | Modale d'archivage du plan précédent (#246) — exporte `findPreviousValidatedPlan()` |
-| `shared/components/modals/link-plan-site-modal/` | Modale gestion sites du plan |
-| `shared/components/modals/link-plan-referent-modal/` | Modale gestion utilisateurs du plan |
-| `shared/components/modals/link-plan-to-site-dialog/` | Dialog lier plan depuis page site |
-| `core/models/admin.model.ts` | Interfaces PlanMembre, AdminPlan, PlanVersionChainItem |
-| `core/services/admin.service.ts` | Méthodes gestion plan (status, sites, membres) |
-| `core/services/validation.service.ts` | `requestPlanSiteLink()` |
-| `assets/i18n/fr.json` | Traductions (plans.scope.*, plans.lifecycle.*, modals.*) |
-
----
-
-**Historique des mises à jour** :
-- Janvier 2026 : Création du document
-- Janvier 2026 : Ajout gestion des sites en attente de validation
-- Janvier 2026 : Ajout réassignation de site avec notification automatique
-- Janvier 2026 : Ajout système hybride rédacteurs/relecteurs
-- Janvier 2026 : Ajout section "Plans en attente de validation" sur la liste des plans
-- Mai 2026 : Pop-up d'archivage du plan précédent à la validation (#246) et verrouillage des modifications hors brouillon (#248)
-- Janvier 2026 : Amélioration détermination accès (via sites liés) et gestion demandes rejetées
-- Janvier 2026 : Ajout scope toggle (Mes plans / Mon organisme / Tous) selon le rôle utilisateur
-- Janvier 2026 : Ajout relation membre/référent directe via `CorRolePlan` (comme `CorRoleSite` pour les sites)
-- Mars 2026 : Ajout cycle de vie (statuts brouillon/actif/inactif, transitions, permissions référent/admin)
-- Mars 2026 : Ajout chaîne de versions (plan parent, type document, évaluation mi-parcours)
-- Mars 2026 : Ajout timeline de versions dans la page détail
-- Mars 2026 : Ajout duplication de plan avec options configurables
-- Mars 2026 : Permissions élargies aux référents du plan (assign_site, assign_referent, etc.)
-- Mars 2026 : Ajout endpoints assign_member / remove_member
-- Mars 2026 : Workflow validation plan-site link (lien direct vs validation selon droits)
-- Mars 2026 : Notifications aux référents (nouveau membre, site lié)
-- Mars 2026 : Gestion depuis la page site (lier un plan, demander accès)
-- Mars 2026 : Transition archive → valide (au lieu de archive → draft)
-- Mars 2026 : Visibilité enjeux/indicateurs/opérations élargie aux membres du plan
+Notice référent : [§ 4.4 Cycle de vie](../../documentation/docs/referent/cycle-de-vie.md), [Créer un plan](../../documentation/docs/referent/creer-plan.md), [Paramétrage](../../documentation/docs/referent/parametrage.md).
 
 ---
 

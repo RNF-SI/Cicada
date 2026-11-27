@@ -1,80 +1,147 @@
-# Données de test (Seeders)
+# Jeu d'essai (seeders)
 
-> ⚠️ **Attention : Section réservée aux développeurs**
->
-> Cette section décrit l'architecture interne du système de génération de données de test.
+> Référence du jeu d'essai : comptes de test, cas de recette et architecture des seeders. Pour lancer les tests, voir [TESTING.md](../TESTING.md).
 
-### Comment ça marche
+La commande `seed_testdata` crée un jeu de données cohérent pour le développement, la recette et les tests E2E. Elle est **idempotente** : on la relance sans créer de doublon. Les années des cas sensibles au temps (prolongations, suivi, planification) sont ancrées sur l'année courante.
 
-La commande `seed_testdata` permet de créer un jeu de données cohérent pour le développement et les tests. Elle utilise une **architecture modulaire** avec des seeders indépendants qui respectent un graphe de dépendances.
-
-### Commandes disponibles
+## 1. Commandes
 
 ```bash
-# Créer toutes les données de test
-docker compose exec web python manage.py seed_testdata
-
-# Supprimer les données de test
-docker compose exec web python manage.py seed_testdata --reset
-
-# Prévisualiser ce qui serait créé (sans modification)
-docker compose exec web python manage.py seed_testdata --dry-run
-
-# Seeding sélectif (avec résolution automatique des dépendances)
-docker compose exec web python manage.py seed_testdata --only=users,plans
+docker compose exec web python manage.py seed_testdata                    # tout
+docker compose exec web python manage.py seed_testdata --reset            # supprimer
+docker compose exec web python manage.py seed_testdata --dry-run          # prévisualiser
+docker compose exec web python manage.py seed_testdata --only=users,plans # sélectif
 ```
 
-### Données créées
+Les nomenclatures ne sont pas un seeder : elles sont importées au démarrage (`import_nomenclatures`). Les E2E relancent eux-mêmes `--reset` puis le seed, sauf avec `E2E_SEED_DATA=false` (voir [TESTING.md § 4](../TESTING.md#4-e2e-playwright)).
 
-Les volumes et les cas de recette (comptes, plans « Ventilation … », chaînes de versions, plans composites, suivi en cours…) évoluent à chaque lot : la liste à jour est la section **« Test Data Available » du `CLAUDE.md`**. Tous les comptes ont le mot de passe `Test123!`.
+## 2. Comptes de test
 
-Les grandes familles :
+Mot de passe commun : **`Test123!`** (`DEFAULT_PASSWORD`, `users_seeder.py`).
 
-| Seeder | Ce qu'il crée |
-|--------|---------------|
-| `modules`, `groups`, `organismes`, `sites`, `users` | Socle : organismes (dont un bureau d'études), sites avec géométries, comptes de chaque rôle |
-| `plans` | Plans de gestion de tous les statuts, chaînes de versions, prolongations, circuit CSRPN, mi-parcours |
-| `enjeux`, `minimal_plans` | Arborescences complètes et plans minimaux |
-| `realisations`, `rh` | Suivi saisi, postes et temps de travail |
-| `ventilation_plans` | Un plan par mode de ventilation budgétaire, leurs jumeaux validés et les plans composites (mêmes totaux : 139 800 €, 269 j) |
-| `pending_users`, `validation_requests`, `notifications`, `error_logs`, `activity_logs` | Inscriptions, demandes de validation, notifications et journaux |
+| Email | Rôle | Organisme | Sites | Particularité | Fixture E2E |
+|---|---|---|---|---|---|
+| `admin@test.fr` | Super admin | RNF | Référent Camargue, membre Aiguilles Rouges | | `superAdminPage` |
+| `admin.rnf@test.fr` | Admin organisme | RNF | Référent Camargue, Aiguilles Rouges | | `adminRnfPage` |
+| `admin.cen@test.fr` | Admin organisme | CEN Auvergne-Rhône-Alpes | Référent Grand-Voyeux, Vercors | Valide la demande du rédacteur externe | `adminCenPage` |
+| `referent.camargue@test.fr` | Utilisateur | RNF | Référent Camargue | | `referentPage` |
+| `referent.vercors@test.fr` | Utilisateur | CEN AURA | Référent Vercors | | |
+| `user.rnf@test.fr` | Utilisateur | RNF | Membre Camargue, Aiguilles Rouges | Lit les plans de ses sites | `userRnfPage` |
+| `user.cen@test.fr` | Utilisateur | CEN AURA | Membre Grand-Voyeux, Vercors | Lit les plans de ses sites | `userCenPage` |
+| `test@example.com` | Utilisateur | RNF | Référent Camargue | Tests d'envoi d'e-mail ; **seul compte qui n'a pas accepté les CGU** (#746) ; jamais connecté (#771) | |
+| `redacteur.principal@test.fr` | Rédacteur principal | RNF | — | Accès global aux plans | |
+| `redacteur.externe@test.fr` | Rédacteur externe (#700) | Écotone Conseil (bureau d'études) | — | Voir § 4.6 (#718) | |
+| `ancien.rnf@test.fr`, `ancien.cen@test.fr`, `stagiaire.dreal@test.fr` | Utilisateur / admin OG | RNF, CEN AURA, DREAL | — | Comptes **désactivés** | |
+| `pending.rnf@test.fr`, `pending.cen@test.fr` | Utilisateur | RNF, CEN AURA | — | En attente de validation (`pending_validation`) | |
+| `deletion.recent@test.fr`, `deletion.old@test.fr` | Utilisateur | RNF, CEN AURA | — | Suppression RGPD demandée il y a 5 et 25 jours | |
 
-### Architecture modulaire
+`pending_users` ajoute des demandes d'inscription (`PendingUser`, `nouveau.user1..3@test.fr`) : ce ne sont pas des comptes. La dernière activité des comptes varie (`DERNIERE_ACTIVITE_HEURES`, #771) : la liste des utilisateurs montre des comptes actifs, endormis et jamais connectés.
+
+⚠ Les seeders désignent comptes et organismes **par leur index** : ajouter un compte ou un organisme **en fin de liste**.
+
+## 3. Organismes et sites
+
+**Organismes** : les cinq historiques (RNF, CEN Auvergne-Rhône-Alpes, DREAL Nouvelle-Aquitaine, Parc national des Écrins, OFB), le **réseau des CEN** (#652, pour recetter les listes longues d'organismes gestionnaires) et le bureau d'études *Écotone Conseil*, sans site (#718).
+
+| Site | Type | Gestionnaires |
+|---|---|---|
+| Camargue | RNN | RNF + OFB (deux gestionnaires : support des modes ventilés par organisme) |
+| Aiguilles Rouges | RNN | RNF |
+| Grand-Voyeux | RNR | CEN AURA |
+| Vercors | PNR | CEN AURA + DREAL |
+| Marais de Brouage | ENS | DREAL |
+| Scandola | RNN | Parc des Écrins + OFB |
+| Lac de Remoray | RNN | RNF |
+| Forêt de Saou | ENSD, sans code INPN | CEN AURA |
+
+## 4. Cas de recette
+
+### 4.1 Plans réalistes et cycle de vie (`plans`, `enjeux`, `minimal_plans`, `realisations`, `rh`)
+
+| Cas | Ce qu'il permet de recetter |
+|---|---|
+| Chaînes de versions Camargue, Aiguilles Rouges, Vercors-Écrins | Plans archivés → plan actif → évaluation, via `plan_parent` ; statut `modifie` (#275) |
+| *Grand-Voyeux 2022-2032* (brouillon, `validation_step=avis_csrpn`) et *Aiguilles Rouges 2027-2037 (workflow CSRPN)* (brouillon, `validation_step=comite_consultatif`) | Circuit CSRPN non-RNN et RNN, étape arrêté à venir (#277). L'étape CSRPN est un attribut du brouillon, pas un statut |
+| Prolongations *Scandola*, *Grand-Voyeux (RNR)*, *Marais de Brouage (ENS)* | v1 archivée → v2 étendue `modifie` (#250) : en cours (+2 ans), échue et reconductible (+1 an), échue au maximum (+2 ans) ; badge par type de site (#281). Années : `periodes_extension()`, actions programmées jusqu'à l'échéance effective (#672). Verrou : `test_seed_chaines_prolongation.py` |
+| *Vercors 2014-2024 (en cours de révision)* ↔ *Vercors 2026-2036 (rang suivant)* | `en_revision` + `next_rang_plan` (#278) |
+| Six évaluations mi-parcours (Camargue 2005 et 2025, Vercors-Écrins 2026, Lac de Remoray 2022 en avis CSRPN, Vercors 2020 en comité, Aiguilles Rouges 2023 `modifie` + `is_mi_parcours`) | Toutes les variantes de #276 |
+| *Plan complémentaire 2024-2034 - Littoral et zones humides*, *Lac de Remoray phase 2* | Plans sans membre direct, pour la demande d'accès : simple (Camargue + Scandola, validé) et combinée site + plan (Remoray, brouillon) |
+| *Lacs et zones humides continentales* (brouillon), FCR *Intégration dans les politiques territoriales* | Un OO relié à la pression du FCR, l'autre (*Siéger à la commission locale de l'eau du SAGE*) à aucune → alerte de « Stratégie opérationnelle » (#731) |
+| Suivi autonome *Suivi des prairies humides* (`enjeux`) | Suivi sans plan, CS5, habitat EUNIS E3.4, deux protocoles : suivi partagé entre Inventaires et fiche action (#715) |
+
+### 4.2 Plans « Ventilation — … » (`ventilation_plans`, #720, #735, #763)
+
+Un plan **par mode de ventilation** (`Operation.ventilation_mode`) : *aucune ventilation*, *par organisme*, *par type de budget*, *par organisme et type de budget*, *par type de budget et type de poste*, *par organisme, type de budget et type de poste*. Site Camargue, années N−2 → N+2.
+
+- **Même contenu partout** : un enjeu → OLT → NE → indicateur → métrique, trois actions CS1 / IP1 / PA1, cinq postes (dont bénévoles et prestataire). Seul l'endroit où la donnée est stockée change.
+- **Valeurs attendues, identiques dans tous les plans** : **139 800 €** prévus ; **363 j** de temps de travail, dont **94 j** de bénévolat (269 j hors bénévolat). Toute différence entre deux plans est un bug de la vue. En *aucune ventilation*, les 363 j forment un seul « temps de travail total » par année (#759).
+- **Réglages couverts** (#600) : coûts non détaillés dans *par type de budget* et *par organisme et type de budget* ; coût salarial **saisi** (`cout_salarial_auto=False`) dans le seul plan *par organisme, type de budget et type de poste*, à la valeur du calcul. Support de la reprise du paramétrage d'une action à l'autre (#641).
+- L'action CS porte un suivi et deux protocoles, un standardisé et un libre (#642).
+- Codes `CAM-VENT-…` : `RealisationsSeeder` les ignore, le seeder pose lui-même un suivi cohérent avec le mode.
+
+| Cas | Ce qu'il permet de recetter |
+|---|---|
+| *Ventilation validée — …* (validés, `CAM-VENT-VAL-*`) | Passage fiche action → saisie du suivi, programmation figée. Suivi en cours : N−2 complète, N−1 sans PA1, N entamée sur CS1 seule. E2E : `suivi-saisie.spec.ts` (#720) |
+| Planification ajustée de l'année N dans ces plans validés | CS1 revue (+10 % : 7 600 → 8 360 €), IP1 reportée en N+1, PA1 à revoir (#794). CS1 porte des réglages propres à l'année (`_REGLAGES_CS1_ANNEE`), totaux inchangés |
+| *Ventilation globale — …* et *Ventilation globale validée — …* (mode le plus détaillé) | Programmation globale sur la période (#735), mêmes 139 800 € |
+| *Ventilation composite — programmation* (brouillon, P1…P9) | Réglages mélangés dans un plan : modes, coûts détaillés ou non, salarial calculé ou saisi, programmation annuelle ou globale ; P9 sans déclinaison par poste (#773) |
+| *Ventilation composite — suivi* (validé, S1…S4) | Réglages du suivi ≠ programmation : S1 temps réalisé par poste (#760), S2 coûts détaillés au seul suivi (#741), S3 salarial réalisé saisi (#722), S4 sans suivi, réglages proposés (#761) |
+| Emprise réalisée et grille de scores | Carte prévu / réalisé de la fiche de suivi (`make_realised_geom()`) ; mesures 112 / 116 / 119 ha sur une grille « ≥ 120 ha = très bon » (#727) |
+
+Les totaux des plans composites ne se comparent pas aux autres.
+
+### 4.3 Suivi entre versions au même rang (`suivi_versions`, #803)
+
+Deux chaînes construites depuis *Ventilation validée — par organisme, type de budget et type de poste* (codes `CAM-VENT-SVA-` / `CAM-VENT-SVB-`). Dans chaque v2 : PA1 supprimée (son suivi reste sur la v1), IP1 renommée (son suivi la suit), CS1 sans l'année N−2 (l'année suivie la suit sans prévu), une action ajoutée sans suivi.
+
+- *Suivi entre versions — à valider* : v1 validée, v2 brouillon. Valider la v2 fait passer le suivi.
+- *Suivi entre versions — déjà basculé* : v1 archivée (bandeau « Le suivi se poursuit… »), v2 `modifie` qui porte le suivi. L'année N−1 de CS1 ressaisie dans la v2 prime.
+
+### 4.4 Plans réalistes au niveau des derniers chantiers (`plans_complets`)
+
+Sur les sept plans de `PLANS_REALISTES` (Camargue, Aiguilles Rouges, Vercors-Écrins, Lacs et zones humides, Scandola, Remoray, Brouage), sans toucher à leur programmation. Verrou : `test_seed_plans_complets.py`.
+
+| Cas | Ce qu'il permet de recetter |
+|---|---|
+| Financeurs (#790) | Montant prévu par financeur, réalisé annuel. *AR-PR01* : 80 % du budget → alerte `ecart_budget` ; mécénat à catégorie libre (CAM-SE02, REM-TU06, VER-CC01) ; financeur non prévu au suivi N−1 (CAM-IP02) ; Brouage sans montants |
+| Types complémentaires (#792) | Une partie des actions hors CS (`COMPLEMENTAIRES`) |
+| Planification ajustée de l'année N (#794) | Camargue : revue identique, revue à −15 %, non prévue, report total (dernière année abandonnée), à revoir ; Aiguilles Rouges : report partiel ; Vercors-Écrins : report total (`SCENARIOS_PLANIFICATION`) |
+| Appariements (#770) | Référentiel propre de RNF et du CEN AURA vers Gestref, proposé à l'import des actions |
+
+### 4.5 Demandes, notifications et journaux
+
+`validation_requests` couvre chaque type de demande (accès site / plan, lien plan-site, organisme-site, référent, module…), dont une **demande d'accès en saisie** (`request_as_referent`) du rédacteur externe. `notifications` et `activity_logs` couvrent les notifications récentes (`plan_csrpn_transition`, `user_first_login`, `referentiel_actions`…) et le journal de l'instance (`entity_type='instance'`). `error_logs` alimente *Administration › Logs d'erreur*.
+
+### 4.6 Rédacteur externe (#718)
+
+`redacteur.externe@test.fr` est le seul référent du brouillon *Plan de gestion 2027-2037 - Lac de Remoray (rédaction externalisée)* : son bureau y est organisme rédacteur **secondaire**, sous le gestionnaire du site (#714, #739), et les Suivis lui sont masqués. Il a une demande d'accès **en saisie** en attente sur *Grand-Voyeux 2022-2032*, à valider par `admin.cen@test.fr`. Verrou : `test_seed_redacteur_externe.py`.
+
+## 5. Architecture
 
 ```
 backend/apps/core/management/commands/
-├── seed_testdata.py              # Orchestrateur
+├── seed_testdata.py        # Orchestrateur
 └── seeders/
-    ├── __init__.py               # SEEDER_CLASSES + validation des dépendances
-    ├── base.py                   # Classe abstraite BaseSeeder
-    ├── context.py                # SeederContext (partage de données)
-    ├── signals.py                # Désactivation des signaux Django pendant le seed
-    ├── _coherence.py             # Règles communes aux seeders d'actions (#763)
-    ├── _geo_helpers.py           # Emprises prévues / réalisées
-    ├── modules_seeder.py, groups_seeder.py, organismes_seeder.py
-    ├── sites_seeder.py, users_seeder.py, plans_seeder.py
-    ├── enjeux_seeder.py, minimal_plans_seeder.py
-    ├── realisations_seeder.py, rh_seeder.py, ventilation_plans_seeder.py
-    ├── pending_users_seeder.py, validation_requests_seeder.py
-    └── notifications_seeder.py, error_logs_seeder.py, activity_logs_seeder.py
+    ├── __init__.py         # SEEDER_CLASSES, SEEDER_REGISTRY, validation des dépendances
+    ├── base.py             # BaseSeeder
+    ├── context.py          # SeederContext
+    ├── signals.py          # signals_disabled()
+    ├── _coherence.py       # Règles communes aux seeders d'actions (#763)
+    ├── _geo_helpers.py     # Emprises prévues / réalisées
+    └── <nom>_seeder.py     # Un fichier par seeder
 ```
 
-### Composants clés
-
 | Composant | Rôle |
-|-----------|------|
-| `BaseSeeder` | Classe abstraite avec `seed()`, `reset()`, `get_dry_run_summary()` |
-| `SeederContext` | Partage de données entre seeders via `set()`, `get()`, `require()` |
-| `signals_disabled()` | Context manager pour désactiver les signaux pendant le seeding |
-| `SEEDER_CLASSES` | Liste ordonnée par dépendances (tri topologique) |
+|---|---|
+| `BaseSeeder` | Classe abstraite : `name`, `dependencies`, `seed()`, `reset()`, `get_dry_run_summary()` |
+| `SeederContext` | Partage de données entre seeders : `set()`, `get()`, `require()` |
+| `signals_disabled()` | Coupe les signaux Django pendant le seed (notifications, journal d'activité, index de recherche) |
+| `SEEDER_CLASSES` | Liste ordonnée par dépendances ; `validate_dependencies()` vérifie l'ordre |
 
 ### Graphe de dépendances
 
-Les nomenclatures ne sont pas un seeder : elles sont importées au démarrage (`import_nomenclatures`).
-
 ```
-modules, groups, organismes (indépendants)
-    │
+modules, groups, organismes
     ├── sites (organismes)
     ├── users (organismes, sites, groups)
     ├── pending_users (organismes)
@@ -83,58 +150,32 @@ modules, groups, organismes (indépendants)
     │     │     ├── minimal_plans (enjeux)
     │     │     └── realisations (enjeux)
     │     │           └── rh (minimal_plans, realisations)
+    │     │                 └── plans_complets (realisations, rh, minimal_plans)
     │     └── ventilation_plans (plans)
+    │           └── suivi_versions (ventilation_plans)
     ├── validation_requests (users, sites, plans, organismes)
     ├── notifications (… validation_requests)
     ├── error_logs (users)
     └── activity_logs (users, sites, plans, organismes, validation_requests)
 ```
 
-### Option `--only`
-
-Permet un seeding sélectif. Les dépendances sont résolues automatiquement.
-
-**Exemple :** `--only=users,plans` exécute aussi `organismes`, `groups` et `sites`, dans l'ordre des dépendances.
+`--only` résout les dépendances : `--only=users,plans` exécute aussi `organismes`, `groups` et `sites`, dans l'ordre.
 
 ### Garde-fous
 
-- Le seed est **idempotent** : il se relance sans doublon. Les années sont ancrées sur l'année courante.
-- Il refuse les réglages de production (`--instance-de-production` pour une instance de démonstration).
-- Sur une base neuve, il reconstruit l'index de recherche et crée la configuration de l'instance avant de dater l'acceptation des CGU des comptes de test.
-- `tests/apps/core/test_seed_coherence_ventilation.py` relance le seed complet deux fois et vérifie chaque action contre les règles actuelles : un nouveau seeder d'actions doit le passer.
+- **Production** : la commande refuse les réglages de production (`est_production()`), sauf `--instance-de-production` pour une instance de démonstration.
+- **Base neuve** (CI) : les signaux étant coupés, le seed reconstruit lui-même l'index de recherche dès que `plans` a tourné (`rebuild_search_index`), sinon l'exploration ne trouve rien. Il crée la configuration de l'instance **avant** de dater l'acceptation des CGU, sinon la fenêtre d'acceptation couvrirait chaque page E2E. Verrou : `test_seed_cgu.py`.
+- **Cohérence** : `tests/apps/core/test_seed_coherence_ventilation.py` relance le seed complet deux fois (idempotence) et vérifie chaque action contre les règles de programmation et de suivi en vigueur (#759, #760, #773, #735, #715, #803…). Les seeders d'actions génériques s'appuient sur `_coherence.py` (`couts_detailles()`, `MONTANTS_VIDES`, `aligner_suivis_sur_actions()`).
 
-### Ajouter un nouveau seeder
+### Ajouter un seeder
 
-1. Créer `seeders/mon_seeder.py` héritant de `BaseSeeder`
-2. Définir l'attribut `name` (identifiant unique)
-3. Définir l'attribut `dependencies` (liste des seeders requis)
-4. Implémenter les méthodes :
-   - `seed()` : crée les données, retourne les objets créés
-   - `reset()` : supprime les données, retourne le nombre supprimé
-   - `get_dry_run_summary()` : retourne un résumé pour `--dry-run`
-5. Ajouter la classe dans `SEEDER_CLASSES` de `__init__.py` (respecter l'ordre des dépendances)
-
-### Gestion des signaux
-
-Pendant le seeding, 28 signaux Django sont désactivés pour éviter :
-- Les notifications automatiques indésirables
-- Les logs d'activité en double
-- Les effets de bord des handlers de signaux
-
-Le context manager `signals_disabled()` gère cette désactivation/réactivation proprement.
-
-### Fichiers concernés
-
-| Fichier | Rôle |
-|---------|------|
-| `backend/apps/core/management/commands/seed_testdata.py` | Orchestrateur principal |
-| `backend/apps/core/management/commands/seeders/` | Dossier des seeders modulaires |
-| `backend/apps/core/activity_signals.py` | 18 signaux d'activité (désactivés) |
-| `backend/apps/notifications/signals.py` | 8 signaux de notifications (désactivés) |
-| `backend/apps/users/signals.py` | 7 signaux utilisateurs (désactivés) |
+1. Créer `seeders/mon_seeder.py`, classe héritant de `BaseSeeder`.
+2. Définir `name` (identifiant de `--only`) et `dependencies`.
+3. Implémenter `seed()`, `reset()` et `get_dry_run_summary()`. `seed()` doit rester idempotent (`update_or_create`, `get_or_create`).
+4. Ajouter la classe à `SEEDER_CLASSES` (`__init__.py`), après ses dépendances.
+5. Un seeder qui crée des actions doit passer `test_seed_coherence_ventilation.py`. S'il pose lui-même un suivi, ses codes doivent l'écarter de `RealisationsSeeder` (préfixe `CAM-VENT-`).
+6. Ajouter son cas de recette au § 4 de cette page.
 
 ---
 
----
-
-← [Page Exploration](12-exploration.md) | [Index](../FONCTIONNALITES.md) | →
+← [Page Exploration](12-exploration.md) | [Index](../FONCTIONNALITES.md) | [Plans de gestion](14-plans.md) →

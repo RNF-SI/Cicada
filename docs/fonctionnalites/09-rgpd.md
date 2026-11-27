@@ -163,6 +163,8 @@ L'utilisateur doit saisir son email exact pour confirmer la suppression. Cette v
 
 En mode GeoNature (#689), le compte de connexion vit dans **UsersHub** : CICADA n'en garde qu'une copie locale. Désactiver ou anonymiser le compte dans CICADA n'agit que sur cette copie ; pour qu'il ne puisse plus se connecter nulle part, il faut aussi le retirer dans UsersHub. Un compte retiré de UsersHub est refusé par CICADA dès son prochain rafraîchissement de session.
 
+Avec un **fournisseur OpenID Connect** (#690), l'anonymisation efface aussi les liens du compte avec ses fournisseurs (`CompteFournisseur`) : aucun ne peut plus le rouvrir. Un compte anonymisé ou désactivé est refusé au retour du fournisseur ([24. Connexion et sessions](24-connexion.md)).
+
 Le code garde une branche `AUTH_PROVIDER=keycloak` (page RGPD en lecture seule, gestion déléguée à Keycloak), qui n'est plus un mode de connexion proposé.
 
 ### Backend

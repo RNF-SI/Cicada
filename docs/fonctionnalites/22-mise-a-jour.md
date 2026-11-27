@@ -1,8 +1,10 @@
 # 22. Mise à jour sûre d'une instance
 
-Une instance se met à jour **uniquement par le bouton « Mettre à jour »** (ou `apt install`). Aucune commande manuelle ni SQL après le déploiement : toute reprise de données passe par une migration ou par un rechargement au démarrage.
+## En bref
 
-> Exploitation : [administration › Installation, §§ 6 et 7](../../documentation/docs/administration/installation.md), [releases](../../documentation/docs/administration/releases.md).
+Une instance se met à jour **uniquement par le bouton « Mettre à jour »** (ou `apt install`). Aucune commande manuelle ni SQL après le déploiement : toute reprise de données passe par une migration ou par un rechargement au démarrage. Le bouton, `apt install` et `dpkg -i` suivent **un seul déroulé** (#796), avec sauvegarde vérifiée et retour automatique en cas d'échec.
+
+> Exploitation : [administration › Installation, §§ 6 et 7](../../documentation/docs/administration/installation.md) (déroulé vu de l'exploitant, commandes, que faire après un échec, sauvegardes), [releases](../../documentation/docs/administration/releases.md), [infrastructure](../../documentation/docs/administration/infrastructure.md).
 
 ## Le déroulé (#796)
 
@@ -20,28 +22,63 @@ flowchart TD
     F --> OK[Réussie]
 ```
 
-- La **sauvegarde** vise la base que l'application utilise vraiment (Docker ou PostgreSQL de l'hôte), par `cicada-db` (sans Django).
-- La **restauration** est tout ou rien : une transaction, nombre de lignes de chaque table contrôlé avant validation.
-- Une mise à jour **interrompue** (serveur redémarré) reprend au lancement suivant (`cicada-reprise.service`).
+`cicada-update deploy`, lancé par le `postinst`, déroule ces étapes (`packaging/debian/usr/share/cicada/maintenance/cicada_maintenance.py`, `Instance.deployer()`).
 
-Code : `packaging/debian/usr/share/cicada/maintenance/cicada_maintenance.py`, lancé par le `postinst`.
+## Règles
+
+### Démarrage vérifié
+
+- On ne vérifie que les services **qui tournaient avant** (`services_stables()`). Un service déjà en échec (cas constaté : worker Celery en boucle) est signalé en `avertissement` et ne fait pas défaire la mise à jour.
+- `web` : un seul redémarrage = échec. Le compteur se lit depuis le lancement, car Docker garde celui d'un conteneur relancé.
+- Les autres services doivent tenir un moment sans redémarrer, dans un délai borné : celery-beat redémarre parfois au lancement.
+- Sinon, **retour automatique** : base restaurée, version et fichiers compose de départ. Le `preinst` copie ces derniers dans `/var/lib/cicada/maintenance/compose/<version>/`.
+
+### Reprise et résultat
+
+- L'étape en cours est notée dans `maintenance/tentative.json` : une mise à jour interrompue (serveur redémarré) est reprise au démarrage (`cicada-reprise.service`).
+- Le résultat est écrit pour la page *Administration › Mise à jour* : `update_result.json` (`statut` `reussie`, `annulee`, `echec_retour_fait`, `echec_sans_retour`, `retour_demande` ; `cause` ; `commande`).
+- Un `rollback` demandé s'écrit `retour_demande` : un succès, pas un échec pour la page, et la commande sort en 0.
+- Le heartbeat annonce la version **en service** (`CICADA_VERSION` du `.env`), pas celle du paquet : après un échec, le paquet est plus récent que la version en service, et c'est voulu.
+- **Transition** : la première mise à jour vers une version qui apporte ce déroulé est pilotée par l'ancien `cicada-updater`, qui relancerait `up -d` après apt. Dans ce seul cas (`CICADA_UPDATER_V2` absent), le `postinst` sort en erreur après un échec.
+
+### Sauvegarde et restauration
+
+- La base est sauvegardée et restaurée par **`cicada-db`** (`backend/docker/cicada_db.py`, `/usr/local/bin/cicada-db` de l'image, **sans Django**), dans un conteneur ponctuel de `web` : c'est la base que l'application utilise vraiment, Docker ou PostgreSQL existant.
+- Restauration **tout ou rien** : une transaction, compte de l'application sans super-utilisateur, nombre de lignes de chaque table contrôlé avant le COMMIT.
+- Chaque sauvegarde garde les fichiers compose de sa version (`compose/`, `source_compose()`). Le `.env` actuel est conservé.
+- **Surveillance (#845)** : chaque tentative, réussie ou non, est notée dans `backups.json` (`derniere_tentative`). `alerte_sauvegarde()` (`apps/system/api_views.py`) en tire `backup_alert` — `echec`, ou `ancienne` au-delà de `SAUVEGARDE_ALERTE_HEURES` — exposé par `GET /api/system/version/` (avec `last_backup`) et affiché par la page. L'espace est contrôlé avant d'écrire (`controler_espace_sauvegarde()`) ; un dossier sans manifeste laissé par une sauvegarde interrompue est purgé (`purger_sauvegardes_interrompues()`).
+
+### Revenir à une version plus ancienne (#800)
+
+`cicada-restore NOM --avec-sa-version` (`Instance.revenir_a()`) reprend la version d'une sauvegarde **avec sa base** : une ancienne version ne lit pas une base migrée depuis, et défaire les migrations perdrait des données. Même filet que la mise à jour (images avant l'arrêt, sauvegarde de l'état actuel, retour automatique) ; défaisable par `rollback`.
+
+### Supervision des tâches de fond (#844)
+
+- `system.battement`, planifié par beat toutes les 5 minutes, est exécuté par le worker, qui note son passage dans `LOG_DIR/battement-taches`. La page interroge aussi le worker (`ping`).
+- `taches_alerte` (`apps/system/supervision.py`, exposé par `GET /api/system/version/`) : `worker` s'il ne répond pas, `beat` si le dernier battement est trop vieux. Tant que Redis répond, `.delay()` réussit : sans ce contrôle, un worker arrêté ne se voyait pas.
+- Chaque service du compose du paquet a un `healthcheck` (vérifié par `packaging/tests/test_compose_paquet.py`).
 
 ## Sans l'application
 
 | Commande | Rôle |
 |----------|------|
-| `cicada-update status / retry / rollback / resume` | État, nouvel essai, retour arrière, reprise |
-| `cicada-backup` (`--liste`, `--verifier`) | Sauvegarde quotidienne, liste, vérification |
-| `cicada-restore NOM [--avec-sa-version]` | Restauration ; avec #800, retour à une version plus ancienne avec sa base |
+| `cicada-update status / install / retry / rollback / resume` | État, installation, nouvel essai, retour arrière, reprise |
+| `cicada-backup` (`--liste`, `--verifier`) | Sauvegarde (quotidienne par `cicada-backup.timer`), liste, vérification |
+| `cicada-restore NOM [--avec-sa-version]` | Restauration ; avec `--avec-sa-version`, retour à une version plus ancienne avec sa base (#800) |
 
-## Ce que voit l'administrateur
-
-*Administration › Mise à jour* affiche le résultat de la dernière mise à jour (réussie, annulée, retour fait, échec) et la date de la dernière sauvegarde (`update_result.json`, `backups.json`).
+Mode d'emploi détaillé : [Installation, §§ 6 et 7](../../documentation/docs/administration/installation.md).
 
 ## Côté développeur
 
 - Une donnée à réparer **une fois** → **migration de données** (`RunPython`, réversible ou `noop` au retour).
 - Un contenu **livré avec le code** (référentiel, fiche) → rechargement **idempotent au démarrage** (`docker/entrypoint.sh`).
 - Une commande `manage.py` peut exister pour **simuler**, jamais comme seul moyen d'appliquer.
+- Toute modification d'un lien entre instance, serveur de bases, serveur de suivi, hub ou GHCR se rejoue d'abord sur le banc `packaging/vm-bench/` ([infrastructure](../../documentation/docs/administration/infrastructure.md)).
 
-Tests : `packaging/tests/test_maintenance.py` (un test par cas d'échec), `backend/tests/apps/system/test_cicada_db.py`.
+## Tests
+
+`packaging/tests/test_maintenance.py` (serveur simulé, un test par cas d'échec), `packaging/tests/test_compose_paquet.py`, `backend/tests/apps/system/test_cicada_db.py` (vrai PostgreSQL, client 17 requis), `backend/tests/apps/system/test_supervision_taches.py`, `test_api.py` ; bancs `upgrade-rollback` et `upgrade-rollback-external` (`packaging/vm-bench/`).
+
+---
+
+← [Exploration fédérée](21-federation.md) | [Index](../FONCTIONNALITES.md) | [Rôles et droits](23-droits.md) →

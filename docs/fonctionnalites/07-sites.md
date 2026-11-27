@@ -390,6 +390,17 @@ Utilisateur avec accès → "Devenir référent"
 | Demande en cours | Bouton gris "Demande en cours" (désactivé) |
 | Déjà référent | Bouton non affiché (chip "Référent" visible) |
 
+### Géométries (#687)
+
+- Toujours PostGIS ; géométries stockées en **EPSG:4326 (WGS 84)**, en métropole comme outre-mer. Les cartes Leaflet affichent ces coordonnées sur un fond Web Mercator ; il n'y a pas d'affichage en Lambert-93. Les API rendent du GeoJSON.
+- **Le backend ne reprojette jamais** : il étiquette en 4326 ce qu'il reçoit. `verifier_wgs84()` (`apps/users/geo_utils.py`) refuse toute coordonnée hors ±180 / ±90 — géométrie d'un site (`normalize_to_multipolygon`), point de référence, emprises prévue et réalisée d'une action (`GeoJSONGeometryField`).
+- Côté carte (`leaflet-map-edit`), un shapefile arrive en `.zip` avec son `.prj` : `shpjs` reprojette d'après lui (UTM outre-mer compris). Un `.shp` seul n'est plus accepté ; un `.zip` sans `.prj` ou un GeoJSON hors WGS 84 sont refusés avec un message dédié (`shared/utils/geometry-import.utils.ts`).
+- Tests : `tests/apps/users/test_geo_utils.py`.
+
+### Suppression d'un site
+
+Physique, d'où un garde-fou (`_suppression_du_site_refusee()`, `apps/users/viewsets_org_sites.py`) : hors super admin, un site relié à un plan validé ou archivé, ou géré aussi par un autre organisme, ne se supprime pas (409 `site_utilise`). Le rédacteur principal ne supprime aucun site (403). Les plans liés perdent le lien sans être supprimés ; un plan resté sans site apparaît dans *Administration › Orphelins* ([08](08-administration.md)).
+
 ### Droits du référent vs utilisateur simple
 
 | Capacité | Utilisateur | Référent |
@@ -412,8 +423,6 @@ Utilisateur avec accès → "Devenir référent"
 | Invitation organisme | *(action directe)* | Référent ajoute un organisme sur son site | *(pas de validation)* | `CorOgSite` créé + notifications |
 | Invitation utilisateur | *(action directe)* | Référent ajoute un utilisateur sur son site | *(pas de validation)* | `CorRoleSite` créé + notifications |
 | Devenir référent | `referent_validation` | Utilisateur lié veut devenir référent | Référents + admin_og + super_admin | `CorRoleSite.referent = True` |
-
----
 
 ---
 

@@ -115,7 +115,7 @@ Affiche des statistiques globales :
 
 #### Validations (tous les rôles admin)
 
-Permet de traiter les demandes en attente :
+Règles des demandes : [03. Validations](03-validations.md). La page permet de traiter les demandes en attente :
 - **Filtrer** par type (inscription, accès site, accès plan, accès module) et statut
 - **Voir les détails** d'une demande
 - **Approuver** ou **rejeter** les demandes
@@ -134,6 +134,10 @@ Gestion des comptes utilisateurs :
 - **Demander une promotion/rétrogradation admin** (vers super_admin)
 - **Activer/désactiver** un compte
 - **Impersonner** (super_admin uniquement)
+- **Attribuer ou retirer** le rôle de rédacteur externe (super_admin) ; le rôle de rédacteur principal se gère sur sa page dédiée
+- Colonne **Dernière activité** (#771) : voir [24. Connexion et sessions](24-connexion.md)
+
+Qui peut agir sur quel compte : `peut_administrer_compte()`, voir [23. Rôles et droits](23-droits.md#comptes).
 
 **Changement de rôle admin :**
 
@@ -269,33 +273,26 @@ Une tâche planifiée (Celery) s'exécute tous les jours à 3h du matin pour sup
 3. **Nettoyer après correction** : Acquitter les erreurs une fois le bug corrigé
 4. **Surveiller la santé** : Vérifier régulièrement qu'il n'y a pas d'erreurs critiques non traitées
 
+#### Orphelins (admin_og et au-dessus)
+
+`/administration/orphelins` liste les **sites sans utilisateur** et les **plans sans site** : un état persistant, consulté à la demande.
+
+- Elle remplace l'ancien audit hebdomadaire par email (tâches `check_orphaned_*` supprimées) : renvoyer chaque semaine un état qui ne change pas saturait les boîtes des admins.
+- Un site qui **devient** orphelin reste signalé en temps réel par les signaux, **in-app seulement** (`notify_site_orphaned`, priorité `medium`). Rien en temps réel pour les plans.
+- Périmètre : super admin et rédacteur principal voient tous les sites et tous les plans orphelins ; l'admin organisme, les seuls sites orphelins de son organisme (un plan sans site ne se rattache à aucun organisme).
+- Badge du menu (sites + plans), rafraîchi périodiquement par `OrphansService.startAutoRefresh()`.
+- Backend : `GET /api/admin/orphans/` et `GET /api/admin/orphans/counts/` (compteur léger), permission `IsAdminOrganisme`. Front : `AdminOrphansComponent`, clés `admin.orphans.*`.
+
+#### Autres pages réservées au super admin
+
+- **Paramètres** : voir [11. Configuration de l'instance](11-configuration.md) et, pour l'onglet Connexion, [24. Connexion et sessions](24-connexion.md).
+- **Mise à jour** : voir [22. Mise à jour sûre](22-mise-a-jour.md).
+- **Référentiels** : voir [20. Référentiels versionnés](20-referentiels.md).
+- **RGPD** : voir [09. RGPD](09-rgpd.md).
+
 ### Menu de navigation
 
-Le menu latéral de l'administration s'adapte automatiquement au rôle de l'utilisateur connecté. Seules les pages accessibles sont affichées :
-
-**Pour un super_admin** :
-- Tableau de bord
-- Validations
-- Utilisateurs
-- Organismes
-- Sites
-- Plans de gestion
-- Accès modules
-- Logs erreurs
-
-**Pour un admin_og** :
-- Validations
-- Utilisateurs
-- Organismes
-- Sites
-- Plans de gestion
-
-**Pour un referent** :
-- Validations
-- Sites
-- Plans de gestion
-
----
+Le menu latéral (`admin-layout.component`) n'affiche que les pages que le rôle peut ouvrir, selon le tableau « Pages disponibles » plus haut.
 
 ---
 

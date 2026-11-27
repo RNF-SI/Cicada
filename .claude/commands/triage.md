@@ -7,7 +7,7 @@ allowed-tools: Bash(gh:*), Read
 Issues à analyser : $ARGUMENTS
 
 Pour chacune : lis-la (`gh issue view <n>`), puis devine les fichiers impactés
-(en t'appuyant sur l'architecture décrite dans CLAUDE.md).
+(en t'appuyant sur `docs/FONCTIONNALITES.md` et ses fiches).
 
 Rends UNIQUEMENT un plan (ne corrige rien) :
 - Lots « mêmes fichiers » → à faire en SÉQUENTIEL dans une même session

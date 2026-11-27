@@ -15,12 +15,23 @@ Le système de notifications informe les utilisateurs des événements important
 
 1. Un événement se produit (nouvelle demande de validation, approbation, etc.)
 2. Le service `NotificationService` crée un enregistrement en base avec : destinataire, type, titre, message, priorité, liens vers objets concernés
-3. Si la priorité est "high" ou "critical", un email est automatiquement mis en file d'attente
+3. Si `send_email=True` **ou** si la priorité est `high` ou `critical`, un email est mis en file. `send_email=False` n'empêche donc pas l'email d'une notification `high`.
 4. Celery (tâche en arrière-plan) envoie l'email sans bloquer l'application
+
+### Envoi des emails : règles pour le code (#831)
+
+- **Toute mise en file passe par `mettre_en_file_apres_commit(tache, *args)`** (`apps/notifications/tasks.py`, `transaction.on_commit`). Jamais `.delay()` directement dans une transaction : le worker ne verrait pas encore la notification ou le compte que l'email décrit, et une transaction annulée enverrait quand même. Une file injoignable ne fait jamais échouer la requête.
+- Les tâches d'envoi partagent `OPTIONS_TACHE_EMAIL` : relances espacées par `delai_relance_email()`, plafonnées sous la visibilité du broker Redis (au-delà, la tâche serait redistribuée et l'email partirait deux fois), durée de la tâche bornée. `EMAIL_TIMEOUT` borne chaque appel SMTP.
+- Une notification introuvable (transaction pas encore validée) n'est relancée que quelques fois.
+- Tests : `tests/apps/notifications/test_envoi_apres_commit.py`. Comportement vu de l'exploitant (délais, panne SMTP) : [administration › Envoi des emails](../../documentation/docs/administration/email.md).
 
 ### Le polling frontend
 
-L'application Angular interroge le serveur toutes les 30 secondes pour récupérer les nouvelles notifications. Elle utilise un paramètre `since=timestamp` pour ne récupérer que les notifications plus récentes que la dernière vérification.
+L'application Angular interroge régulièrement le serveur (`GET /api/notifications/poll/?since=<horodatage>`, intervalle `pollingInterval` de `core/services/notification.service.ts`) pour ne récupérer que les notifications plus récentes que la dernière vérification.
+
+### La cloche
+
+`NotificationBellComponent` (`shared/components/notification-bell/`), dans l'en-tête : compteur, liste des notifications avec marquage comme lu, lien « Voir tout » vers `/activite` ([04. Historique d'activité](04-activite.md)).
 
 ### Le badge de la cloche (compteur)
 
@@ -42,7 +53,12 @@ Le badge affiché sur la cloche représente la **somme de deux compteurs distinc
 
 ### Les signaux Django
 
-Certaines notifications sont créées automatiquement quand des événements se produisent en base de données (via les signaux Django `post_save`, `post_delete`, `m2m_changed`).
+Certaines notifications sont créées automatiquement quand des événements se produisent en base de données (via les signaux Django `post_save`, `post_delete`, `m2m_changed`) :
+
+- `apps/notifications/signals.py` : associations à un site ou un plan, désactivation, changement d'organisme, nouvelle demande de validation et son résultat, nouveau membre d'un plan (prévient ses référents) ;
+- `apps/users/signals.py` : alertes d'état (organisme sans admin, site orphelin), suppression d'un site ou d'un organisme.
+
+Un lien plan–site créé (validé ou direct) prévient les référents du plan. Les seeders coupent ces signaux (`signals_disabled()`, voir [13. Données de test](13-seeders.md)).
 
 ### Tableau récapitulatif des notifications
 
@@ -134,6 +150,7 @@ Le modèle `Notification` définit les types suivants :
 | `organisme_changed` | Organisme modifié | Changement d'organisme par un admin |
 | `site_orphaned` | Site sans utilisateurs | Alerte site orphelin |
 | `site_deleted`, `plan_deleted` | Site / plan supprimé | Suppression |
+| `plans_orphaned_summary` | Récapitulatif des plans orphelins | Historique : plus émis depuis la suppression des audits hebdomadaires |
 | `organisme_no_admin` | Organisme sans administrateur | Alerte absence d'admin_og |
 | `plan_needs_reassignment` | Plan à réassigner | Plan dont le site a disparu |
 | `plan_csrpn_transition` | Transition workflow CSRPN | Étape du circuit d'avis (#277) |
@@ -261,10 +278,11 @@ Source : `CELERY_BEAT_SCHEDULE` dans `backend/config/settings/base.py`.
 
 | Tâche | Fréquence | Rôle |
 |-------|-----------|------|
+| `system.battement` | toutes les 5 min | Preuve de vie de beat et du worker, lue par *Administration › Mise à jour* — voir [22. Mise à jour sûre](22-mise-a-jour.md) |
 | `core.cleanup_old_error_logs` | chaque jour, 3h00 | Supprime les logs d'erreur de plus de 90 jours (30 jours s'ils sont acquittés) |
 | `authentication.purger_jetons_expires` | chaque jour, 3h40 | Purge les jetons de rafraîchissement expirés de la liste de révocation |
 | `cleanup_old_notifications` | chaque jour, 4h00 | Supprime les notifications **lues** de plus de 90 jours |
-| `cleanup_expired_pending_users` | chaque jour, 5h00 | Passe en `expired` les inscriptions en attente depuis plus de 30 jours |
+| `cleanup_expired_pending_users` | chaque jour, 5h00 | Passe en `expired` les inscriptions en attente depuis plus de 30 jours et supprime leur `PendingUser` |
 | `publier_vers_le_hub` | chaque nuit, heure propre à l'instance (1h–5h) | Publication vers le hub fédéré, si le partage est consenti — voir [21. Fédération](21-federation.md) |
 | `actualiser_adhesion_hub` | toutes les 30 min | Relit une demande d'adhésion au hub en attente |
 | `relancer_retrait_hub` | chaque heure | Relance un retrait du hub resté en attente |
@@ -281,8 +299,9 @@ Ces tâches sont déclenchées à la demande par le code Django :
 | `send_registration_pending_email` | Nouvelle inscription | Email de confirmation d'inscription |
 | `send_registration_approved_email` | Validation d'inscription | Email de bienvenue |
 | `send_registration_rejected_email` | Rejet d'inscription | Email de notification de rejet |
+| `send_password_reset_email` | « Mot de passe oublié » | Lien de réinitialisation |
 
-**Retry automatique** : Ces tâches ont 3 tentatives avec backoff exponentiel en cas d'échec.
+**Relances** : voir « Envoi des emails : règles pour le code » plus haut.
 
 ### Protection contre les doublons
 
@@ -290,7 +309,7 @@ Le système inclut une protection contre les notifications en double :
 - **Associations site** : Vérification des doublons dans les 30 dernières secondes
 - **Sites orphelins** et **organismes sans admin** : notification au changement d'état, sans rappel périodique ; `_was_recently_notified()` évite de renvoyer la même alerte à brève échéance
 
----
+Référence des endpoints : [API › Notifications, validations et activité](../../documentation/docs/api/notifications.md).
 
 ---
 

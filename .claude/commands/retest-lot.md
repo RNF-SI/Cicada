@@ -62,8 +62,8 @@ Procédure :
         validation manuelle demande des données qui n'existent pas, enrichis le
         seeder concerné (`backend/apps/core/management/commands/seeders/`,
         idempotent, années ancrées sur l'année courante), lance-le
-        (`seed_testdata --only=<seeder>`), mets à jour « Test Data Available »
-        du CLAUDE.md, et cite ces données dans le « À vérifier » du commentaire.
+        (`seed_testdata --only=<seeder>`), mets à jour
+        `docs/fonctionnalites/13-seeders.md`, et cite ces données dans le « À vérifier » du commentaire.
    f. DOCUMENTATION — OBLIGATOIRE dès que la correction change ce qu'un
       lecteur de la doc voit ou fait. Pour chaque cible, demande-toi si elle
       décrit encore juste le comportement ; si non, mets-la à jour dans le
@@ -78,8 +78,10 @@ Procédure :
         permission modifié → `scripts/export-openapi.sh` et committe les JSON
         (`openapi.json` + `openapi/<domaine>.json`) ; adapte la page d'usage
         du domaine si besoin.
-      - Docs techniques (`docs/*.md`) et CLAUDE.md — règle métier, endpoint,
-        composant partagé ou convention qui y est décrit.
+      - Docs techniques (fiche du domaine dans `docs/fonctionnalites/`, `TESTING.md`,
+        `DESIGN_SYSTEM.md`…) — règle métier, endpoint, composant partagé ou
+        convention qui y est décrit ; une seule source (`CONTRIBUTING.md` § 5).
+        CLAUDE.md seulement pour une règle de code que tout agent doit connaître.
       - Nouvelle page → entrée dans `nav:` de `documentation/mkdocs.yml`.
       - Si `documentation/` a bougé : `docker compose exec docs mkdocs build --strict -d /tmp/site`
         (lien ou ancre cassé = build de l'image en échec).

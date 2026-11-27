@@ -26,7 +26,7 @@ docker compose exec web pytest tests/ --cov=apps --cov-report=html      # couver
 - **Dossiers** : `tests/apps/<app>/` (unitaires, par application), `tests/integration/` (API de bout en bout, vraie base), `tests/integrite/` (filets transverses, § 2), `tests/factories/` ;
 - **Marqueurs** (`pytest.ini`, `--strict-markers`) : `unit`, `integration`, `slow`, `email_integration` (envoi réel, voir [Envoi des emails](../documentation/docs/administration/email.md), § 5) ;
 - **Fixtures** (`backend/conftest.py`) : `api_client`, `authenticated_client`, `super_admin_client`, `admin_og_client`, `referent_client`, et une fabrique par modèle courant (`user_factory`, `site_factory`, `plan_factory`…). Celery tourne en mode synchrone pendant les tests ;
-- **Base privée** : deux sessions en parallèle partagent sinon la même base de test. Préfixer par `TOX_PARALLEL_ENV=<suffixe>`.
+- **Base privée** : deux sessions en parallèle partagent sinon la même base de test. Préfixer par `TOX_PARALLEL_ENV=<suffixe>` (pytest-django suffixe alors le nom de la base) ; dans Docker : `docker compose exec -e TOX_PARALLEL_ENV=<suffixe> web pytest …`.
 
 ## 2. Filets transverses
 
@@ -48,7 +48,12 @@ Ces tests repèrent une régression **sans connaître le bug d'avance**. Un nouv
 - un modèle de données saisies → l'ajouter à `construire_plan_complet()` ;
 - une ressource modifiable → l'ajouter à `RESSOURCES` de `test_aller_retour.py` ;
 - une clé sensible → l'ajouter à `CLES_SENSIBLES` (le canari la voit sinon sortir) ;
-- une cascade ou une migration irréversible → la relire et l'ajouter à sa liste.
+- une cascade ou une migration irréversible → la relire et l'ajouter à sa liste ;
+- une liste imbriquée dans un serializer d'écriture → un `PUT` qui l'omet ne doit pas la vider (`SansValeurParDefautEnMiseAJourMixin`, `apps/core/serializer_mixins.py`), et l'écriture reste en `@transaction.atomic`.
+
+La programmation d'une action se met à jour **en place** (`OperationCreateSerializer._maj_operation_annees`) : ne jamais « supprimer puis recréer » les `OperationAnnee`, le suivi partirait en cascade.
+
+Le jeu d'essai a ses propres tests (`tests/apps/core/test_seed_*.py`) : voir [Jeu d'essai](fonctionnalites/13-seeders.md#garde-fous).
 
 ## 3. Frontend (Jest)
 
@@ -76,6 +81,8 @@ npm run e2e:ui         # interface Playwright
 npm run e2e -- tests/features/plan-create.spec.ts
 ```
 
+- **Jeu d'essai** : `global-setup.ts` relance `seed_testdata --reset` puis `seed_testdata` avant la suite, sauf avec `E2E_SEED_DATA=false`. Comptes et cas de recette : [13-seeders.md](fonctionnalites/13-seeders.md) ;
+- **Adresses** : `E2E_FRONTEND_URL` (défaut `http://localhost:4200`), `E2E_API_BASE` (`http://localhost:8000/api`), `E2E_BACKEND_URL` (sonde de santé). Depuis un conteneur, viser `web:8000` et seeder depuis l'hôte (`E2E_SEED_DATA=false`) ;
 - **Sessions** : le projet `auth-setup` (`e2e/fixtures/auth.setup.ts`) se connecte une fois par profil du jeu d'essai et garde les jetons dans `.auth/*.json` ; `auth.fixture.ts` fournit une page déjà connectée par profil (`superAdminPage`, `adminRnfPage`, `userRnfPage`…). Chaque page a son propre contexte : un scénario à plusieurs utilisateurs (demande puis validation) se teste sans impersonation ;
 - **Aides** : `e2e/helpers/` (appels API authentifiés, attentes), `e2e/pages/` (objets de page) ;
 - **Fédération** : `e2e/tests/federation/`, seulement avec `E2E_FEDERATION=1` et le banc lancé ([MULTI_INSTANCE_LOCAL.md](MULTI_INSTANCE_LOCAL.md)) ;

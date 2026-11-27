@@ -22,13 +22,13 @@ Un plan de gestion (`PlanGestion`, clé `id_pg`) couvre un ou plusieurs sites, p
 
 ## Cycle de vie
 
-Les statuts : `draft` (seul statut modifiable), `avis_csrpn`, `comite_consultatif`, `arrete_pref` (workflow CSRPN), `valide`, `modifie`, `archive`. Trois attributs orthogonaux s'ajoutent : `annees_extension`, `en_revision`, `is_mi_parcours`.
+Les statuts : `draft` (seul statut modifiable), `valide`, `modifie`, `archive`. Les validations administratives (avis du CSRPN, comité consultatif, arrêté préfectoral) ne sont pas des statuts mais des dates posées par `admin-validation`. Trois attributs orthogonaux s'ajoutent : `annees_extension`, `en_revision`, `is_mi_parcours`.
 
 | Endpoint | Rôle |
 |----------|------|
 | `PATCH …/{id_pg}/champs-additionnels/` | `{ "valeurs": { code: valeur } }` — renseigne les champs additionnels du plan (#126). Sur un brouillon, tous les champs actifs ; sur un plan validé, seuls ceux que l'instance a déclarés « modifiables sur un plan validé » (409 `plan_verrouille` s'il n'y en a aucun). Réservé à qui peut écrire dans ce plan. Dans le formulaire du plan, ces valeurs passent par le champ `champs_additionnels` du plan lui-même |
 | `POST …/{id_pg}/change-status/` | `{ "new_status": "valide" \| "draft" \| "archive" \| …, "is_mi_parcours"?: bool }`. `draft → valide` est routé automatiquement vers `modifie` quand le parent est validé. À la validation d'une version, le suivi des versions antérieures du même rang y est déplacé ; la réponse porte `suivi_repris` (actions, années, ajustements, mesures repris) (#803) |
-| `POST …/{id_pg}/csrpn-step/`, `…/admin-validation/` | Étapes CSRPN (avis, comité, arrêté) et validations administratives indépendantes |
+| `POST …/{id_pg}/admin-validation/` | Dates des validations administratives (avis du CSRPN, comité consultatif, arrêté préfectoral), réservées aux réserves naturelles. `csrpn-step` est déprécié |
 | `POST …/{id_pg}/duplicate/` | Nouvelle version en brouillon, copie sélective du contenu |
 | `POST …/{id_pg}/create-evaluation/` | Brouillon d'évaluation mi-parcours (plan source validé) |
 | `POST …/{id_pg}/create-next-rang/` | Brouillon du rang suivant, version 1 |

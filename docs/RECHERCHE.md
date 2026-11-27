@@ -224,11 +224,19 @@ un moindre mal comparé à une validation de plan qui échoue.
 ## API
 
 ```
-GET /api/exploration/contenus/       # rechercher dans le contenu des plans
-GET /api/exploration/plans/          # rechercher un plan de gestion
-GET /api/exploration/plans/<slug>/   # fiche publique d'un plan, en lecture seule
-GET /api/geo/zones/                  # arbre régions → départements (filtre)
+GET /api/exploration/contenus/        # rechercher dans le contenu des plans
+GET /api/exploration/plans/           # rechercher un plan de gestion
+GET /api/exploration/plans/<ref>/     # fiche publique d'un plan (slug ou instance:slug)
+GET /api/exploration/instances/       # structures présentes dans l'index
+GET /api/exploration/distant/<instance:slug>/<chemin>   # écrans d'un plan distant (#693)
+GET /api/geo/zones/                   # arbre régions → départements (filtre)
 ```
+
+En mode `hub`, l'instance relaie ces appels vers le hub, paramètres transmis
+tels quels (`apps/search/relay.py`) : règles du relais, de la provenance et de
+la bascule dans [21. Exploration fédérée](fonctionnalites/21-federation.md).
+En local, une référence `instance:slug` d'une autre structure répond
+**404 `autre_structure`**, jamais l'homonyme local.
 
 **Périmètre volontairement transverse.** Ces deux vues n'appliquent **pas** le
 périmètre de lecture de `apps/plans/access.py` (#610) : l'exploration est un
@@ -242,7 +250,8 @@ contiennent ni budget, ni RH, ni données empiriques.
 | Paramètre | Contenus | Plans | Effet |
 |---|:-:|:-:|---|
 | `q` | ✓ | ✓ | Mot-clé. Côté plans : nom du plan, du site, du département ou de la région |
-| `titres_seulement` | ✓ | | `true` (défaut) = `search_titre`, `false` = `search_full` |
+| `portee` | ✓ | | Axes ajoutés au titre : `description`, `parents`, `enfants` (ci-dessus) |
+| `titres_seulement` | ✓ | | Forme ancienne : `false` vaut les trois axes de `portee` |
 | `types` | ✓ | | Types de données (dropdown de la barre de recherche) |
 | `onglet` | ✓ | | Onglet actif — filtre la liste **sans** toucher aux compteurs. Accepte plusieurs types : la maquette n'affiche qu'un onglet « Objectifs », qui vaut `onglet=objectif_lt,objectif_op` |
 | `zones` | ✓ | ✓ | IDs `ref_geo` (départements et/ou régions, indifféremment) |
@@ -253,6 +262,7 @@ contiennent ni budget, ni RH, ni données empiriques.
 | `categories_action` | ✓ | | `SP`, `CS`, `EI`, `IP`… — compte aussi les actions publiées sous un code équivalent d'une autre version du référentiel (#780) |
 | `types_action` | ✓ | | Codes de types d'action (`CS.1.1`…), codes équivalents des autres versions compris (#780) |
 | `statuts` | ✓ | ✓ | `en_cours` / `valide` / `archive` |
+| `instances` | ✓ | ✓ | Structures d'origine (`rnf,cen`). Honoré aussi en local (`instance_exclue()`) : une URL partagée depuis l'exploration nationale ne rend pas les plans d'ici sous un filtre qui en demandait d'autres |
 | `tri` | ✓ | ✓ | `pertinence` (défaut) / `alphabetique` / `recent` |
 | `page`, `page_size` | ✓ | ✓ | Pagination (20 par défaut, 100 max) |
 
@@ -321,31 +331,36 @@ tests : `tests/apps/search/test_documents_publics.py`.
 `etp`, `poste`, `mesure`, `realisation`, `utilisateur`…). Ajouter un champ
 sensible à la fiche casse donc le test, même en le nichant profondément.
 
-Côté interface, une tuile d'un plan **distant** (reçu par le hub, #636) mène à
-`/exploration/plans/<instance:slug>` avec `?focus=<type>:<id>&q=<mot>` : la
-fiche ouvre l'enjeu contenant l'objet trouvé, le souligne et surligne le mot.
+La route `/exploration/plans/<ref>` (fiche publique) reste ouverte à un lien
+direct ; les tuiles, elles, mènent aux écrans réels (ci-dessous).
 
 ### Les écrans réels (#683)
 
-Pour un plan **de cette base**, une tuile n'ouvre plus la fiche publique mais
-l'**écran réel** du plan : la fiche action pour une action
+Une tuile n'ouvre plus la fiche publique mais l'**écran réel** du plan : la
+fiche action pour une action
 (`/plans/<slug>/enjeux/operations/<id>/fiche`), l'arborescence ouverte sur la
 branche et l'objet pour le reste (`/plans/<slug>/enjeux/<enjeu_slug>#olt-<id>`),
 la page du plan à défaut. Le mot cherché voyage dans `?q=` et y est surligné
-(`SurlignerDirective`). Chaque tuile dit ce que le clic ouvre (`acces_direct`,
-posé par l'instance — ou par son relais quand le hub répond, lui ne sachant pas
-qui le lit).
+(`SurlignerDirective`, `shared/directives/`). `acces_direct` dit si le plan est
+dans cette base (posé par l'instance, ou par son relais quand le hub répond,
+lui ne sachant pas qui le lit). Un plan **distant** s'ouvre sous
+`/plans/<instance:slug>/…`, à partir de l'instantané de ses écrans publié par
+son instance (#693, [21. Exploration fédérée](fonctionnalites/21-federation.md#plans-distants-dans-les-écrans-réels-683-693)).
 
 Ces écrans s'ouvrent à tout utilisateur connecté pour un plan validé, grâce à
-la **lecture d'exploration** de `apps/plans/exploration.py` : le périmètre de
-lecture (#610) est élargi aux plans validés sur les seules actions de lecture
-d'un objet ou « par parent », et la réponse est **élaguée** de ses clés
+la **lecture d'exploration** de `apps/plans/exploration.py` :
+`LectureExplorationMixin` sur les ViewSets de structure élargit le périmètre de
+lecture (#610) aux plans validés, pour les seules actions de
+`actions_exploration` (`retrieve` et lectures « par parent », jamais `list`),
+via `scope_by_plan(..., exploration=True)` / `q_exploration()`
+(`apps/plans/access.py`). La réponse est **élaguée** (`elaguer()`) de ses clés
 sensibles (`CLES_SENSIBLES` : mesures, réalisations, budget, RH, financement,
 personnes, et des documents leur auteur, leur chemin et leur date de dépôt)
 quand le lecteur n'est là que par l'exploration. Elle
 porte alors `acces_exploration: true`, ce qui fait masquer côté interface les
 entrées Suivis / Exports / Paramétrage, la section Utilisateurs du plan, et
-Programmation / Réalisation de la fiche action. Les documents du plan restent
+Programmation / Réalisation de la fiche action (`accesExploration` côté front,
+bannière `plans.lifecycle.explorationBanner.*`). Les documents du plan restent
 affichés (#747) et s'ouvrent par leur adresse publique (`uuid_public`). Les listes « à
 plat » et les ViewSets de suivi ne sont pas touchés ; les écritures restent
 soumises aux permissions habituelles. Verrouillé par
@@ -438,6 +453,11 @@ reprend. Pour une nouvelle version des extracteurs, incrémenter
 `backend/tests/apps/search/test_indexation.py` — cycle de vie, extraction par
 type, comportement de recherche (radicalisation, accents, titres vs élargi) et
 facettes.
+
+`filters.py`, `equivalences.py` et `surlignage.py` existent aussi dans le hub
+(`hub/apps/index/`) : une modification se reporte des deux côtés, et le banc de
+fédération vérifie que local et hub répondent pareil
+([MULTI_INSTANCE_LOCAL.md](MULTI_INSTANCE_LOCAL.md#les-rejouer-automatiquement)).
 
 ```bash
 docker compose exec web pytest tests/apps/search/ -v

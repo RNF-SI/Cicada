@@ -106,7 +106,7 @@ docker compose exec web python manage.py seed_testdata     # jeu d'essai (facult
 | E-mails capturés (Mailpit) | http://localhost:8025 |
 | Site d'aide | http://localhost:8001 (`docker compose up docs`) |
 
-Comptes du jeu d'essai : `admin@test.fr`, `referent.camargue@test.fr`, `user.rnf@test.fr`… mot de passe `Test123!` ([liste complète](CLAUDE.md#test-data-available-via-python-managepy-seed_testdata)). Le `.env` est facultatif en développement ; pour changer un port déjà pris, copiez `.env.example` en `.env`.
+Comptes du jeu d'essai : `admin@test.fr`, `referent.camargue@test.fr`, `user.rnf@test.fr`… mot de passe `Test123!` ([liste complète](docs/fonctionnalites/13-seeders.md)). Le `.env` est facultatif en développement ; pour changer un port déjà pris, copiez `.env.example` en `.env`.
 
 Commandes du quotidien et dépannage : [docs/GUIDE_DEVELOPPEUR.md](docs/GUIDE_DEVELOPPEUR.md).
 

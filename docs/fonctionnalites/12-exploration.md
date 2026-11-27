@@ -11,7 +11,7 @@ L'exploration permet à tout utilisateur connecté de **chercher dans le contenu
 | **Plans** | `/exploration/plans` | Une tuile par plan, avec ses facettes (type d'aire, région, statut…) |
 | **Contenus** | `/exploration/contenus` | Une ligne par objet trouvé (enjeu, action…), avec son plan |
 
-Un clic ouvre la **fiche** du plan (`/exploration/plans/:slug`), puis ses écrans réels en lecture seule, **sans données sensibles** : ni budget, ni RH, ni mesures, ni personnes (#683, `apps/plans/exploration.py`).
+Un clic ouvre les **écrans réels** du plan (page, arborescence sur l'objet trouvé, fiche action) en lecture seule, **sans données sensibles** : ni budget, ni RH, ni mesures, ni personnes (#683, `apps/plans/exploration.py`). Un plan d'une autre instance s'ouvre de même sous `/plans/<instance:slug>/…` (#693). La fiche publique (`/exploration/plans/:ref`) reste accessible par lien direct.
 
 ## L'index de recherche
 
@@ -21,7 +21,9 @@ Un clic ouvre la **fiche** du plan (`/exploration/plans/:slug`), puis ses écran
 
 ## Filtres
 
-Texte (titres seuls ou élargi), type de contenu, type d'aire protégée, zone géographique (région, département), types d'action et catégories, pressions, taxons, habitats, structure d'origine (`?instances=`). Ils sont écrits dans `apps/search/filters.py`, **en deux exemplaires** (CICADA et hub), gardés identiques par les tests de parité du banc de fédération.
+Texte et portée (`?portee=description,parents,enfants`), type de contenu, type d'aire protégée, zone géographique (région, département), organismes, statut du plan, catégorie d'enjeu, type d'indicateur, catégories et types d'action, structure d'origine (`?instances=`). Espèces, habitats, protocoles et références PressRef ne sont pas des facettes : ils sont cherchés comme texte rattaché à l'objet ([RECHERCHE.md](../RECHERCHE.md), section « rattachements »).
+
+Les filtres sont écrits dans `apps/search/filters.py`, **en deux exemplaires** (CICADA et hub), gardés identiques par les tests de parité du banc de fédération. Même règle pour `equivalences.py` et `surlignage.py`.
 
 ## Provenance
 
@@ -33,9 +35,10 @@ Chaque résultat dit de quelle structure il vient (`instance_id`, `instance_libe
 |----------|------|
 | `GET /api/exploration/plans/`, `…/contenus/` | Recherche |
 | `GET /api/exploration/plans/{reference}/` | Fiche d'un plan (`instance:slug` ou slug) |
+| `GET /api/exploration/distant/{reference}/{chemin}` | Écrans d'un plan distant (#693) |
 | `GET /api/exploration/instances/` | Structures présentes dans l'index |
 
-En mode `hub`, l'instance relaie ces appels vers le hub ; si le hub ne répond pas, **502** explicite, jamais de repli silencieux sur l'index local.
+En mode `hub`, l'instance relaie ces appels vers le hub ; si le hub ne répond pas, **502** explicite, jamais de repli silencieux sur l'index local. Règles : [21. Exploration fédérée](21-federation.md#bascule-hub--local-703).
 
 ## Fichiers
 

@@ -34,7 +34,7 @@ Contexte :
 5bis. JEU D'ESSAI — si le testeur n'a pas pu reproduire faute de données, ou si
    le cas KO n'existe pas dans `seed_testdata`, enrichis le seeder concerné
    (idempotent, années ancrées sur l'année courante), lance-le, mets à jour
-   « Test Data Available » du CLAUDE.md et cite ces données dans le commentaire.
+   `docs/fonctionnalites/13-seeders.md` et cite ces données dans le commentaire.
 5ter. DOCUMENTATION — OBLIGATOIRE dès que la correction change ce qu'un lecteur
    de la doc voit ou fait. Demande-toi pour chaque cible si elle décrit encore
    juste le comportement après ta correction ; si non, mets-la à jour dans le
@@ -51,8 +51,10 @@ Contexte :
      JSON (`openapi.json` + `openapi/<domaine>.json`) ; adapte la page
      d'usage du domaine si le texte ne colle plus.
    - Docs techniques (`docs/*.md` : `fonctionnalites/*.md`, `RECHERCHE.md`,
-     `TESTING.md`, `DESIGN_SYSTEM.md`, …) et CLAUDE.md — règle métier,
-     endpoint, composant partagé ou convention qui y est décrit.
+     `TESTING.md`, `DESIGN_SYSTEM.md`, …) — règle métier, endpoint, composant
+     partagé ou convention qui y est décrit. Une information n'est écrite qu'à
+     un endroit (tableau de `CONTRIBUTING.md` § 5). CLAUDE.md seulement pour
+     une règle de code que tout agent doit connaître, en une ligne + pointeur.
    - Ajout d'une page → entrée dans `nav:` de `documentation/mkdocs.yml`.
    - Si `documentation/` a bougé, vérifie le build strict (lien ou ancre
      cassé = build de l'image en échec) :

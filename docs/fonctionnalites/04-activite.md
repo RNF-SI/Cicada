@@ -26,10 +26,13 @@ Le système enregistre automatiquement les activités suivantes :
 | **Référent plan** | Ajout, retrait |
 | **Validation** | Approbation, rejet |
 | **RGPD** | Demande de suppression, annulation, anonymisation |
+| **Instance** (`entity_type='instance'`) | Réglages de l'instance : connexion GeoNature, fournisseurs d'identité, passage de référentiel — visibilité `system` |
 
 ### Signaux automatiques
 
 Les activités sont enregistrées automatiquement via les signaux Django (`apps/core/activity_signals.py`). Quand un site est modifié, un plan créé, ou un utilisateur ajouté à un site, le système enregistre l'événement sans intervention du code métier.
+
+Pour un geste que les signaux ne voient pas (action d'une vue, réglage), écrire par `ActivityService` (`apps/core/services.py`) : `log_activity()` ou ses raccourcis `log_site_activity()`, `log_plan_activity()`, `log_user_activity()`, `log_member_change()`, `log_rgpd_activity()`… Chaque ligne porte une **visibilité** : `public` (les personnes concernées), `admin` (admins de l'organisme), `system` (super admin seul).
 
 ### Visibilité par rôle
 
@@ -59,11 +62,13 @@ L'onglet **Mes droits** permet à chaque utilisateur de consulter l'historique d
 
 Les activités sont groupées chronologiquement (Aujourd'hui, Hier, Cette semaine, Ce mois, Plus ancien) avec des icônes et couleurs selon le type d'action.
 
-### Documentation technique
+### Où dans le code
+
+- Modèle `ActivityLog` (`apps/core/models.py`), service `ActivityService`, API `ActivityLogViewSet` (`apps/core/views.py`, `/api/activity/` et un endpoint par onglet).
+- Front : `features/activity/` (route, `activity.component.ts`), `core/services/activity.service.ts`, `core/models/activity.model.ts`, clés `activity.*`.
+- Tests : `tests/apps/core/test_activity.py`.
 
 Référence des endpoints : [API, « Notifications, validations et activité »](../../documentation/docs/api/notifications.md).
-
----
 
 ---
 

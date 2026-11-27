@@ -50,11 +50,18 @@ Les enjeux, FCR, OLT, OO et actions ont un code calculé (« Enjeu 2 », « FCR 
 - Tout utilisateur lié au plan lit toute l'arborescence (#610), un plan validé s'ouvre en lecture d'exploration à tout utilisateur connecté, sans données sensibles (#683).
 - Seuls les référents du plan et les gestionnaires écrivent, et **seulement en brouillon** (#248). Voir [23. Rôles et droits](23-droits.md).
 - Le périmètre de lecture est centralisé dans `apps/plans/access.py` (`scope_by_plan()`), à réutiliser dans tout nouveau ViewSet.
+- Chaque modèle de l'arborescence porte `get_plan_de_gestion()` : c'est par elle que le verrou brouillon (`CanModifyOnlyDraftPlan`) et le droit d'écrire retrouvent le plan. Les ViewSets de l'arborescence portent `IsReferentOrReadOnly` + `CanModifyOnlyDraftPlan`. Mesures et réalisations n'ont pas le verrou : elles se saisissent sur un plan validé. Détail : [14. Plans § Verrouillage](14-plans.md#verrouillage-et-suppressions).
+
+## Supprimer
+
+- Supprimer un enjeu, un facteur, une pression, un OLT, un NE, un OO, un RA, un indicateur, une métrique ou une action est refusé (**409 `porte_du_suivi`**) si la cascade emporterait du suivi réalisé : `SuppressionSansPerteDeSuiviMixin` (`apps/plans/suivi_porte.py`, #829). Les `unlink` qui suppriment le dernier rattachement d'un facteur ou d'un OO font le même contrôle (`refuser_si_suivi()`). La réponse dit quoi effacer d'abord et où.
+- Le prévu (programmation, ajustements annuels) part avec l'action.
+- Écran : `ouvrirSiSuppressionRefusee()` dans chaque gestionnaire d'erreur de suppression. Tests : `tests/integrite/test_suppression_suivi.py`.
 
 ## Copier, lier, importer
 
-- **Copier** une branche ou un élément vers un autre endroit du plan : `ElementCopyService` (`apps/plans/element_copy.py`).
-- **Nouvelle version** du plan : tout le contenu est copié (`PlanDuplicationService.copy_content()`, voir [14. Plans](14-plans.md)).
+- **Copier** une branche ou un élément vers un autre endroit du plan : `ElementCopyService` (`apps/plans/element_copy.py`). La copie part sans lien `origine`, donc sans suivi.
+- **Nouvelle version** du plan : tout le contenu est copié (`PlanDuplicationService.copy_content()`) et chaque action, indicateur, métrique et poste copié pointe sur son original (`origine`) — c'est ce lien qui fait passer le suivi d'une version à l'autre au même rang (#803). Voir [14. Plans § Versions et rangs](14-plans.md#versions-et-rangs).
 - **Import Excel** de l'arborescence et réimport : voir [19. Exports et imports](19-exports-imports.md).
 
 ## Performance de la page de l'arborescence

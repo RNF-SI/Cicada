@@ -9,10 +9,18 @@ Le système de validations gère les demandes qui nécessitent une approbation h
 Une `ValidationRequest` est une demande en attente. Elle a un statut qui évolue :
 
 ```
-pending → approved / rejected / cancelled
+pending → approved / rejected / cancelled / expired
 ```
 
-Chaque type de demande a des cibles et des validateurs différents.
+Chaque type de demande a des cibles et des validateurs différents. Règles dans `ValidationService` (`apps/notifications/services.py`) : validateurs (`get_validators_for_request`, `can_validate_request`), approbation par type (`approve_*`), rejet (`reject_request`). Endpoints : [API › Notifications, validations et activité](../../documentation/docs/api/notifications.md).
+
+### Auto-approbation
+
+Quand le demandeur a déjà le droit de faire le geste, sa demande est créée **puis approuvée d'office** (`try_auto_approve()`) : elle reste dans la file, au statut `approved`, avec lui pour validateur. Cela vaut pour les types de `AUTO_APPROVABLE_TYPES` (`site_access`, `referent_validation`, `site_org_link`, `site_org_unlink`, `plan_site_link`) :
+
+- super admin et rédacteur principal : toujours ;
+- admin organisme : si son organisme gère le site visé (ou, pour un lien site–organisme, s'il s'agit de son organisme) ;
+- utilisateur : jamais — sauf, pour un lien plan–site, le référent du plan qui gère aussi le site (`can_manage_site`).
 
 ### Les différents flux
 
@@ -24,6 +32,11 @@ Chaque type de demande a des cibles et des validateurs différents.
 4. Les admins de l'organisme demandé (ou les super admins) sont notifiés
 5. **Si approuvé** : le compte réel est créé depuis PendingUser, l'utilisateur reçoit un email de bienvenue
 6. **Si rejeté** : PendingUser reste en base (historique), email de rejet envoyé
+7. **Sans réponse** : la demande passe en `expired` au bout de 30 jours (`cleanup_expired_pending_users`)
+
+**Nouvel organisme (#679)** : une inscription qui propose un organisme absent crée en plus une demande `organisme_creation` liée (`related_request`, données dans `requested_data`), validée par un super admin. L'inscription ne peut aboutir qu'après elle (`pending_organisme_creation()`) ; rejeter l'une rejette l'autre.
+
+**Écrans** : formulaire `/auth/register`, puis page d'attente `/auth/registration-pending`. L'inscription est fermée quand la connexion locale ne l'est pas (`InscriptionLocaleOuverte`, voir [24. Connexion](24-connexion.md)) ; `SiteConfiguration.inscription_url_externe` peut la renvoyer vers un formulaire externe.
 
 #### Demande d'accès à un site
 
@@ -155,6 +168,8 @@ Ce tableau détaille **tous les types de demandes de validation**, qui peut les 
 | `plan_site_link` | Lien plan-site | Demande pour lier un site à un plan de gestion |
 | `admin_promotion` | Promotion admin_og | Demande de promotion d'un utilisateur en admin_og |
 | `admin_demotion` | Rétrogradation admin_og | Demande de rétrogradation d'un admin_og en utilisateur |
+| `admin_deactivation` | Désactivation admin_og | Demande de désactivation d'un admin_og par un autre admin_og |
+| `organisme_creation` | Création d'organisme | Organisme proposé à l'inscription (#679), lié à la demande `user_registration` |
 
 #### Qui peut créer quelle demande ?
 
@@ -173,6 +188,8 @@ Ce tableau détaille **tous les types de demandes de validation**, qui peut les 
 | `plan_site_link` | ❌ | ✅ ⁴ | ✅ ⁴ | ✅ | ✅ |
 | `admin_promotion` | ❌ | ❌ | ❌ | ✅ ³ | ✅ |
 | `admin_demotion` | ❌ | ❌ | ❌ | ✅ ³ | ✅ |
+| `admin_deactivation` | ❌ | ❌ | ❌ | ✅ ³ | ✅ |
+| `organisme_creation` | ✅ (avec l'inscription) | ❌ | ❌ | ❌ | ❌ |
 
 ¹ L'utilisateur doit déjà avoir accès au site (être lié via `CorRoleSite`)
 ² L'utilisateur doit être référent du site concerné ou pouvoir gérer le site
@@ -196,6 +213,8 @@ Ce tableau détaille **tous les types de demandes de validation**, qui peut les 
 | `plan_site_link` | ✅ ⁶ | ✅ ⁷ | ✅ | ✅ | ⁶ Si demandeur=réf. plan (accord du site requis), ⁷ Si demandeur=membre (accord du plan requis) |
 | `admin_promotion` | ❌ | ❌ | ❌ | ✅ | Super admin exclusivement |
 | `admin_demotion` | ❌ | ❌ | ❌ | ✅ | Super admin exclusivement |
+| `admin_deactivation` | ❌ | ❌ | ❌ | ✅ | Super admin exclusivement |
+| `organisme_creation` | ❌ | ❌ | ❌ | ✅ | Super admin exclusivement |
 
 #### Résultat de chaque validation
 
@@ -214,6 +233,8 @@ Ce tableau détaille **tous les types de demandes de validation**, qui peut les 
 | `invite_user_to_site` | ⚠️ **Obsolète** - L'action est désormais directe (pas de validation) | — |
 | `admin_promotion` | `role_level` changé en `admin_og`, notification au nouvel admin | Notification avec motif du refus |
 | `admin_demotion` | `role_level` changé en `utilisateur`, notification à l'ancien admin | Notification avec motif du refus |
+| `admin_deactivation` | Compte de l'admin désactivé | Notification avec motif du refus |
+| `organisme_creation` | Organisme créé et rattaché à l'inscription liée, qui peut alors être approuvée | L'inscription liée est rejetée aussi |
 
 #### Hiérarchie de validation (ordre de priorité)
 
@@ -246,7 +267,7 @@ Pour la plupart des demandes, le système notifie les validateurs dans un ordre 
   1. Référents du plan
 - Fallback : super admins
 
-> **Note** : Si le demandeur est à la fois référent du plan ET du site, ou super_admin, ou admin_og+réf. site, le lien est créé **directement** sans validation.
+> **Note** : le lien est créé **directement** (auto-approbation, voir plus haut) pour le super admin, le rédacteur principal, l'admin d'un organisme gestionnaire du site, et le référent du plan qui gère aussi le site.
 
 **Retrait site-organisme (`site_org_unlink`)** :
 1. Admins de l'organisme à retirer (c'est lui qui décide de quitter)
@@ -255,7 +276,7 @@ Pour la plupart des demandes, le système notifie les validateurs dans un ordre 
 **Invitation organisme (`invite_org_to_site`)** :
 > ⚠️ **Obsolète** - Les invitations sont désormais des actions directes par le référent. Pas de validation nécessaire. Des notifications sont envoyées aux admin_og des organismes concernés, aux référents du site et aux super admins.
 
-**Changement de rôle admin (`admin_promotion`, `admin_demotion`)** :
+**Changement de rôle admin (`admin_promotion`, `admin_demotion`, `admin_deactivation`)** :
 1. Super admins uniquement (pas de fallback)
 
 > Note : Ces demandes sont sensibles car elles affectent les droits d'administration. Seuls les super admins peuvent les valider.
@@ -289,7 +310,10 @@ Pour la plupart des demandes, le système notifie les validateurs dans un ordre 
 
 Quand un validateur clique sur "Approuver", le système verrouille la demande en base de données (`select_for_update`). Si un autre validateur essaie de valider en même temps, il reçoit une erreur "Déjà traitée".
 
----
+### Côté écran
+
+- *Administration › Validations* (`/administration/validations`, `features/admin/admin-validations/`) : demandes à traiter, filtres par statut et type, détail, approuver ou rejeter.
+- Page profil (`/profile`), onglet « Mes demandes » : les demandes de l'utilisateur et leur état.
 
 ---
 

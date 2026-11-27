@@ -115,7 +115,9 @@ onSave() {
 
 Il n'y en a pas : le serveur refuse les écritures quelle que soit la configuration de l'interface. Pour corriger quelque chose, utilisez votre propre compte d'administrateur ou demandez à l'utilisateur de le faire.
 
----
+### Où dans le code
+
+`apps/authentication/views.py` (`start_impersonation_view`, `stop_impersonation_view`), `sessions.py` (`impersonation_refusee()`, `DUREE_IMPERSONATION`), `activite.py` (lecture seule, jamais de « dernière activité » notée), modèle `ImpersonationLog` ; front : `core/interceptors/impersonation.interceptor.ts`, `core/services/impersonation-guard.service.ts`. Tests : `tests/integration/test_api_auth.py`. Sessions en général : [24. Connexion et sessions](24-connexion.md).
 
 ---
 

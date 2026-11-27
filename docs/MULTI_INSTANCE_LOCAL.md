@@ -86,7 +86,25 @@ Une brique qui ne répond pas est signalée et son onglet n'est pas ouvert — u
 onglet en erreur se prend facilement pour un bug applicatif.
 
 `scripts/federation.sh` (sans argument) liste tout ce qu'il sait faire :
-`status`, `reindex`, `mode local|hub`, `logs`, `test`, `reset-hub`, `down`.
+
+| Commande | Effet |
+|---|---|
+| `up [--open]` | démarre les trois briques, attend qu'elles répondent |
+| `open` | une fenêtre, trois onglets (RNF, CEN, sonde du hub) |
+| `push` | les deux instances déposent leur index sur le hub |
+| `status` | qui tourne, sous quelle identité, en quel mode |
+| `check` | la recherche du hub est-elle bien transverse ? |
+| `mode local\|hub [rnf\|cen]` | écrit `CICADA_EXPLORATION_SOURCE` dans le `.env` de l'instance (CEN par défaut) et redémarre son backend |
+| `reindex [rnf\|cen\|all]` | `rebuild_search_index --purge` |
+| `test` | suites unitaires du hub et de `backend/tests/apps/search/` |
+| `test --bench` | contrat, scénarios, parité contre les trois briques lancées |
+| `test --e2e` | Playwright sur l'instance relayée |
+| `logs [hub\|rnf\|cen]`, `reset-hub`, `down [rnf]` | journaux, index du hub remis à zéro, arrêt |
+| `adhesion up\|reset\|down` | banc de l'adhésion (plus bas) |
+
+> `mode` n'agit que si la source n'a pas été choisie à l'écran : le réglage de
+> *Administration › Paramètres › Raccordement manuel* prime sur la variable
+> ([règles](fonctionnalites/21-federation.md#raccordement-manuel-695)).
 
 Le script existe parce que chacune des trois briques se lance avec des arguments
 qu'on ne retape pas juste, et parce que trois pièges se paient cher à
@@ -219,56 +237,36 @@ accélère le dépôt au prix des fiches distantes. `--page-size` règle la tail
 pages : elle est petite par défaut (10 plans) parce que chaque plan emporte sa
 fiche rendue, qui mobilise plusieurs centaines d'objets.
 
-### Une publication en trois temps
-
-`ouvrir un lot` → `déposer N pages` → `basculer`.
-
-À la bascule, le hub retire les plans de cette instance qui n'étaient pas dans le
-lot. C'est ce qui rend la dépublication fiable : un plan repassé en brouillon,
-supprimé, ou une instance décommissionnée disparaissent sans qu'aucun message de
-retrait n'ait eu à être émis ni à survivre au réseau.
-
-Mais purger « ce qui n'a pas été revu » suppose d'avoir **tout** reçu : une
-coupure au milieu d'un envoi viderait sinon le hub de ce qui n'était pas encore
-arrivé. D'où le lot. En cas d'échec la commande l'abandonne plutôt que de le
-basculer — entre « incomplet » et « périmé », c'est périmé qui est récupérable.
-
-La purge est **bornée à l'instance du lot**, et l'instance émettrice est déduite
-du **jeton** et non du corps de la requête. Sans ces deux bornes, un jeton valide
-suffirait à ouvrir un lot au nom d'une autre instance puis à le basculer —
-c'est-à-dire à purger son index.
+La publication se fait en trois temps (ouvrir un lot, déposer les pages,
+basculer) et purge à la bascule les plans absents du lot : règles et bornes de
+sécurité dans [21. Exploration fédérée](fonctionnalites/21-federation.md#publication--létat-fait-foi).
+Rien ne part tant que le partage n'est pas coché dans
+*Administration › Paramètres* de l'instance (`seed_testdata` ne le coche pas).
 
 ---
 
 ## Basculer l'exploration sur le hub
 
 ```bash
-CICADA_EXPLORATION_SOURCE=hub
+scripts/federation.sh mode hub cen
 ```
 
 L'instance cesse de lire son index local et relaie vers le hub. Même URL, même
-forme de réponse : le frontend ne voit pas la différence, et le retour arrière
-est un simple réglage.
-
-Il n'y a **pas de repli** sur l'index local si le hub est injoignable : la
-requête rend un 502 explicite. Un repli silencieux servirait les résultats de
-cette seule instance sous une interface qui promet une recherche transverse, et
-l'utilisateur conclurait que les plans des autres organismes n'existent pas.
+forme de réponse : le frontend ne voit pas la différence. Le relais suppose
+aussi le partage coché et un jeton de lecture. Hub injoignable : 502 explicite,
+pas de repli local ([pourquoi](fonctionnalites/21-federation.md#bascule-hub--local-703)).
 
 ---
 
 ## Le test de bout en bout
 
-C'est le scénario qui justifie tout le reste. Il a été déroulé, voici ce qu'il
-donne :
+C'est le scénario qui justifie tout le reste :
 
-| Étape | Observé |
+| Étape | Attendu |
 |---|---|
-| RNF publie | 22 plans, 96 documents |
-| CEN publie | 22 plans, 96 documents |
-| Index agrégé | 44 plans, 192 documents, compteurs d'onglets doublés |
-| Ajout d'un enjeu côté CEN, republication | 97 documents, le nouvel enjeu remonte attribué à `cen` |
-| Plan repassé en brouillon côté CEN, republication | 21 plans, `1 plan dépublié`, sa fiche en **404** |
+| RNF puis CEN publient | l'index du hub additionne les deux, compteurs d'onglets compris |
+| Ajout d'un enjeu côté CEN, republication | le nouvel enjeu remonte, attribué à `cen` |
+| Plan repassé en brouillon côté CEN, republication | `1 plan dépublié`, sa fiche en **404** |
 | Le plan de **même slug** chez RNF | intact, **200** |
 
 Cette dernière ligne est l'invariant à ne jamais casser : une instance ne
@@ -290,17 +288,17 @@ premier — silencieusement. C'est aussi pourquoi un plan se désigne par
 Et c'est le meilleur argument pour la **provenance affichée** : dans une liste
 agrégée, ces deux plans portent le même nom, les mêmes années et le même type de
 document. Rien à l'écran ne les distingue — sauf la pastille qui nomme la
-structure d'origine. Chaque tuile et chaque fiche l'affichent dès que
-l'exploration est relayée (`instance_libelle`), et le filtre « Structure
-d'origine » de la barre latérale permet de s'y restreindre. En exploration
-locale, rien ne s'affiche : tout vient d'ici.
+structure d'origine (`instance_libelle`). Chaque tuile et chaque fiche
+l'affichent, en exploration relayée comme en local (#692), et le filtre
+« Structure d'origine » de la barre latérale permet de s'y restreindre.
 
-Le nom vient de `CICADA_INSTANCE_LABEL`, transmis au hub à chaque publication.
-Sans lui, la provenance retombe sur l'identifiant technique — c'est ce que
-montrent les instances du banc tant qu'elles n'ont pas republié.
+Le nom est celui de l'instance (`CICADA_INSTANCE_LABEL` ou saisi à l'écran),
+transmis au hub à chaque publication. Sans lui, la provenance retombe sur
+l'identifiant technique — c'est ce que montrent les instances du banc tant
+qu'elles n'ont pas republié.
 
-Ces invariants sont couverts par `hub/tests/` (55 tests) et
-`backend/tests/apps/search/` (140 tests).
+Ces invariants sont couverts par `hub/tests/` et `backend/tests/apps/search/`
+(`scripts/federation.sh test`).
 
 ### Les rejouer automatiquement
 
@@ -318,7 +316,7 @@ endroit, migrations en collision, nom de projet Compose absent.
 |---|---|
 | Contrat | la charge utile de CICADA passe la validation du hub ; la fiche reste du JSON pur |
 | Scénarios | aller-retour, **provenance**, isolation, dépublication, idempotence, garde-fou d'identité, jeton invalide |
-| Parité | 15 requêtes, les compteurs d'onglets et une fiche complète, comparés local ↔ hub |
+| Parité | une liste de requêtes (`REQUETES_DE_PARITE`), les compteurs d'onglets, une fiche complète et les écrans distants, comparés local ↔ hub |
 
 **La parité est le cas le plus important.** `filters.py` existe en deux
 exemplaires, un par projet : sans elle, les deux implémentations divergeraient en
@@ -363,54 +361,16 @@ qu'ils naissent de la construction du lien, côté navigateur :
 
 ## Ce que ce banc d'essai ne résout pas
 
-### Le problème central : rien n'est identifiant entre instances
+Les limites de fond — rien n'est identifiant entre instances, identité nationale
+des organismes, dédoublonnage, gouvernance — sont celles de la fédération
+elle-même : voir [21. Exploration fédérée](fonctionnalites/21-federation.md#rien-nest-identifiant-entre-instances)
+et ses questions ouvertes.
 
-`id_pg`, `id_objet`, `id_site`, `id_organisme`, `id_area`, le `slug` d'un plan et
-même `uuid_organisme` (tiré par `uuid4()` à la création **locale**) sont propres à
-chaque base. Le plan n° 42 de RNF n'a aucun rapport avec le plan n° 42 du CEN.
-
-Trois traitements en découlent, selon qu'une clé stable existe ou non :
-
-| Facette | Clé | Traitement |
-|---|---|---|
-| Type d'aire protégée | mnémonique (`RNN`, `RNR`…) | transmis tel quel ✅ |
-| Statut du plan | chaîne (`valide`…) | transmis tel quel ✅ |
-| Zone géographique | `l_areas.area_code` (INSEE) | publiée en **codes**, re-résolue au hub ✅ |
-| Sites | `t_espace_protege.id_inpn`, national mais *nullable* | publiés en **codes INPN**, stockés tels quels ⚠️ |
-| Organismes gestionnaires | aucune | **nom seulement**, pour l'affichage ⚠️ |
-
-Les zones fonctionnent parce que le découpage administratif vient du même
-référentiel national partout : seuls les identifiants techniques diffèrent.
-
-Les sites sont désormais **stockés en codes INPN** côté hub, et non traduits en
-identifiants locaux : le hub n'hébergeant aucun site, il n'a rien à quoi les
-apparier. Réserve propre aux sites : `id_inpn` est *nullable*, un site qui n'en
-porte pas n'est pas publiable. La liste transmise dit « ces sites-là », jamais
-« seulement ceux-là ».
-
-La ligne « organismes » est la seule où **aucune** clé n'existe. Leur nom voyage
-pour l'affichage, mais la colonne de filtrage reste vide : recopier un
-identifiant local ferait matcher le mauvais organisme — une corruption
-silencieuse — là où un tableau vide produit une absence visible. Le filtre est
-écrit et testé dans cet état, pour que le jour où l'identité nationale sera
-tranchée, seule l'ingestion soit à toucher.
-
-### Non résolu
-
-- **Authentification.** Des jetons propres à chaque instance, tenus dans le
-  registre du hub (empreinte seule). Une bascule vers OAuth2 / OIDC dépend de #514.
-- **Identité nationale des organismes.** Décision de maîtrise d'ouvrage
-  (SIRET ? annuaire RNF ?), pas un problème technique.
-- **Doublons inter-instances.** Deux instances peuvent légitimement porter le
-  même site, voire le même plan. Les codes INPN stockés au hub sont ce qui
-  permettra de les rapprocher ; rien ne dédoublonne aujourd'hui.
-- **Fraîcheur des fiches.** Une fiche est un instantané, qui vieillit jusqu'à la
-  publication suivante. Acceptable parce que le contenu d'un plan validé est
-  verrouillé (#248) — ce qui bouge, ce sont les libellés joints.
-- **Périodicité des publications.** Rien ne les déclenche aujourd'hui : la
-  commande se lance à la main. Une tâche planifiée reste à câbler.
-- **Gouvernance de la publication.** Qui consent à publier, et à quelle maille
-  (instance, organisme, plan) ? C'est le vrai sujet de #636.
+Propre au banc : il pilote les briques par `docker exec` sur des noms de
+conteneurs figés (`cicada_web`, `cicada_cen_web`, `cicada_hub_api`), et ne peut
+donc pas viser un hub déployé sur un autre hôte. Il ne teste pas non plus un
+dépôt à volume réel (limites de taille d'Apache et de Django) : voir la recette
+de [administration › Hub](../documentation/docs/administration/hub.md#recette-après-déploiement).
 
 ---
 
