@@ -213,6 +213,13 @@ class RelationResolver:
                 warnings.append(
                     f"Organisme introuvable : \"{token}\". {self._fallback_org_message()}"
                 )
+            elif not self._can_link(found):
+                warnings.append(
+                    f"« {token} » n'est pas votre organisme : il ne sera pas "
+                    "rattaché au site. Demandez ce lien depuis la fiche du site, "
+                    "il sera validé par cet organisme. "
+                    f"{self._fallback_org_message()}"
+                )
             elif all(o.pk != found.pk for o in organismes):
                 organismes.append(found)
         return organismes, warnings
@@ -245,6 +252,18 @@ class RelationResolver:
             elif all(r.pk != found.pk for r in referents):
                 referents.append(found)
         return referents, warnings
+
+    def _can_link(self, organisme):
+        """Un admin d'organisme (ou un utilisateur) ne déclare gestionnaire
+        d'un site que son propre organisme, comme à la création d'un site à
+        l'unité : la création est validée par son organisme, qui n'engage pas
+        une autre structure. Un lien vers un autre organisme passe par une
+        demande que cet organisme valide (``site_org_link``)."""
+        user = self.user
+        if user is None or user.is_super_admin() or user.is_redacteur_principal():
+            return True
+        # `Role.id_organisme` pointe l'organisme par son UUID (to_field).
+        return bool(user.id_organisme_id) and organisme.uuid_organisme == user.id_organisme_id
 
     def _can_assign(self, role):
         """Un admin d'organisme ne peut rattacher que ses propres utilisateurs."""

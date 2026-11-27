@@ -17,9 +17,9 @@ Les trois actions (`bulk_import_validate`, `bulk_import_execute`, `bulk_import_s
 | Importateur | Site créé | Rattachements |
 |------|-------|-------|
 | Super admin | actif | organismes et référents de la ligne ; à défaut, son organisme et lui-même comme référent |
-| Admin organisme, rédacteur principal | **inactif** + une `ValidationRequest` `site_creation` par site, validateurs notifiés ; à l'approbation, le site s'active et l'importateur en devient référent, sauf choix contraire du validateur (`approve_site_creation()`) | organismes et référents de la ligne ; à défaut, son organisme |
+| Admin organisme, rédacteur principal | **inactif** + une `ValidationRequest` `site_creation` par site, validateurs notifiés ; à l'approbation, le site s'active et l'importateur en devient référent, sauf choix contraire du validateur (`approve_site_creation()`) | admin organisme : son organisme seulement ; rédacteur principal : organismes de la ligne ; référents de la ligne ; à défaut, son organisme |
 
-Un admin organisme ne rattache comme référents que des comptes de son organisme ; un compte désactivé ou ambigu n'est pas rattaché (`RelationResolver._can_assign()`). Le statut d'un job asynchrone n'est lisible que par celui qui l'a lancé, ou par un super admin.
+Sans accès global, l'importateur ne déclare gestionnaire que **son** organisme (`RelationResolver._can_link()`, comparaison sur `uuid_organisme`, cible de `Role.id_organisme`) : la création est validée par son organisme, qui n'engage pas une autre structure ; un autre organisme cité est signalé et passe par une demande `site_org_link`. Il ne rattache comme référents que des comptes de son organisme ; un compte désactivé ou ambigu n'est pas rattaché (`RelationResolver._can_assign()`). Le statut d'un job asynchrone n'est lisible que par celui qui l'a lancé, ou par un super admin.
 
 ### Fichier
 
@@ -72,6 +72,7 @@ Le serveur propose une correspondance d'après le nom des colonnes (`FIELD_MAPPI
 ## Tests
 
 - `backend/tests/integration/test_bulk_import.py` (validation, import, statut, rattachements par ligne #647), fichiers `backend/tests/fixtures/bulk_import_sample.*`
+- `backend/tests/integrite/test_import_sites_organismes.py` (un admin organisme ne rattache que son organisme)
 - `bulk-site-import-modal.component.spec.ts`
 - E2E : `frontend/e2e/tests/features/bulk-import.spec.ts`
 
