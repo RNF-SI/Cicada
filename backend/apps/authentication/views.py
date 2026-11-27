@@ -481,6 +481,8 @@ def logout_view(request):
             if str(token.get('user_id')) != str(request.user.pk):
                 return Response({'error': 'Token invalide'}, status=status.HTTP_400_BAD_REQUEST)
             token.blacklist()
+            from .providers import oidc
+            oidc.fermer_session(token.get(oidc.CLAIM_SESSION))
             if token.get('is_impersonating'):
                 ImpersonationLog.objects.filter(
                     pk=token.get('impersonation_log_id'), ended_at__isnull=True,

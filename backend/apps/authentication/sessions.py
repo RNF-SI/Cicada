@@ -11,7 +11,9 @@ rotation et dans chaque jeton d'accès). Au rafraîchissement, on refuse :
 - en mode GeoNature, un compte retiré ou désactivé dans UsersHub (le mot de
   passe local y est inutilisable, donc constant : rien d'autre ne le voit) ;
 - une impersonation arrêtée, de plus d'une heure, ou dont l'auteur n'est plus
-  super admin actif — contrôlé aussi à chaque requête (``impersonation_refusee``).
+  super admin actif — contrôlé aussi à chaque requête (``impersonation_refusee``) ;
+- une session ouverte par un fournisseur d'identité que ce fournisseur ne
+  confirme plus : session close chez lui, rôle exigé retiré… (``oidc.reverifier``).
 """
 import logging
 import time
@@ -115,5 +117,12 @@ class RafraichissementSerializer(TokenRefreshSerializer):
                 raise InvalidToken(motif)
         elif _usershub_refuse(user):
             raise InvalidToken(_("Ce compte n'a plus accès à CICADA."))
+        else:
+            from .providers import oidc
+            session_fournisseur = claims.get(oidc.CLAIM_SESSION)
+            if session_fournisseur:
+                motif = oidc.reverifier(session_fournisseur)
+                if motif:
+                    raise InvalidToken(motif)
 
         return super().validate(attrs)

@@ -51,7 +51,7 @@ Dans l'onglet « Connexion », la section « Fournisseurs d'identité (Keycloak,
 
 1. **Chez le fournisseur**, l'administrateur crée un client pour CICADA et y déclare les deux adresses que CICADA affiche (« Adresse de retour », « Adresse après déconnexion »). Il vous transmet l'adresse du fournisseur, l'identifiant et le secret du client ;
 2. **« Ajouter un fournisseur »** : libellé du bouton, code, adresse, identifiant et secret (jamais réaffiché) ;
-3. **« Rôle ou groupe exigé »** (facultatif) : seules les personnes qui ont ce rôle chez le fournisseur entrent. C'est chez le fournisseur que l'on donne ou retire l'accès, et cela vaut dès la connexion suivante ;
+3. **« Rôle ou groupe exigé »** (facultatif) : seules les personnes qui ont ce rôle chez le fournisseur entrent. C'est chez le fournisseur que l'on donne ou retire l'accès : un retrait ferme aussi les sessions déjà ouvertes, dans la demi-heure ;
 4. **« Créer le compte d'une personne inconnue de CICADA »** : décochée, seules les personnes qui ont déjà un compte CICADA (même adresse email) entrent ; cochée, les autres reçoivent un compte de simple utilisateur, sans organisme ni droit, à compléter dans *Administration › Utilisateurs* ([§ 6.2](utilisateurs.md)). Cochez-la quand l'accès est réservé par un rôle ;
 5. **« Tester »**, puis **« Activer »** : le bouton apparaît sur la page de connexion.
 

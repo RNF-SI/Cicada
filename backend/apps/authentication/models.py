@@ -1,6 +1,8 @@
 """
 Modeles pour l'authentification.
 """
+import uuid
+
 from django.db import models
 from django.conf import settings
 
@@ -232,3 +234,34 @@ class CompteFournisseur(models.Model):
 
     def __str__(self):
         return f"{self.compte_id} @ {self.fournisseur_id}"
+
+
+class SessionFournisseur(models.Model):
+    """
+    Session CICADA ouverte par un fournisseur d'identité, revérifiée chez lui.
+
+    Le jeton de rafraîchissement du fournisseur reste **ici, chiffré** (Fernet,
+    `SECRET_KEY`) : il ne passe ni par l'adresse ni par le navigateur. Le jeton
+    CICADA ne porte que l'identifiant de cette ligne (claim
+    ``session_fournisseur``). À chaque rafraîchissement CICADA, le serveur
+    redemande un jeton au fournisseur (``oidc.reverifier()``) : rôle retiré,
+    session close chez lui ou fournisseur désactivé ferment la session.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    compte = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                               related_name='sessions_fournisseur', verbose_name="Compte CICADA")
+    fournisseur = models.ForeignKey(FournisseurIdentite, on_delete=models.CASCADE,
+                                    related_name='sessions', verbose_name="Fournisseur")
+    sujet = models.CharField("Identifiant chez le fournisseur (sub)", max_length=255)
+    jeton_rafraichissement_chiffre = models.TextField(blank=True, default='')
+    ouverte_le = models.DateTimeField(auto_now_add=True)
+    verifiee_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = '"ccd_commons"."t_sessions_fournisseur"'
+        verbose_name = "Session ouverte par un fournisseur d'identité"
+        verbose_name_plural = "Sessions ouvertes par un fournisseur d'identité"
+
+    def __str__(self):
+        return f"{self.compte_id} @ {self.fournisseur_id} ({self.ouverte_le:%Y-%m-%d %H:%M})"

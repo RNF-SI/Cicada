@@ -98,13 +98,17 @@ class CustomTokenObtainPairSerializer(serializers.Serializer):
         return reponse_connexion(user)
 
 
-def reponse_connexion(user):
+def reponse_connexion(user, claims=None):
     """
     Jetons JWT + profil renvoyés après une connexion réussie, quel que soit le
     mode (local, GeoNature #689) : le frontend enchaîne de la même façon.
     """
     from .sessions import ouvrir
     refresh = ouvrir(RefreshToken.for_user(user))
+    # Claims propres au mode de connexion (session d'un fournisseur d'identité),
+    # recopiés par la rotation et dans chaque jeton d'accès.
+    for cle, valeur in (claims or {}).items():
+        refresh[cle] = valeur
     premiere_connexion = user.last_login is None
 
     # Mettre a jour last_login (le custom serializer ne passe pas par

@@ -123,7 +123,8 @@ class OidcRetourView(APIView):
             reponse.delete_cookie(oidc.COOKIE_ETAT, path=oidc.CHEMIN_COOKIES)
             return reponse
 
-        ticket, lien = oidc.emettre_ticket(compte, fournisseur, identite.id_token)
+        session = oidc.ouvrir_session(compte, fournisseur, identite)
+        ticket, lien = oidc.emettre_ticket(compte, fournisseur, identite.id_token, session.pk)
         reponse = HttpResponseRedirect('/auth/retour?' + urlencode({'ticket': ticket, 'suite': etat['suite']}))
         reponse.delete_cookie(oidc.COOKIE_ETAT, path=oidc.CHEMIN_COOKIES)
         _cookie(reponse, oidc.COOKIE_TICKET, lien, oidc.DUREE_TICKET)
@@ -149,12 +150,16 @@ class OidcTicketView(APIView):
     def post(self, request):
         ticket = request.data.get('ticket') if isinstance(request.data, dict) else None
         try:
-            compte, fournisseur, id_token = oidc.lire_ticket(ticket, request.COOKIES.get(oidc.COOKIE_TICKET))
+            compte, fournisseur, id_token, session_id = oidc.lire_ticket(
+                ticket, request.COOKIES.get(oidc.COOKIE_TICKET))
         except oidc.ErreurOidc as exc:
             journal_connexion.refus('ticket', echecs.adresse(request), f'oidc-{exc.journal}')
             return Response({'code': exc.code, 'detail': exc.message}, status=status.HTTP_401_UNAUTHORIZED)
         journal_connexion.succes(compte.pk, echecs.adresse(request), f'oidc:{fournisseur.code}')
-        corps = {**reponse_connexion(compte),
+        # Le jeton CICADA désigne la session gardée côté serveur : chaque
+        # rafraîchissement la revérifie chez le fournisseur (`oidc.reverifier`).
+        claims = {oidc.CLAIM_SESSION: session_id} if session_id else None
+        corps = {**reponse_connexion(compte, claims=claims),
                  'fournisseur': fournisseur.code,
                  'deconnexion': oidc.deconnexion(fournisseur, id_token, oidc.racine_publique(request))}
         reponse = Response(corps)

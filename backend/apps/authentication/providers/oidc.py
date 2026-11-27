@@ -29,6 +29,7 @@ import logging
 import secrets
 import time
 from dataclasses import dataclass, field
+from datetime import timedelta
 from urllib.parse import urlencode
 
 import jwt
@@ -36,8 +37,10 @@ import requests
 from django.conf import settings
 from django.core import signing
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 logger = logging.getLogger(__name__)
 
@@ -204,6 +207,9 @@ class Identite:
     identifiant: str = ''
     roles: set = field(default_factory=set)
     id_token: str = ''
+    #: Jeton de rafraîchissement du fournisseur : gardé chiffré côté serveur
+    #: (`SessionFournisseur`), jamais dans l'adresse ni le navigateur.
+    refresh_token: str = ''
 
 
 def lire_etat(fournisseur, cookie, etat_recu):
@@ -278,15 +284,27 @@ def echanger(fournisseur, donnees_etat, code):
     if not jetons.get('id_token'):
         raise ErreurOidc('echange_refuse', "Le fournisseur n'a pas renvoyé d'identité (portée « openid » absente ?).",
                          'echange-sans-id-token')
+    return _identite_de_jetons(fournisseur, meta, jetons, nonce=donnees_etat['n'])
 
-    claims = _valider_jeton(jetons['id_token'], meta, fournisseur, nonce=donnees_etat['n'])
+
+def _identite_de_jetons(fournisseur, meta, jetons, nonce=None):
+    """Identité portée par une réponse du point « token » : à la connexion
+    (``nonce`` contrôlé, id_token obligatoire) ou au rafraîchissement (id_token
+    facultatif : certains fournisseurs ne le renvoient pas, l'identifiant et les
+    rôles se lisent alors dans le jeton d'accès signé)."""
+    claims = {}
+    if jetons.get('id_token'):
+        claims = _valider_jeton(jetons['id_token'], meta, fournisseur, nonce=nonce)
     roles = roles_de(claims, fournisseur.client_id)
     # Keycloak range ses rôles dans le jeton d'accès, pas dans l'id_token. On
     # ne le lit que s'il est un JWT signé par ce même fournisseur.
     acces = jetons.get('access_token') or ''
     if acces.count('.') == 2:
         try:
-            roles |= roles_de(_valider_jeton(acces, meta, fournisseur, audience=False), fournisseur.client_id)
+            claims_acces = _valider_jeton(acces, meta, fournisseur, audience=False)
+            roles |= roles_de(claims_acces, fournisseur.client_id)
+            if not claims.get('sub') and claims_acces.get('sub'):
+                claims = {**claims, 'sub': claims_acces['sub']}
         except ErreurOidc:
             pass
     # Email ou noms absents de l'id_token : le point « userinfo ».
@@ -294,11 +312,15 @@ def echanger(fournisseur, donnees_etat, code):
         try:
             info = requests.get(meta['userinfo_endpoint'], headers={'Authorization': f'Bearer {acces}'},
                                 timeout=DELAI_HTTP, allow_redirects=False)
-            if info.status_code == 200 and str(info.json().get('sub')) == str(claims['sub']):
+            if info.status_code == 200 and (not claims.get('sub')
+                                            or str(info.json().get('sub')) == str(claims['sub'])):
                 claims = {**info.json(), **claims}
                 roles |= roles_de(info.json(), fournisseur.client_id)
         except (requests.RequestException, ValueError):
             pass
+    if not claims.get('sub'):
+        raise ErreurOidc('jeton_invalide', "La réponse du fournisseur d'identité n'a pas pu être vérifiée.",
+                         'jeton-sans-sujet')
 
     verifie = claims.get('email_verified')
     if isinstance(verifie, str):
@@ -311,7 +333,8 @@ def echanger(fournisseur, donnees_etat, code):
         nom=(claims.get('family_name') or '').strip(),
         identifiant=(claims.get('preferred_username') or '').strip(),
         roles=roles,
-        id_token=jetons['id_token'],
+        id_token=jetons.get('id_token') or '',
+        refresh_token=jetons.get('refresh_token') or '',
     )
 
 
@@ -407,18 +430,19 @@ def compte_pour(fournisseur, identite):
 # 3. Ticket : la session CICADA remise au frontend
 # --------------------------------------------------------------------------- #
 
-def emettre_ticket(compte, fournisseur, id_token):
+def emettre_ticket(compte, fournisseur, id_token, session_id=''):
     """(ticket à mettre dans l'adresse, valeur du cookie qui le lie au navigateur)."""
     lien_navigateur = secrets.token_urlsafe(24)
     ticket = signing.dumps({
         'c': compte.pk, 'f': fournisseur.code, 'i': id_token if fournisseur.deconnexion_fournisseur else '',
         'h': hashlib.sha256(lien_navigateur.encode()).hexdigest(), 'j': secrets.token_hex(8),
+        's': str(session_id or ''),
     }, salt=SEL_TICKET, compress=True)
     return ticket, lien_navigateur
 
 
 def lire_ticket(ticket, lien_navigateur):
-    """(compte, fournisseur, id_token) du ticket, une seule fois, ou ErreurOidc."""
+    """(compte, fournisseur, id_token, session) du ticket, une seule fois, ou ErreurOidc."""
     from apps.users.models import Role
 
     from ..models import FournisseurIdentite
@@ -439,7 +463,7 @@ def lire_ticket(ticket, lien_navigateur):
     fournisseur = FournisseurIdentite.objects.filter(code=donnees['f'], actif=True).first()
     if compte is None or fournisseur is None or not compte.active or compte.is_anonymized:
         raise ErreurOidc('session_expiree', "La connexion n'est plus possible. Recommencez.", 'ticket-perime')
-    return compte, fournisseur, donnees.get('i', '')
+    return compte, fournisseur, donnees.get('i', ''), donnees.get('s', '')
 
 
 def deconnexion(fournisseur, id_token, racine):
@@ -472,3 +496,118 @@ def tester(fournisseur):
         'deconnexion_possible': bool(meta.get('end_session_endpoint')),
         'pkce': 'S256' in (meta.get('code_challenge_methods_supported') or ['S256']),
     }
+
+
+# --------------------------------------------------------------------------- #
+# 4. Session revérifiée chez le fournisseur
+# --------------------------------------------------------------------------- #
+
+#: Claim du jeton CICADA qui désigne la `SessionFournisseur`.
+CLAIM_SESSION = 'session_fournisseur'
+#: Pas de nouvel appel au fournisseur avant ce délai (plusieurs onglets).
+INTERVALLE_REVERIFICATION = timedelta(minutes=5)
+#: Fournisseur injoignable : la session continue jusqu'à ce délai après la
+#: dernière vérification réussie, puis s'arrête.
+TOLERANCE_INJOIGNABLE = timedelta(hours=1)
+#: Fournisseur qui ne délivre pas de jeton de rafraîchissement : rien à
+#: revérifier, la session est bornée.
+DUREE_SANS_RAFRAICHISSEMENT = timedelta(hours=8)
+
+
+def ouvrir_session(compte, fournisseur, identite):
+    """Session gardée côté serveur, avec le jeton de rafraîchissement chiffré."""
+    from ..models import SessionFournisseur
+    from ..sessions import duree_max
+
+    # Les sessions trop vieilles pour encore servir sont effacées au passage.
+    SessionFournisseur.objects.filter(compte=compte, ouverte_le__lt=timezone.now() - duree_max()).delete()
+    return SessionFournisseur.objects.create(
+        compte=compte, fournisseur=fournisseur, sujet=identite.sujet,
+        jeton_rafraichissement_chiffre=chiffrer(identite.refresh_token) if identite.refresh_token else '',
+    )
+
+
+def fermer_session(session_id):
+    from ..models import SessionFournisseur
+    if session_id:
+        SessionFournisseur.objects.filter(pk=session_id).delete()
+
+
+def reverifier(session_id):
+    """Motif de refus du rafraîchissement d'une session ouverte par un
+    fournisseur, ou ``None`` si elle vaut encore.
+
+    Le fournisseur est réinterrogé avec son jeton de rafraîchissement : session
+    close chez lui, rôle exigé retiré, autre identité, lien de compte effacé ou
+    fournisseur désactivé ferment la session.
+    """
+    from ..models import CompteFournisseur, SessionFournisseur
+
+    fin = _("Votre session a pris fin : reconnectez-vous.")
+    try:
+        session = (SessionFournisseur.objects.select_related('fournisseur')
+                   .filter(pk=session_id).first())
+    except (ValueError, ValidationError):
+        return fin
+    if session is None or not session.fournisseur.actif:
+        return fin
+    fournisseur = session.fournisseur
+    maintenant = timezone.now()
+
+    if not session.jeton_rafraichissement_chiffre:
+        if maintenant - session.ouverte_le > DUREE_SANS_RAFRAICHISSEMENT:
+            return fin
+        return None
+    if maintenant - session.verifiee_le < INTERVALLE_REVERIFICATION:
+        return None
+
+    def injoignable(cause):
+        if maintenant - session.verifiee_le > TOLERANCE_INJOIGNABLE:
+            logger.warning("OIDC %s : session %s close, fournisseur injoignable (%s)",
+                           fournisseur.code, session.pk, cause)
+            return _("Le fournisseur d'identité est injoignable : reconnectez-vous plus tard.")
+        logger.warning("OIDC %s : session %s non revérifiée, fournisseur injoignable (%s)",
+                       fournisseur.code, session.pk, cause)
+        return None
+
+    try:
+        meta = metadonnees(fournisseur)
+        reponse = requests.post(
+            meta['token_endpoint'],
+            data={'grant_type': 'refresh_token', 'client_id': fournisseur.client_id,
+                  'refresh_token': dechiffrer(session.jeton_rafraichissement_chiffre)},
+            auth=(fournisseur.client_id, dechiffrer(fournisseur.client_secret_chiffre)),
+            timeout=DELAI_HTTP, allow_redirects=False,
+        )
+    except ErreurOidc as exc:
+        return injoignable(exc.journal)
+    except requests.RequestException as exc:
+        return injoignable(type(exc).__name__)
+    if reponse.status_code >= 500 or 300 <= reponse.status_code < 400:
+        return injoignable(f'http-{reponse.status_code}')
+    if reponse.status_code != 200:
+        # invalid_grant : session close chez le fournisseur, compte désactivé…
+        logger.info("OIDC %s : session %s refusée par le fournisseur (%s)",
+                    fournisseur.code, session.pk, reponse.status_code)
+        session.delete()
+        return fin
+    try:
+        identite = _identite_de_jetons(fournisseur, meta, reponse.json())
+    except (ValueError, ErreurOidc):
+        session.delete()
+        return fin
+    if (identite.sujet != session.sujet
+            or (fournisseur.role_requis and fournisseur.role_requis not in identite.roles)
+            or not CompteFournisseur.objects.filter(fournisseur=fournisseur, compte_id=session.compte_id,
+                                                    sujet=session.sujet).exists()):
+        logger.info("OIDC %s : session %s close (rôle, identité ou lien de compte)", fournisseur.code, session.pk)
+        session.delete()
+        return fin
+
+    session.verifiee_le = maintenant
+    champs = ['verifiee_le']
+    if identite.refresh_token:
+        session.jeton_rafraichissement_chiffre = chiffrer(identite.refresh_token)
+        champs.append('jeton_rafraichissement_chiffre')
+    session.save(update_fields=champs)
+    return None

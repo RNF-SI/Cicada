@@ -6,7 +6,7 @@ Une instance peut proposer, sur sa page de connexion, des boutons « Se connecte
 
 - Déclarer CICADA comme client chez le fournisseur, avec l'**adresse de retour** affichée par CICADA ([exemple Keycloak](#exemple-keycloak)).
 - Le déclarer dans CICADA : *Administration › Paramètres › Connexion*, section « Fournisseurs d'identité » (super admin). Aucun fichier à modifier, aucun redémarrage. L'usage côté écran est décrit dans la [notice de l'administrateur d'instance](../admin-instance/parametres.md).
-- Réserver l'accès par un **rôle ou groupe exigé**, revérifié à chaque connexion.
+- Réserver l'accès par un **rôle ou groupe exigé**, revérifié à chaque connexion et à chaque rafraîchissement de la session.
 - Une fois le fournisseur éprouvé, le formulaire de mot de passe peut être retiré ; secours : `connexion_locale`.
 
 | | |
@@ -17,7 +17,7 @@ Une instance peut proposer, sur sa page de connexion, des boutons « Se connecte
 | Connexion GeoNature / UsersHub | inchangée, compatible : les boutons s'ajoutent au formulaire |
 | Rattachement d'un compte | par l'identifiant du fournisseur (`sub`), sinon par l'adresse email, si le fournisseur ne la dit pas non vérifiée |
 | Personne sans compte CICADA | refusée par défaut ; compte créé si le réglage l'autorise |
-| Accès réservé | « rôle ou groupe exigé », revérifié à chaque connexion |
+| Accès réservé | « rôle ou groupe exigé », revérifié à chaque connexion et à chaque rafraîchissement de la session |
 
 ## Prérequis
 
@@ -44,7 +44,7 @@ Puis, dans CICADA, « Ajouter un fournisseur » :
 | Code | `reseau` : court et stable, il entre dans l'adresse de retour. Ne se modifie plus dès qu'un compte s'est connecté |
 | Adresse du fournisseur | l'adresse du royaume : `https://keycloak.example.org/realms/reseau` |
 | Identifiant / secret du client | `cicada` et le secret copié à l'étape 4. Le secret n'est jamais réaffiché ; laissé vide en modification, il reste inchangé |
-| Portées demandées | `openid email profile` (défaut) ; `openid` est obligatoire |
+| Portées demandées | `openid email profile` (défaut) ; `openid` est obligatoire. Microsoft Entra ID ne délivre de jeton de rafraîchissement qu'avec `offline_access` : ajoutez-la, sinon les sessions sont bornées à 8 heures (Keycloak en délivre par défaut) |
 | Rôle ou groupe exigé | `cicada` (rôle du client ou du royaume, ou nom de groupe) ; vide = toute personne connue du fournisseur |
 | Créer le compte d'une personne inconnue de CICADA | coché si l'accès est réservé par le rôle ; sinon, laissé décoché |
 | Se déconnecter aussi du fournisseur | coché (défaut), voir [Déconnexion](#deconnexion) |
@@ -78,7 +78,7 @@ Puis : un compte **désactivé**, **anonymisé** ou **en attente de validation**
 
 Un compte CICADA ne se relie qu'à une identité par fournisseur. L'anonymisation d'un compte (RGPD) efface ses liens : il ne peut plus être retrouvé. Elle ne touche pas au compte chez le fournisseur, à supprimer de son côté si besoin.
 
-**Retirer l'accès** : retirer le rôle chez le fournisseur bloque les connexions suivantes ; une session déjà ouverte dans CICADA continue jusqu'à sa fin (7 jours au plus). Pour couper l'accès immédiatement, désactiver le compte dans CICADA (*Administration › Utilisateurs*) : il est refusé dès sa requête suivante.
+**Retirer l'accès** : retirer le rôle chez le fournisseur, ou fermer la session de la personne chez lui, ferme aussi sa session CICADA au rafraîchissement suivant, dans la demi-heure. CICADA garde pour cela, chiffré côté serveur, le jeton de rafraîchissement que délivre le fournisseur, et le présente à chaque rafraîchissement ; un fournisseur qui n'en délivre pas borne la session à 8 heures. Fournisseur injoignable : les sessions continuent une heure après leur dernière vérification réussie, puis s'arrêtent. Pour couper l'accès immédiatement, désactiver le compte dans CICADA (*Administration › Utilisateurs*) : il est refusé dès sa requête suivante.
 
 ### Comptes existants
 
