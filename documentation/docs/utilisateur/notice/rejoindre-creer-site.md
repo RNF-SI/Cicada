@@ -17,7 +17,9 @@ Dans un premier temps il est nécessaire de vérifier si le site que vous souhai
 
 - Si le site existe déjà au sein de votre organisme mais que vous n'y avez pas accès, vous pouvez **demander l'accès** (simple ou comme référent) (Figure 17) ;
 - Si le site existe déjà mais est relié à un autre organisme, vous pouvez demander le **rattachement de votre organisme** (Figure 17) ;
-- Si aucun site ne correspond, vous pouvez **créer un nouveau site** (Figure 18)
+- Si aucun site ne correspond, vous pouvez **créer un nouveau site** (Figure 18).
+
+Les demandes d'accès et de rattachement sont soumises à validation, comme la création d'un site quand elle doit être validée : vous les suivez dans la page « Mes demandes » ([§ 3.3.4](en-tete.md#334-mes-demandes-daccès)). Une fois le site accessible, vous pouvez créer un plan de gestion sur ce site ([§ 4.1](../../referent/creer-plan.md)).
 
 <div class="figure-row" markdown>
 <figure markdown="span">
@@ -33,8 +35,8 @@ Dans un premier temps il est nécessaire de vérifier si le site que vous souhai
 Il existe deux possibilités pour intégrer la donnée géospatiale d'un site lors de sa création :
 
 - Vous pouvez importer le fichier directement – formats acceptés :
-    - GeoJSON (.geojson, .json)
-    - Shapefile : fichier ZIP contenant .shp, .shx, .dbf et .prj
+    - GeoJSON (.geojson, .json), en WGS84 (EPSG:4326) ;
+    - Shapefile : fichier ZIP contenant .shp, .shx, .dbf et .prj (toute projection est acceptée : elle est lue dans le .prj) ;
 - Vous pouvez dessiner le contour via les outils d'édition sur la carte (Figure 19).
 
 Cliquez sur le bouton **« Tracer un contour »** (icône polygone, sur fond bleu-vert, en haut à gauche de la carte), puis cliquez point par point pour délimiter votre zone. Pour finaliser le contour de votre site, double-cliquez sur le dernier point (ou cliquez sur le premier). Le bouton voisin « Placer un marqueur » pose le point de référence du site. Une fois le contour tracé, le **crayon** sert à le modifier et la **poubelle** à le supprimer : tant qu'aucun contour n'existe, ces deux boutons sont grisés.

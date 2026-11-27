@@ -4,15 +4,15 @@
 
 Une action se saisit via son formulaire dédié (bouton « Ajouter une action » ou de modification). Vous y renseignez notamment :
 
-- Le type d'action (obligatoire) choisi dans le référentiel GestRef ; et facultativement la catégorie d'action réserve (l'un des 9 domaines d'activité CT88 : SP, CS, EI, IP, CI, MS, PR, PA, CC). Elle est pré-remplie quand le type choisi a un équivalent évident (type CS… → catégorie CS) et reste modifiable ;
-- Des **types d'action complémentaires** (facultatifs), quand l'action relève de plusieurs types GestRef (une fauche qui sert aussi de suivi, par exemple) :
+- Le type d'action (obligatoire) choisi dans le référentiel Gestref ; et facultativement la catégorie d'action réserve (l'un des 9 domaines d'activité CT88 : SP, CS, EI, IP, CI, MS, PR, PA, CC). Elle est pré-remplie quand le type choisi a un équivalent évident (type CS… → catégorie CS) et reste modifiable ;
+- Des **types d'action complémentaires** (facultatifs), quand l'action relève de plusieurs types Gestref (une fauche qui sert aussi de suivi, par exemple) :
     - le type principal reste celui du Bilan, des totaux par catégorie et du code de l'action ; les types complémentaires s'affichent sur la fiche action et dans les exports, et l'exploration des données les retrouve ;
     - un seul type CS parmi eux suffit pour que l'action porte un suivi ;
     - dès qu'un type complémentaire est choisi, l'**intitulé devient obligatoire** ;
     - au passage à une nouvelle version du référentiel, chacun est converti comme le type principal. S'il n'a pas d'équivalent unique, il est gardé et signalé « Ancienne version du référentiel, à remplacer » dans le formulaire ;
 - Le code de l'action, calculé automatiquement (ex. CS1) et affiché en direct ; le champ « Numéro fixé » permet d'imposer son numéro ;
-- L'intitulé (s'il reste vide et que l'action n'a qu'un type, il est rempli automatiquement avec le libellé du type d'action GestRef à l'enregistrement, sans son code, déjà affiché à côté de l'action), les métriques associées et la priorité ;
-- Pour une action d'inventaire ou de suivi : les détails de l'inventaire ou du suivi (objectif, cible, taxons ou habitats rattachés), les protocoles et la bancarisation de la donnée ;
+- L'intitulé (s'il reste vide et que l'action n'a qu'un type, il est rempli automatiquement avec le libellé du type d'action Gestref à l'enregistrement, sans son code, déjà affiché à côté de l'action), les métriques associées et la priorité ;
+- Pour une action d'inventaire ou de suivi : les détails de l'inventaire ou du suivi (objectif, cible, taxons ou habitats rattachés), les protocoles et la bancarisation de la donnée. Ce suivi est partagé avec le module « Mes inventaires et suivis » ([§ 4.13](inventaires-suivis.md)) ;
 - La programmation : sites concernés, années, temps de travail, budget et mois prévus ; opérateurs, partenaires et financeurs. Pour chaque financeur :
     - son nom : ceux du plan sont proposés à la saisie, et un nom nouveau crée le financeur du plan ;
     - sa catégorie ;
@@ -27,7 +27,7 @@ Un suivi peut mobiliser plusieurs protocoles : la section « Protocoles » en pr
 - oui : recherchez-le dans le catalogue des protocoles standardisés (catalogue CAMPanule de l'INPN, les 5 protocoles MhéO, et les protocoles RNF : Diagnostic d'ancrage territorial et Natur'Adapt), consultez sa fiche, puis précisez si vous le respectez strictement (sinon, pourquoi et avec quelles différences).
 - non : décrivez votre protocole (nom, ETP par cycle, description, objectif, période d'échantillonnage).
 
-Si l'action est rattachée à un inventaire ou suivi déjà saisi dans le module Inventaires, ses protocoles s'affichent en lecture seule : ils se modifient depuis la fiche du suivi.
+Si l'action est rattachée à un inventaire ou suivi déjà saisi dans le module « Mes inventaires et suivis », ses protocoles s'affichent en lecture seule : ils se modifient depuis la fiche du suivi ([§ 4.13.1](inventaires-suivis.md#4131-un-suivi-partagé-avec-la-fiche-dune-action)). Les postes et les financeurs proposés dans la programmation se définissent dans « Postes / RH / Financeurs » ([§ 4.3.1](parametrage.md#431-les-postes-ressources-humaines)).
 
 La fréquence (ex. 2 fois par an), intégrée pour les actions de suivis, peut être appliquée automatiquement aux années et aux mois avec le bouton « Appliquer aux années ».
 
@@ -64,6 +64,8 @@ Le formulaire propose deux boutons :
 - **Enregistrer le brouillon :** sauvegarde votre saisie sans tout valider et vous laisse sur le formulaire (idéal pour saisir progressivement) ; l'action apparaît alors comme « Brouillon » dans les listes ;
 - **Valider** : contrôle que tous les champs requis sont remplis, puis enregistre l'action.
 
+Une action se supprime depuis l'enjeu, après la confirmation « Supprimer l'action ». Une action dont la réalisation a déjà été saisie ne peut pas être supprimée tant que ce suivi n'est pas effacé : voir [§ 4.5.1](enjeux.md#451-supprimer-un-élément-qui-porte-du-suivi).
+
 !!! tip "Une action ne correspond à aucun type proposé :"
 
     Sélectionner un niveau supérieur auquel celle-ci peut se rattacher, à défaut d'être précisé à un niveau fin. Si aucune catégorie (même le niveau le plus large) ne permet d'intégrer votre action, choisissez « autre action de gestion ».
@@ -91,7 +93,7 @@ Depuis la fiche, vous pouvez :
 
 ## 4.8.3. Les types d'action à actualiser
 
-Le référentiel des types d'action évolue : la codification Eden 62 utilisée jusqu'ici laisse la place à GestRef, qui connaîtra lui-même de nouvelles versions. À chaque changement de version, CICADA met à jour les actions déjà saisies, dans tous les plans, archivés compris :
+Le référentiel des types d'action (codification Eden 62, Gestref) a des versions successives. L'administrateur de l'instance décide du passage d'une version à la suivante. À chaque changement de version, CICADA met à jour les actions déjà saisies, dans tous les plans, terminés compris :
 
 - lorsque l'ancien type a un équivalent certain ou très probable, l'action le reçoit **automatiquement** ; sa catégorie d'action réserve, indépendante du référentiel, ne change pas. Ce changement vous est signalé, et vous pouvez le corriger ;
 - sinon, l'action **garde son ancien type** en attendant votre choix : elle devient « à actualiser ». Les deux référentiels cohabitent le temps de la transition, mais seul le nouveau est proposé dans le sélecteur. Quand l'ancienne ligne a plusieurs équivalents, ils vous sont tous proposés.

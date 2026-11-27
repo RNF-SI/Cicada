@@ -176,7 +176,7 @@ rnn = Nomenclature.objects.get(mnemonique='RNN')
 
 Les types d'action (`TYPE_ACTION`) suivent un référentiel **versionné** : codification Eden 62, puis Gestref V1 (23/11/2026) et ses versions suivantes. Passer d'une version à une autre met à jour les actions et les suivis déjà saisis, d'après une table de correspondance validée.
 
-La **catégorie d'action réserve** (`CATEGORIE_ACTION_RESERVE`, les 9 domaines d'activité des réserves CT88 : SP, CS, EI, IP, CI, MS, PR, PA, CC) n'en fait **pas** partie : un passage ne la crée, ne la désactive ni ne la modifie jamais, sur aucune action (#788). Les catégories d'une version (CS, IP, GE… de GestRef) ne servent qu'à regrouper les types dans le sélecteur et dans le fichier téléchargeable.
+La **catégorie d'action réserve** (`CATEGORIE_ACTION_RESERVE`, les 9 domaines d'activité des réserves CT88 : SP, CS, EI, IP, CI, MS, PR, PA, CC) n'en fait **pas** partie : un passage ne la crée, ne la désactive ni ne la modifie jamais, sur aucune action (#788). Les catégories d'une version (CS, IP, GE… de Gestref) ne servent qu'à regrouper les types dans le sélecteur et dans le fichier téléchargeable.
 
 Chaque version est décrite dans `backend/nomenclatures_data/referentiels_types_action/<version>/` (voir le `README.md` du dossier) :
 
@@ -186,7 +186,7 @@ Chaque version est décrite dans `backend/nomenclatures_data/referentiels_types_
 | `referentiel.csv` | `code,libelle,mots_cles` — niveau 1 (`CS`) = catégorie (titre de groupe des types), niveaux 2 et 3 (`CS.1`, `CS.1.1`) = types ; `mots_cles` : précisions de recherche du type, séparées par `|` |
 | `correspondance.csv`, `correspondance_<VERSION>.csv` | une table **par version de départ** : `ancien_code,nouveau_code,confiance,options,note` — confiance `sure`, `probable` ou `a_arbitrer` ; `options` : équivalents possibles séparés par `|` quand l'ancienne ligne en a plusieurs |
 
-**Rien ne change au démarrage ni à la mise à jour d'une instance** : ces fichiers ne sont lus que par la page super-admin *Administration › Référentiels* (simulation, application, annulation : voir la notice administrateur d'instance § 6.7) ou par la commande suivante, à lancer volontairement, instance par instance.
+**Rien ne change au démarrage ni à la mise à jour d'une instance** : ces fichiers ne sont lus que par la page super-admin *Administration › Référentiels* (simulation, application, annulation : voir [Changer de version d'un référentiel](../admin-instance/referentiels.md), § 6.10) ou par la commande suivante, à lancer volontairement, instance par instance.
 
 ```bash
 # 1. Simulation : ce que ferait le passage (aucune écriture)
@@ -213,9 +213,9 @@ La simulation détaille, plan par plan, les actions sûres, probables et à arbi
 
 Dans le formulaire d'une action, la catégorie d'action réserve est **pré-remplie** quand le type choisi a un équivalent évident (type `CS.1.1` → catégorie CS) et reste modifiable ; une catégorie choisie à la main n'est pas écrasée.
 
-#### Réparer une instance passée à GestRef avant #788
+#### Réparer une instance passée à Gestref avant #788
 
-Avant la correction #788, un passage remplaçait les catégories des réserves par celles de GestRef (MS, EI, CI, PR, PA, CC désactivées, libellés de CS, IP, SP remplacés, catégorie des actions modifiée).
+Avant la correction #788, un passage remplaçait les catégories des réserves par celles de Gestref (MS, EI, CI, PR, PA, CC désactivées, libellés de CS, IP, SP remplacés, catégorie des actions modifiée).
 
 **La réparation est automatique** : la mise à jour par le bouton l'applique une seule fois, par la migration `plans.0146_reparer_categories_reserve`. Elle s'applique aussi quand l'instance saute plusieurs versions. **Aucune commande n'est à lancer.** Sur une instance qui n'a jamais appliqué de passage, elle ne change rien. Si des actions sont corrigées, l'index de recherche est reconstruit au même démarrage.
 
@@ -225,7 +225,7 @@ La commande `reparer_categories_reserve` reste disponible pour **consulter** ce 
 docker compose exec web python manage.py reparer_categories_reserve
 ```
 
-La réparation réactive les 9 catégories avec leurs libellés d'origine (fichier des nomenclatures), désactive celles créées par le passage (identifiants ≥ 500 000) et rend à chaque action du journal sa catégorie d'avant le passage, sauf si elle a été changée à la main depuis. Elle liste ce qu'elle ne peut pas retrouver : les actions qui portent encore une catégorie GestRef sans trace dans le journal, et le nombre d'actions sans type ni catégorie (le passage pouvait effacer la catégorie d'une action sans type sans la journaliser) — à reprendre à la main dans l'application. Une fois appliquée, elle ne change plus rien.
+La réparation réactive les 9 catégories avec leurs libellés d'origine (fichier des nomenclatures), désactive celles créées par le passage (identifiants ≥ 500 000) et rend à chaque action du journal sa catégorie d'avant le passage, sauf si elle a été changée à la main depuis. Elle liste ce qu'elle ne peut pas retrouver : les actions qui portent encore une catégorie Gestref sans trace dans le journal, et le nombre d'actions sans type ni catégorie (le passage pouvait effacer la catégorie d'une action sans type sans la journaliser) — à reprendre à la main dans l'application. Une fois appliquée, elle ne change plus rien.
 
 #### Gestref V1 (23/11/2026)
 

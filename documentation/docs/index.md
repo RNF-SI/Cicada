@@ -44,20 +44,31 @@ Authentification, permissions, API publique des métadonnées des plans et réf�
 
 | Je veux… | Où lire |
 |----------|---------|
-| me connecter, trouver un site ou un plan | [Notice Utilisateur](utilisateur/notice/index.md) |
+| me connecter, retrouver mon mot de passe | [Se connecter](utilisateur/notice/se-connecter.md) |
+| suivre mes demandes d'accès et mes notifications | [L'en-tête : notification, menu et profil](utilisateur/notice/en-tete.md) |
+| trouver un site, y demander l'accès ou le créer | [Rejoindre ou créer un nouveau site](utilisateur/notice/rejoindre-creer-site.md) |
+| consulter un plan ou y demander l'accès | [Consulter les plans de gestion](utilisateur/notice/consulter-plans.md), [Comprendre la structure d'un plan](utilisateur/notice/structure-plan.md) |
 | chercher ce que font d'autres gestionnaires | [Explorer les données](utilisateur/notice/exploration.md) |
+| comprendre un terme (OLT, Prévu PG, ventilation…) | [Glossaire](glossaire.md) |
 | créer un plan de gestion | [Créer un plan](referent/creer-plan.md) |
 | importer un plan depuis Excel | [Importer un plan](referent/parametrage.md#432-importer-un-plan-depuis-un-fichier-excel) |
-| saisir une action, son budget et son temps de travail | [Les actions de gestion](referent/actions.md) |
+| saisir les enjeux, objectifs, indicateurs et actions | [Les enjeux](referent/enjeux.md), [Les indicateurs](referent/indicateurs-metriques.md), [Les actions de gestion](referent/actions.md) |
+| donner accès au plan à un collègue ou à un bureau d'études | [Gérer les utilisateurs du plan](referent/utilisateurs-plan.md) |
+| rédiger un plan pour le compte d'un gestionnaire (bureau d'études) | [Rédiger un plan en tant que rédacteur externe](referent/redacteur-externe.md) |
+| valider, prolonger, réviser ou terminer un plan | [Le cycle de vie d'un plan](referent/cycle-de-vie.md) |
 | saisir le réalisé d'une année | [Le suivi des actions](referent/suivi.md#492-le-suivi-des-actions-de-gestion) |
 | ajuster la planification de l'année | [La planification annuelle](referent/suivi.md#494-lajustement-de-la-planification-annuelle) |
 | retrouver le suivi après une nouvelle version | [Le suivi d'une version à l'autre](referent/suivi.md#495-le-suivi-dune-version-à-lautre) |
 | télécharger le plan, les fiches, le budget | [Les exports](referent/exports.md) |
-| gérer les comptes de mon organisme | [Gérer les utilisateurs](admin-organisme/utilisateurs.md) |
-| installer CICADA sur un serveur | [Installation](administration/installation.md) |
-| mettre à jour une instance, sauvegarder, revenir en arrière | [Mettre à jour](administration/installation.md#6-mettre-à-jour), [Sauvegarder et restaurer](administration/installation.md#7-sauvegarder-et-restaurer) |
-| brancher une application sur CICADA | [API : prise en main](api/prise-en-main.md) |
-| développer sur CICADA | Le dépôt GitHub : `README.md`, puis `docs/README.md` |
+| gérer les comptes et les sites de mon organisme | [Gérer les utilisateurs](admin-organisme/utilisateurs.md), [Gérer les sites](admin-organisme/sites.md) |
+| valider, terminer ou supprimer les plans de mon organisme | [Gérer les plans de gestion](admin-organisme/plans.md) |
+| paramétrer mon instance, partager avec l'exploration nationale | [Paramètres de l'instance](admin-instance/parametres.md) |
+| mettre à jour l'application depuis l'administration | [Mettre à jour l'application](admin-instance/mise-a-jour.md) |
+| passer à une nouvelle version de Gestref ou d'un autre référentiel | [Changer de version d'un référentiel](admin-instance/referentiels.md) |
+| ajouter au plan un champ propre à ma structure | [Champs additionnels](admin-instance/champs-additionnels.md) |
+| installer CICADA sur un serveur, sauvegarder, revenir en arrière | [Installation](administration/installation.md), [Mettre à jour](administration/installation.md#6-mettre-à-jour), [Sauvegarder et restaurer](administration/installation.md#7-sauvegarder-et-restaurer) |
+| brancher une application sur CICADA | [API : prise en main](api/prise-en-main.md), [API publique des métadonnées](api/api-publique-plans.md) |
+| développer sur CICADA | le dépôt GitHub : `README.md`, puis `CONTRIBUTING.md` |
 
 ## Les différents rôles et profils
 
@@ -78,59 +89,3 @@ Le guide utilisateur rassemble quatre notices. Chacune s'adresse à un profil d'
 **Les fonctions de base** (se connecter, gérer son profil, recevoir des notifications, consulter sites et plans, demander un accès) **ne sont décrites qu'une seule fois, dans la [Notice Utilisateur](utilisateur/notice/index.md)**. Les notices suivantes y renvoient et ne détaillent que ce qui est propre à chaque rôle d'administration.
 
 Les développeurs et les intégrateurs (application documentaire tierce, connexion GeoNature, scripts) trouveront leur compte dans la partie [API](api/index.md) ; l'installation et l'exploitation d'une instance sont décrites dans l'[Administration technique](administration/index.md).
-
-## Je veux…
-
-Un index par besoin, qui renvoie vers la section concernée.
-
-<dl class="jeveux" markdown>
-
-<dt>Me connecter ou créer un compte</dt>
-<dd markdown>[Se connecter](utilisateur/notice/se-connecter.md) — connexion, création de compte, déconnexion.</dd>
-
-<dt>Suivre mes demandes d'accès et mes notifications</dt>
-<dd markdown>[L'en-tête : notification, menu et profil](utilisateur/notice/en-tete.md) — cloche de notifications, page Activité, page « Mes demandes ».</dd>
-
-<dt>Accéder à un site ou en créer un</dt>
-<dd markdown>[Rejoindre ou créer un nouveau site](utilisateur/notice/rejoindre-creer-site.md) — recherche d'un site existant, demande d'accès, création avec contour cartographique.</dd>
-
-<dt>Consulter un plan de gestion ou y demander l'accès</dt>
-<dd markdown>[Consulter les plans de gestion](utilisateur/notice/consulter-plans.md) et [Comprendre la structure d'un plan de gestion](utilisateur/notice/structure-plan.md).</dd>
-
-<dt>Rechercher dans les plans de gestion de toutes les structures</dt>
-<dd markdown>[Explorer les données des plans de gestion](utilisateur/notice/exploration.md) — modes de recherche, portée, résultats.</dd>
-
-<dt>Créer un plan de gestion</dt>
-<dd markdown>[Créer un nouveau plan de gestion](referent/creer-plan.md) — informations générales, sites, fil entre les rangs.</dd>
-
-<dt>Reprendre un plan existant depuis Excel</dt>
-<dd markdown>[Le paramétrage du plan › Importer un plan depuis un fichier Excel](referent/parametrage.md#432-importer-un-plan-depuis-un-fichier-excel).</dd>
-
-<dt>Saisir les enjeux, objectifs, indicateurs et actions</dt>
-<dd markdown>[Les enjeux et leur contenu](referent/enjeux.md), [Les indicateurs et les métriques](referent/indicateurs-metriques.md), [Les actions de gestion](referent/actions.md).</dd>
-
-<dt>Valider, prolonger, réviser ou terminer un plan</dt>
-<dd markdown>[Le cycle de vie d'un plan de gestion](referent/cycle-de-vie.md).</dd>
-
-<dt>Renseigner le suivi des indicateurs et des actions</dt>
-<dd markdown>[Le suivi du plan de gestion](referent/suivi.md) — tableau de bord, suivi des actions, bilan de la gestion.</dd>
-
-<dt>Exporter le plan en Word ou Excel</dt>
-<dd markdown>[Les exports du plan](referent/exports.md).</dd>
-
-<dt>Gérer les utilisateurs et les sites de mon organisme</dt>
-<dd markdown>[Notice Administrateur d'organisme](admin-organisme/index.md) — utilisateurs, sites, import en masse, validations, orphelins.</dd>
-
-<dt>Paramétrer mon instance, partager avec l'exploration nationale ou la mettre à jour</dt>
-<dd markdown>[Paramètres de l'instance et mise à jour](admin-instance/parametres.md).</dd>
-
-<dt>Ajouter au plan de gestion un champ propre à ma structure (identifiant, programme…)</dt>
-<dd markdown>[Champs additionnels](admin-instance/champs-additionnels.md).</dd>
-
-<dt>Installer, déployer ou exploiter une instance CICADA</dt>
-<dd markdown>[Administration technique](administration/index.md) — installation, infrastructure, hub d'exploration fédérée, releases.</dd>
-
-<dt>Interroger l'API ou brancher une application tierce</dt>
-<dd markdown>[API](api/index.md) — [authentification et permissions](api/authentification.md), [API publique des métadonnées des plans](api/api-publique-plans.md), [référence des endpoints](api/reference.md).</dd>
-
-</dl>

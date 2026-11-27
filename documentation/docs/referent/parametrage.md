@@ -20,7 +20,9 @@ Cliquez sur « Ajouter un type de poste » puis :
 - un **nom** ;
 - une **catégorie** : celle de la liste proposée, ou « Autre catégorie (propre à ce plan)… ». Une catégorie ainsi ajoutée ne l'est que pour ce plan, pas pour les autres.
 
-Même nom et même catégorie désignent un seul financeur ; deux noms différents dans la même catégorie font deux financeurs. Les montants se saisissent, si vous le souhaitez, dans la fiche de chaque action (montant prévu sur l'action, [§ 4.8.1](actions.md#481-la-saisie-dune-action-de-gestion)) et au suivi (montant de l'année, [§ 4.9.2](suivi.md#492-le-suivi-des-actions-de-gestion)). Ils ne sont jamais obligatoires. Supprimer un financeur retire aussi ses montants.
+Même nom et même catégorie désignent un seul financeur ; deux noms différents dans la même catégorie font deux financeurs. Les montants se saisissent, si vous le souhaitez, dans la fiche de chaque action (montant prévu sur l'action, [§ 4.8.1](actions.md#481-la-saisie-dune-action-de-gestion)) et au suivi (montant de l'année, [§ 4.9.2](suivi.md#492-le-suivi-des-actions-de-gestion)). Ils ne sont jamais obligatoires. Supprimer un financeur retire aussi ses montants prévus.
+
+**Supprimer un poste ou un financeur.** Un poste ou un financeur qui porte du suivi saisi (temps ou montants réalisés, planification annuelle de l'année) ne peut pas être supprimé. Sur un plan qui n'est plus en brouillon, un poste ou un financeur utilisé par la programmation des actions ne peut pas l'être non plus.
 
 <figure markdown="span">
 ![Page et fenêtre d'ajout de postes/RH](../assets/figures/fig33.webp){ loading=lazy }

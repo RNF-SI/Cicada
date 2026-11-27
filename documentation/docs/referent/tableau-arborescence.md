@@ -1,6 +1,25 @@
 # 4.10. Le tableau d'arborescence
 
-Le **tableau d'arborescence** offre une vue d'ensemble cartographiée du plan : du plan vers les enjeux, les objectifs, les indicateurs et les actions. Un clic sur un élément permet de zoomer dessus (« Vue d'ensemble » pour revenir), un double-clic ouvre sa fiche. Vous pouvez replier/déplier les branches (ou « Tout déplier » / « Tout replier ») et basculer entre la vue « Enjeux → Actions » et la vue « Actions → Enjeux ».
+Le **tableau d'arborescence** offre une vue d'ensemble cartographiée du plan : du plan vers les enjeux, les objectifs, les indicateurs et les actions. Il se lit de gauche à droite, une colonne par niveau ; chaque case porte le type de l'élément (Enjeu, FCR, Facteur d'influence, Objectif long terme, Indicateur d'état, Action…), sa couleur et son nom. Tout utilisateur qui consulte le plan peut l'ouvrir.
+
+Ouvrez-le depuis la barre latérale (« **Tableau d'arborescence** ») ou par le bouton « **Voir le tableau d'arborescence** » de la vue d'ensemble du plan.
+
+## 4.10.1. Deux sens de lecture
+
+En haut du tableau, deux boutons changent le sens de lecture :
+
+- « **Enjeux → Actions** » part des enjeux et des FCR et descend jusqu'aux actions : c'est la lecture du plan tel qu'il est construit ([§ 4.5](enjeux.md)) ;
+- « **Actions → Enjeux** » part de chaque action et remonte vers les indicateurs, les objectifs et les enjeux auxquels elle répond. Une action liée à plusieurs métriques ([§ 4.6](lier-copier.md)) y montre toutes ses branches.
+
+## 4.10.2. Naviguer dans le tableau
+
+- **Survolez** une case pour lire le nom complet de l'élément ;
+- **cliquez** sur une case pour zoomer dessus : seule sa branche reste affichée, et le nom de l'élément s'affiche au-dessus du tableau. Cliquez de nouveau sur la même case pour remonter d'un niveau, ou sur « **Vue d'ensemble** » pour revenir à tout le plan ;
+- **double-cliquez** sur une case pour ouvrir l'élément : la fiche d'une action, la page d'un enjeu ou d'un FCR, ou la page de l'enjeu à l'endroit de l'élément pour un objectif, un indicateur ou une métrique ;
+- le chevron d'une case la replie ou la déplie (« Replier », « Déplier ») ;
+- « **Tout déplier** » affiche tous les niveaux ; « **Tout replier** » ne garde visibles que les éléments de premier niveau.
+
+Pour imprimer ou partager l'arborescence, « **Exporter l'arborescence (présentation)** » produit un classeur Excel lisible, un onglet par enjeu et par FCR. Il est proposé par le bouton « **Générer** » de la page du plan et de la page « Détails et saisie », réservé aux référents et aux gestionnaires du plan ([§ 4.12](exports.md)).
 
 <figure markdown="span">
 ![Tableau d'arborescence](../assets/figures/fig54.webp){ loading=lazy }

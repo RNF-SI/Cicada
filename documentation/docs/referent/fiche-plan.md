@@ -2,18 +2,21 @@
 
 La fiche d'un plan s'organise autour d'une barre latérale :
 
-- Paramétrage : les Paramètres du plan (import, suppression de version) et les Postes / RH / Financeurs ;
-- Vue d'ensemble : la synthèse du plan (enjeux, objectifs, actions, documents) ;
-- Détails et saisie : la liste des enjeux et des facteurs clés de réussite (FCR) et leur contenu ;
-- Suivis : bilan, suivi des actions, tableau de bord ;
-- Tableau d'arborescence : une vue cartographiée de tout le plan ;
-- Exports : les documents Word et Excel du plan.
+- **Paramétrage** : la page « Paramètres » du plan (imports, suppression de version) et la page « Postes / RH / Financeurs » ([§ 4.3](parametrage.md)) ;
+- **Vue d'ensemble** : la synthèse du plan (enjeux, objectifs, actions, documents) ;
+- **Détails et saisie** : la liste des enjeux et des facteurs clés de réussite (FCR) et leur contenu ([§ 4.5](enjeux.md)) ;
+- **Suivis** : bilan, suivi des actions, ajustement de la planification annuelle, tableau de bord ([§ 4.9](suivi.md)) ;
+- **Tableau d'arborescence** : une vue cartographiée de tout le plan ([§ 4.10](tableau-arborescence.md)) ;
+- **Exports** : les documents Word et Excel du plan ([§ 4.12](exports.md)).
 
-Les rubriques Paramétrage, Suivis et Exports ne sont visibles que des référents du plan, du rédacteur général et des administrateurs.
+Les rubriques Paramétrage et Exports ne sont visibles que des référents du plan et de ses gestionnaires (administrateurs d'organisme, rédacteur général, super administrateur). La rubrique Suivis s'ouvre aussi, en lecture seule, aux membres du plan et aux utilisateurs rattachés à l'un de ses sites ; elle n'est jamais proposée à un rédacteur externe ([§ 4.15](redacteur-externe.md)).
 
-La vue d'ensemble affiche les informations clés (période, organisme, statut, surface) et des sections dépliables : synthèse des enjeux, des objectifs long terme, des objectifs opérationnels, des actions, des suivis, ainsi que les sites, les utilisateurs (référents et membres) et les documents joints.
+La vue d'ensemble affiche les informations clés (période, organisme, statut, surface) et des sections dépliables : synthèse des enjeux, des objectifs long terme, des objectifs opérationnels, des actions, des suivis, ainsi que :
 
-« Gérer les utilisateurs » ajoute ou retire des référents et des membres du plan. Retirer le dernier référent, ou le repasser membre, est possible mais demande une confirmation : le plan reste alors modifiable par les seuls administrateurs de l'organisme gestionnaire, le rédacteur général et le super administrateur.
+- les **sites** du plan ;
+- les **utilisateurs** du plan, référents et membres : l'icône crayon « Gérer les utilisateurs » en ajoute, en retire ou change leur rôle ([§ 4.14](utilisateurs-plan.md)) ;
+- les **documents** joints ([§ 4.11](documents.md)) ;
+- le **cycle de vie** : la chronologie des versions et les actions sur le statut du plan ([§ 4.4](cycle-de-vie.md)).
 
 <div class="figure-row" markdown>
 <figure markdown="span">

@@ -1,6 +1,6 @@
 # 4.9. Le suivi du plan de gestion
 
-Le menu « Suivis » propose quatre vues complémentaires : « Tableau de bord », « Suivi des actions », « Bilan » et « Ajustement planification annuelle ». Les référents du plan, les rédacteurs généraux et les administrateurs les saisissent. Les membres du plan et les utilisateurs rattachés à l'un de ses sites les consultent en lecture seule (un bandeau « Consultation seule » le rappelle), sans boutons d'export ; le rédacteur externe n'y a pas accès. **La saisie du suivi n'est possible que lorsque le plan est validé (ou modifié).**
+Le menu « Suivis » propose quatre vues complémentaires : « Tableau de bord », « Suivi des actions », « Bilan » et « Ajustement planification annuelle ». Les référents du plan, les rédacteurs généraux et les administrateurs les saisissent. Les membres du plan ([§ 4.14](utilisateurs-plan.md)) et les utilisateurs rattachés à l'un de ses sites les consultent en lecture seule (un bandeau « Consultation seule » le rappelle), sans boutons d'export ; le rédacteur externe n'y a pas accès ([§ 4.15](redacteur-externe.md)). **La saisie du suivi n'est possible que lorsque le plan est validé (ou modifié).**
 
 ## 4.9.1. Le tableau de bord et le suivi des indicateurs état et pression
 
@@ -42,7 +42,7 @@ En cliquant sur la case de l'indicateur de la colonne « Global », vous accéde
 Une grille actions × années pour saisir la réalisation des actions, ainsi que le budget et les ressources humaines consommés est accessible en cliquant sur « Suivi des actions » de la barre latérale. Quatre onglets sont disponibles sur la page : Planification mensuelle, Réalisation, Budget, RH. Ils présentent :
 
 - **Des filtres** : catégorie d'action, enjeu, priorité, organisme, année et réalisation (réalisées / non réalisées), et recherche par nom ou code.
-- **La planification annuelle ajustée** ([§ 4.9.4](#494-lajustement-de-la-planification-annuelle)) fait foi pour le prévu : une action reportée n'est plus prévue l'année d'origine mais l'année du report, une action planifiée hors du plan de gestion apparaît prévue, et la planification mensuelle montre les mois ajustés.
+- **La planification annuelle ajustée** ([§ 4.9.4](#494-lajustement-de-la-planification-annuelle)) fait foi pour le prévu : une action reportée est prévue l'année du report et non l'année d'origine, une action planifiée hors du plan de gestion apparaît prévue, et la planification mensuelle montre les mois ajustés.
 - **Une légende de réalisation :** action prévue ; prévue et réalisée ; prévue et partiellement réalisée ; prévue non réalisée ; réalisée non prévue ; partiellement réalisée non prévue ; en cours (sablier) ; non commencée.
 - **Une colonne « Global »** qui donne la **réalisation sur toute la période** et ouvre la page globale de l'action.
 - **Onglets Budget et RH :** pour l'année de référence choisie, la période écoulée (du début du plan jusqu'à l'année de référence incluse) et le total du plan, trois colonnes :
@@ -65,7 +65,7 @@ Pour chaque année, vous pouvez renseigner :
 
 - **Le niveau de réalisation** : réalisée, partiellement réalisée ou non réalisée ;
 - **Les opérateurs** effectifs de l'année ;
-- **Les financeurs et leurs montants** de l'année, dans le tableau « Montants par financeur » en bas de page (montants facultatifs). Le tableau rappelle les financeurs prévus par l'action et leur montant prévu, qui est global : il se compare au total réalisé de toutes les années, dans la fiche action. « Ajouter un financeur non prévu » propose les autres financeurs du plan : un financeur ajouté compte parmi les financeurs de l'année, même sans montant. Il n'y a plus de saisie libre des financeurs en haut de la page ;
+- **Les financeurs et leurs montants** de l'année, dans le tableau « Montants par financeur » en bas de page (montants facultatifs). Le tableau rappelle les financeurs prévus par l'action et leur montant prévu, qui est global : il se compare au total réalisé de toutes les années, dans la fiche action. « Ajouter un financeur non prévu » propose les autres financeurs du plan : un financeur ajouté compte parmi les financeurs de l'année, même sans montant. ;
 - **Le temps de travail réalisé** (saisi avant le budget, car il calcule le coût salarial). La case « **Déclinaison par type de poste** », au-dessus du tableau, règle sa saisie pour toutes les années de l'action : décochée, le temps se saisit en un temps total (ou par organisme si le budget est ventilé par organisme) ; cochée, il se saisit poste par poste, et chaque ligne doit alors indiquer son poste. Si le temps a été programmé sans poste (temps total ou par organisme), ce prévu reste affiché sur une ligne de rappel en lecture seule et compte dans le total prévu, mais n'est attribué à aucun poste : le réalisé se saisit sur les lignes de poste en dessous. Elle est décochée par défaut, sauf si la programmation est déclinée par poste : elle est alors cochée et ne peut pas être décochée ;
 - Puis le **budget réalisé**. Deux cases, au-dessus du tableau du budget, règlent sa saisie pour **toutes les années de l'action**, indépendamment de la programmation :
     - « **Déclinaison par type de coût** » : détaille le réalisé en coût salarial, stage, prestataire et autres coûts, même si l'action a été programmée en totaux (le prévu n'est alors rappelé qu'en totaux). Si la programmation est déclinée par type de coût, la case est cochée et ne peut pas être décochée ;
@@ -104,7 +104,7 @@ Le « **Bilan de la gestion** » **synthétise les résultats du suivi du plan d
 - **Organismes** (onglet Actions) : les actions ventilées à ces organismes, avec le budget et le temps de travail de leur seule part ;
 - **Type d'indicateur** (onglet Indicateurs) : indicateurs d'état, de pression, ou les deux (par défaut).
 
-Le prévu du Bilan (budget, jours, actions prévues ou non) est celui de la **planification annuelle ajustée** ([§ 4.9.4](#494-lajustement-de-la-planification-annuelle)) : une année reportée n'y compte plus comme prévue, et le réalisé se compare au prévu ajusté. Le niveau de réalisation global d'une action se calcule de même sur ses années planifiées après ajustement.
+Le prévu du Bilan (budget, jours, actions prévues ou non) est celui de la **planification annuelle ajustée** ([§ 4.9.4](#494-lajustement-de-la-planification-annuelle)) : une année reportée n'y compte pas comme prévue, et le réalisé se compare au prévu ajusté. Le niveau de réalisation global d'une action se calcule de même sur ses années planifiées après ajustement.
 
 Le budget et les jours sont calculés comme dans les exports budget et RH, quel que soit le mode de ventilation de l'action (coût salarial calculé à partir des jours compris). Le prévu ne compte que les années qui portent un suivi ; en Global et Mi-parcours s'y ajoute le prévu « sur la période » des actions programmées globalement.
 
@@ -178,7 +178,7 @@ Une nouvelle version d'un plan de gestion **au même rang** (« Modifier ce plan
 
 - **Pendant la rédaction** de la nouvelle version (brouillon), le suivi continue de se saisir sur la version en vigueur : rien n'est à ressaisir, rien n'est perdu.
 - **À la validation** de la nouvelle version, tout le suivi déjà saisi y passe : réalisation des actions (niveau, budget, temps de travail, ventilation par organisme, financeurs, commentaires, emprise réalisée), niveau de réalisation global et réglages du suivi, ajustements de la planification annuelle ([§ 4.9.4](#494-lajustement-de-la-planification-annuelle)), mesures et scores des indicateurs. Le suivi est **déplacé**, pas copié : il n'existe qu'à un endroit.
-- **Les versions antérieures du rang** affichent, sur chaque page du menu « Suivis », le bandeau « **Le suivi se poursuit dans une version plus récente** », avec un lien vers la même page de la version qui le porte. Leur suivi ne se saisit plus.
+- **Les versions antérieures du rang** affichent, sur chaque page du menu « Suivis », le bandeau « **Le suivi se poursuit dans une version plus récente** », avec un lien vers la même page de la version qui le porte. Leur suivi se consulte mais ne se saisit pas.
 
 Ce que devient le suivi d'une action qui a changé entre les deux versions :
 
@@ -196,6 +196,6 @@ Si une même année d'une action a été saisie sur les deux versions, c'est la 
 
 Supprimer la version qui porte le suivi le rend à la version précédente du rang. **Un nouveau rang** (plan de gestion suivant) n'est pas concerné : il démarre son propre suivi.
 
-!!! tip "Versions créées avant cette règle"
+!!! tip "Comment une action est-elle retrouvée d'une version à l'autre ?"
 
-    Les versions d'un même rang créées auparavant ont été rapprochées à la mise à jour de CICADA : chaque action est retrouvée d'une version à l'autre par son code et son libellé, et le suivi a rejoint la dernière version validée du rang. Une action qui n'a pas pu être retrouvée sans ambiguïté garde son suivi sur sa version.
+    Une action copiée dans une nouvelle version garde le lien avec son original : c'est ce lien qui guide le suivi. Une action supprimée puis recréée dans la nouvelle version n'a pas ce lien : elle part sans suivi, et le suivi de l'ancienne reste sur la version précédente. Pour les versions les plus anciennes d'un rang, le lien est reconstitué d'après le code et le libellé de chaque action ; une action qui ne peut pas être retrouvée sans ambiguïté garde son suivi sur sa version.

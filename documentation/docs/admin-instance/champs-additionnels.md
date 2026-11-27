@@ -9,12 +9,12 @@ Ces champs n'existent que sur **votre** instance : une autre structure a les sie
 <ul class="checklist" markdown>
 - Vous pouvez créer autant de champs que vous le souhaitez ;
 - Ils s'appliquent à **tous les plans de gestion** de l'instance, et chaque version d'un plan a ses propres valeurs ;
-- Ils concernent aujourd'hui le plan de gestion uniquement (pas les sites, les actions ni les documents joints).
+- Ils portent sur le plan de gestion uniquement (pas sur les sites, les actions ni les documents joints).
 </ul>
 
 <p class="lead">Ajouter un champ :</p>
 
-Ouvrez Administration > Paramètres, onglet « Champs additionnels », puis cliquez sur « Ajouter un champ ».
+Ouvrez *Administration › Paramètres*, onglet « Champs additionnels » ([§ 6.7](parametres.md)), puis cliquez sur « **Ajouter un champ** ».
 
 1. **Libellé** : ce que verra la personne qui saisit le plan (par exemple « Identifiant GED »).
 2. **Nom technique** : il est proposé automatiquement à partir du libellé (`identifiant_ged`). C'est le nom sous lequel la valeur est enregistrée et servie aux autres outils. Il se compose de lettres minuscules, de chiffres et de tirets bas.
@@ -37,8 +37,8 @@ Ouvrez Administration > Paramètres, onglet « Champs additionnels », puis cliq
 
 Pour une **liste de choix**, vous saisissez les choix proposés : un libellé (affiché) et un code (enregistré, proposé à partir du libellé).
 
-!!! tip "Le nom technique et le type ne se modifient plus"
-    Ils se choisissent à la création du champ : les valeurs déjà saisies en dépendent. Tout le reste (libellé, aide, ordre, réglages, choix d'une liste) reste modifiable.
+!!! tip "Peut-on changer le nom technique ou le type d'un champ ?"
+    Non : ils se choisissent à la création du champ : les valeurs déjà saisies en dépendent. Tout le reste (libellé, aide, ordre, réglages, choix d'une liste) reste modifiable.
 
 <p class="lead">Les quatre réglages :</p>
 
@@ -70,6 +70,6 @@ Un champ rendu obligatoire après coup ne bloque pas les plans existants : il es
 
 <p class="lead">L'« ID_Doc'Gestion FCEN » :</p>
 
-Ce champ existait auparavant sous la forme d'une option des paramètres (« Afficher le champ ID Doc'Gestion FCEN »). Il est devenu un champ additionnel comme les autres. Sur une instance qui s'en servait, la mise à jour l'a repris **automatiquement, avec ses valeurs** : vous le retrouvez dans l'onglet « Champs additionnels », où il se règle désormais.
+Sur les instances qui l'utilisent, l'identifiant « ID_Doc'Gestion FCEN » est un champ additionnel comme les autres : il se règle dans l'onglet « Champs additionnels ».
 
-Ses réglages sont ceux d'avant : texte libre, propre à chaque version d'un plan, servi par l'API publique. Si l'identifiant n'est attribué qu'une fois le plan validé, cochez « Modifiable sur un plan validé ». Sur une instance qui avait masqué ce champ après l'avoir utilisé, il est repris **désactivé**, ses valeurs étant conservées.
+Ses réglages : texte libre, propre à chaque version d'un plan (non repris dans une nouvelle version), servi par l'API publique. Si l'identifiant n'est attribué qu'une fois le plan validé, cochez « Modifiable sur un plan validé ». S'il est désactivé, ses valeurs sont conservées : « Activer » le fait réapparaître.

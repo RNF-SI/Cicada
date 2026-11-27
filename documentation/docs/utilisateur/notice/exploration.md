@@ -14,7 +14,7 @@ Un message indique, avant toute recherche, sur quels plans elle porte :
 
 Les résultats peuvent être triés (pertinence, ordre alphabétique, plus récents) et filtrés.
 
-## Où chercher le mot ?
+## 3.8.1. Où chercher le mot ?
 
 Le panneau de filtres s'ouvre sur un bloc « **Portée de la recherche** ». **Le mot est toujours cherché dans l'élément lui-même** : son libellé et les espèces, habitats, protocoles ou références qui lui sont rattachés. Trois interrupteurs, chacun accompagné d'une aide, permettent d'élargir le champ de la recherche :
 
@@ -30,17 +30,17 @@ Chaque résultat indique :
 - Pourquoi il répond à la recherche lorsque le mot n'est pas dans son titre (« Trouvé via une espèce, un habitat, un protocole ou une référence rattachée », « Trouvé dans la description », « Trouvé dans un élément parent ou lié », « Trouvé dans un élément enfant », et, en mode « Un plan de gestion », « Trouvé via la zone géographique ») ;
 - Le plan, le gestionnaire principal, les sites et la période ;
 - En exploration nationale, la structure d'origine ;
-- Ce que le clic va ouvrir (« Ouvre la fiche action », « Ouvre l'arborescence du plan sur cet élément », « Ouvre la page du plan de gestion »)
+- Ce que le clic va ouvrir (« Ouvre la fiche action », « Ouvre l'arborescence du plan sur cet élément », « Ouvre la page du plan de gestion »).
 
 **Le mot cherché est surligné partout où il apparaît** : titre, maillons de l'arborescence, extraits (espèce rattachée, description, élément parent ou enfant), nom du plan et de ses sites. Le mot est surligné en entier, même si vous n'en avez tapé que le début. Ainsi, on voit toujours pourquoi un résultat est sorti.
 
 CICADA tolère les fautes de frappe : si aucun résultat ne correspond exactement, il propose les contenus dont un mot s'approche le plus, et c'est ce mot qui est surligné. Si le mot a été reconnu sous une autre forme (pluriel, conjugaison), le résultat le signale.
 
-## Ouvrir un résultat
+## 3.8.2. Ouvrir un résultat
 
-Un clic sur un résultat ouvre les écrans habituels de CICADA (la fiche action, l'arborescence du plan dépliée sur l'élément trouvé, ou la page du plan) et non plus une fiche à part. Le mot cherché y reste surligné.
+Un clic sur un résultat ouvre les écrans habituels de CICADA : la fiche action, l'arborescence du plan dépliée sur l'élément trouvé, ou la page du plan. Le mot cherché y reste surligné.
 
-- Si vous avez déjà accès au plan (référent, membre, plan de votre site…), vous le consultez comme d'habitude, avec vos droits.
+- Si vous avez déjà accès au plan (référent, membre, plan de votre site…), vous le consultez comme d'habitude, avec vos droits ([§ 3.6](consulter-plans.md)).
 - Sinon, vous le consultez en lecture seule, avec le bandeau « Consultation via l'exploration des données ». Le budget, les moyens humains, les mesures d'indicateurs, le suivi des réalisations et les personnes ne sont jamais affichés ; les menus Suivis, Exports et Paramétrage sont masqués. **Les documents du plan** (arrêté, avis, version signée…) sont en revanche consultables : un clic les ouvre (PDF, images) ou les télécharge.
 - Pour un plan d'une autre structure (exploration nationale), vous voyez l'instantané publié par celle-ci : le bandeau indique qui l'a publié et à quelle date, l'instantané reflétant l'état du plan à ce moment-là. Sa section « **Documents** » (et celle de chaque enjeu qui en porte) liste les documents du plan : un clic ouvre le document directement chez la structure d'origine, dans un nouvel onglet, sans compte sur son instance. Seule l'adresse des documents est publiée, pas les fichiers eux-mêmes.
 

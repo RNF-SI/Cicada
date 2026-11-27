@@ -97,6 +97,7 @@ nav:
   - Accueil: index.md
   - Guide utilisateur:
       - utilisateur/index.md
+      - Glossaire: glossaire.md
       - Notice Utilisateur:
           - utilisateur/notice/index.md
           - Se connecter: utilisateur/notice/se-connecter.md
@@ -122,6 +123,8 @@ nav:
           - Les documents du plan: referent/documents.md
           - Les exports du plan: referent/exports.md
           - Le module Mes inventaires et suivis: referent/inventaires-suivis.md
+          - Gérer les utilisateurs du plan: referent/utilisateurs-plan.md
+          - Rédiger un plan en tant que rédacteur externe: referent/redacteur-externe.md
       - Notice Administrateur d'organisme:
           - admin-organisme/index.md
           - Accéder à l'espace administration: admin-organisme/espace-administration.md
@@ -131,6 +134,7 @@ nav:
           - Gérer son organisme: admin-organisme/organisme.md
           - Traiter les validations: admin-organisme/validations.md
           - Repérer les sites orphelins: admin-organisme/orphelins.md
+          - Gérer les plans de gestion: admin-organisme/plans.md
       - Notice Administrateur d'une instance:
           - admin-instance/index.md
           - Le tableau de bord général d'une instance: admin-instance/tableau-de-bord.md
@@ -139,8 +143,10 @@ nav:
           - Gérer les modules: admin-instance/modules.md
           - Consulter les journaux d'erreurs et du serveur: admin-instance/journaux.md
           - Traiter les demandes RGPD: admin-instance/rgpd.md
-          - Paramètres de l'instance et mise à jour: admin-instance/parametres.md
+          - Paramètres de l'instance: admin-instance/parametres.md
           - Ajouter des champs au formulaire du plan: admin-instance/champs-additionnels.md
+          - Mettre à jour l'application et suivre les sauvegardes: admin-instance/mise-a-jour.md
+          - Changer de version d'un référentiel: admin-instance/referentiels.md
   - Administration technique:
       - administration/index.md
       - Installation: administration/installation.md

@@ -1,6 +1,6 @@
 # 4.7. Les indicateurs et les métriques
 
-Sous chaque niveau d'exigence, vous définissez des indicateurs d'état ; sous chaque résultat attendu, des indicateurs de pression ; les indicateurs de réponse se saisissent dans l'action. Chaque indicateur porte une ou plusieurs métriques : c'est la mesure concrète qui sera suivie dans le temps.
+Sous chaque niveau d'exigence, vous définissez des indicateurs d'état ; sous chaque résultat attendu, des indicateurs de pression ; les indicateurs de réponse se saisissent dans l'action ([§ 4.8.1](actions.md#481-la-saisie-dune-action-de-gestion)). Chaque indicateur porte une ou plusieurs métriques : c'est la mesure concrète qui sera suivie dans le temps.
 
 Une métrique comporte : un intitulé, une unité, une pondération, un état de référence et un type de grille (obligatoire), qui définit comment une valeur mesurée est convertie en score de 1 (très mauvais) à 5 (très bon) :
 
@@ -16,6 +16,8 @@ Une métrique comporte : un intitulé, une unité, une pondération, un état de
 Vous pouvez désactiver les niveaux inutiles (« Non utilisé »).
 
 **Métriques à plusieurs blocs.** Avec une grille « Intervalle numérique », le bouton « Ajouter un bloc » permet de combiner plusieurs mesures (ex. hauteur ET densité). Chaque bloc a son intitulé, son unité et sa grille ; les blocs sont reliés par ET (on retient le moins bon score) ou OU (on retient le meilleur), avec des parenthèses si besoin.
+
+**Suivre et supprimer.** Les mesures de chaque métrique se saisissent au suivi, une fois le plan validé ([§ 4.9.1](suivi.md#491-le-tableau-de-bord-et-le-suivi-des-indicateurs-état-et-pression)). Un indicateur ou une métrique qui porte déjà des mesures ou des scores ne peut pas être supprimé tant que ce suivi n'est pas effacé : voir [§ 4.5.1](enjeux.md#451-supprimer-un-élément-qui-porte-du-suivi). Pour copier un indicateur ailleurs dans le plan, utilisez « Dupliquer cet indicateur » ([§ 4.6](lier-copier.md)) : ses métriques sont copiées, ses mesures restent sur l'indicateur d'origine.
 
 <figure markdown="span">
 ![Saisie de la vision à long terme](../assets/figures/fig43.webp){ loading=lazy }

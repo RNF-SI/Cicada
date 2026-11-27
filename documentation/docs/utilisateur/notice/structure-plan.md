@@ -23,3 +23,5 @@ Un plan de gestion s'organise en **arborescence**, qui suit la méthode d'élabo
 | **Action** | Intervention de gestion programmée (type, calendrier, budget, partenaires…). |
 
 <p style="text-align:center"><em style="color:#025359;font-size:0.78rem">Figure 22 : Définitions principales de la méthode CT88</em></p>
+
+La saisie de ces éléments est décrite dans la notice Référent : enjeux, facteurs, pressions et objectifs en [§ 4.5](../../referent/enjeux.md), indicateurs et métriques en [§ 4.7](../../referent/indicateurs-metriques.md), actions en [§ 4.8](../../referent/actions.md). Les autres termes employés dans CICADA (rang, version, programmation, ventilation…) sont définis dans le [glossaire](../../glossaire.md).

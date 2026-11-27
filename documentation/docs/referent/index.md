@@ -2,15 +2,16 @@
 
 <p class="lead">À qui s'adresse cette notice ?</p>
 
-Cette notice s'adresse aux personnes chargées de saisir et de suivre un plan de gestion (les référents du plan). Elle complète la Partie 3 : pensez à lire d'abord la [Notice Utilisateur](../utilisateur/notice/index.md) pour les fonctions de base (connexion, profil, consultation).
+Cette notice s'adresse aux personnes chargées de saisir et de suivre un plan de gestion (les référents du plan), y compris aux bureaux d'études missionnés pour le rédiger ([§ 4.15](redacteur-externe.md)). Elle complète la Partie 3 : pensez à lire d'abord la [Notice Utilisateur](../utilisateur/notice/index.md) pour les fonctions de base (connexion, profil, consultation).
 
 <p class="lead">Ce que vous pouvez faire en tant que référent d'un plan de gestion (en plus des droits utilisateurs) :</p>
 
 <ul class="checklist" markdown>
 - Créer un plan et en saisir le contenu (enjeux, objectifs, actions, indicateurs) ;
 - Gérer le cycle de vie d'un plan (brouillon, validation, archivage, révision) ;
+- Gérer les utilisateurs du plan (référents, membres, rédacteur externe) ;
 - Renseigner le suivi (réalisation des actions, indicateurs, bilan) ;
-- Exporter des documents ;
+- Exporter des documents.
 </ul>
 
 !!! tip ""
@@ -34,3 +35,5 @@ En tant que référent, vous avez aussi accès à l'espace Administration (lien 
 - [4.11. Les documents du plan](documents.md)
 - [4.12. Les exports du plan](exports.md)
 - [4.13. Le module Mes inventaires et suivis](inventaires-suivis.md)
+- [4.14. Gérer les utilisateurs du plan](utilisateurs-plan.md)
+- [4.15. Rédiger un plan en tant que rédacteur externe](redacteur-externe.md)

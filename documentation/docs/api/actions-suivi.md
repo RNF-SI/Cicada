@@ -1,6 +1,6 @@
 # Actions et suivi
 
-Une **action** (`Operation`, clé `id_operation`) est rattachée à un ou plusieurs indicateurs et métriques, porte un type GestRef, une programmation par année (jours, budget, mois, sites, opérateurs, financeurs) selon un **mode de ventilation**, et, pour un inventaire ou un suivi, un protocole. Le **suivi** enregistre, par année, la réalisation, les jours et budgets consommés.
+Une **action** (`Operation`, clé `id_operation`) est rattachée à un ou plusieurs indicateurs et métriques, porte un type Gestref, une programmation par année (jours, budget, mois, sites, opérateurs, financeurs) selon un **mode de ventilation**, et, pour un inventaire ou un suivi, un protocole. Le **suivi** enregistre, par année, la réalisation, les jours et budgets consommés.
 
 ## Actions
 

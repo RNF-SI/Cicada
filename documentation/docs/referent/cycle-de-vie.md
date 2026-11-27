@@ -19,13 +19,14 @@ Des étiquettes peuvent s'ajouter au statut :
 
 **Lorsqu'un plan n'est pas en brouillon**, un bandeau de verrouillage s'affiche en haut de la page : **le contenu ne peut plus être modifié**. Pour le retravailler, il faut le repasser en brouillon ou créer une nouvelle version.
 
-!!! tip "Un plan repassé en brouillon garde son suivi"
-    Un élément de l'arborescence (enjeu, objectif, indicateur, métrique, action…) **ne peut pas être supprimé tant que son contenu porte du suivi saisi** : réalisations d'actions, mesures, scores d'indicateurs. Une fenêtre « Suppression impossible » liste alors chaque élément concerné, le suivi saisi (années, nombre de mesures) et l'écran où l'effacer — en général le bouton « Effacer la saisie de <année> » du suivi des actions ou de la saisie de l'indicateur. Une fois ce suivi effacé, la suppression passe. La programmation et les ajustements de la planification annuelle, eux, partent avec l'action.
+!!! tip "Un plan remis en brouillon garde son suivi"
+
+    Un élément de l'arborescence qui porte du suivi saisi ne peut pas être supprimé, même sur un plan remis en brouillon : voir [§ 4.5.1](enjeux.md#451-supprimer-un-élément-qui-porte-du-suivi). Pour retravailler en profondeur un plan déjà suivi, préférez « Créer une nouvelle version ».
 
 Selon le statut et vos droits, vous disposez d'**actions de cycle de vie** :
 
 - **Valider le plan** (depuis un brouillon). Si un autre plan précédant dans la chaîne est encore actif, il est proposé de le terminer ;
-- **Modifier ce plan de gestion** (sur un plan validé) : une fenêtre vous recommande de créer une nouvelle version (le contenu est copié dans un nouveau brouillon, la version validée reste intacte) plutôt que de remettre cette version en brouillon (qui provoque une annulation de la validation et le suivi n'est plus accessible) ;
+- **Modifier ce plan de gestion** (sur un plan validé) : la fenêtre « Modifier ce plan validé » vous recommande « **Créer une nouvelle version** » (le contenu est copié dans un nouveau brouillon, la version validée reste intacte) plutôt que « **Remettre en brouillon quand même** » (la validation de cette version est annulée et son suivi n'est pas accessible tant qu'elle reste en brouillon). La nouvelle version s'ouvre dans la même fenêtre que « Sur la base d'un PG existant » : ce qui est copié, ce qui ne l'est pas et les conditions (un seul brouillon à la fois par plan) sont décrits au [§ 4.1.1](creer-plan.md#411-partir-dun-plan-existant) ;
 - **Étendre la durée du plan** (+1 ou +2 ans) : CICADA crée un brouillon de version étendue, à compléter (actions sur les années ajoutées) puis à valider. Vous pouvez annuler l'extension ;
 - **Marquer en cours de révision** : Vous pouvez créer le brouillon du plan du rang suivant, le lier à un brouillon déjà existant, ou marquer le plan sans lien. Vous pouvez annuler la révision
 - **Lancer les modifications après l'évaluation mi-parcours** : crée (ou lie) un nouveau brouillon, copié sur le plan précédent, afin de permettre d'intégrer les modifications issues de l'évaluation. Une seule version évaluation mi-parcours est possible par plan ;

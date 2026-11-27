@@ -1,0 +1,69 @@
+# 6.9. Mettre à jour l'application et suivre les sauvegardes
+
+<p class="lead">Où suivre la version et les sauvegardes ?</p>
+
+Ouvrez *Administration › Mise à jour*. La page « **Mise à jour** » réunit, dans le bloc « Version de l'application » :
+
+- la version installée (« Version actuelle : ») ;
+- la dernière sauvegarde (« Dernière sauvegarde : »), avec sa date, sa taille et le nombre de sauvegardes conservées sur le serveur ;
+- les alertes sur les sauvegardes et sur les tâches de fond, quand il y en a ;
+- la mise à jour disponible, s'il en existe une, ou le message « L'application est à jour ».
+
+La base, les fichiers déposés (documents des plans, logos) et la configuration sont sauvegardés et vérifiés **chaque nuit** et **avant chaque mise à jour**. Ces sauvegardes restent sur le serveur : leur copie ailleurs relève de l'administrateur du serveur ([§ 7 du guide d'installation](../administration/installation.md#7-sauvegarder-et-restaurer)).
+
+## 6.9.1. Vérifier qu'une nouvelle version existe
+
+L'application est prévenue chaque jour des nouvelles versions publiées. Pour vérifier sans attendre, cliquez sur « **Vérifier les mises à jour** ». La date de la dernière vérification s'affiche à côté (« Dernière vérification »).
+
+Si le serveur de suivi n'a pas pu être interrogé, la page l'indique : la vérification n'a pas abouti, mais l'application fonctionne normalement.
+
+## 6.9.2. Lancer la mise à jour
+
+Quand une version plus récente est publiée, la page affiche « Mise à jour disponible » avec son numéro.
+
+1. Cliquez sur « **Mettre à jour** ».
+2. Confirmez. Le message rappelle que l'application est indisponible quelques minutes, qu'une sauvegarde est faite avant et qu'en cas d'échec la version actuelle est rétablie automatiquement.
+3. Laissez la page ouverte. Elle suit l'avancement : demande en attente de prise en charge par le serveur, téléchargement, sauvegarde de la base, puis redémarrage.
+4. Une fois la mise à jour terminée, la page se recharge d'elle-même dans la nouvelle version.
+
+!!! tip "Prévenez les utilisateurs avant de cliquer"
+    Pendant la sauvegarde et le redémarrage, personne ne peut utiliser CICADA. Choisissez un moment creux et prévenez les utilisateurs de l'instance.
+
+**Ce qui se passe sur le serveur.** Avant d'arrêter l'application, le serveur vérifie qu'il a la place nécessaire et télécharge la nouvelle version. Si l'une de ces étapes échoue, rien n'a changé et l'application continue de tourner. Ensuite seulement, l'application s'arrête, la sauvegarde est faite et vérifiée, et la nouvelle version démarre. Si elle ne démarre pas correctement, **la version précédente est rétablie automatiquement, avec les données d'avant la mise à jour**.
+
+Mettre à jour l'application ne change aucun référentiel : une nouvelle version d'un référentiel se décide à part ([§ 6.10](referentiels.md)).
+
+## 6.9.3. Les alertes de la page
+
+**Sauvegarde en échec ou trop ancienne.** Un encadré rouge s'affiche :
+
+- quand la dernière sauvegarde a échoué : « La dernière sauvegarde a échoué le … », avec sa cause ;
+- quand aucune sauvegarde n'a réussi depuis plus de 48 heures : « Aucune sauvegarde n'a réussi depuis … h. ».
+
+L'encadré rappelle la date de la dernière sauvegarde réussie. Transmettez-le à l'administrateur du serveur : la relance d'une sauvegarde et la recherche de la cause se font sur le serveur, et l'encadré indique la commande à lancer.
+
+**Tâches de fond arrêtées.** Un autre encadré rouge signale que le service qui exécute les tâches de fond ne répond plus, ou que le planificateur des tâches est arrêté. Il précise ce qui ne se fait plus tant que ce n'est pas réparé :
+
+- service des tâches de fond arrêté : les e-mails (inscription, mot de passe, validations) ne partent pas, les imports de sites restent en attente et la publication vers l'exploration nationale ne se fait pas ;
+- planificateur arrêté : les purges, la publication de nuit vers l'exploration nationale et les relances ne se font plus. Les e-mails, eux, partent toujours.
+
+La réparation se fait elle aussi sur le serveur : l'encadré indique les commandes qui en montrent l'état et la cause.
+
+## 6.9.4. Après un échec
+
+Si la dernière mise à jour s'est mal passée, la page l'affiche en tête, avec la date de la tentative et, le cas échéant, la cause. Trois situations sont possibles :
+
+| La page affiche… | Ce que cela veut dire | Que faire |
+|---|---|---|
+| « … a été annulée : rien n'a changé. » | La mise à jour s'est arrêtée avant de toucher à l'application (place insuffisante, téléchargement impossible…). L'application tourne dans sa version. | Faites corriger la cause par l'administrateur du serveur, puis relancez la mise à jour. |
+| « … a échoué : la version … a été rétablie automatiquement, avec les données d'avant la mise à jour. » | La nouvelle version n'a pas démarré correctement. L'application tourne de nouveau dans sa version précédente. | Signalez la cause. La mise à jour reste proposée : relancez-la une fois la cause corrigée, souvent par une version suivante. |
+| « … a échoué et la version … n'a pas pu être rétablie : l'application est arrêtée. » | Le retour à la version précédente n'a pas pu aller au bout. La sauvegarde est intacte. | La page donne la commande à faire lancer sur le serveur (« Pour reprendre, à lancer sur le serveur : »). Transmettez-la à l'administrateur du serveur. |
+
+Si la page n'a aucune nouvelle de la mise à jour depuis 15 minutes, elle l'indique : l'état réel se lit alors sur le serveur.
+
+Une mise à jour peut aussi réussir en signalant un service qui était déjà en panne avant elle : « Mise à jour faite, mais un service qui était déjà en échec avant elle l'est toujours : ». La mise à jour n'est pas défaite. Faites réparer ce service.
+
+Chaque message d'échec propose le lien « Que faire ? Guide d'administration, « Une mise à jour s'est mal passée » ». Il ouvre la partie du guide destinée à l'administrateur du serveur, qui décrit les commandes de reprise, de retour en arrière et de restauration d'une sauvegarde : [Une mise à jour s'est mal passée](../administration/installation.md#maj-mal-passee).
+
+!!! tip "L'administrateur du serveur a fait revenir l'application en arrière : est-ce un échec ?"
+    Non. Quand l'administrateur du serveur fait revenir l'instance à la version précédente, la page ne le présente pas comme un échec et propose de nouveau la mise à jour. Ce retour reprend la base d'avant la mise à jour : ce qui a été saisi depuis est perdu, et la commande le rappelle à l'administrateur du serveur avant de le faire ([§ 6 du guide d'installation](../administration/installation.md#6-mettre-à-jour)).

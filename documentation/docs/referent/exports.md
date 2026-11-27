@@ -1,6 +1,6 @@
 # 4.12. Les exports du plan
 
-La rubrique « Exports » permet de télécharger le contenu du plan. Elle est réservée aux référents du plan, aux rédacteurs généraux et aux administrateurs.
+La rubrique « Exports » permet de télécharger le contenu du plan. Elle est réservée aux référents du plan, aux rédacteurs généraux et aux administrateurs. Un rédacteur externe, même référent du plan, n'obtient pas les exports qui contiennent du suivi : suivi budgétaire, suivi RH, fiches de suivi des actions et planification annuelle ([§ 4.15](redacteur-externe.md)).
 
 | Groupe | Export |
 |--------|--------|
@@ -13,7 +13,7 @@ Le bouton « **Générer** », en haut des pages du plan, propose directement le
 | Page | Menu « Générer » |
 |------|------------------|
 | Page du plan | Fiche plan de gestion (Word), arborescence (présentation), fiches action (Excel et Word) |
-| Arborescence | Arborescence (présentation), contenu du plan (Excel), fiche plan de gestion (Word) |
+| Détails et saisie (liste des enjeux et FCR) | Arborescence (présentation), contenu du plan (Excel), fiche plan de gestion (Word) |
 | Suivi des actions | Suivi budgétaire, suivi RH, budget prévisionnel, RH prévisionnelle (Excel) |
 | Bilan, Tableau de bord | « Imprimer / enregistrer en PDF » (impression du navigateur, sans l'en-tête ni le menu), suivi budgétaire et suivi RH (Excel) |
 
@@ -55,5 +55,3 @@ Les tableaux, graphiques de suivi (tableau de bord, suivi des actions, bilan) et
 ![Page Exports](../assets/figures/fig55.webp){ loading=lazy }
 <figcaption>Figure 55 : Page Exports</figcaption>
 </figure>
-
-D'autres exports seront disponibles courant 2027, notamment une trame de rapport d'activité.
