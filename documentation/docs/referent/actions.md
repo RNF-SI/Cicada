@@ -100,7 +100,7 @@ Chaque référent d'un plan concerné reçoit **une seule notification** pour l'
 
 La page « Types d'action à actualiser » présente, plan par plan :
 
-- **les actions dont le type est à choisir**, avec leur type actuel (ancien référentiel) et les équivalents proposés. Le bouton « Choisir le type » ouvre une fenêtre où chaque équivalent se choisit en un clic. Une recherche libre dans tout le référentiel reste possible : par code, mot du libellé ou catégorie, plusieurs mots à la fois, sans se soucier des accents ;
+- **les actions dont le type est à choisir**, avec leur type actuel (ancien référentiel) et les équivalents proposés. Le bouton « Choisir le type » ouvre une fenêtre où chaque équivalent se choisit en un clic. Une recherche libre dans tout le référentiel reste possible : par code, mot du libellé, catégorie ou précision du type (taper « fauche » propose « Interventions mécaniques sur la végétation », qui la comprend), plusieurs mots à la fois, sans se soucier des accents ;
 - le bouton **« Accepter toutes les propositions »**, qui pose d'un coup la proposition des actions n'ayant qu'un seul équivalent. Celles qui en ont plusieurs, ou qui deviendraient des suivis, attendent votre choix ;
 - **les actions déjà actualisées**, avec la personne qui l'a fait et la date ;
 - **les actions changées automatiquement** : si l'appariement ne convient pas, le bouton « Modifier » permet d'en choisir un autre.

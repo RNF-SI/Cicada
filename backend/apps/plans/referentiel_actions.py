@@ -35,7 +35,7 @@ import csv
 import json
 import re
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from django.db import transaction
@@ -103,10 +103,26 @@ class DefinitionVersion:
     depuis: str
     categories: list = field(default_factory=list)     # [(code, libelle)]
     types: list = field(default_factory=list)          # [(code, libelle)]
-    correspondance: dict = field(default_factory=dict)  # ancien_code → Correspondance
+    # Table **en vigueur** pour cette instance : ancien_code → Correspondance.
+    # Celle de `depuis` au chargement ; `version_de_depart()` y met celle de la
+    # version en service.
+    correspondance: dict = field(default_factory=dict)
     exclues: list = field(default_factory=list)
-    # #791 — posés par `version_de_depart()` : version en service, et passage
-    # sans table quand elle n'est pas `depuis` (instance en retard).
+    # Une table par version de départ (version.json « tables ») : une version
+    # se rejoint depuis plusieurs versions antérieures — Gestref V1 depuis
+    # Eden 62 (instances jamais passées) ou depuis la bêta d'octobre 2026.
+    tables: dict = field(default_factory=dict)          # code de version → {ancien_code: Correspondance}
+    # Précisions de recherche d'un type (niveau 4 de Gestref) : jamais des
+    # types à part entière, elles font retrouver le type dans le sélecteur.
+    mots_cles: dict = field(default_factory=dict)       # code → [libellés]
+    # Versions dont les conversions automatiques ne sont pas reprises
+    # (version.json « versions_provisoires ») : la bêta de Gestref avait été
+    # livrée avec une table d'essai depuis Eden 62. Une action que le passage
+    # vers une telle version avait convertie d'office repart de son type
+    # d'origine, par la table de la version d'avant.
+    provisoires: list = field(default_factory=list)
+    # Posés par `version_de_depart()` : version en service, et passage sans
+    # table quand aucune n'est livrée pour elle (instance en retard, #791).
     en_service: str = ''
     sans_table: bool = False
 
@@ -133,7 +149,7 @@ def _hierarchie(rang_categorie: int, code: str) -> str:
 
 
 def charger_version(nom: str) -> DefinitionVersion:
-    """Lit `<nom>/version.json`, `referentiel.csv` et `correspondance.csv`."""
+    """Lit `<nom>/version.json`, `referentiel.csv` et ses tables de correspondance."""
     dossier = DOSSIER_REFERENTIELS / nom
     if not dossier.is_dir():
         raise ReferentielErreur(f"Version introuvable : {dossier}")
@@ -147,7 +163,8 @@ def charger_version(nom: str) -> DefinitionVersion:
 
     exclues = [c.upper() for c in meta.get('exclure_categories', [])]
     definition = DefinitionVersion(code=meta['code'], libelle=meta['libelle'],
-                                   depuis=meta['depuis'], exclues=exclues)
+                                   depuis=meta['depuis'], exclues=exclues,
+                                   provisoires=list(meta.get('versions_provisoires') or []))
     with open(dossier / 'referentiel.csv', encoding='utf-8', newline='') as f:
         for row in csv.DictReader(f):
             code = (row.get('code') or '').strip()
@@ -158,6 +175,9 @@ def charger_version(nom: str) -> DefinitionVersion:
                 continue
             if '.' in code:
                 definition.types.append((code, libelle))
+                mots = [m.strip() for m in (row.get('mots_cles') or '').split('|') if m.strip()]
+                if mots:
+                    definition.mots_cles[code] = mots
             else:
                 definition.categories.append((code.upper(), libelle))
     if not definition.types:
@@ -168,8 +188,26 @@ def charger_version(nom: str) -> DefinitionVersion:
         raise ReferentielErreur(
             f"referentiel.csv : catégorie absente pour {', '.join(sans_categorie)}")
 
+    # Une table par version de départ. Sans « tables », le fichier
+    # `correspondance.csv` est celle de `depuis` (forme d'origine, #751).
+    fichiers = meta.get('tables') or {meta['depuis']: 'correspondance.csv'}
+    if meta['depuis'] not in fichiers:
+        raise ReferentielErreur(
+            f"version.json : aucune table pour la version de départ « {meta['depuis']} »")
+    for origine, fichier in fichiers.items():
+        definition.tables[origine] = _lire_table(dossier / fichier, definition, exclues)
+    definition.correspondance = definition.tables[meta['depuis']]
+    return definition
+
+
+def _lire_table(chemin, definition: DefinitionVersion, exclues) -> dict:
+    """Une table de correspondance : ancien_code → Correspondance."""
+    nom = chemin.name
+    if not chemin.is_file():
+        raise ReferentielErreur(f"Table de correspondance introuvable : {nom}")
+    table = {}
     confiances = {c for c, _l in PassageReferentielObjet.CONFIANCES}
-    with open(dossier / 'correspondance.csv', encoding='utf-8', newline='') as f:
+    with open(chemin, encoding='utf-8', newline='') as f:
         for row in csv.DictReader(f):
             ancien = (row.get('ancien_code') or '').strip()
             if not ancien:
@@ -179,7 +217,7 @@ def charger_version(nom: str) -> DefinitionVersion:
             note = (row.get('note') or '').strip()
             if confiance not in confiances:
                 raise ReferentielErreur(
-                    f"correspondance.csv : confiance « {confiance} » inconnue ({ancien})")
+                    f"{nom} : confiance « {confiance} » inconnue ({ancien})")
             if nouveau and categorie_du_code(nouveau) in exclues:
                 # Une catégorie écartée n'existe pas dans cette version : on ne
                 # peut que proposer, pas poser.
@@ -188,10 +226,10 @@ def charger_version(nom: str) -> DefinitionVersion:
                 nouveau = ''
             elif nouveau and nouveau not in definition.codes_types:
                 raise ReferentielErreur(
-                    f"correspondance.csv : « {nouveau} » ({ancien}) absent du référentiel")
+                    f"{nom} : « {nouveau} » ({ancien}) absent du référentiel")
             if confiance in CONFIANCES_APPLIQUEES and not nouveau:
                 raise ReferentielErreur(
-                    f"correspondance.csv : « {ancien} » est {confiance} sans nouveau code")
+                    f"{nom} : « {ancien} » est {confiance} sans nouveau code")
             options = [nouveau] if nouveau else []
             for code in (row.get('options') or '').split('|'):
                 code = code.strip()
@@ -199,10 +237,10 @@ def charger_version(nom: str) -> DefinitionVersion:
                     continue
                 if code not in definition.codes_types:
                     raise ReferentielErreur(
-                        f"correspondance.csv : option « {code} » ({ancien}) absente du référentiel")
+                        f"{nom} : option « {code} » ({ancien}) absente du référentiel")
                 options.append(code)
-            definition.correspondance[ancien] = Correspondance(nouveau, confiance, note, options)
-    return definition
+            table[ancien] = Correspondance(nouveau, confiance, note, options)
+    return table
 
 
 # ---------------------------------------------------------------------------
@@ -238,20 +276,22 @@ NOTE_SANS_TABLE = ("Instance en retard de plusieurs versions : aucune correspond
 
 
 def version_de_depart(definition: DefinitionVersion) -> VersionReferentielActions:
-    """Version en service avant le passage.
+    """Version en service avant le passage, et table qui s'y applique.
 
-    #791 — seule la table du dernier passage (`depuis` → version) est livrée.
-    Une instance restée sur une version plus ancienne passe quand même, mais
-    sans aide : `definition.sans_table`, tout code absent de la nouvelle
-    version est à actualiser, sans proposition. Seul un passage vers la version
-    déjà en service est refusé.
+    Une version est livrée avec une table par version de départ connue
+    (`definition.tables`) : celle de la version en service devient la table en
+    vigueur. Une instance restée sur une version sans table (#791) passe quand
+    même, mais sans aide : `definition.sans_table`, tout code absent de la
+    nouvelle version est à actualiser, sans proposition. Seul un passage vers
+    la version déjà en service est refusé.
     """
     courante = version_courante()
     code_courant = courante.code if courante else VERSION_INITIALE
     if code_courant == definition.code:
         raise ReferentielErreur(f"{definition.libelle} est déjà la version en service.")
     definition.en_service = code_courant
-    definition.sans_table = code_courant != definition.depuis
+    definition.sans_table = code_courant not in definition.tables
+    definition.correspondance = definition.tables.get(code_courant, {})
     return courante
 
 
@@ -265,10 +305,19 @@ def _types_nomenclature():
 def _creer_lignes_version(definition: DefinitionVersion) -> list[dict]:
     """Crée (inactifs) ou retrouve les types de la version.
 
-    Un type de même code est réutilisé (repris d'une version à la suivante) :
-    les actions qui le portent n'ont alors rien à changer. Ils ne deviennent
-    actifs qu'à l'activation. Les catégories de la version sont des lignes
-    `GROUPE`, sans nomenclature (#788).
+    Un type de même code est réutilisé quand il est **repris tel quel** d'une
+    version à la suivante : les actions qui le portent n'ont rien à changer.
+
+    Mais un même code ne désigne pas toujours la même chose : de la bêta à
+    Gestref V1, « CS.1.2 » est passé de « qualité des eaux » à « dynamiques
+    hydrologiques ». Réutiliser la ligne ferait changer de sens, en silence,
+    toutes les actions qui la portent. Dès que la table en vigueur cite un
+    code, la version reçoit donc **sa propre ligne** pour ce code : l'ancienne
+    garde son libellé (désactivée), et les actions en sortent par la table.
+
+    Une ligne déjà créée pour cette version (passage annulé puis rejoué) est
+    reprise. Les types ne deviennent actifs qu'à l'activation. Les catégories
+    de la version sont des lignes `GROUPE`, sans nomenclature (#788).
     """
     types = _types_nomenclature()
     prochain = max(
@@ -280,21 +329,42 @@ def _creer_lignes_version(definition: DefinitionVersion) -> list[dict]:
     lignes = [{'nomenclature': GROUPE, 'code': c, 'libelle': l, 'hierarchy': f'{rang[c]:02d}',
                'definition': l} for c, l in definition.categories]
     mnemo = TYPE_ACTION
+    deja = VersionReferentielActions.objects.filter(
+        referentiel=REFERENTIEL_TYPES_ACTION, code=definition.code).first()
+    ids_deja = {l['code']: l['id'] for l in (deja.lignes if deja else [])
+                if l.get('nomenclature') == TYPE_ACTION and 'id' in l}
     for code, libelle in definition.types:
         hierarchie = _hierarchie(rang[categorie_du_code(code)], code)
-        nom = (Nomenclature.objects.filter(id_type=types[mnemo], cd_nomenclature=code)
-               .order_by('-actif', 'id_nomenclature').first())
+        detail = definition_du_type(definition, code, libelle)
+        nom = None
+        if code in ids_deja:
+            nom = Nomenclature.objects.filter(pk=ids_deja[code]).first()
+        if nom is None and code not in definition.correspondance:
+            nom = (Nomenclature.objects.filter(id_type=types[mnemo], cd_nomenclature=code)
+                   .order_by('-actif', 'id_nomenclature').first())
         if nom is None:
             nom = Nomenclature.objects.create(
                 id_nomenclature=prochain, id_type=types[mnemo], cd_nomenclature=code,
-                mnemonique=code, label=libelle, definition=libelle,
+                mnemonique=code, label=libelle, definition=detail,
                 source=definition.code, statut='Validé', hierarchy=hierarchie,
                 actif=False, date_ajout=timezone.now(), date_maj=timezone.now(),
             )
             prochain += 1
         lignes.append({'id': nom.id_nomenclature, 'nomenclature': mnemo, 'code': code,
-                       'libelle': libelle, 'hierarchy': hierarchie, 'definition': libelle})
+                       'libelle': libelle, 'hierarchy': hierarchie, 'definition': detail})
     return lignes
+
+
+#: En-tête de la définition d'un type qui a des précisions de recherche.
+PREFIXE_MOTS_CLES = 'Comprend : '
+
+
+def definition_du_type(definition: DefinitionVersion, code: str, libelle: str) -> str:
+    """Définition servie avec le type : ses précisions (« Comprend : fauche ;
+    faucardage… ») quand la version en fournit, son libellé sinon. Le
+    sélecteur de types cherche aussi dans ce texte."""
+    mots = definition.mots_cles.get(code)
+    return PREFIXE_MOTS_CLES + ' ; '.join(mots) if mots else libelle
 
 
 def activer(version: VersionReferentielActions) -> None:
@@ -413,34 +483,90 @@ class ObjetPrevu:
     ancien_type: Nomenclature
     ancienne_categorie: Nomenclature | None
     corr: Correspondance
+    # Vrai quand la correspondance part du type d'avant la version provisoire.
+    depuis_l_origine: bool = False
 
 
-def _correspondance(definition, ancien_type) -> Correspondance:
+def _correspondance(definition, ancien_type, table=None) -> Correspondance:
+    """Ce que devient un type. `table` : celle d'une autre version de départ
+    que celle en vigueur (import d'un classeur venu d'une autre instance)."""
     code = ancien_type.cd_nomenclature or ancien_type.mnemonique or ''
+    if table is not None:
+        return table.get(code) or Correspondance(
+            '', PassageReferentielObjet.CONFIANCE_A_ARBITRER, "Code absent de la table de correspondance")
+    # La table d'abord : un code peut exister dans les deux versions sans y
+    # désigner la même chose (renumérotation). Ce n'est que si elle n'en dit
+    # rien que le code est tenu pour repris tel quel.
+    if code in definition.correspondance:
+        return definition.correspondance[code]
     if code in definition.codes_types:
-        # Type repris tel quel par la nouvelle version (V1 → V2).
         return Correspondance(code, PassageReferentielObjet.CONFIANCE_SURE, options=[code])
     if definition.sans_table:
         return Correspondance('', PassageReferentielObjet.CONFIANCE_A_ARBITRER, NOTE_SANS_TABLE)
-    return definition.correspondance.get(code) or Correspondance(
+    return Correspondance(
         '', PassageReferentielObjet.CONFIANCE_A_ARBITRER, "Code absent de la table de correspondance")
+
+
+class _Origines:
+    """
+    Types d'origine des objets d'une instance en version **provisoire**.
+
+    La bêta de Gestref avait été livrée avec une table d'essai depuis Eden 62 :
+    ce que son passage a converti d'office n'a pas de valeur. En passant à la
+    version suivante, ces objets repartent de leur type d'avant (gardé par le
+    journal du passage) et suivent la table de **cette** version de départ.
+
+    Ne sont repris ainsi que les objets auxquels personne n'a touché depuis :
+    un type choisi par un référent, ou saisi directement dans la version
+    provisoire, est une décision — il suit la table de la version provisoire.
+    """
+
+    def __init__(self, definition: DefinitionVersion):
+        self.table = None
+        self.par_operation, self.par_suivi = {}, {}
+        self.passage = None
+        if definition.en_service not in definition.provisoires:
+            return
+        passage = passage_en_service()
+        if passage is None or passage.source.code not in definition.tables:
+            return
+        self.passage = passage
+        self.table = definition.tables[passage.source.code]
+        for entree in (passage.objets.exclude(statut=PassageReferentielObjet.STATUT_ACTUALISE)
+                       .filter(ancien_type__isnull=False).select_related('ancien_type')
+                       .order_by('pk')):
+            if entree.operation_id:
+                self.par_operation[entree.operation_id] = entree
+            elif entree.suivi_id:
+                self.par_suivi[entree.suivi_id] = entree
+
+    def correspondance(self, definition, type_actuel, entree) -> tuple[Correspondance, bool]:
+        """(correspondance, reprise depuis l'origine ?) d'un objet."""
+        if entree is None or type_actuel.pk != _type_pose_par_le_passage(entree):
+            return _correspondance(definition, type_actuel), False
+        corr = _correspondance(definition, entree.ancien_type, self.table)
+        origine = f"Repris de son type d'origine {entree.ancien_code} « {entree.ancien_libelle} »"
+        return replace(corr, note=f"{origine} — {corr.note}" if corr.note else origine), True
 
 
 def _objets_prevus(definition) -> list[ObjetPrevu]:
     from .models_operations import Operation, SuiviInventaire
 
     plans = _plan_par_operation()
+    origines = _Origines(definition)
     out = []
     for op in (Operation.objects.filter(id_type_action__isnull=False)
                .select_related('id_type_action', 'id_categorie_action_reserve')
                .order_by('pk')):
+        corr, reprise = origines.correspondance(
+            definition, op.id_type_action, origines.par_operation.get(op.pk))
         out.append(ObjetPrevu(op, True, plans.get(op.pk), op.id_type_action,
-                              op.id_categorie_action_reserve,
-                              _correspondance(definition, op.id_type_action)))
+                              op.id_categorie_action_reserve, corr, reprise))
     for suivi in (SuiviInventaire.objects.filter(id_type_action__isnull=False)
                   .select_related('id_type_action', 'id_pg').order_by('pk')):
-        out.append(ObjetPrevu(suivi, False, suivi.id_pg, suivi.id_type_action, None,
-                              _correspondance(definition, suivi.id_type_action)))
+        corr, reprise = origines.correspondance(
+            definition, suivi.id_type_action, origines.par_suivi.get(suivi.pk))
+        out.append(ObjetPrevu(suivi, False, suivi.id_pg, suivi.id_type_action, None, corr, reprise))
     return out
 
 
@@ -466,6 +592,10 @@ def simuler(definition: DefinitionVersion) -> dict:
         'vers': definition.code,
         'en_service': definition.en_service,
         'sans_table': definition.sans_table,
+        # Versions de départ pour lesquelles une table est livrée.
+        'tables': sorted(definition.tables),
+        # Objets repris depuis leur type d'avant une version provisoire.
+        'repris_de_l_origine': sum(1 for p in prevus if p.depuis_l_origine),
         'types': len(definition.types),
         'categories': [c for c, _l in definition.categories],
         'exclues': definition.exclues,
@@ -581,13 +711,21 @@ def _convertir_complementaires(definition, passage, types_cible) -> None:
     fiche action. Un équivalent déjà présent sur l'action n'est pas doublé."""
     from .models_operations import CorOperationTypeAction
 
-    lignes = list(CorOperationTypeAction.objects.select_related('id_type_action', 'id_operation')
+    lignes = list(CorOperationTypeAction.objects.select_related(
+        'id_type_action', 'id_operation', 'type_avant_passage')
                   .order_by('id_operation_id', 'ordre', 'pk'))
     presents = {}
     for ligne in lignes:
         presents.setdefault(ligne.id_operation_id, set()).add(ligne.id_type_action_id)
+    origines = _Origines(definition)
     for ligne in lignes:
-        corr = _correspondance(definition, ligne.id_type_action)
+        if (origines.passage is not None and ligne.passage_id == origines.passage.pk
+                and ligne.type_avant_passage_id):
+            # Converti d'office par le passage vers la version provisoire :
+            # repris de son type d'avant, comme le type principal.
+            corr = _correspondance(definition, ligne.type_avant_passage, origines.table)
+        else:
+            corr = _correspondance(definition, ligne.id_type_action)
         nouveau = (types_cible.get(corr.nouveau_code)
                    if corr.confiance in CONFIANCES_APPLIQUEES else None)
         if nouveau is None or nouveau.pk == ligne.id_type_action_id:
@@ -998,6 +1136,13 @@ class ResolveurTypesImport:
             self._index[actif] = (par_code, par_libelle)
         return self._index[actif]
 
+    def _ancien_de_ce_nom(self, code: str, libelle: str):
+        """Type désactivé qui porte ce code **et** ce libellé : d'une version à
+        l'autre, un même code peut avoir changé de sens (renumérotation)."""
+        return (Nomenclature.objects.filter(id_type__mnemonique=TYPE_ACTION, actif=False)
+                .filter(Q(cd_nomenclature__iexact=code) | Q(mnemonique__iexact=code))
+                .filter(label__iexact=libelle).order_by('-id_nomenclature').first())
+
     def _trouver(self, actif: bool, code: str, valeur: str, libelle: str):
         par_code, par_libelle = self._par(actif)
         if code:
@@ -1041,6 +1186,17 @@ class ResolveurTypesImport:
         essais.append(('', valeur, libelle))
         for c, v, l in essais:
             actif = self._trouver(True, c, v, l)
+            if actif is not None and c and l and _cle(actif.label or '') != _cle(l):
+                # Le code existe, mais pas sous ce libellé : le classeur vient
+                # d'une version où ce code désignait autre chose. On suit le
+                # sens (le libellé), pas le numéro — sans quoi l'action
+                # changerait de type en silence.
+                ancien = self._ancien_de_ce_nom(c, l)
+                if ancien is not None:
+                    return self._depuis_ancien(ancien)
+                du_libelle = self._par(True)[1].get(_cle(l))
+                if du_libelle is not None:
+                    return TypeImporte(du_libelle)
             if actif is not None:
                 return TypeImporte(actif)
             ancien = self._trouver(False, c, v, l)
@@ -1052,7 +1208,9 @@ class ResolveurTypesImport:
         definition = self.definition()
         if definition is None:
             return TypeImporte(ancien, ancien, None)
-        corr = _correspondance(definition, ancien)
+        # La table de la version qui a créé ce type (`source`), à défaut celle
+        # de la version de départ déclarée.
+        corr = _correspondance(definition, ancien, definition.tables.get(ancien.source or ''))
         if corr.confiance in CONFIANCES_APPLIQUEES:
             nouveau = self._trouver(True, corr.nouveau_code, corr.nouveau_code, '')
             if nouveau is not None:

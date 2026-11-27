@@ -1,0 +1,44 @@
+ancien_code,nouveau_code,confiance,options,note
+AP.3.2,AP.3.2,probable,,Libellé reformulé : « Intégration des enjeux écologiques du site dans les politiques publiques du territoire »
+AP.3.6,AP.3.7,sure,,Renuméroté : même libellé sous AP.3.7
+CO.2.3,CO.2.1,probable,,La « version communicante du plan de gestion » est devenue un mot-clé de CO.2.1 (version vulgarisée du document de gestion)
+CO.2.4,CO.2.3,sure,,Renuméroté : même libellé sous CO.2.3
+CO.2.5,CO.2.4,sure,,Renuméroté : même libellé sous CO.2.4
+CS.1.2,CS.1.3,sure,,Renuméroté : même libellé sous CS.1.3
+CS.1.3,CS.1.4,sure,,Renuméroté : même libellé sous CS.1.4
+CS.1.4,CS.1.5,sure,,Renuméroté : même libellé sous CS.1.5
+CS.1.5,CS.1.2,sure,,Renuméroté : même libellé sous CS.1.2
+CS.8.1,CS.8.1,a_arbitrer,CS.8.1|CS.8.3|CS.8.2,"Les études des habitats sont redécoupées : distribution (CS.8.1), état (CS.8.2), dynamiques (CS.8.3)"
+CS.8.2,CS.8.2,a_arbitrer,CS.8.2|CS.8.1,"Les études des habitats sont redécoupées : distribution (CS.8.1), état (CS.8.2), dynamiques (CS.8.3)"
+CS.8.3,CS.8.3,a_arbitrer,CS.8.3|CS.8.1|CS.8.2,"Les études des végétations sont redécoupées : distribution (CS.8.1), état (CS.8.2), dynamiques (CS.8.3)"
+CS.8.4,CS.8.1,a_arbitrer,CS.8.1|CS.8.2,Code supprimé : la caractérisation relève de la distribution (CS.8.1) ou de l'état (CS.8.2)
+CS.11.3,CS.11.1,probable,,Devenu une précision de CS.11.1
+CS.11.4,CS.11.3,sure,,Renuméroté : même libellé sous CS.11.3
+CS.14,CS.16,sure,,Renuméroté : même libellé sous CS.16
+CS.14.1,CS.16.1,sure,,Renuméroté : même libellé sous CS.16.1
+CS.14.2,CS.16.2,sure,,
+CS.14.3,CS.16.3,sure,,Renuméroté : même libellé sous CS.16.3
+CS.15,CS.14,sure,,Renuméroté : même libellé sous CS.14
+CS.15.1,CS.14.1,sure,,Renuméroté : même libellé sous CS.14.1
+CS.15.2,CS.14.2,sure,,Renuméroté : même libellé sous CS.14.2
+CS.15.3,CS.14.3,sure,,Renuméroté : même libellé sous CS.14.3
+CS.15.4,CS.14.4,sure,,Renuméroté : même libellé sous CS.14.4
+CS.15.5,CS.14.5,sure,,Renuméroté : même libellé sous CS.14.5
+CS.15.6,CS.14.9,sure,,Renuméroté : même libellé sous CS.14.9
+CS.16,CS.15,sure,,Renuméroté : même libellé sous CS.15
+GE.1.1,GE.1.1,probable,,Libellé élargi : infrastructures et aménagements d'accueil
+GE.1.2,GE.1.3,probable,,« Entretien des locaux » est devenu GE.1.3
+GE.1.3,GE.1.4,probable,,L'adaptation des infrastructures d'accueil est devenue GE.1.4
+GE.2,GE.2,probable,,Libellé élargi : « autres équipements »
+GE.2.1,GE.1.5,a_arbitrer,GE.1.5|GE.2.1,Scindé : signalétique (GE.1.5) ou équipements de travail et de gestion (GE.2.1)
+GE.2.2,GE.2.1,probable,,L'entretien des outils de travail et de gestion est devenu GE.2.1
+GE.2.3,GE.2.2,probable,,« Contrôle et veille des équipements » est devenu GE.2.2
+IP.2.2,IP.2.3,sure,,Renuméroté : même libellé sous IP.2.3
+IP.2.3,IP.2.4,sure,,Renuméroté : même libellé sous IP.2.4
+IP.2.4,IP.2.5,sure,,Renuméroté : même libellé sous IP.2.5
+IP.2.5,IP.2.6,sure,,Renuméroté : même libellé sous IP.2.6
+IP.2.6,IP.2.7,sure,,Renuméroté : même libellé sous IP.2.7
+IP.2.7,IP.2.8,sure,,Renuméroté : même libellé sous IP.2.8
+IP.4.5,IP.4.7,a_arbitrer,IP.4.7|IP.4.5|IP.4.6,"Scindé : sauvetage (IP.4.7), carcasses et cadavres (IP.4.5), urgence (IP.4.6)"
+IP.4.6,IP.4.11,sure,,Renuméroté : même libellé sous IP.4.11
+IP.8.3,IP.8.4,sure,,Renuméroté : même libellé sous IP.8.4

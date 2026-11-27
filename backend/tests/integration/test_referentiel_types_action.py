@@ -423,11 +423,12 @@ class TestActualisation:
 
 @pytest.mark.django_db
 def test_gestref_v1_couvre_tous_les_codes_eden():
-    """La version livrée se lit, écarte CP, et la table couvre chaque type
-    d'action du fichier des nomenclatures (codification Eden 62)."""
+    """La version livrée se lit, et sa table depuis Eden 62 couvre chaque type
+    d'action du fichier des nomenclatures (codification Eden 62). La catégorie
+    CP, écartée de la bêta, fait partie de Gestref V1."""
     d = ref.charger_version('gestref_v1')
-    assert d.depuis == 'EDEN62' and 'CP' not in d.codes_categories
-    assert not any(c.startswith('CP') for c in d.codes_types)
+    assert d.depuis == 'EDEN62' and 'CP' in d.codes_categories
+    assert any(c.startswith('CP.') for c in d.codes_types)
     assert any(len(c.options) > 1 for c in d.correspondance.values())
     sql = (Path(ref.DOSSIER_REFERENTIELS).parent / 'nomenclatures_inserts.sql').read_text()
     eden = set()
@@ -552,6 +553,12 @@ class TestReparationCategoriesReserve:
         from django.db import connection
         from django.db.migrations.loader import MigrationLoader
 
+        # Les modèles de l'époque lisent une colonne retirée depuis (#126) :
+        # elle est remise le temps du test (annulée avec sa transaction).
+        with connection.cursor() as curseur:
+            curseur.execute('SET CONSTRAINTS ALL IMMEDIATE')
+            curseur.execute('ALTER TABLE "general"."t_plan_gestion" '
+                            'ADD COLUMN id_docgestion_fcen varchar(100)')
         etat = MigrationLoader(connection).project_state(
             ('plans', '0146_reparer_categories_reserve'))
         migration = importlib.import_module(

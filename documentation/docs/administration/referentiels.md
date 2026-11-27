@@ -171,7 +171,7 @@ rnn = Nomenclature.objects.get(mnemonique='RNN')
 
 ### Types d'action : changer de version du référentiel
 
-Les types d'action (`TYPE_ACTION`) suivent un référentiel **versionné** : codification Eden 62, puis GestRef V1 et ses versions suivantes. Passer d'une version à une autre met à jour les actions et les suivis déjà saisis, d'après une table de correspondance validée.
+Les types d'action (`TYPE_ACTION`) suivent un référentiel **versionné** : codification Eden 62, puis Gestref V1 (23/11/2026) et ses versions suivantes. Passer d'une version à une autre met à jour les actions et les suivis déjà saisis, d'après une table de correspondance validée.
 
 La **catégorie d'action réserve** (`CATEGORIE_ACTION_RESERVE`, les 9 domaines d'activité des réserves CT88 : SP, CS, EI, IP, CI, MS, PR, PA, CC) n'en fait **pas** partie : un passage ne la crée, ne la désactive ni ne la modifie jamais, sur aucune action (#788). Les catégories d'une version (CS, IP, GE… de GestRef) ne servent qu'à regrouper les types dans le sélecteur et dans le fichier téléchargeable.
 
@@ -179,9 +179,9 @@ Chaque version est décrite dans `backend/nomenclatures_data/referentiels_types_
 
 | Fichier | Contenu |
 |---------|---------|
-| `version.json` | code, libellé, version de départ (`depuis`), catégories écartées (`exclure_categories`, ex. `CP` pour GestRef V1) |
-| `referentiel.csv` | `code,libelle` — niveau 0 (`CS`) = catégorie (titre de groupe des types), niveaux 1 et 2 (`CS.1`, `CS.1.1`) = types |
-| `correspondance.csv` | `ancien_code,nouveau_code,confiance,options,note` — confiance `sure`, `probable` ou `a_arbitrer` ; `options` : équivalents possibles séparés par `|` quand l'ancienne ligne en a plusieurs |
+| `version.json` | code, libellé, version de départ principale (`depuis`), tables de correspondance par version de départ (`tables`), catégories écartées (`exclure_categories`, facultatif) |
+| `referentiel.csv` | `code,libelle,mots_cles` — niveau 1 (`CS`) = catégorie (titre de groupe des types), niveaux 2 et 3 (`CS.1`, `CS.1.1`) = types ; `mots_cles` : précisions de recherche du type, séparées par `|` |
+| `correspondance.csv`, `correspondance_<VERSION>.csv` | une table **par version de départ** : `ancien_code,nouveau_code,confiance,options,note` — confiance `sure`, `probable` ou `a_arbitrer` ; `options` : équivalents possibles séparés par `|` quand l'ancienne ligne en a plusieurs |
 
 **Rien ne change au démarrage ni à la mise à jour d'une instance** : ces fichiers ne sont lus que par la page super-admin *Administration › Référentiels* (simulation, application, annulation : voir la notice administrateur d'instance § 6.7) ou par la commande suivante, à lancer volontairement, instance par instance.
 
@@ -224,13 +224,57 @@ docker compose exec web python manage.py reparer_categories_reserve
 
 La réparation réactive les 9 catégories avec leurs libellés d'origine (fichier des nomenclatures), désactive celles créées par le passage (identifiants ≥ 500 000) et rend à chaque action du journal sa catégorie d'avant le passage, sauf si elle a été changée à la main depuis. Elle liste ce qu'elle ne peut pas retrouver : les actions qui portent encore une catégorie GestRef sans trace dans le journal, et le nombre d'actions sans type ni catégorie (le passage pouvait effacer la catégorie d'une action sans type sans la journaliser) — à reprendre à la main dans l'application. Une fois appliquée, elle ne change plus rien.
 
-Une version suivante (GestRef V2) se prépare de la même façon, avec `"depuis": "GESTREF_V1"` ; un type présent dans les deux versions est repris tel quel.
+#### Gestref V1 (23/11/2026)
 
-#### Un seul passage livré par référentiel (#791)
+La version livrée en octobre 2026 sous le nom « Gestref V1 » était une **bêta**, et sa table de correspondance depuis Eden 62 un **essai**. La vraie V1 la remplace ; les instances qui avaient appliqué la bêta la voient désormais sous le nom « Gestref bêta (octobre 2026) » (renommage automatique à la mise à jour, migration `plans.0156`).
 
-CICADA ne garde pas de suite de tables de conversion (Eden 62 → GestRef V1 → V2 → …) : **seule la table du dernier passage** (version précédente → version courante) est livrée. Quand une version sort, son dossier **remplace** le précédent, dans `referentiels_types_action/` comme dans `referentiels_versions/<pressref|taxref|habref>/`.
+| | Gestref V1 |
+|---|---|
+| Types d'action | 211, sur les niveaux 2 et 3 (`CS.1`, `CS.1.1`), dans 7 catégories (`CP` comprise) |
+| Niveau 4 | **pas des types** : ses 464 libellés sont les *précisions* de leur type de niveau 3. Taper « fauche » dans le sélecteur propose « IP.2.1 Interventions mécaniques sur la végétation » et affiche « Comprend : Fauche » |
+| Depuis Eden 62 | **seule source : la correspondance officielle du 23/11/2026** — équivalence stricte → `sure`, englobante → `probable`, incertaine ou sans équivalent → `a_arbitrer`. Un code qu'elle ne cite pas hérite de son code parent (`probable` au mieux) ; s'il n'a pas de parent cité, il est proposé d'après ses sous-codes ou laissé au choix du référent. La table d'octobre n'y entre pour rien |
+| Depuis la bêta | la bêta est déclarée **provisoire** (`versions_provisoires`) : voir ci-dessous |
 
-Une instance **en retard de plus d'une version** (sa version en service n'est pas le `depuis` de la version livrée) passe quand même, mais **sans aide** : la simulation et la page *Référentiels* l'annoncent, aucune correspondance n'est appliquée ni proposée (« Accepter toutes les propositions » n'accepte rien), et chaque élément concerné devient « à actualiser » en gardant son ancien code jusqu'au choix du référent — pour les types d'action et PressRef, tout code absent de la nouvelle version ; pour TaxRef et HabRef, les codes cités par la table. Un code repris tel quel par la nouvelle version n'est pas touché. Seul un passage vers la version déjà en service est refusé.
+Une instance restée en Eden 62 passe **directement** à la V1, sans jamais voir la bêta.
+
+**Instance qui avait appliqué la bêta.** Ce que le passage vers la bêta avait converti d'office reposait sur la table d'essai : ces conversions ne sont pas reprises. Chaque action ou suivi est traité selon ce qui lui est arrivé depuis :
+
+| L'action… | Passage à la V1 |
+|---|---|
+| a été convertie d'office par la bêta, et personne n'y a touché | repart de son **type Eden 62** d'origine (gardé par le journal du passage) et suit la correspondance officielle |
+| était restée « à actualiser » (elle porte encore son type Eden 62) | suit la correspondance officielle |
+| a reçu un type **choisi par un référent** dans la bêta | ce choix est respecté : il est traduit par la table de la bêta |
+| a été **saisie directement** dans la bêta | traduite par la table de la bêta |
+
+La table de la bêta ne doit rien à la table d'essai : elle compare les deux référentiels (codes renumérotés → `sure`, libellés réécrits → `probable`, types scindés → `a_arbitrer`). La simulation indique combien d'objets repartent de leur origine (`repris_de_l_origine`).
+
+!!! warning "Un même code ne désigne pas toujours le même type"
+    De la bêta à la V1, des séries entières ont été renumérotées : « CS.1.2 » désignait les études de la qualité des eaux, il désigne maintenant les études des dynamiques hydrologiques (la qualité des eaux est devenue « CS.1.3 »). D'où trois règles :
+
+    - **la table passe avant le code** : un code n'est « repris tel quel » que si la table de la version de départ n'en dit rien ;
+    - un code que la table cite reçoit **sa propre ligne** dans la nouvelle version : l'ancien type garde son libellé, désactivé, et reste lisible tant que le référent n'a pas choisi ;
+    - à l'import d'un classeur d'actions venu d'une autre instance, quand le code et le libellé d'une cellule ne s'accordent plus, c'est le **libellé** qui est suivi.
+
+Une version suivante se prépare de la même façon. Elle déclare dans `tables` une table par version dont on veut pouvoir partir :
+
+```json
+{
+  "code": "GESTREF_V2", "libelle": "Gestref V2", "depuis": "GESTREF_V1",
+  "tables": {"GESTREF_V1": "correspondance.csv", "EDEN62": "correspondance_EDEN62.csv"}
+}
+```
+
+Entre deux versions officielles, les conversions s'enchaînent : chaque action part du type qu'elle porte. `versions_provisoires` ne sert qu'à une version dont les conversions automatiques ne valaient pas (une bêta).
+
+Un type présent dans les deux versions **et que la table ne cite pas** est repris tel quel.
+
+#### Un seul dossier par référentiel, une table par version de départ (#791)
+
+CICADA ne garde pas de suite de dossiers (Eden 62 → bêta → Gestref V1 → V2 → …) : **seul le dossier de la dernière version** est livré. Quand une version sort, son dossier **remplace** le précédent, dans `referentiels_types_action/` comme dans `referentiels_versions/<pressref|taxref|habref>/`.
+
+Ce dossier porte en revanche **une table par version de départ** que l'on veut accompagner (`tables` de `version.json`) : toutes les instances ne partent pas du même point. Gestref V1 se rejoint ainsi depuis Eden 62 ou depuis la bêta ; une future version de TaxRef pourra l'être depuis les deux précédentes.
+
+Une instance dont la version en service **n'a pas de table** dans la version livrée passe quand même, mais **sans aide** : la simulation et la page *Référentiels* l'annoncent, aucune correspondance n'est appliquée ni proposée (« Accepter toutes les propositions » n'accepte rien), et chaque élément concerné devient « à actualiser » en gardant son ancien code jusqu'au choix du référent — pour les types d'action et PressRef, tout code absent de la nouvelle version ; pour TaxRef et HabRef, les codes cités par la table. Un code repris tel quel par la nouvelle version n'est pas touché. Seul un passage vers la version déjà en service est refusé.
 
 Le **hub** d'exploration fédérée garde, lui, toutes les versions et correspondances déjà importées, même retirées des fichiers : la recherche nationale continue de rapprocher une action codée plusieurs versions plus tôt.
 
@@ -246,7 +290,7 @@ Le même mécanisme vaut pour les autres référentiels portés par les plans : 
 | TaxRef | taxons des enjeux et des responsabilités de site | `TAXREF_V<version importée>` |
 | HabRef | habitats des enjeux, des responsabilités de site et des suivis | `HABREF_V<version importée>` |
 
-Chaque version est un dossier de `backend/nomenclatures_data/referentiels_versions/<pressref|taxref|habref>/`, au même format que les types d'action (voir son `README.md`) — un seul par référentiel, celui du dernier passage (voir ci-dessus). On n'y liste que les codes qui changent : un code absent de la table et présent dans la nouvelle version n'est pas touché. La table couvre trois cas :
+Chaque version est un dossier de `backend/nomenclatures_data/referentiels_versions/<pressref|taxref|habref>/`, au même format que les types d'action (voir son `README.md`) — un seul par référentiel, celui de la dernière version, avec une table par version de départ accompagnée (voir ci-dessus). On n'y liste que les codes qui changent : un code absent de la table et présent dans la nouvelle version n'est pas touché. La table couvre trois cas :
 
 - une ligne nouvelle (rien à remapper) ;
 - une ligne supprimée qui a un équivalent (`sure` / `probable`) ;

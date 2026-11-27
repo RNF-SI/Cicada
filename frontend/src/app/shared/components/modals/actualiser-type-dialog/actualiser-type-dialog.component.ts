@@ -93,7 +93,7 @@ export class ActualiserTypeDialogComponent implements OnInit {
   readonly conflit = signal<TypeDejaModifie | null>(null);
   readonly searchCtrl = new FormControl<string | NomenclatureOption>('');
 
-  readonly groupes = computed(() => buildNomenclatureGroups(this.options(), this.recherche()));
+  readonly groupes = computed(() => buildNomenclatureGroups(this.options(), this.recherche(), { searchInDefinition: true }));
   /** En correction, le type déjà posé n'est pas reproposé : seuls les autres équivalents. */
   readonly propositions = computed(() => (this.data.options ?? []).filter(
     o => this.data.mode !== 'correction' || o.id !== this.data.typeActuelId));

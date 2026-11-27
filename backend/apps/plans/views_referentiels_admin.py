@@ -28,6 +28,16 @@ from .referentiels import moteur
 TYPES_ACTION = 'TYPE_ACTION'
 
 
+def _resume_version(meta: dict) -> dict:
+    """Ce que la page affiche d'une version livrée. `tables` : les versions de
+    départ pour lesquelles une table de correspondance existe (une version se
+    rejoint depuis plusieurs — Gestref V1 depuis Eden 62 ou depuis la bêta) ;
+    `depuis` les nomme toutes."""
+    tables = list(meta.get('tables') or {}) or [meta.get('depuis')]
+    return {'code': meta.get('code'), 'libelle': meta.get('libelle'),
+            'depuis': ', '.join(t for t in tables if t), 'tables': tables}
+
+
 def _versions_types_action() -> list[dict]:
     out = []
     dossier = ra.DOSSIER_REFERENTIELS
@@ -35,7 +45,7 @@ def _versions_types_action() -> list[dict]:
         f = p / 'version.json'
         if f.exists():
             meta = json.loads(f.read_text(encoding='utf-8'))
-            out.append({'nom': p.name, **{k: meta.get(k) for k in ('code', 'libelle', 'depuis')}})
+            out.append({'nom': p.name, **_resume_version(meta)})
     return out
 
 
@@ -44,7 +54,7 @@ def _versions_generiques(ref) -> list[dict]:
     for nom in moteur.versions_disponibles(ref):
         meta = json.loads((moteur.DOSSIER_VERSIONS / ref.dossier / nom / 'version.json')
                           .read_text(encoding='utf-8'))
-        out.append({'nom': nom, **{k: meta.get(k) for k in ('code', 'libelle', 'depuis')}})
+        out.append({'nom': nom, **_resume_version(meta)})
     return out
 
 
@@ -73,10 +83,10 @@ def _passage_courant(code):
 
 def _etat_version(v: dict, en_service: str) -> dict:
     """#791 — toute version autre que celle en service s'applique ; elle passe
-    sans table de correspondance si l'instance n'est pas dans sa version de
-    départ (`sans_table`)."""
+    sans table de correspondance si aucune n'est livrée pour la version en
+    service (`sans_table`)."""
     return {**v, 'applicable': v['code'] != en_service, 'en_service': v['code'] == en_service,
-            'sans_table': v['code'] != en_service and v['depuis'] != en_service}
+            'sans_table': v['code'] != en_service and en_service not in v['tables']}
 
 
 def etat() -> list[dict]:

@@ -1,198 +1,219 @@
-code,libelle
-CS,Connaissance et suivis du patrimoine naturel et des socio-écosystèmes
-CS.1,Études des eaux
-CS.1.1,Études hydrologiques
-CS.1.2,Études de la qualité des eaux
-CS.1.3,Études des cours d'eau et étendues d'eau
-CS.1.4,Études des interactions nappes et eaux de surface
-CS.1.5,Études des dynamiques hydrologiques
-CS.2,Études des milieux physiques
-CS.2.1,Etudes pédologiques
-CS.2.2,Études du patrimoine et des objets géologiques
-CS.2.3,Études hydromorphologiques
-CS.2.4,Études géomorphologiques
-CS.2.5,Études topographiques
-CS.3,Études météorologiques et climatiques
-CS.3.1,Études des paramètres météorologiques et climatiques
-CS.3.2,Etudes relatives aux changements climatiques
-CS.3.3,Études de la qualité de l'air
-CS.4,Études faunistiques
-CS.4.1,Inventaires et suivis des Arachnides
-CS.4.2,Inventaires et suivis des Crustacés
-CS.4.3,Inventaires et suivis des Insectes
-CS.4.4,Inventaires et suivis des Myriapodes
-CS.4.5,Inventaires et suivis des Amphibiens
-CS.4.6,Inventaires et suivis des Mammifères
-CS.4.7,Inventaires et suivis des Oiseaux
-CS.4.8,Inventaires et suivis des Poissons
-CS.4.9,Inventaires et suivis des Reptiles
-CS.4.10,Inventaires et suivis des Cnidaires
-CS.4.11,Inventaires et suivis des Mollusques
-CS.4.12,Inventaires et suivis des Vers
-CS.4.13,Inventaires et suivis de la faune multigroupe
-CS.4.14,Autres inventaires et suivi faunistiques
-CS.5,Études floristiques
-CS.5.1,Inventaires et suivis des Algues
-CS.5.2,Inventaires et suivis des Bryophytes
-CS.5.3,Inventaires et suivis des plantes vasculaires
-CS.5.4,Inventaires et suivis floristique multigroupe
-CS.5.5,Autres inventaires et suivis floristiques
-CS.6,Études des bactéries
-CS.6.1,Inventaires et suivis des bactéries et algues bleues
-CS.7,Études des champignons
-CS.7.1,Inventaires et suivis des Ascomycètes
-CS.7.2,Inventaires et suivis des Basidiomycètes
-CS.8,Études sur les habitats et la végétation
-CS.8.1,Études des habitats et de leurs évolutions
-CS.8.2,Études des habitats d'intérêt communautaire
-CS.8.3,Études des végétations
-CS.8.4,Études de caractéristation des habitats et des végétations
-CS.9,Études des fonctionnalités écologiques
-CS.9.1,Études des continuités écologiques
-CS.9.2,Autres études des fonctionnalités écologiques
-CS.9.3,Études des interactions et cortèges
-CS.10,Études des espèces impactantes (dont EEE et ESOD)
-CS.10.1,Études des espèces domestiques et de leurs impacts
-CS.10.2,Études des espèces sauvages indigènes (hors ESOD et EEE) et de leurs impacts
-CS.10.3,Études des ESOD et de leurs impacts
-CS.10.4,Études des EEE et de leurs impacts
-CS.10.5,Études des espèces introduites non envahissantes et de leurs impacts
-CS.11,Études des activités humaines
-CS.11.1,"Études des pratiques, des usages et pressions associées"
-CS.11.2,Études des pressions d'origines multiples
-CS.11.3,Études de l'émergence de nouvelles pratiques
-CS.11.4,Études de la fréquentation du site
-CS.12,Études du territoire et des perceptions
-CS.12.1,Études de l’ancrage territorial et de ses perceptions
-CS.12.2,Etude des paysages
-CS.13,Études culturelles et historiques
-CS.13.1,Études historiques
-CS.13.2,Études du patrimoine culturel
-CS.13.3,Études archéologiques
-CS.13.4,Etudes des aménités
-CS.14,Contribution à la recherche scientifique
-CS.14.1,Mise en place de programmes de recherche scientifique
-CS.14.2,Contribution à des programmes de recherche scientifiques
-CS.14.3,Mise en place de campagnes de sciences participatives
-CS.15,Autres études relatives à la connaissance
-CS.15.1,Etudes d'identification des risques
-CS.15.2,Etudes des effets de la gestion
-CS.15.3,Etudes des services écosystémiques
-CS.15.4,Etudes sur l'empreinte écologique
-CS.15.5,Développement d'un protocole de suivi écologique
-CS.15.6,Mise en œuvre des actions préconisées dans les études
-CS.16,Études avant travaux
-IP,"Intervention sur le patrimoine naturel, culturel et bâti"
-IP.1,Non-intervention - Libre Evolution
-IP.1.1,Mise en place de zones de non intervention
-IP.2,Interventions sur les habitats
-IP.2.1,Interventions sur la végétation
-IP.2.2,Interventions sur les sols et les substrats
-IP.2.3,Interventions relatives à la gestion du trait de côte
-IP.2.4,Interventions relatives à la gestion des niveaux d'eau
-IP.2.5,Interventions relatives à la gestion hydromorphologique
-IP.2.6,Interventions relatives à la gestion des continuités écologiques
-IP.2.7,Autres interventions de génie écologique sur les habitats
-IP.3,Interventions sur les sites et objets géologiques
-IP.3.1,Interventions sur les sites et objets géologiques
-IP.4,Interventions sur les espèces et de populations d'espèces
-IP.4.1,Interventions de réintroduction
-IP.4.2,Interventions pour le renforcement de population
-IP.4.3,Interventions pour l' introduction d'espèces
-IP.4.4,"Installation,entretien et retrait d'aménagements artificiels en faveur des espèces"
-IP.4.5,Interventions de secours et gestion d'échouages
-IP.4.6,Autres interventions sur les espèces
-IP.5,Interventions relatives aux espèces impactantes (dont EEE et ESOD)
-IP.5.1,Interventions relatives à la gestion d'autres espèces impactantes
-IP.5.2,Interventions relatives à la gestion de la faune EEE
-IP.5.3,Interventions relatives à la gestion de la flore EEE
-IP.5.4,Interventions relatives à la gestion des ESOD
-IP.5.5,"Installation,entretien et retrait d'aménagements limitant/stoppant l'impact des espèces impactantes"
-IP.6,Interventions relatives à la gestion des risques
-IP.6.1,Interventions consécuctives à un risque identifié
-IP.7,Interventions sur le patrimoine culturel
-IP.7.1,Interventions sur le patrimoine culturel bâti et ses abords
-IP.8,Autres interventions sur le patrimoine naturel
-IP.8.1,Interventions relatives à la gestion des déchets
-IP.8.2,Interventions relatives à une obligation réglementaires
-IP.8.3,Expérimentations de nouvelles actions et techniques de gestion des milieux
-SP,Surveillance et police
-SP.1,Mise en œuvre et encadrement des missions de police
-SP.1.1,Réalisation de tournées de surveillance et missions de police
-SP.1.2,Pilotage des missions de police
-SP.1.3,Collaboration avec les différents services de police
-SP.1.4,Amélioration de l'arsenal juridique
-SP.1.5,Veille juridique
-SP.1.6,Prévention et gestion des nuisances
-SP.2,Surveillance et prévention des risques
-SP.2.1,Mise en place d'une surveillance sur un risque identifié
-SP.3,Autres actions de surveillance et de police
-GE,Gestion des équipements
-GE.1,"Création, aménagement, entretien et sécurisation des équipements d'accueil"
-GE.1.1,"Création, entretien des infrastructures d'accueil et sentiers"
-GE.1.2,Entretien des locaux
-GE.1.3,Adaptation des infrastructure d'accueil aux personnes à mobilités réduites et atteintes de handicapes.
-GE.2,Création et entretien des équipements
-GE.2.1,"Création, entretien et renouvellement de la signalétique et des équipements"
-GE.2.2,"Entretien des outils de travail et de gestion (gestion, scientifiques, motorisés,…)"
-GE.2.3,Contrôle et veillle des équipements et de la signalétique
-GE.3,Autres actions
-AP,Administration et planification
-AP.1,Gouvernance
-AP.1.1,Participation et implication dans divers réseaux d'aires protégées
-AP.1.2,Participation à la gouvernance et liens avec la structure gestionnaire
-AP.1.3,Organisation et animation de l'organe de pilotage
-AP.1.4,Collaboration et développement de liens avec les institutions et partenaires
-AP.1.5,Participation aux instances consultatives et institutionnelles
-AP.1.6,Mise en place d'une instance consultative scientifique
-AP.2,Administration et programmation de l'aire protégée
-AP.2.1,Élaboration et évaluation du plan de gestion
-AP.2.2,Animation du document de gestion et coordination de la gestion
-AP.2.3,Financement et pilotage budgétaire
-AP.2.4,Administration du personnel
-AP.2.5,"Gestion et renouvellement des matériels scientifiques, techniques et pédagogiques"
-AP.2.6,Gestion et diffusion des connaissances
-AP.2.7,"Contribution aux politiques publiques en lien avec les aires protégées, la biodiversité et le développement durable"
-AP.2.8,Procèdures réglementaires
-AP.3,Ancrage territorial de l'aire protégée
-AP.3.1,Participation et implication dans des réseaux locaux d'aires protégées
-AP.3.2,Intégration de programmes d'aménagement pour la biodiversité sur le territoire
-AP.3.3,Concertation et dialogue avec les acteurs locaux
-AP.3.4,Développement de partenariats avec les acteurs locaux
-AP.3.5,Développement d'une stratégie de maitrise foncière et d'usage
-AP.3.6,Mise en place de protocoles d'alerte
-AP.4,Réglementation des activités et des usages
-AP.4.1,Création d'aire protégée
-AP.4.2,Modification du périmètre ou de la réglementation de l'aire protégée
-AP.4.3,Création du périmètre de protection de l'aire protégée
-AP.4.4,Modification d'une réglementation existante
-AP.4.5,Réglementation de l'accès à la nature
-AP.4.6,Réglementation des activités
-AP.5,Production d'avis et expertises
-AP.6,Autres actions administratives et de planifications
-CP,Accompagnement aux changements de pratiques
-CP.1,Mise en place d'une gestion contractuelle favorable aux enjeux écologiques
-CP.1.1,Mise en place d'un contrat forestier
-CP.1.2,Mise en place d'un contrat agricole (dont MAEC)
-CP.1.3,Mise en place d'un contrat marin
-CP.1.4,Mise en place d'un contrat non agricole et non forestier
-CP.1.5,Mise en place d'autres types de contrat de gestion
-CP.2,Accompagnement à la mise en ouevre de pratiques favorables aux enjeux écologiques
-CP.2.1,Mise en place d'une convention de bonnes pratiques
-CP.2.2,Adhésion à une charte Natura 2000
-CP.2.3,Adhésion à une charte de PNx/PNR
-CP.2.4,Autres accompagnements à la mise en ouevre de pratiques favorables aux enjeux écologiques
-CP.3,Accompagnement des acteurs socio-économiques dans l'expérimentation de nouvelles pratiques
-CP.4,Promotion de pratiques favorables aux enjeux écologiques auprès des acteurs socio-économiques
-CO,"Communication, sensibilisation et formation"
-CO.1,"Accueil, animation, médiation et communication"
-CO.1.1,Information et sensibilisation de divers publics
-CO.1.2,Formation de divers publics
-CO.1.3,"Organisation ou participation à des évènements, manifestations"
-CO.1.4,Organisation de chantiers nature ou participatifs
-CO.2,Développement de supports de communication et de sensibilisation
-CO.2.1,Développement d'outils de communication
-CO.2.2,Développement et publication de supports scientifiques
-CO.2.3,Développement d'une version communicante du plan de gestion
-CO.2.4,Développement d'outils pédagogiques
-CO.2.5,Développement de supports et d'équipements d'information du public
+code,libelle,mots_cles
+CS,Connaissance et suivis du patrimoine naturel et des socio-écosystèmes,
+CS.1,Études des eaux de surfaces et souterraines,
+CS.1.1,Études hydrologiques,Suivis des niveaux d'eau (dont relevés des mires limnimétriques) | Suivis piézométriques (dont relevés des piézomètres) | Suivis des débits des cours d'eau
+CS.1.2,Études des dynamiques hydrologiques,Études de l'hydrodynamisme fluvial | Études de l'hydrodynamisme marin | Études du régime des glaciers | Études piézométriques | Étude des flux
+CS.1.3,Études de la qualité des eaux,Suivis de l'état chimique des eaux | Suivis de l'état écologique des eaux | Suivis des paramètres physico-chimiques | Suivis DCE | Suivis de la qualité des sédiments | Participation au programme de suivi des eaux | Cartographie des ressources en eau | Analyses microbiologiques/bactériologiques des eaux
+CS.1.4,Études des cours d'eau et étendues d'eau,Caractérisation des bassins hydrographiques | Cartographie des cours et étendues d'eau
+CS.1.5,Études des interactions nappes et eaux de surface,Études hydrogéologiques
+CS.2,Études des milieux physiques,
+CS.2.1,Études pédologiques,Caractérisation et cartographie des sols | Études des propriétés physico-chimiques des sols et sous-sol
+CS.2.2,Études du patrimoine et des objets géologiques,"Inventaires, identifications et détermination d'objets géologiques | Études des formations géologiques | Suivis photographiques des objets géologiques | Création et actualisation de cartes géologiques"
+CS.2.3,Études hydromorphologiques,
+CS.2.4,Études géomorphologiques,Études des flux sédimentaires | Suivis des dépôts sédimentaires (envasement) | Études des dynamiques d'érosion | Études des dynamiques côtières et des traits de côte | Études des dynamiques fluviales morphologiques
+CS.2.5,Études topographiques,
+CS.3,Études météorologiques et climatiques,
+CS.3.1,Études des paramètres météorologiques et climatiques,Suivis hygrométriques | Suivis des températures | Suivis de l'évapotranspiration | Suivis pluviométriques | Suivis des pressions atmosphériques | Études des vents - Études des gisements éoliens | Suivis des masses d'air | Études des rayonnements et ensoleillement
+CS.3.2,Études relatives aux changements climatiques,Diagnostic de Vulnérabilité et d'Opportunité | Modélisation des évolutions futures | Études des capacités d'adaptation | Études des actions de gestion pour d'adaptations aux changements climatiques
+CS.3.3,Études de la qualité de l'air,Suivis de la qualité de l'air
+CS.4,Études faunistiques,
+CS.4.1,Inventaires et suivis des Arachnides,Inventaires des Arachnides | Suivis des Arachnides | Contribution à la recherche sur les Arachnides | Études de la diversité génétique des Arachnides | Surveillance des Arachnides | Comptages des Arachnides
+CS.4.2,Inventaires et suivis des Crustacés,Inventaire des Crustacés | Suivis des Crustacés | Contribution à la recherche sur les Crustacés | Études de la diversité génétique des Crustacés | Surveillance des Crustacés | Comptages des Crustacés
+CS.4.3,Inventaires et suivis des Insectes,Inventaires des Insectes | Suivis des Insectes | Contribution à la recherche sur les Insectes | Études de la diversité génétique des Insectes | Surveillance des Insectes | Comptages des Insectes
+CS.4.4,Inventaires et suivis des Myriapodes,Inventaires des Myriapodes | Suivis des Myriapodes | Contribution à la recherche sur les Myriapodes | Études de la diversité génétique des Myriapodes | Surveillance des Myriapodes | Comptages des Myriapodes
+CS.4.5,Inventaires et suivis des Amphibiens,Inventaires des Amphibiens | Suivis des Amphibiens | Contribution à la recherche sur les Amphibiens | Études de la diversité génétique des Amphibiens | Surveillance des Amphibiens | Comptages des Amphibiens
+CS.4.6,Inventaires et suivis des Mammifères,Inventaires des Mammifères | Suivis des Mammifères | Contribution à la recherche sur les Mammifères | Études de la diversité génétique des Mammifères | Surveillance des Mammifères | Comptages des Mammifères
+CS.4.7,Inventaires et suivis des Oiseaux,Inventaires des Oiseaux | Suivis des Oiseaux | Contribution à la recherche sur les Oiseaux | Études de la diversité génétique des Oiseaux | Surveillance des Oiseaux | Comptages des Oiseaux
+CS.4.8,Inventaires et suivis des Poissons,Inventaires des Poissons | Suivis des Poissons | Contribution à la recherche sur les Poissons | Études de la diversité génétique des Poissons | Surveillance des Poissons | Comptages des Poissons
+CS.4.9,Inventaires et suivis des Reptiles,Inventaires des Reptiles | Suivis des Reptiles | Contribution à la recherche sur les Reptiles | Études de la diversité génétique des Reptiles | Surveillance des Reptiles | Comptages des Reptiles
+CS.4.10,Inventaires et suivis des Cnidaires,Inventaires des Cnidaires | Suivis des Cnidaires | Contribution à la recherche sur les Cnidaires | Études de la diversité génétique des Cnidaires | Surveillance des Cnidaires | Comptages des Cnidaires
+CS.4.11,Inventaires et suivis des Mollusques,Inventaires des Bivalves | Suivis des Bivalves | Contribution à la recherche sur les Bivalves | Études de la diversité génétique des Bivalves | Inventaires des Gastéropodes | Suivis des Gastéropodes | Contribution à la recherche sur les Gastéropodes | Études de la diversité génétique des Gastéropodes | Comptages des Bivalves | Comptages des Gastéropodes | Surveillance des Bivalves | Surveillance des Gastéropodes
+CS.4.12,Inventaires et suivis des Vers,Inventaires des Annélides | Suivis des Annélides | Contribution à la recherche sur les Annélides | Études de la diversité génétique des Annélides | Inventaires des Nématodes | Suivis des Nématodes | Contribution à la recherche sur les Nématodes | Étude de la diversité génétique des Nématodes | Inventaires des Némertes | Suivis des Némertes | Contribution à la recherche sur les Némertes | Études de la diversité génétique des Némertes | Inventaires des Plathelminthes | Suivis des Plathelminthes | Contribution à la recherche sur les Plathelminthes | Études de la diversité génétique des Plathelminthes | Inventaires des Acanthocéphales | Suivis des Acanthocéphales | Contribution à la recherche sur les Acanthocéphales | Études de la diversité génétique des Acanthocéphales | Comptages des Acanthocéphales | Comptages des Annélides | Comptages des Nématodes | Comptages des Némertes | Comptages des Plathelminthes | Surveillance des Acanthocéphales | Surveillance des Annélides | Surveillance des Nématodes | Surveillance des Némertes | Surveillance des Plathelminthes
+CS.4.13,Inventaires et suivis de la faune multigroupe,Suivis de la macrofaune benthique | Suivis de la faune aquatique | Suivis des invertébrés aquatiques | Suivis de l'entomofaune | Inventaires de la macrofaune benthique | Inventaires de la faune aquatique | inventaires des invertébrés aquatiques | Inventaires de l'entomofaune
+CS.4.14,Autres inventaires et suivis faunistiques,
+CS.5,Études floristiques,
+CS.5.1,Inventaires et suivis des Algues,Inventaires des algues rouges | Suivis des algues rouges | Contribution à la recherche sur les algues rouges | Études de la diversité génétique des algues rouges | Inventaires des algues vertes | Suivis des algues vertes | Contribution à la recherche sur les algues vertes | Études de la diversité génétique des algues vertes
+CS.5.2,Inventaires et suivis des Bryophytes,Inventaires des hépatiques et anthocérotes | Suivis des hépatiques et anthocérotes | Contribution à la recherche sur les hépatiques et anthocérotes | Études de la diversité génétique des hépatiques et anthocérotes | Inventaires des mousses | Suivis des mousses | Contribution à la recherche sur les mousses | Études de la diversité génétique des mousses
+CS.5.3,Inventaires et suivis des plantes vasculaires,Inventaires des angiospermes | Suivis des angiospermes | Contribution à la recherche sur les angiospermes | Études de la diversité génétique des angiospermes | Inventaires des gymnospermes | Suivis des gymnospermes | Contribution à la recherche sur les gymnospermes | Études de la diversité génétique des gymnospermes | Inventaires des fougères | Suivis des fougères | Contribution à la recherche sur les fougères | Études de la diversité génétique des fougères
+CS.5.4,Inventaires et suivis floristiques multigroupes,Suivis des macrophytes | Suivis de la flore aquatique et amphibie | Suivis de la flore messicole | Inventaires des macrophytes | Inventaires de la flore aquatique et amphibie | Inventaires de la flore messicole
+CS.5.5,Autres inventaires et suivis floristiques,
+CS.6,Études des bactéries,
+CS.6.1,Inventaires et suivis des bactéries et cyanobactéries,Inventaires des bactéries et cyanobactéries | Suivis des bactéries et cyanobactéries | Contribution à la recherche sur les bactéries et cyanobactéries | Études de la diversité génétique des bactéries et cyanobactéries
+CS.7,Études des champignons,
+CS.7.1,Inventaires et suivis des Ascomycètes,Inventaires des autres Ascomycètes | Suivis des autres Ascomycètes | Contribution à la recherche sur les autres Ascomycètes | Études de la diversité génétique des autres Ascomycètes | Inventaires des lichens | Suivis des lichens | Contribution à la recherche sur les lichens | Études de la diversité génétique des lichens
+CS.7.2,Inventaires et suivis des Basidiomycètes,Inventaire des autres Basidiomycètes | Suivis des autres Basidiomycètes | Contribution à la recherche sur les autres Basidiomycètes | Études de la diversité génétique des autres Basidiomycètes | Inventaires des lichens | Suivis des lichens | Contribution à la recherche sur les lichens | Études de la diversité génétique des lichens
+CS.8,Études sur les habitats et la végétation,
+CS.8.1,Études de la distribution des habitats et des végétations,Suivis cartographiques des habitats | Suivis de l'évolution des habitats | Suivis par LIDAR | Suivis phytosociologiques
+CS.8.2,Études de l'état des habitats et végétations,Évaluation de l'état de conservation des habitats | Évaluation de l'état des végétations | Listes rouges et enjeux patrimoniaux | Évaluation de l'intégrité écologique
+CS.8.3,Études des dynamiques des communautés végétales,Études des successions végétales | Études de la structure des communautés végétales
+CS.9,Études des fonctionnalités écologiques,
+CS.9.1,Études des continuités écologiques,
+CS.9.2,Autres études des fonctionnalités écologiques,
+CS.9.3,Études des interactions et cortèges,
+CS.10,Études des espèces impactantes (dont EEE et ESOD),
+CS.10.1,Études des espèces domestiques et de leurs impacts,Inventaires Etats des lieux des espèces domestiques | Suivis des espèces domestiques | Études de l'impact des espèces domestiques
+CS.10.2,Études des espèces sauvages indigènes (hors ESOD et EEE) et de leurs impacts,Inventaires État des lieux des espèces sauvages indigènes (hors ESOD et EEE) | Suivis des espèces sauvages indigènes (hors ESOD et EEE) | Études de l'impact des espèces sauvages indigènes (hors ESOD et EEE)
+CS.10.3,Études des ESOD et de leurs impacts,Inventaires État des lieux des ESOD | Suivis des ESOD | Études de l'impact des ESOD
+CS.10.4,Études des EEE et de leurs impacts,Suivis des EEE | Inventaires État des lieux des EEE | Études de l'impact des EEE | Cartographie des EEE
+CS.10.5,Études des espèces introduites non envahissantes et de leurs impacts,Suivis des espèces introduites non envahissantes | Inventaires des espèces introduites non envahissantes | Études de l'impact des espèces introduites non envahissantes
+CS.11,Études des activités humaines et de leurs impacts,
+CS.11.1,"Études des pratiques, des usages et pressions associées","Études en vue de la mise en place d'un pâturage (éleveur, espèces, secteurs,…) | Suivis du troupeau d'ovins | Suivis de l'impact du pâturage sur les milieux | Suivis des pratiques pastorales (charge, entrées-sorties,…) | Suivis des surfaces de fauches et des dates de fauches | Études de l'impact des activités apicoles sur les espèces sauvages | Suivis de la pêche professionnelle | Suivis des captures de la pêche récréative | Suivis de l'impact potentiel de la plongée sous-marine | Suivis de l'impact potentiel de la randonnée aquatique | Identification et suivis des chemins parasites | Inventaires des usages et activités | Études de l'émergence de nouvelles pratiques"
+CS.11.2,Études des pressions d'origines multiples,Quantification des déchets | Identification des sources de pollution | Étude des sources de dérangement | Études des effets des aménagements ou des projets d'aménagements
+CS.11.3,Études de la fréquentation du site,État des lieux de la fréquentation du site | Suivis de la fréquentation du site (dont compteurs automatiques de passage) | Études de la capacité de charge et d'accueil du site
+CS.12,Études du territoire et des perceptions,
+CS.12.1,Études de l’ancrage territorial et de ses perceptions,Réalisation d'un diagnostic d'ancrage territorial | Études de perception du site par les habitants
+CS.12.2,Études des paysages,Caractérisation et cartographie paysagère | Études des dynamiques paysagères | Études de la perception paysagère
+CS.13,Études culturelles et historiques,
+CS.13.1,Études historiques,
+CS.13.2,Études du patrimoine culturel,Inventaires du patrimoine bâti | Études des savoirs locaux
+CS.13.3,Études archéologiques,Inventaires archéologiques | Études palynologique
+CS.13.4,Études des aménités,
+CS.14,Autres études relatives à la connaissance,
+CS.14.1,Études d'identification des risques,Inventaires des risques et menaces sur la biodiversité
+CS.14.2,Études des effets de la gestion,
+CS.14.3,Études des services écosystémiques,
+CS.14.4,Études sur l'empreinte écologique,
+CS.14.5,Développement d'un protocole de suivi écologique,
+CS.14.6,Veille sur les programmes et actions de connaissances,
+CS.14.7,Études de la valeur ajoutée de l'aire protégée,
+CS.14.8,Étude de l'empreinte écologique de la structure,
+CS.14.9,Mise en œuvre des actions préconisées dans les études,
+CS.15,Études avant travaux,
+CS.16,Contribution à la recherche scientifique,
+CS.16.1,Mise en place de programmes de recherche scientifique,
+CS.16.2,Contribution à des programmes de recherche scientifique,"Rédaction et contribution à la rédaction d'articles, de publications scientifiques | Appuis terrain dans le cadre de programme de recherche | Accueil de chercheurs et chercheuses dans le cadre d'un programme de recherche"
+CS.16.3,Mise en place de campagnes de sciences participatives,
+IP,"Intervention sur le patrimoine naturel, culturel et bâti",
+IP.1,Non-intervention - Libre Evolution,
+IP.1.1,Mise en place de zones de non intervention,Mise en place d'îlots de sénescence | Mise en place de zones de quiétude | Mise en place d'une mise en défens
+IP.2,Interventions sur les habitats,
+IP.2.1,Interventions mécaniques sur la végétation,Interventions de fauche | Interventions de faucardage | Interventions de brûlage | Interventions de broyage | Interventions de semis | Interventions de désherbage thermique | Interventions d'arrachage | Interventions d'échardonnage | Interventions de de tonte | Interventions de bûcheronnage | Interventions de d'abattage | Interventions de traitement des rejets | Interventions d'élagage | Interventions de débroussaillage | Interventions de traitement des souches | Interventions d'éclaircissement | Interventions de traitement sanitaire des peuplements dépérissants | Interventions de cerclage et d'écorçage | Interventions de coupe
+IP.2.2,Interventions pastorales sur la végétation,Mise en place du pâturage et gestion des troupeaux
+IP.2.3,Interventions sur les sols et les substrats,Interventions de désartificialisation des surfaces | Interventions de restauration microtopographique | Interventions de décompactage les sols | Interventions de décapage des horizons enrichis | Interventions de stabilisation des dunes mobiles | Interventions d'étrépage | Interventions de nivellement | Interventions de grattage et de griffage | Interventions de labour
+IP.2.4,Interventions relatives à la gestion du trait de côte,Aménagements doux visant fixation et conservation des dunes
+IP.2.5,Interventions relatives à la gestion des niveaux d'eau,"Mise en assec de milieux, vidange | Remise en eau | Entretien et gestion des ouvrages de régulation des niveaux d'eau | Gestion de captage d'eaux | Mise en œuvre d'un protocole de gestion hydraulique"
+IP.2.6,Interventions relatives à la gestion hydromorphologique,"Curage du lit et retrait des sédiments | Aménagement des berges (Reprofilage des berges ; bouchage de drains ; comblement de fossés) | Interventions de rehausse du fond du lit (Fascinage, Tressage, Enrochement) | Intervention sur l'écoulement"
+IP.2.7,Interventions relatives à la gestion des continuités écologiques,
+IP.2.8,Autres interventions de génie écologique sur les habitats,
+IP.3,Interventions sur les sites et objets géologiques,
+IP.3.1,Interventions sur les sites et objets géologiques,Purge du front de taille | Soutènement | Mise en place de structure de protection du front de taille | Nettoyage du front de taille dur à l'eau | Brossage dur et doux du front | Grattage du front | Traitements fongiques (mousses lichens)
+IP.4,Interventions sur espèces et sur les populations d'espèces,
+IP.4.1,Interventions de réintroduction,
+IP.4.2,Interventions pour le renforcement de population,Plantation | Semis | Lâcher | Transplantation/ Translocation
+IP.4.3,Interventions pour l'introduction d'espèces,
+IP.4.4,"Installation, entretien et retrait d'aménagements artificiels en faveur des espèces","Installation et entretien d'ouvrages à poissons | Installation et entretien de nichoirs | Installation et entretien de plateforme ou îlots de nidification et repos | ""Installation et entretien de gîtes à mammifère 'chiroptère"""""" | Installation et entretien de passage pour la grande faune | Installation et entretien de passage pour la petite faune | Installation et entretien de récifs artificiel | Aménagement d'une zone de quiétude"
+IP.4.5,Interventions relatives à la gestion des carcasses et des cadavres,
+IP.4.6,Interventions d'urgence sur les espèces et les populations d'espèces,
+IP.4.7,Interventions de sauvetage,"Réalisation de pêche de sauvetage (poissons, amphibiens,…)"
+IP.4.8,"Interventions relatives à la gestion des sites de reproduction, de développement, de nourrissage et d'hivernage",
+IP.4.9,"Interventions relatives à la gestion des gîtes, terriers, nids et autres structures biologiques",
+IP.4.10,Interventions de prélèvements et de collecte,
+IP.4.11,Autres interventions sur les espèces,
+IP.5,Interventions relatives aux espèces impactantes (dont EEE et ESOD),
+IP.5.1,Interventions relatives à la gestion d'autres espèces impactantes,Effarouchement
+IP.5.2,Interventions relatives à la gestion de la faune EEE,Elimination par piégeage | Elimination manuelle | Capture par empoisonnement | Intervention par tir | Manipulation de l’habitat | Contrôle biologique | Autres
+IP.5.3,Interventions relatives à la gestion de la flore EEE,Technique manuelle | Technique mécanique | Intervention physique | Manipulation de l'habitat | Intervention chimique | Contrôle biologique | Autres
+IP.5.4,Interventions relatives à la gestion des ESOD,Régulation Sanglier
+IP.5.5,"Installation,entretien et retrait d'aménagements limitant/stoppant l'impact des espèces impactantes",Aménagement dissuasifs | Mise en défens
+IP.6,Interventions relatives à la gestion des risques,
+IP.6.1,Interventions consécutives à un risque identifié,Interventions consécutives au risque inondation
+IP.7,Interventions sur le patrimoine culturel,
+IP.7.1,Interventions sur le patrimoine culturel bâti et ses abords,
+IP.8,Autres interventions sur le patrimoine naturel,
+IP.8.1,Interventions relatives à la gestion des déchets,
+IP.8.2,Interventions relatives à une obligation réglementaire,entretien sous lignes électriques
+IP.8.3,Interventions de suppression ou de modification d'aménagements impactants,
+IP.8.4,Expérimentations de nouvelles actions et techniques de gestion des milieux,
+SP,Surveillance et police,
+SP.1,Mise en œuvre et encadrement des missions de police,
+SP.1.1,Réalisation de tournées de surveillance et missions de police,Surveillance du respect de la réglementation | Contrôle des pratiques et des usages
+SP.1.2,Pilotage des missions de police,
+SP.1.3,Collaboration avec les différents services de police,Colaboration avec l' Office français de la biodiversité | Colaboration avec la police nationale | Colaboration avec la police municipale | Colaboration avec la gendarmerie nationale | Colaboration avec le tribunal judiciaire
+SP.1.4,Amélioration de l'arsenal juridique,Contribuer à l'amélioration de la réglementation des aires protégées | Contribuer à l'amélioration de la politique pénale
+SP.1.5,Veille juridique,Veille sur l'évolution des métiers (activités humaines) en cohérence avec la réglementation
+SP.1.6,Prévention et gestion des nuisances,
+SP.2,Surveillance et prévention des risques,
+SP.2.1,Mise en place d'une surveillance sur un risque identifié,
+SP.3,Autres actions de surveillance et de police,
+GE,Gestion des équipements et des aménagements du site,
+GE.1,"Création, adaptation, entretien et sécurisation des équipements et aménagements d'accueil",
+GE.1.1,"Création, entretien, sécurisation et retrait des infrastructures et des aménagements d'accueil",Création de parking et aires d'accueil | Création de sentiers ouverts au public | Création de points d'arrêt | Création d'ouvrage de franchissement | Entretien parking et zones de retournement
+GE.1.2,"Création, entretien, modification et retrait d'aménagements de canalisation de la fréquentation",Mise en place de zones de mouillage
+GE.1.3,Construction et entretien des locaux associés au site,"Maison de Réserve, parking, cheminement libre-accès, sentier,Sécurisation de bâti"
+GE.1.4,Adaptation et sécurisation des infrastructures d'accueil pour les personnes à mobilité réduite et atteintes de handicaps.,Adaptation PMR
+GE.1.5,"Création, entretien, retrait et renouvellement de la signalétique",
+GE.2,"Création, entretien et logistiques associés aux autres équipements",
+GE.2.1,Création et entretien des équipements de travail et de gestion,Entretien infrastructure agropastorale | Entretien infrastructure hydraulique | Installation/entretien d'équipements scientifiques | Achat de matériel
+GE.2.2,Contrôle et veille des équipements,Contrôle et veille des équipements
+GE.3,Autres actions,
+AP,Administration et planification,
+AP.1,Gouvernance,
+AP.1.1,Participation et implication dans divers réseaux d'aires protégées,"Particiaption aux réunions de RNF, rencontres régionales des gestionnaires de réserves naturelles, réunions départementales (CD), rencontres inter-réseaux | Participation à des groupes de travail techniques, échanges sur les pratiques de gestion | Compagnonnage"
+AP.1.2,Participation à la gouvernance et liens avec la structure gestionnaire,
+AP.1.3,Organisation et animation de l'organe de pilotage,"CCG, comité de gestion,…"
+AP.1.4,Collaboration et développement de liens avec les institutions et partenaires,Développement de partenariats internationaux | Participer aux politiques territoriales | Organiser des rencontres territoriales | Relations avec les tutelles | Concertation avec les parties prenantes | Mise en œuvre de co-gestion | Organisation de groupes de travail
+AP.1.5,Participation aux instances consultatives et institutionnelles,"CSRPN, CS, sites classés, PLUi,…"
+AP.1.6,Mise en place d'une instance consultative scientifique,
+AP.2,Administration et programmation de l'aire protégée,
+AP.2.1,Élaboration et évaluation du document de gestion,Élaboration du plan de gestion | Évaluation du plan de gestion | Suivi du tableau de bord
+AP.2.2,Animation du document de gestion et coordination de la gestion,"Technique (réunions techniques, dérogations esp pro, prog annuelle,…) | Formation des élus | Formation des partenaires"
+AP.2.3,Financement et pilotage budgétaire,Rechercher des financements et réponse à des appels à projets | Développer les mécanismes de compensation | Développer les partenariats financiers | Produire des rapports financiers
+AP.2.4,Administration du personnel,Organiser et Animer une réunion d'équipe | Recrutement | Formation des équipes | Mobilisation de volontaires | Gestion des équipes
+AP.2.5,"Gestion et renouvellement des matériels scientifiques, techniques et pédagogiques",
+AP.2.6,Gestion et diffusion des connaissances,Développement d'une base de données | Intégration de données dans une base de données | Création d'une cartographie | Analyse des données
+AP.2.7,"Contribution aux politiques publiques en lien avec les aires protégées, la biodiversité et le développement durable",
+AP.2.8,Procédures réglementaires,Élaboration d'une charte de bonne conduite/pratiques | Procédure de classement du site | Déclarations de travaux
+AP.3,Ancrage territorial de l'aire protégée,
+AP.3.1,Participation et implication dans des réseaux locaux d'aires protégées,"Temps RNF, réunions gestionnaires RN en Région, CD,… | Compagnonnage…"
+AP.3.2,Intégration des enjeux écologiques du site dans les politiques publiques du territoire,"Réunions SCOT, PLU,…"
+AP.3.3,Concertation et dialogue avec les acteurs locaux,
+AP.3.4,Développement de partenariats avec les acteurs locaux,Formalisation d'une convention | Participation aux instances de gouvernance | Relation avec les tutelles
+AP.3.5,Développement d'une stratégie de maîtrise foncière et d'usage,"Participation au travail d'évolution des zones de préemption | Acquisition de nouvelles parcelles | Extension du site | Contribution aux démarches de cessions | Bornage pour connaissance des limites | Bornage pour divisions parcellaires | Avis sur DIA | Avis sur acquisitions amiables | Convention de passage (création, renouvellement, modification, suivi) | Renouvellement de la maîtrise d'usage | Convention de passage (création, renouvellement, modification, suivi) | Convention d'usage (création, renouvellement, modification, suivi)"
+AP.3.6,Appuis des porteurs de projet à l'élaboration des évaluations d'incidences,
+AP.3.7,Mise en place de protocoles d'alerte,"""mise en place d'un réseau de surveillance """"sentinelles"""""" | mise en place d'un protocole d'alerte conernant la qualité des eaux | mise en place d'un protocole d'alerte incendie"
+AP.4,Réglementation des activités et des usages,
+AP.4.1,Création d'aire protégée,
+AP.4.2,Modification du périmètre ou de la réglementation de l'aire protégée,
+AP.4.3,Création du périmètre de protection de l'aire protégée,
+AP.4.4,Modification d'une réglementation existante,
+AP.4.5,Réglementation de l'accès à la nature,
+AP.4.6,Réglementation des activités,
+AP.5,Production d'avis et expertises,
+AP.6,Autres actions administratives et de planifications,
+CP,"Accompagnements au changement, à la mise en œuvre et au maintien de pratiques favorables aux enjeux relatifs au patrimoine naturel",
+CP.1,Accompagnements au changement des pratiques impactants les enjeux relatifs au patrimoine naturel par une approche contractuelle,
+CP.1.1,Accompagnements au changement des pratiques d'interventions mécaniques sur les sols,
+CP.1.2,Accompagnements au changement des pratiques d'interventions mécaniques sur la végétation,
+CP.1.3,Accompagnements au changement des pratiques pastorales,
+CP.1.4,Accompagnements au changement des pratiques de fertilisation minérale et organique,
+CP.1.5,Accompagnements au changement des pratiques d'utilisation des produits phytosanitaires,
+CP.1.6,Accompagnements au changement des pratiques de génie hydrologique,
+CP.1.7,Accompagnements au changement des pratiques de gestion hydromorphologique,
+CP.1.8,"Accompagnements au changement des pratiques sportives, récréatives et de loisirs de plein air",
+CP.1.9,Accompagnements au changement des pratiques d'aquacultures marines et d'eau douce,
+CP.1.10,Accompagnements au changement des pratiques de reboisement et de régénération forestière,
+CP.1.11,Accompagnements au changement des pratiques de gestion et d'exploitation forestière,
+CP.1.12,Accompagnements au changement des pratiques de pêches professionnelles et commerciales,
+CP.1.13,Accompagnements au changement d'autres pratiques par une approche contractuelle,
+CP.2,Accompagnement à la mise en œuvre et au maintien des pratiques favorables aux enjeux relatifs au patrimoine naturel par une approche contractuelle,
+CP.2.1,Accompagnements à la mise en œuvre et au maintien des pratiques agricoles favorables,
+CP.2.2,Accompagnements à la mise en œuvre et au maintien des éléments paysagers,
+CP.2.3,Accompagnements à la mise en œuvre et au maintien des pratiques sylvicoles favorables,
+CP.2.4,Accompagnements à la mise en œuvre et au maintien des pratiques de gestion d'autres milieux naturels et semi-naturels,
+CP.2.5,Accompagnements à la mise en œuvre et au maintien de mise en défens d'habitats,
+CP.2.6,Accompagnements à la mise en œuvre et au maintien de pratiques favorables aux espèces et à leurs habitats,
+CP.2.7,Accompagnements à la mise en œuvre et au maintien des pratiques de contrôle et d'éradication des espèces impactantes (dont EEE et ESOD),
+CP.2.8,Accompagnements à la mise en œuvre et au maintien de pratiques d'adaptation aux changements climatiques favorables aux enjeux écologiques,
+CP.2.9,Accompagnements à la mise en œuvre et au maintien d'autres pratiques par une approche contractuelle,
+CP.3,"Accompagnements au changement, à la mise en œuvre et au maintien de pratiques favorables aux enjeux relatifs au patrimoine naturel dans le cadre d'une charte",
+CO,"Communication, sensibilisation et formation",
+CO.1,"Accueil, animation, médiation et communication",
+CO.1.1,Information et sensibilisation de divers publics,Organisation d'animations pédagogiques | Organisation d'animations d'éducation à l'environnement | Développement de projets pédagogiques avec divers établissements | Organisation de visites guidées
+CO.1.2,Formation de divers publics,Former les élus | Former les partenaires | Former les scientifiques | Former les usagers
+CO.1.3,"Organisation ou participation à des évènements, manifestations","Tenue de stands | Organisation d'un événement en lien avec l'aire protégée | Organisation d'une inauguration | Animation relatives à des journées nationales ou européennes (fête de la nature, journées du patrimoine, .) | Organisation d'une campagne de science participative | Organisation d'une exposition permanente | Organisation d'une exposition temporaire | Organisation de colloques | Organisation de tables rondes | Organisation de conférences | Organisation des journées portes ouvertes | Organisation de réunions publiques"
+CO.1.4,Organisation de chantiers nature ou participatifs,Organisation d'une sortie nature | Organisation de chantiers nature pour groupes ciblés (TIG) | Organisation de chantiers nature bénévole (Scouts …) | Mise en place pour dispositifs spécifique (IME …)
+CO.2,Développement de supports de communication et de sensibilisation,
+CO.2.1,Développement d'outils de communication,"Développement de site internet | Organisation d'exposition | Rédaction d'articles dans les médias | Création d'un bulletin d'information | Gestion des réseaux sociaux | Création de visuels : affiches, flyers, dépliants… | Réalisation de Plaquette de présentation | Création de bulletin d'information | Création de cartes touristiques | Réalisation de documents d'information | Développement d'une version communicante, vulgarisée du document de gestion"
+CO.2.2,Développement et publication de supports scientifiques,
+CO.2.3,Développement d'outils pédagogiques,
+CO.2.4,Développement de supports et d'équipements d'information du public,"Sentier interprétation, supports de panneaux, expo, muséo,… | Pose d'équipements de signalétique et d'interprétation | Conception et installation de points d'intérêt"

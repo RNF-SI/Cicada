@@ -61,9 +61,15 @@ class Definition:
     libelle: str
     depuis: str
     lignes: list = field(default_factory=list)          # [(code, libelle)]
+    # Table **en vigueur** : celle de `depuis` au chargement, celle de la
+    # version en service une fois `_depart()` passé.
     correspondance: dict = field(default_factory=dict)
-    # #791 — posés par `_depart()` : version en service, et passage sans table
-    # quand elle n'est pas `depuis` (instance en retard).
+    # Une table par version de départ (version.json « tables ») : une version se
+    # rejoint depuis plusieurs versions antérieures (TaxRef 19 depuis la 17 ou
+    # la 18). Sans « tables », `correspondance.csv` est celle de `depuis`.
+    tables: dict = field(default_factory=dict)          # code de version → {ancien: Correspondance}
+    # Posés par `_depart()` : version en service, et passage sans table quand
+    # aucune n'est livrée pour elle (instance en retard, #791).
     en_service: str = ''
     sans_table: bool = False
 
@@ -206,26 +212,39 @@ def charger(ref: Referentiel, nom: str) -> Definition:
     def connu(code):
         return code in d.codes if d.lignes else ref.existe(code)
 
-    with open(dossier / 'correspondance.csv', encoding='utf-8', newline='') as f:
-        for row in csv.DictReader(f):
-            ancien = (row.get('ancien_code') or '').strip()
-            if not ancien:
-                continue
-            nouveau = (row.get('nouveau_code') or '').strip()
-            confiance = (row.get('confiance') or '').strip()
-            if confiance not in CONFIANCES:
-                raise ReferentielErreur(f"correspondance.csv : confiance « {confiance} » inconnue ({ancien})")
-            if confiance in APPLIQUEES and not nouveau:
-                raise ReferentielErreur(f"correspondance.csv : « {ancien} » est {confiance} sans nouveau code")
-            options = [nouveau] if nouveau else []
-            options += [c.strip() for c in (row.get('options') or '').split('|')
-                        if c.strip() and c.strip() not in options]
-            for code in options:
-                if not connu(code):
-                    raise ReferentielErreur(
-                        f"correspondance.csv : « {code} » ({ancien}) absent de la nouvelle version")
-            d.correspondance[ancien] = Correspondance(nouveau, confiance,
-                                                      (row.get('note') or '').strip(), options)
+    def lire(fichier):
+        chemin = dossier / fichier
+        if not chemin.is_file():
+            raise ReferentielErreur(f"Table de correspondance introuvable : {fichier}")
+        table = {}
+        with open(chemin, encoding='utf-8', newline='') as f:
+            for row in csv.DictReader(f):
+                ancien = (row.get('ancien_code') or '').strip()
+                if not ancien:
+                    continue
+                nouveau = (row.get('nouveau_code') or '').strip()
+                confiance = (row.get('confiance') or '').strip()
+                if confiance not in CONFIANCES:
+                    raise ReferentielErreur(f"{fichier} : confiance « {confiance} » inconnue ({ancien})")
+                if confiance in APPLIQUEES and not nouveau:
+                    raise ReferentielErreur(f"{fichier} : « {ancien} » est {confiance} sans nouveau code")
+                options = [nouveau] if nouveau else []
+                options += [c.strip() for c in (row.get('options') or '').split('|')
+                            if c.strip() and c.strip() not in options]
+                for code in options:
+                    if not connu(code):
+                        raise ReferentielErreur(
+                            f"{fichier} : « {code} » ({ancien}) absent de la nouvelle version")
+                table[ancien] = Correspondance(nouveau, confiance,
+                                               (row.get('note') or '').strip(), options)
+        return table
+
+    fichiers = meta.get('tables') or {meta['depuis']: 'correspondance.csv'}
+    if meta['depuis'] not in fichiers:
+        raise ReferentielErreur(
+            f"version.json : aucune table pour la version de départ « {meta['depuis']} »")
+    d.tables = {origine: lire(fichier) for origine, fichier in fichiers.items()}
+    d.correspondance = d.tables[meta['depuis']]
     return d
 
 
@@ -256,14 +275,16 @@ NOTE_SANS_TABLE = ("Instance en retard de plusieurs versions : aucune correspond
 
 
 def _depart(ref: Referentiel, d: Definition) -> VersionReferentielActions | None:
-    """#791 — seule la table du dernier passage est livrée : une instance qui
-    n'est pas dans la version `depuis` passe sans aide (`d.sans_table`). Seul
-    un passage vers la version déjà en service est refusé."""
+    """La table de la version en service devient la table en vigueur. Une
+    instance restée sur une version sans table livrée (#791) passe sans aide
+    (`d.sans_table` : la table de `depuis` ne sert plus qu'à repérer les codes
+    à actualiser). Seul un passage vers la version déjà en service est refusé."""
     code = version_en_service(ref)[0]
     if code == d.code:
         raise ReferentielErreur(f"{d.libelle} est déjà la version en service.")
     d.en_service = code
-    d.sans_table = code != d.depuis
+    d.sans_table = code not in d.tables
+    d.correspondance = d.tables.get(code) or d.tables.get(d.depuis, {})
     return version_courante(ref)
 
 
@@ -368,6 +389,7 @@ def simuler(ref: Referentiel, d: Definition) -> dict:
         'referentiel': ref.code,
         'depuis': d.depuis, 'vers': d.code, 'libelle': d.libelle,
         'en_service': d.en_service, 'sans_table': d.sans_table,
+        'tables': sorted(d.tables),
         'objets': dict(Counter(c.confiance for _o, c in prevus)),
         'par_cible': {k: dict(v) for k, v in par_cible.items()},
         'a_arbitrer_par_code': Counter(o.code for o, c in prevus if c.confiance == 'a_arbitrer').most_common(),

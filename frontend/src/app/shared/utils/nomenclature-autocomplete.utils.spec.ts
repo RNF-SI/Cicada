@@ -1,5 +1,6 @@
 import {
-  buildNomenclatureGroups, getNomenclatureDepth, NomenclatureOption,
+  buildNomenclatureGroups,
+  precisionsTrouvees, getNomenclatureDepth, NomenclatureOption,
 } from './nomenclature-autocomplete.utils';
 
 const opt = (id: number, code: string, label: string, group: string): NomenclatureOption => ({
@@ -48,5 +49,49 @@ describe('getNomenclatureDepth', () => {
   it('codes Gestref : la catégorie est le groupe, « CS.1 » au 1er niveau', () => {
     expect(getNomenclatureDepth(opt(1, 'CS.1', '', ''))).toBe(0);
     expect(getNomenclatureDepth(opt(1, 'CS.1.1', '', ''))).toBe(1);
+  });
+});
+
+// Gestref V1 — le quatrième niveau n'est pas fait de types : ses libellés sont
+// les précisions de leur type de niveau 3, cherchées dans la définition.
+describe('précisions d’un type (niveau 4 de Gestref)', () => {
+  const FAUCHE: NomenclatureOption = {
+    id_nomenclature: 1, mnemonique: 'IP.2.1', cd_nomenclature: 'IP.2.1',
+    label: 'Interventions mécaniques sur la végétation',
+    definition: 'Comprend : Fauche ; Faucardage ; Broyage ; Bûcheronnage',
+    group_label: 'Interventions sur le patrimoine naturel',
+  };
+  const PASTORAL: NomenclatureOption = {
+    id_nomenclature: 2, mnemonique: 'IP.2.2', cd_nomenclature: 'IP.2.2',
+    label: 'Interventions pastorales', definition: 'Comprend : Gestion des troupeaux',
+    group_label: 'Interventions sur le patrimoine naturel',
+  };
+
+  it('retrouve un type par une de ses précisions, quand la recherche y est étendue', () => {
+    const trouves = buildNomenclatureGroups([FAUCHE, PASTORAL], 'fauche', { searchInDefinition: true });
+    expect(trouves.flatMap(g => g.options)).toEqual([FAUCHE]);
+    // Sans l'option, seuls le code, le libellé et le groupe sont cherchés.
+    expect(buildNomenclatureGroups([FAUCHE, PASTORAL], 'fauche')).toEqual([]);
+  });
+
+  it('dit quelles précisions ont répondu', () => {
+    expect(precisionsTrouvees(FAUCHE, 'fauc')).toEqual(['Fauche', 'Faucardage']);
+    expect(precisionsTrouvees(FAUCHE, 'bucheronnage')).toEqual(['Bûcheronnage']);
+  });
+
+  it('ne dit rien quand le code ou le libellé suffisent', () => {
+    expect(precisionsTrouvees(FAUCHE, 'mecaniques')).toEqual([]);
+    expect(precisionsTrouvees(FAUCHE, 'ip21')).toEqual([]);
+    expect(precisionsTrouvees(FAUCHE, '')).toEqual([]);
+  });
+
+  it('ignore une définition qui n’est pas une liste de précisions', () => {
+    expect(precisionsTrouvees({ ...FAUCHE, definition: 'Fauche et broyage' }, 'fauche')).toEqual([]);
+    expect(precisionsTrouvees({ ...FAUCHE, definition: undefined }, 'fauche')).toEqual([]);
+  });
+
+  it('n’en montre que quelques-unes', () => {
+    const nombreuses = { ...FAUCHE, definition: 'Comprend : ' + ['a', 'b', 'c', 'd', 'e'].map(l => `suivi ${l}`).join(' ; ') };
+    expect(precisionsTrouvees(nombreuses, 'suivi')).toHaveLength(3);
   });
 });

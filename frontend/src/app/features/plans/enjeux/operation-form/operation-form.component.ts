@@ -51,6 +51,7 @@ import {
   NomenclatureOption,
   NomenclatureGroup,
   buildNomenclatureGroups,
+  precisionsTrouvees,
   getNomenclatureDepth,
   displayNomenclatureFn,
 } from '../../../../shared/utils/nomenclature-autocomplete.utils';
@@ -3189,7 +3190,14 @@ export class OperationFormComponent implements OnInit {
   }
 
   private buildActionGroups(options: NomenclatureOption[], searchText: string): NomenclatureGroup[] {
-    return buildNomenclatureGroups(options, searchText);
+    // La définition d'un type porte ses précisions (niveau 4 de Gestref) :
+    // « fauche » retrouve « Interventions mécaniques sur la végétation ».
+    return buildNomenclatureGroups(options, searchText, { searchInDefinition: true });
+  }
+
+  /** Précisions qui expliquent pourquoi ce type répond à la recherche en cours. */
+  precisionsDuType(action: NomenclatureOption): string {
+    return precisionsTrouvees(action, this.typeActionSearchText()).join(' · ');
   }
 
   getActionDepth = getNomenclatureDepth;

@@ -38,15 +38,31 @@ Consulter la version installée et la dernière version disponible, et déclench
 
 <p class="lead">Référentiels :</p>
 
-La page *Administration › Référentiels* est distincte de la mise à jour : installer une nouvelle version de CICADA ne change aucun référentiel. Pour chaque référentiel utilisé par les plans (types d'action Gestref, types de pression PressRef, taxons TaxRef, habitats HabRef), elle indique la version en service et les versions livrées avec l'application. Pour passer à une nouvelle version :
+Les plans s'appuient sur quatre référentiels : les types d'action (**Gestref**), les types de pression (**PressRef**), les taxons (**TaxRef**) et les habitats (**HabRef**). Ils évoluent : une nouvelle version renomme, regroupe ou scinde des codes.
 
-1. **Simuler** : le rapport donne, plan par plan, les changements sûrs et probables (posés automatiquement) et les éléments à arbitrer par les référents.
-2. **Appliquer le passage**, après confirmation. Les référents concernés sont prévenus par une notification, et par un e-mail s'ils ont des choix à faire, sauf si la case « Notifications dans l'application seulement » est cochée.
-3. **Suivre la transition** : la page indique combien d'éléments attendent encore un choix. Pendant ce temps, ces éléments gardent leur ancienne valeur et les deux versions cohabitent.
+!!! tip "C'est vous qui décidez, et rien ne change avant"
+    **Mettre à jour CICADA ne modifie aucun référentiel.** Une nouvelle version d'un référentiel est livrée avec l'application, mais elle n'est jamais appliquée d'elle-même : tant que vous n'agissez pas, votre instance garde sa version en service. L'ordre est toujours : mise à jour de CICADA (rien ne change) → votre décision → propositions aux référents.
 
-Seule la table de correspondance du **dernier passage** est livrée (par exemple Gestref V1 → V2). Une instance restée sur une version plus ancienne (encore en Eden 62 quand Gestref V2 sort) peut quand même passer, mais **sans aide** : la page l'annonce (« Cette instance est en retard de plusieurs versions »), aucun changement n'est posé automatiquement, et chaque élément dont le code n'existe plus est à actualiser à la main par les référents.
+La page *Administration › Référentiels* indique, pour chaque référentiel, la version en service et la version livrée. Pour passer à une nouvelle version :
 
-Un passage peut être annulé tant qu'aucune version suivante n'a été appliquée. Les choix déjà faits par les référents sont alors défaits.
+1. **Simuler** : un rapport dit, plan par plan, ce qui changerait. Rien n'est écrit, vous pouvez le relancer autant de fois que vous voulez.
+2. **Appliquer le passage**, après confirmation. C'est seulement à ce moment que les plans changent :
+    - correspondance **sûre** ou **probable** : le nouveau code est posé d'office. Le référent peut le corriger ensuite, même dans un plan validé ou archivé ;
+    - correspondance **à arbitrer** (plusieurs équivalents possibles, ou aucun) : l'élément garde son ancien code, marqué « à actualiser », avec les équivalents proposés.
+3. **Les référents choisissent** : ils sont prévenus par une notification, et par un e-mail s'ils ont des choix à faire (sauf si vous cochez « Notifications dans l'application seulement »). Un bandeau s'affiche sur toutes leurs pages, et la page « Actions à actualiser » liste ce qui attend ([§ 4.8.3](../referent/actions.md#483-les-types-daction-à-actualiser)). Quand il n'y a qu'un équivalent, ils peuvent accepter toutes les propositions d'un coup.
+4. **Suivre la transition** : la page indique combien d'éléments attendent encore un choix. Pendant ce temps, ces éléments gardent leur ancienne valeur et les deux versions cohabitent.
+
+Un passage peut être **annulé** tant qu'aucune version suivante n'a été appliquée : l'instance revient à la version de départ, et les choix déjà faits par les référents sont défaits.
+
+**D'où part votre instance.** Toutes les instances ne sont pas dans la même version. La version livrée contient une table de correspondance pour chaque version de départ prévue, et la page indique celle qui s'applique à vous. Si votre version en service n'en a aucune, vous pouvez quand même passer, mais **sans aide** : la page l'annonce, aucun changement n'est posé d'office, et chaque élément dont le code n'existe plus est à actualiser à la main par les référents.
+
+**Gestref V1 (types d'action).** C'est la version de référence depuis le 23 novembre 2026 :
+
+- elle compte 211 types d'action sur trois niveaux. Le quatrième niveau du référentiel n'est pas proposé comme type : il sert à la **recherche**. Dans une fiche action, taper « fauche » propose « Interventions mécaniques sur la végétation » et indique « Comprend : Fauche » ;
+- une instance en « Codification unique Eden 62 » passe directement à Gestref V1 ;
+- la version diffusée en octobre 2026 sous le nom « Gestref V1 » était une version d'essai. Si votre instance l'avait appliquée, elle apparaît désormais sous le nom **« Gestref bêta (octobre 2026) »**. En passant à Gestref V1, les actions que cette version d'essai avait converties d'office sont **reclassées à partir de leur type d'origine** ; les types que vos référents avaient choisis eux-mêmes sont conservés et traduits.
+
+**PressRef, TaxRef et HabRef.** Le passage fonctionne de la même façon, mais aucune nouvelle version n'est livrée à ce jour : il n'y a rien à faire pour ces trois référentiels.
 
 **Le partage avec l'exploration nationale est un engagement à l'échelle de l'instance**. Lorsque la case est cochée :
 

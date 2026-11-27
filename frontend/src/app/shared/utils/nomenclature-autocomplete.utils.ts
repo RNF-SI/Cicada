@@ -23,6 +23,40 @@ export interface BuildNomenclatureGroupsOptions {
   searchInDefinition?: boolean;
 }
 
+/**
+ * En-tête de la définition d'un type d'action qui a des **précisions** : le
+ * quatrième niveau de Gestref n'est pas fait de types à part entière, ses
+ * libellés servent à retrouver leur type (« fauche » trouve « Interventions
+ * mécaniques sur la végétation »). Format : « Comprend : a ; b ; c ».
+ */
+export const PREFIXE_PRECISIONS = 'Comprend : ';
+
+/**
+ * Précisions d'un type que la recherche a touchées, pour dire pourquoi il est
+ * proposé alors que son libellé ne contient pas le mot tapé. Vide si le code
+ * ou le libellé suffisent à l'expliquer.
+ */
+export function precisionsTrouvees(opt: NomenclatureOption, searchText: string, max = 3): string[] {
+  const definition = opt.definition || '';
+  if (!definition.startsWith(PREFIXE_PRECISIONS)) {
+    return [];
+  }
+  const mots = normaliserRecherche(searchText).split(/\s+/).filter(Boolean);
+  if (!mots.length) {
+    return [];
+  }
+  const code = normaliserRecherche(opt.cd_nomenclature || opt.mnemonique || '');
+  const propre = [code, code.replace(/[._]/g, ''), normaliserRecherche(opt.label)].join(' ');
+  if (mots.every(m => propre.includes(m))) {
+    return [];
+  }
+  return definition
+    .slice(PREFIXE_PRECISIONS.length)
+    .split(' ; ')
+    .filter(precision => mots.some(m => normaliserRecherche(precision).includes(m)))
+    .slice(0, max);
+}
+
 /** Minuscules, sans accents : « Études » se trouve en tapant « etudes ». */
 export function normaliserRecherche(texte: string): string {
   return (texte || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

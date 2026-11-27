@@ -23,9 +23,10 @@ class TestPageReferentiels:
         assert set(etat) == {'TYPE_ACTION', 'PRESSREF', 'TAXREF', 'HABREF'}
         ta = etat['TYPE_ACTION']
         assert ta['en_service']['code'] == 'EDEN62'
+        # `tables` : versions de départ pour lesquelles une table est livrée.
         assert ta['versions'] == [{'nom': 'test_v1', 'code': 'TEST_V1', 'libelle': 'Test V1',
-                                   'depuis': 'EDEN62', 'applicable': True, 'en_service': False,
-                                   'sans_table': False}]
+                                   'depuis': 'EDEN62', 'tables': ['EDEN62'], 'applicable': True,
+                                   'en_service': False, 'sans_table': False}]
         assert ta['passage'] is None
 
         base = '/api/plans/referentiels/admin/TYPE_ACTION'

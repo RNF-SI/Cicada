@@ -203,3 +203,57 @@ class TestInstanceEnRetard:
         cds = sorted(CorEnjeuTaxon.objects.filter(id_enjeu=donnees['enjeu']).values_list('cd_nom', flat=True))
         assert cds == [100, 101, 102]                      # aucune fusion automatique
         assert PassageReferentielObjet.objects.filter(cible='enjeu_taxon', statut='a_actualiser').count() == 3
+
+
+@pytest.mark.django_db
+class TestPlusieursVersionsDeDepart:
+    """Toutes les instances ne sont pas dans la même version : une version livre
+    une table par version de départ accompagnée (`tables` de version.json)."""
+
+    @pytest.fixture
+    def deux_tables(self, donnees, tmp_path):
+        d = tmp_path / 'taxref' / 'v19'
+        (d / 'version.json').write_text(json.dumps({
+            'code': 'TAXREF_V19', 'libelle': 'TaxRef v19', 'depuis': 'TAXREF_V18',
+            'tables': {'TAXREF_V18': 'correspondance.csv', 'TAXREF_V17': 'correspondance_TAXREF_V17.csv'},
+        }), encoding='utf-8')
+        with open(d / 'correspondance_TAXREF_V17.csv', 'w', newline='', encoding='utf-8') as f:
+            w = csv.writer(f)
+            w.writerow(['ancien_code', 'nouveau_code', 'confiance', 'options', 'note'])
+            # En v17, le taxon 100 n'est pas celui de la v18 : il devient 201.
+            w.writerows([['100', '201', 'sure', '', 'Depuis la v17']])
+        return donnees
+
+    def test_les_tables_sont_lues(self, deux_tables):
+        ref = moteur.referentiel('TAXREF')
+        d = moteur.charger(ref, 'v19')
+        assert set(d.tables) == {'TAXREF_V18', 'TAXREF_V17'}
+        assert d.tables['TAXREF_V17']['100'].nouveau_code == '201'
+
+    def test_instance_dans_la_version_precedente(self, deux_tables):
+        """La version en service (v18) a sa table : rien ne change pour elle."""
+        ref = moteur.referentiel('TAXREF')
+        rapport = moteur.simuler(ref, moteur.charger(ref, 'v19'))
+        assert rapport['sans_table'] is False and rapport['tables'] == ['TAXREF_V17', 'TAXREF_V18']
+        _appliquer('TAXREF', 'v19')
+        cds = sorted(CorEnjeuTaxon.objects.filter(id_enjeu=deux_tables['enjeu']).values_list('cd_nom', flat=True))
+        assert cds == [101, 200]
+
+    def test_instance_restee_deux_versions_en_arriere(self, deux_tables):
+        """Elle a sa propre table : elle est accompagnée, plus « sans aide »."""
+        from apps.plans.models_referentiel import VersionReferentielActions
+        VersionReferentielActions.objects.create(code='TAXREF_V17', libelle='TaxRef v17',
+                                                 referentiel='TAXREF', courante=True, lignes=[])
+        ref = moteur.referentiel('TAXREF')
+        rapport = moteur.simuler(ref, moteur.charger(ref, 'v19'))
+        assert rapport['sans_table'] is False and rapport['en_service'] == 'TAXREF_V17'
+        _appliquer('TAXREF', 'v19')
+        cds = sorted(CorEnjeuTaxon.objects.filter(id_enjeu=deux_tables['enjeu']).values_list('cd_nom', flat=True))
+        # 100 suit la table de la v17 (→ 201) ; 101 et 102, qu'elle ne cite pas, ne bougent pas.
+        assert cds == [101, 102, 201]
+
+    def test_table_annoncee_mais_absente(self, deux_tables, tmp_path):
+        (tmp_path / 'taxref' / 'v19' / 'correspondance_TAXREF_V17.csv').unlink()
+        ref = moteur.referentiel('TAXREF')
+        with pytest.raises(moteur.ReferentielErreur, match='introuvable'):
+            moteur.charger(ref, 'v19')

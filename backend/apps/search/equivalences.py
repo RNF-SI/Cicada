@@ -30,9 +30,11 @@ def categorie_du_code(code: str) -> str:
 
 def _fichiers(racine: Path):
     """(référentiel, chemin de correspondance.csv) de toutes les versions livrées."""
-    for f in sorted((racine / 'referentiels_types_action').glob('*/correspondance.csv')):
+    # `correspondance*.csv` : une version peut livrer une table par version de
+    # départ (Gestref V1 depuis Eden 62 et depuis la bêta).
+    for f in sorted((racine / 'referentiels_types_action').glob('*/correspondance*.csv')):
         yield 'TYPE_ACTION', f
-    for f in sorted((racine / 'referentiels_versions').glob('*/*/correspondance.csv')):
+    for f in sorted((racine / 'referentiels_versions').glob('*/*/correspondance*.csv')):
         yield f.parent.parent.name.upper(), f
 
 

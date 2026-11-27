@@ -32,6 +32,12 @@ def dossiers_versions(racine: Path = DATA_DIR):
         yield d.parent.parent.name.upper(), d.parent
 
 
+def fichiers_des_tables(meta: dict) -> list[str]:
+    """Fichiers de correspondance d'une version : ceux de « tables », sinon
+    `correspondance.csv` (forme d'origine)."""
+    return list(dict.fromkeys((meta.get('tables') or {}).values())) or ['correspondance.csv']
+
+
 def _csv(chemin: Path):
     if not chemin.exists():
         return []
@@ -61,15 +67,20 @@ def importer(racine: Path = DATA_DIR) -> int:
                 LigneReferentiel.objects.update_or_create(
                     version=version, code=row['code'].strip(),
                     defaults={'libelle': ' '.join((row.get('libelle') or '').split())})
-        for row in _csv(dossier / 'correspondance.csv'):
-            ancien = (row.get('ancien_code') or '').strip()
-            if not ancien:
-                continue
-            CorrespondanceReferentiel.objects.update_or_create(
-                version=version, ancien_code=ancien,
-                defaults={'nouveau_code': (row.get('nouveau_code') or '').strip(),
-                          'options': [c.strip() for c in (row.get('options') or '').split('|') if c.strip()],
-                          'confiance': (row.get('confiance') or '').strip()})
+        # Une table par version de départ (version.json « tables ») : Gestref V1
+        # se rejoint depuis Eden 62 ou depuis la bêta. Les codes de départ ne se
+        # recouvrent pas d'une table à l'autre ; toutes alimentent le même
+        # graphe d'équivalences (`apps/index/equivalences.py`).
+        for fichier in fichiers_des_tables(meta):
+            for row in _csv(dossier / fichier):
+                ancien = (row.get('ancien_code') or '').strip()
+                if not ancien:
+                    continue
+                CorrespondanceReferentiel.objects.update_or_create(
+                    version=version, ancien_code=ancien,
+                    defaults={'nouveau_code': (row.get('nouveau_code') or '').strip(),
+                              'options': [c.strip() for c in (row.get('options') or '').split('|') if c.strip()],
+                              'confiance': (row.get('confiance') or '').strip()})
         n += 1
     return n
 

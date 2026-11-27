@@ -361,7 +361,7 @@ export class InventaireFormComponent implements OnInit {
   getActionDepth = getNomenclatureDepth;
 
   private buildActionGroups(options: NomenclatureOption[], searchText: string): NomenclatureGroup[] {
-    return buildNomenclatureGroups(options, searchText);
+    return buildNomenclatureGroups(options, searchText, { searchInDefinition: true });
   }
 
   private restoreTypeActionAutocomplete(typeActionId: number, options?: NomenclatureOption[]): void {

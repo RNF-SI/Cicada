@@ -2,6 +2,12 @@
   "code": "GESTREF_V1",
   "libelle": "Gestref V1",
   "depuis": "EDEN62",
-  "exclure_categories": ["CP"],
-  "remarque": "Gestref V1 (fichier GEstREFV7_CICADA, 10/2026). La catégorie CP « Accompagnement aux changements de pratiques » est écartée tant qu'elle n'est pas stabilisée ; aucune correspondance ne pointe vers elle."
+  "tables": {
+    "EDEN62": "correspondance.csv",
+    "GESTREF_BETA": "correspondance_GESTREF_BETA.csv"
+  },
+  "remarque": "Gestref V1 (fichier gestref_CICADA du 23/11/2026). Les niveaux 1 à 3 sont des types d'action ; le niveau 4 n'en est pas un : ses libellés sont les mots-clés de recherche de leur type de niveau 3 (colonne mots_cles). La table depuis Eden 62 vient du seul fichier officiel corresp-gestref_eden62_CICADA du 23/11/2026 (les codes qu'il ne cite pas héritent de leur code parent, ou sont laissés au choix du référent). La version livrée en octobre 2026 sous le nom « Gestref V1 » était une bêta, renommée GESTREF_BETA : sa table depuis Eden 62 était un essai. Elle est donc déclarée provisoire — une action qu'elle avait convertie d'office repart de son type Eden 62 — et sa propre table ne sert qu'aux types choisis à la main dans la bêta (plusieurs codes y ont été renumérotés : un même code n'y désigne pas toujours le même type).",
+  "versions_provisoires": [
+    "GESTREF_BETA"
+  ]
 }

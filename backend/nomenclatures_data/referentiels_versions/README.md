@@ -6,14 +6,21 @@ super-admin « Référentiels »), jamais au démarrage.
 
 ```
 <pressref|taxref|habref>/<version>/
-├── version.json         {"code": "TAXREF_V19", "libelle": "TaxRef v19", "depuis": "TAXREF_V18"}
-├── referentiel.csv      code,libelle — obligatoire pour PressRef (nomenclature), facultatif sinon
-└── correspondance.csv   ancien_code,nouveau_code,confiance,options,note
+├── version.json                   {"code": "TAXREF_V19", "libelle": "TaxRef v19", "depuis": "TAXREF_V18"}
+├── referentiel.csv                code,libelle — obligatoire pour PressRef (nomenclature), facultatif sinon
+├── correspondance.csv             table depuis `depuis` : ancien_code,nouveau_code,confiance,options,note
+└── correspondance_<VERSION>.csv   table depuis une autre version de départ (facultatif)
 ```
 
-- **Un seul dossier par référentiel** : celui du dernier passage (#791) ; une
-  nouvelle version remplace le dossier précédent. Une instance dont la version
-  en service n'est pas `depuis` passe sans aide (codes cités par la table, ou
+- **Plusieurs versions de départ** : toutes les instances ne sont pas dans la
+  même version. Pour en accompagner plusieurs, `version.json` déclare une table
+  par version de départ :
+  `"tables": {"TAXREF_V18": "correspondance.csv", "TAXREF_V17": "correspondance_TAXREF_V17.csv"}`.
+  Sans `tables`, `correspondance.csv` est la table de `depuis`.
+
+- **Un seul dossier par référentiel** : celui de la dernière version (#791) ;
+  une nouvelle version remplace le dossier précédent. Une instance dont la
+  version en service n'a pas de table passe sans aide (codes cités par la table, ou
   absents de la nouvelle version pour PressRef : à actualiser, sans proposition).
 - Ne lister dans `correspondance.csv` que les codes qui changent : un code
   absent de la table et présent dans la nouvelle version n'est pas touché.

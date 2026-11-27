@@ -105,6 +105,9 @@
                     <mat-option [value]="action" [class]="'action-depth-' + getActionDepth(action)">
                       <span class="action-code">{{ action.cd_nomenclature || action.mnemonique }}</span>
                       <span class="action-label">{{ action.label }}</span>
+                      @if (precisionsDuType(action); as precisions) {
+                        <span class="action-precisions" data-testid="type-action-precisions">{{ 'enjeux.operations.typeActionComprend' | translate:{ precisions: precisions } }}</span>
+                      }
                     </mat-option>
                   }
                 </mat-optgroup>
