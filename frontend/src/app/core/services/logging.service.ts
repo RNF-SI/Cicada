@@ -8,8 +8,8 @@
  * - Option pour envoyer les erreurs critiques au backend
  */
 
-import { Injectable, isDevMode, inject } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Injectable, isDevMode } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
@@ -30,7 +30,6 @@ export interface LogEntry {
   providedIn: 'root',
 })
 export class LoggingService {
-  private http = inject(HttpClient);
 
   /**
    * Correlation ID courant (recupere de la derniere reponse HTTP).
@@ -100,12 +99,11 @@ export class LoggingService {
         }
       : undefined;
 
+    // #863 — pas d'envoi au serveur : il n'a jamais eu de route pour recevoir
+    // les erreurs du navigateur (chaque erreur déclenchait un second appel, en
+    // 404). L'erreur reste dans la console du navigateur, avec son
+    // identifiant de corrélation.
     this.log('error', message, context, errorDetails);
-
-    // En production, envoyer les erreurs critiques au backend
-    if (!isDevMode() && error) {
-      this.sendErrorToBackend(message, errorDetails, context);
-    }
   }
 
   /**
@@ -176,45 +174,6 @@ export class LoggingService {
     } else {
       // En prod, log JSON structure
       console.log(JSON.stringify(entry));
-    }
-  }
-
-  /**
-   * Envoie les erreurs critiques au backend (optionnel).
-   * Desactive par defaut pour eviter les boucles d'erreurs.
-   */
-  private sendErrorToBackend(
-    message: string,
-    error?: LogEntry['error'],
-    context?: Record<string, unknown>
-  ): void {
-    // Endpoint optionnel pour recevoir les erreurs client
-    const endpoint = '/api/logs/client/';
-
-    // Eviter les erreurs en cascade
-    try {
-      this.http
-        .post(
-          endpoint,
-          {
-            timestamp: new Date().toISOString(),
-            level: 'error',
-            message,
-            correlation_id: this.currentCorrelationId,
-            error,
-            context,
-            user_agent: navigator.userAgent,
-            url: window.location.href,
-          },
-          { headers: { 'X-No-Logging': 'true' } }
-        )
-        .subscribe({
-          error: () => {
-            // Ignorer les erreurs d'envoi silencieusement
-          },
-        });
-    } catch {
-      // Ignorer silencieusement
     }
   }
 }

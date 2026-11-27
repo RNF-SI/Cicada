@@ -5,14 +5,21 @@
  * et les envoie au LoggingService.
  */
 
-import { ErrorHandler, Injectable, inject, NgZone } from '@angular/core';
+import { ErrorHandler, Injectable, Injector, inject, NgZone } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { TranslateService } from '@ngx-translate/core';
 import { LoggingService } from '../services/logging.service';
 
 @Injectable()
 export class GlobalErrorHandler implements ErrorHandler {
   private loggingService = inject(LoggingService);
   private ngZone = inject(NgZone);
+  // Résolus à l'usage : le gestionnaire d'erreurs est créé avant le reste de
+  // l'application, les injecter d'emblée fermerait une boucle de dépendances.
+  private injector = inject(Injector);
+  /** Le message « nouvelle version » est déjà à l'écran (#863). */
+  private nouvelleVersionSignalee = false;
 
   /**
    * Gere les erreurs non-catchees.
@@ -39,8 +46,7 @@ export class GlobalErrorHandler implements ErrorHandler {
       this.loggingService.error('Chunk loading failed - application may need refresh', error, {
         type: 'chunk_load_error',
       });
-      // Optionnel: recharger la page
-      // window.location.reload();
+      this.signalerNouvelleVersion();
       return;
     }
 
@@ -66,13 +72,48 @@ export class GlobalErrorHandler implements ErrorHandler {
   }
 
   /**
-   * Detecte les erreurs de chargement de chunk.
+   * #863 — Une page chargée à la demande est introuvable : après une mise à
+   * jour, les fichiers de l'ancienne version n'existent plus, et un onglet
+   * resté ouvert ne pouvait plus naviguer, sans un mot. On le dit, avec un
+   * bouton « Recharger ». Pas de rechargement d'office : une saisie en cours
+   * serait perdue. Un seul message, même si plusieurs clics échouent.
+   */
+  private signalerNouvelleVersion(): void {
+    if (this.nouvelleVersionSignalee) return;
+    this.nouvelleVersionSignalee = true;
+    try {
+      const translate = this.injector.get(TranslateService);
+      this.injector
+        .get(MatSnackBar)
+        .open(
+          translate.instant('errors.nouvelleVersion.message'),
+          translate.instant('errors.nouvelleVersion.recharger'),
+        )
+        .onAction()
+        .subscribe(() => this.recharger());
+    } catch {
+      // L'affichage du message ne doit jamais faire échouer le gestionnaire d'erreurs.
+      this.nouvelleVersionSignalee = false;
+    }
+  }
+
+  /** Isolé pour les tests : `window.location.reload` ne se remplace pas. */
+  protected recharger(): void {
+    window.location.reload();
+  }
+
+  /**
+   * Detecte les erreurs de chargement d'un fichier de route (libellés de
+   * Chromium, Firefox et Safari, y compris enveloppés dans un rejet de promesse).
    */
   private isChunkLoadError(error: Error): boolean {
+    const message = error.message ?? '';
     return (
       error.name === 'ChunkLoadError' ||
-      error.message?.includes('Loading chunk') ||
-      error.message?.includes('Failed to fetch dynamically imported module')
+      message.includes('Loading chunk') ||
+      message.includes('Failed to fetch dynamically imported module') ||
+      message.includes('error loading dynamically imported module') ||
+      message.includes('Importing a module script failed')
     );
   }
 

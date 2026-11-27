@@ -1,6 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgZone } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { TranslateService } from '@ngx-translate/core';
+import { Subject } from 'rxjs';
 
 import { GlobalErrorHandler } from './global-error.handler';
 import { LoggingService } from '../services/logging.service';
@@ -28,16 +31,24 @@ describe('GlobalErrorHandler', () => {
     error: jest.Mock;
   };
   let consoleErrorSpy: jest.SpyInstance;
+  let snackBarMock: { open: jest.Mock };
+  let actionRecharger: Subject<void>;
 
   beforeEach(() => {
     loggingServiceMock = {
       error: jest.fn()
     };
+    actionRecharger = new Subject<void>();
+    snackBarMock = {
+      open: jest.fn().mockReturnValue({ onAction: () => actionRecharger.asObservable() }),
+    };
 
     TestBed.configureTestingModule({
       providers: [
         GlobalErrorHandler,
-        { provide: LoggingService, useValue: loggingServiceMock }
+        { provide: LoggingService, useValue: loggingServiceMock },
+        { provide: MatSnackBar, useValue: snackBarMock },
+        { provide: TranslateService, useValue: { instant: (cle: string) => cle } },
       ]
     });
 
@@ -217,6 +228,53 @@ describe('GlobalErrorHandler', () => {
           type: 'chunk_load_error'
         })
       );
+    });
+  });
+
+  // ==================== NOUVELLE VERSION (#863) ====================
+
+  describe('Page impossible à charger après une mise à jour (#863)', () => {
+    const erreurDeChargement = () =>
+      new Error('Failed to fetch dynamically imported module: https://cicada.test/chunk-ABC123.js');
+
+    it('prévient l\'utilisateur et propose « Recharger », sans recharger d\'office', () => {
+      const recharger = jest.spyOn(handler as any, 'recharger').mockImplementation(() => undefined);
+
+      handler.handleError(erreurDeChargement());
+
+      expect(snackBarMock.open).toHaveBeenCalledTimes(1);
+      const [message, action, config] = snackBarMock.open.mock.calls[0];
+      expect(message).toBe('errors.nouvelleVersion.message');
+      expect(action).toBe('errors.nouvelleVersion.recharger');
+      // Le message reste affiché tant que l'utilisateur n'a pas choisi.
+      expect(config?.duration).toBeUndefined();
+      // Pas de rechargement automatique : une saisie en cours serait perdue.
+      expect(recharger).not.toHaveBeenCalled();
+
+      actionRecharger.next();
+      expect(recharger).toHaveBeenCalledTimes(1);
+    });
+
+    it('n\'empile pas les messages quand plusieurs clics échouent', () => {
+      handler.handleError(erreurDeChargement());
+      handler.handleError(erreurDeChargement());
+      handler.handleError(erreurDeChargement());
+
+      expect(snackBarMock.open).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      'error loading dynamically imported module: https://cicada.test/chunk-ABC123.js',   // Firefox
+      'Importing a module script failed.',                                               // Safari
+      'Uncaught (in promise): TypeError: Failed to fetch dynamically imported module: x', // rejet de navigation
+    ])('reconnaît aussi « %s »', (texte) => {
+      handler.handleError(new Error(texte));
+      expect(snackBarMock.open).toHaveBeenCalledTimes(1);
+    });
+
+    it('ne dit rien pour une autre erreur', () => {
+      handler.handleError(new Error('Cannot read properties of undefined'));
+      expect(snackBarMock.open).not.toHaveBeenCalled();
     });
   });
 

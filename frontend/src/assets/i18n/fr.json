@@ -4632,7 +4632,11 @@
     "serverError": "Erreur serveur. Veuillez réessayer.",
     "unauthorized": "Vous n'êtes pas autorisé à effectuer cette action.",
     "forbidden": "Accès refusé.",
-    "network": "Erreur de connexion. Vérifiez votre connexion internet."
+    "network": "Erreur de connexion. Vérifiez votre connexion internet.",
+    "nouvelleVersion": {
+      "message": "Cette page n'a pas pu s'ouvrir : CICADA vient sans doute d'être mis à jour. Enregistrez votre saisie en cours, puis rechargez la page.",
+      "recharger": "Recharger"
+    }
   },
   "enjeux": {
     "taxons": {

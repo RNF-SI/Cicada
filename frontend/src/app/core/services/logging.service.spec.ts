@@ -46,6 +46,23 @@ describe('LoggingService', () => {
     TestBed.resetTestingModule();
   });
 
+  // ==================== PAS D'ENVOI AU SERVEUR (#863) ====================
+
+  describe('Erreurs du navigateur : aucun envoi vers une route inexistante (#863)', () => {
+    it('ne poste rien au serveur quand une erreur est journalisée', () => {
+      service.error('Erreur de test', new Error('boum'), { type: 'javascript_error' });
+      expect(httpPostMock).not.toHaveBeenCalled();
+    });
+
+    it('n\'a plus d\'envoi vers /api/logs/client/, route que le serveur n\'a jamais eue', () => {
+      // En développement (cas des tests) l'envoi n'avait pas lieu : on contrôle
+      // donc aussi le code, qui le faisait en production.
+      expect((service as any).sendErrorToBackend).toBeUndefined();
+      const source = require('fs').readFileSync(require('path').join(__dirname, 'logging.service.ts'), 'utf8');
+      expect(source).not.toContain('/api/logs/');
+    });
+  });
+
   // ==================== BASIC TESTS ====================
 
   describe('Basic Operations', () => {

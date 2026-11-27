@@ -29,6 +29,8 @@ Quand une version plus récente est publiée, la page affiche « Mise à jour di
 !!! tip "Prévenez les utilisateurs avant de cliquer"
     Pendant la sauvegarde et le redémarrage, personne ne peut utiliser CICADA. Choisissez un moment creux et prévenez les utilisateurs de l'instance.
 
+Un utilisateur qui avait gardé CICADA ouvert pendant la mise à jour peut voir, en ouvrant une page, le message « **Cette page n'a pas pu s'ouvrir : CICADA vient sans doute d'être mis à jour.** » avec le bouton « **Recharger** » : son onglet travaille encore avec l'ancienne version. Il recharge la page et continue ; rien n'est rechargé à sa place, pour qu'il puisse d'abord enregistrer une saisie en cours.
+
 **Ce qui se passe sur le serveur.** Avant d'arrêter l'application, le serveur vérifie qu'il a la place nécessaire et télécharge la nouvelle version. Si l'une de ces étapes échoue, rien n'a changé et l'application continue de tourner. Ensuite seulement, l'application s'arrête, la sauvegarde est faite et vérifiée, et la nouvelle version démarre. Si elle ne démarre pas correctement, **la version précédente est rétablie automatiquement, avec les données d'avant la mise à jour**.
 
 Mettre à jour l'application ne change aucun référentiel : une nouvelle version d'un référentiel se décide à part ([§ 6.10](referentiels.md)).

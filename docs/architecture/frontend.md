@@ -54,7 +54,7 @@ Ordre dans `app.config.ts` : `loggingInterceptor`, `updateInterceptor`, `planDis
 
 | Intercepteur | Rôle |
 |---|---|
-| `loggingInterceptor` | relève `X-Correlation-ID` et journalise les erreurs HTTP et les temps de réponse (`LoggingService`, qui reçoit aussi les erreurs non rattrapées de `GlobalErrorHandler`) |
+| `loggingInterceptor` | relève `X-Correlation-ID` et journalise les erreurs HTTP et les temps de réponse (`LoggingService`, qui reçoit aussi les erreurs non rattrapées de `GlobalErrorHandler`). Ces erreurs restent dans la console du navigateur : rien n'est envoyé au serveur (#863). Une page chargée à la demande introuvable (onglet resté ouvert pendant une mise à jour) affiche « Recharger » au lieu d'échouer en silence |
 | `updateInterceptor` | pendant une mise à jour lancée par le bouton, ignore les 0 / 502 / 503 / 504 (sauf `/api/system/`) |
 | `planDistantInterceptor` | sur `/plans/<instance>:<slug>/…`, réécrit `/api/plans/…` vers `/api/exploration/distant/<ref>/…` : les écrans réels servent un plan d'une autre instance sans le savoir ([Fédération](../fonctionnalites/21-federation.md)) |
 | `matomoInterceptor` | déduit les événements de mesure d'audience des réponses réussies (`matomoTrackingFor()`), au lieu de les semer dans les composants |
