@@ -83,7 +83,7 @@ Derrière des proxys, l'adresse du client se lit dans l'en-tête `X-Forwarded-Fo
 | Apache ou Nginx d'entrée → Traefik (ports de Traefik déplacés) | `2` |
 | Reverse proxy de la structure → Apache d'entrée → conteneur frontend | `3` |
 
-L'installateur écrit `2` en mode Apache / Nginx, `1` avec Traefik seul et `2` avec Traefik derrière un proxy. Vérifiez la valeur si votre topologie diffère : comptez un proxy de plus pour chaque intermédiaire (répartiteur de charge, pare-feu applicatif). Chaque proxy doit **ajouter** l'adresse à l'en-tête : Apache le fait par défaut ; Nginx demande `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
+L'installateur écrit `2` en mode Apache / Nginx, `1` en accès direct au port (« http://domaine:port »), `1` avec Traefik seul et `2` avec Traefik derrière un proxy. En mode Apache / Nginx, le port du frontend reste joignable en direct tant que `FRONTEND_BIND` n'est pas posé : une requête qui contourne l'Apache d'entrée fait lire à l'application une adresse fournie par le client. Une fois le virtual host en place, mettez `FRONTEND_BIND=127.0.0.1` ([Installation § 4](installation.md#4-publier-le-site-derrière-apache-ou-nginx)). Vérifiez la valeur si votre topologie diffère : comptez un proxy de plus pour chaque intermédiaire (répartiteur de charge, pare-feu applicatif). Chaque proxy doit **ajouter** l'adresse à l'en-tête : Apache le fait par défaut ; Nginx demande `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
 
 Une valeur fausse a un effet visible :
 

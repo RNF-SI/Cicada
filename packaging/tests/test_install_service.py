@@ -110,6 +110,17 @@ def test_apache_publie_sans_le_port_mais_autorise_l_acces_direct(service, tmp_pa
     assert result['redirect_url'] == 'http://cicada.example.org:1717'
 
 
+def test_acces_direct_au_port_un_seul_proxy(service, tmp_path):
+    """Sans Apache / Nginx d'entrée, seul l'Apache du conteneur précède Django :
+    avec NUM_PROXIES=2, l'adresse lue serait celle qu'envoie le client dans
+    X-Forwarded-For, et la limite des essais de connexion se contournerait."""
+    service.run_installation({**BASE, **CONFIGURATIONS['acces_direct_port']})
+
+    env = read_env(tmp_path)
+    assert env['TRAEFIK_ENABLED'] == 'false'
+    assert env['NUM_PROXIES'] == '1'
+
+
 def test_champs_requis_manquants(service):
     result = service.run_installation({'domain': 'cicada.example.org'})
 

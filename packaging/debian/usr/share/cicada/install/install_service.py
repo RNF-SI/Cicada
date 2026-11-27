@@ -450,8 +450,13 @@ class InstallService:
         else:
             env_lines.append("")
             env_lines.append("TRAEFIK_ENABLED=false")
-            # Apache / Nginx d'entrée + Apache du conteneur frontend.
-            env_lines.append("NUM_PROXIES=2")
+            # Proxys devant Django, dont il saute autant d'adresses dans
+            # X-Forwarded-For pour lire celle du client (limite des essais de
+            # connexion) : Apache / Nginx d'entrée + Apache du conteneur, ou,
+            # en accès direct au port, l'Apache du conteneur seul. Un proxy de
+            # trop, et c'est une adresse fournie par le client qui est lue.
+            acces_direct = data.get('public_access') == 'port'
+            env_lines.append(f"NUM_PROXIES={1 if acces_direct else 2}")
 
         env_path = Path("/var/lib/cicada/.env")
         env_path.touch(mode=0o600, exist_ok=True)
