@@ -47,6 +47,7 @@ Le tableau de bord additionne les comptes des listes de l'API (utilisateurs, sit
 ### Utilisateurs
 
 - Liste, recherche, rattachement à un organisme et à des sites (option référent), activation et désactivation, impersonation (super admin, [05](05-impersonnation.md)), rôle de rédacteur externe (super admin) ; le rédacteur principal se gère sur sa page dédiée.
+- Désactivation (#897) : `PATCH users/{id}/ {active: false, deactivation_reason}` écrit `deactivated_by`, `deactivated_at` et `deactivation_reason` sur le compte (effacés à la réactivation). Le journal d'activité reprend la raison ; la personne est prévenue une fois, sans le motif (`notify_user_deactivated`).
 - Colonne « Dernière activité » (#771) : [24. Connexion et sessions](24-connexion.md).
 - Qui agit sur quel compte : `Role.peut_administrer_compte()`, voir [23 › Comptes](23-droits.md#comptes).
 - **Promotion / rétrogradation d'un admin OG** : boutons visibles sur un compte actif autre que le sien, du même organisme pour un admin OG. Un admin OG envoie une demande (`request_admin_promotion` / `request_admin_demotion`, justification obligatoire) que seuls les super admins valident ; un **super admin applique directement** (`apply_admin_role_change()`, #655). Une seule demande en attente par compte.

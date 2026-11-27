@@ -437,7 +437,7 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
 
       dialogRef.afterClosed().subscribe((result: DeactivateUserModalResult) => {
         if (result?.confirmed) {
-          this.adminService.toggleUserStatus(user.id, false).subscribe({
+          this.adminService.toggleUserStatus(user.id, false, result.reason).subscribe({
             next: () => {
               this.snackBar.open(this.translate.instant('admin.users.messages.userDeactivated'), this.translate.instant('common.actions.close'), { duration: 3000 });
               this.loadUsers();
@@ -489,7 +489,7 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
         this.adminService.assignOrganismeToUser(user.id, null).subscribe({
           next: () => {
             // Now deactivate the user
-            this.adminService.toggleUserStatus(user.id, false).subscribe({
+            this.adminService.toggleUserStatus(user.id, false, result.reason).subscribe({
               next: () => {
                 this.snackBar.open(this.translate.instant('admin.users.messages.removedFromOrganisme'), this.translate.instant('common.actions.close'), { duration: 3000 });
                 this.loadUsers();

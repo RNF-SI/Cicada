@@ -47,7 +47,7 @@ Les seeders coupent ces signaux (`signals_disabled()`, voir [13. Données de tes
 | Ajout / retrait d'un site, ajout comme référent de plan | utilisateur | `user_associated_site`, `user_removed_site`, `user_associated_plan` (medium) | non |
 | Organisme ou utilisateur ajouté à un site par un référent | admins OG concernés, référents du site, super admins | `info` (medium / low) | non |
 | Lien plan–site créé (validé ou direct) | référents du plan | `info` (medium) | non |
-| Compte désactivé | l'utilisateur (critical) ; super admins (high) | `account_deactivated` | oui |
+| Compte désactivé | l'utilisateur (critical, avec e-mail, **sans le motif**) ; les autres super admins (medium, dans l'application seulement) | `account_deactivated` | utilisateur : oui |
 | Organisme modifié par un admin | l'utilisateur | `organisme_changed` (high) | oui |
 | Site devenu orphelin | super admins, admins OG gestionnaires | `site_orphaned` (medium) | non |
 | Organisme sans administrateur | super admins | `organisme_no_admin` (critical) | oui |

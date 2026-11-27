@@ -1305,7 +1305,37 @@ class TestUsersRGPDAdminEndpoints:
 
         user.refresh_from_db()
         assert user.active is False
-        assert user.deletion_requested_at is None  # Request cleared
+        # #897 — la demande reste ouverte : désactiver est une mesure d'attente,
+        # l'anonymisation doit rester possible ensuite.
+        assert user.deletion_requested_at is not None
+
+    def test_anonymiser_reste_possible_apres_desactivation_rgpd(self, api_client):
+        """#897 — « Desactiver » ne clôt plus la demande : elle reste dans la
+        liste, et le compte peut encore être anonymisé ou la demande rejetée."""
+        from django.utils import timezone
+        user = RoleFactory(active=True, deletion_requested_at=timezone.now())
+        api_client.force_authenticate(user=SuperAdminFactory())
+
+        assert api_client.post(f'/api/users/users/{user.id_role}/deactivate_rgpd/').status_code == 200
+        liste = api_client.get('/api/users/users/rgpd_requests/').json()
+        lignes = liste['results'] if isinstance(liste, dict) else liste
+        (ligne,) = [d for d in lignes if d['id_role'] == user.id_role]
+        assert ligne['active'] is False
+
+        reponse = api_client.post(f'/api/users/users/{user.id_role}/anonymize_rgpd/')
+        assert reponse.status_code == 200, reponse.data
+        user.refresh_from_db()
+        assert user.is_anonymized is True
+
+    def test_rejet_rgpd_d_un_compte_desactive_ne_dit_pas_qu_il_reste_actif(self, api_client):
+        from django.utils import timezone
+        from apps.notifications.models import Notification
+        user = RoleFactory(active=False, deletion_requested_at=timezone.now())
+        api_client.force_authenticate(user=SuperAdminFactory())
+
+        assert api_client.post(f'/api/users/users/{user.id_role}/reject_rgpd/').status_code == 200
+        message = Notification.objects.filter(recipient=user).latest('created_at').message
+        assert 'reste actif' not in message
 
     def test_deactivate_rgpd_no_request(self, api_client):
         """Test cannot deactivate user without RGPD request."""
@@ -1456,3 +1486,68 @@ class TestUsersRGPDAdminEndpoints:
         # Test reject_rgpd
         response = api_client.post(f'/api/users/users/{user.id_role}/reject_rgpd/')
         assert response.status_code == status.HTTP_403_FORBIDDEN
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+class TestRaisonDeDesactivation:
+    """#897 — la raison saisie à la désactivation est enregistrée et journalisée ;
+    la personne est prévenue une fois, sans le motif."""
+
+    RAISON = 'Départ de la structure le 30 novembre'
+
+    def _desactiver(self, api_client, admin, user, **corps):
+        api_client.force_authenticate(user=admin)
+        return api_client.patch(
+            f'/api/users/users/{user.id_role}/', {'active': False, **corps}, format='json')
+
+    def test_la_raison_l_auteur_et_la_date_sont_enregistres(self, api_client):
+        from apps.core.models import ActivityLog
+        admin, user = SuperAdminFactory(), RoleFactory(active=True)
+
+        reponse = self._desactiver(api_client, admin, user, deactivation_reason=self.RAISON)
+        assert reponse.status_code == 200, reponse.data
+
+        user.refresh_from_db()
+        assert user.active is False
+        assert user.deactivation_reason == self.RAISON
+        assert user.deactivated_by == admin
+        assert user.deactivated_at is not None
+        journal = ActivityLog.objects.filter(
+            entity_type='user', entity_id=user.id_role, action='deactivate').latest('created_at')
+        assert journal.metadata.get('reason') == self.RAISON
+
+    def test_la_personne_est_prevenue_une_fois_sans_le_motif(self, api_client):
+        from apps.notifications.models import Notification
+        admin, user = SuperAdminFactory(), RoleFactory(active=True)
+
+        assert self._desactiver(
+            api_client, admin, user, deactivation_reason=self.RAISON).status_code == 200
+
+        recues = Notification.objects.filter(recipient=user, notification_type='account_deactivated')
+        assert recues.count() == 1
+        assert self.RAISON not in recues.get().message
+        # L'auteur du geste n'est pas notifié de son propre geste.
+        assert not Notification.objects.filter(
+            recipient=admin, notification_type='account_deactivated').exists()
+
+    def test_la_reactivation_efface_la_raison(self, api_client):
+        admin, user = SuperAdminFactory(), RoleFactory(active=True)
+        self._desactiver(api_client, admin, user, deactivation_reason=self.RAISON)
+
+        reponse = api_client.patch(
+            f'/api/users/users/{user.id_role}/', {'active': True}, format='json')
+        assert reponse.status_code == 200, reponse.data
+        user.refresh_from_db()
+        assert user.active is True
+        assert user.deactivation_reason in ('', None)
+        assert user.deactivated_by is None and user.deactivated_at is None
+
+    def test_la_raison_ne_s_ecrit_pas_sans_desactivation(self, api_client):
+        admin, user = SuperAdminFactory(), RoleFactory(active=True)
+        api_client.force_authenticate(user=admin)
+        reponse = api_client.patch(
+            f'/api/users/users/{user.id_role}/', {'deactivation_reason': self.RAISON}, format='json')
+        assert reponse.status_code == 200, reponse.data
+        user.refresh_from_db()
+        assert user.active is True and not user.deactivation_reason

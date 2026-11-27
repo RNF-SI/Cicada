@@ -180,39 +180,8 @@ def clear_site_deletion_marker(sender, instance, **kwargs):
     unmark_site_deleting(instance.pk)
 
 
-@receiver(post_save, sender='users.Role')
-def handle_user_deactivation(sender, instance, created, **kwargs):
-    """
-    Gere les actions apres la desactivation d'un utilisateur.
-    Notifie l'utilisateur si son compte vient d'etre desactive.
-    """
-    if created:
-        return
-
-    # Verifier si l'utilisateur vient d'etre desactive
-    # Note: Django ne fournit pas les anciennes valeurs directement,
-    # donc on utilise le champ deactivated_at pour detecter une desactivation recente
-    if not instance.active and instance.deactivated_at:
-        from django.utils import timezone
-        from datetime import timedelta
-
-        # Si la desactivation est recente (moins de 1 minute), envoyer la notification
-        if timezone.now() - instance.deactivated_at < timedelta(minutes=1):
-            try:
-                from apps.notifications.services import NotificationService
-
-                NotificationService.create_notification(
-                    recipient=instance,
-                    notification_type='account_deactivated',
-                    title="Votre compte a été désactivé",
-                    message="Votre compte a été désactivé. Si vous pensez qu'il s'agit d'une erreur, "
-                            "veuillez contacter un administrateur.",
-                    priority='critical',
-                    send_email=True
-                )
-                logger.info(f"Sent deactivation notification to {instance.email}")
-            except Exception as e:
-                logger.error(f"Error sending deactivation notification to {instance.email}: {e}")
+# La personne désactivée est prévenue par `apps/notifications/signals.py`
+# (`notify_user_deactivation`), une seule fois (#897).
 
 
 # =============================================================================

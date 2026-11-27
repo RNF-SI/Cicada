@@ -327,11 +327,19 @@ class RoleUpdateSerializer(serializers.ModelSerializer):
         allow_null=True
     )
 
+    # #897 — raison saisie à la désactivation : écrite seulement avec le passage
+    # à `active=False` (cf. `RoleViewSet.perform_update`), jamais renvoyée.
+    deactivation_reason = serializers.CharField(
+        required=False, allow_blank=True, write_only=True, max_length=1000,
+        help_text="Raison de la désactivation, journalisée. Lue seulement quand `active` passe à faux.",
+    )
+
     class Meta:
         model = Role
         fields = [
             'nom_role', 'prenom_role', 'role_level', 'uuid_organisme',
-            'desc_role', 'identifiant', 'remarques', 'active', 'is_staff'
+            'desc_role', 'identifiant', 'remarques', 'active', 'is_staff',
+            'deactivation_reason',
         ]
 
     def validate_is_staff(self, value):

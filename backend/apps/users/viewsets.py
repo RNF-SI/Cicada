@@ -8,6 +8,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from django_filters.rest_framework import DjangoFilterBackend
+from django.utils import timezone
 from django.db.models import Q
 from django.contrib.auth.models import Group
 
@@ -194,7 +195,19 @@ class RoleViewSet(viewsets.ModelViewSet):
                     raise PermissionDenied(
                         "Vous ne pouvez pas rattacher un compte à un autre organisme.")
 
-        serializer.save()
+        # #897 — qui désactive, quand et pourquoi : écrit au passage à
+        # `active=False` seulement, effacé à la réactivation. Les signaux s'en
+        # servent pour le journal d'activité et pour prévenir la personne.
+        raison = (donnees.pop('deactivation_reason', '') or '').strip()
+        suivi = {}
+        if 'active' in donnees and donnees['active'] != target_user.active:
+            if donnees['active']:
+                suivi = {'deactivation_reason': '', 'deactivated_by': None, 'deactivated_at': None}
+            else:
+                suivi = {'deactivation_reason': raison, 'deactivated_by': user,
+                         'deactivated_at': timezone.now()}
+
+        serializer.save(**suivi)
     
     def perform_destroy(self, instance):
         """
@@ -212,6 +225,8 @@ class RoleViewSet(viewsets.ModelViewSet):
         
         # Désactivation au lieu de suppression physique
         instance.active = False
+        instance.deactivated_by = user
+        instance.deactivated_at = timezone.now()
         instance.save()
     
     @action(detail=True, methods=['post'])
@@ -778,10 +793,10 @@ class RoleViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # Desactiver le compte et effacer la demande (traitee)
+        # Désactiver le compte. La demande reste ouverte (#897) : c'est une
+        # mesure d'attente, l'anonymisation ou le rejet la clôt.
         user.active = False
-        user.deletion_requested_at = None
-        user.save(update_fields=['active', 'deletion_requested_at'])
+        user.save(update_fields=['active'])
 
         # Enregistrer l'activité
         from apps.core.services import ActivityService
@@ -902,8 +917,8 @@ class RoleViewSet(viewsets.ModelViewSet):
             recipient=user,
             notification_type='system_alert',
             title="Demande de suppression rejetée",
-            message="Votre demande de suppression de compte a été rejetée par un administrateur. "
-                    "Votre compte reste actif.",
+            message="Votre demande de suppression de compte a été rejetée par un administrateur."
+                    + (" Votre compte reste actif." if user.active else ""),
             priority='medium'
         )
 

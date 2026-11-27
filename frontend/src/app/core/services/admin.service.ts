@@ -454,12 +454,16 @@ export class AdminService {
   }
 
   /**
-   * Toggle user active status
+   * Active ou désactive un compte. À la désactivation, `raison` (saisie dans la
+   * fenêtre de confirmation) est enregistrée et journalisée côté serveur (#897).
    */
-  toggleUserStatus(userId: number, active: boolean): Observable<AdminUser> {
-    return this.http.patch<AdminUser>(`${this.apiUrl}/users/${userId}/`, {
-      active: active
-    }).pipe(catchError(this.handleError));
+  toggleUserStatus(userId: number, active: boolean, raison?: string): Observable<AdminUser> {
+    const corps: { active: boolean; deactivation_reason?: string } = { active };
+    if (!active && raison) {
+      corps.deactivation_reason = raison;
+    }
+    return this.http.patch<AdminUser>(`${this.apiUrl}/users/${userId}/`, corps)
+      .pipe(catchError(this.handleError));
   }
 
   /**

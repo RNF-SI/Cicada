@@ -356,8 +356,9 @@ class TestUserDeactivationNotification:
 
         assert count_after_second == count_after_first
 
-    def test_deactivation_reason_in_notification(self):
-        """The deactivation reason appears in the notification message."""
+    def test_deactivation_reason_not_in_notification(self):
+        """#897 — le motif reste dans le journal d'activité : il n'est pas
+        recopié dans la notification envoyée à la personne."""
         admin = SuperAdminFactory()
         user = RoleFactory(active=True)
         reason = "Inactivite prolongee"
@@ -373,7 +374,7 @@ class TestUserDeactivationNotification:
         ).first()
 
         assert notification is not None
-        assert reason in notification.message
+        assert reason not in notification.message
 
     def test_super_admins_notified_on_deactivation(self):
         """Super admins also receive a notification about the deactivation."""

@@ -663,6 +663,8 @@
       "add": "Ajouter un rédacteur général",
       "remove": "Retirer le rôle",
       "confirmRemove": "Retirer le rôle de rédacteur général à {{name}} ? L'utilisateur redeviendra simple utilisateur.",
+      "confirmAdd": "Donner le rôle de rédacteur général à {{name}} ? Il pourra modifier tous les plans de gestion de l'instance.",
+      "confirmAddButton": "Attribuer le rôle",
       "empty": "Aucun rédacteur général défini",
       "messages": {
         "added": "{{name}} est maintenant rédacteur général",
@@ -1513,11 +1515,11 @@
       },
       "info": {
         "title": "Actions disponibles",
-        "deactivate": "Desactiver : Le compte est desactive mais les donnees sont conservees. L'utilisateur ne peut plus se connecter.",
+        "deactivate": "Désactiver : le compte est désactivé mais les données sont conservées. L'utilisateur ne peut plus se connecter. La demande reste dans la liste : vous pouvez ensuite anonymiser le compte ou rejeter la demande.",
         "anonymize": "Anonymiser : Les donnees personnelles sont definitivement supprimees (email, nom, prenom). Action irreversible.",
         "reject": "Rejeter : La demande est annulee. L'utilisateur est notifie et son compte reste inchange."
       },
-      "confirmDeactivate": "Voulez-vous desactiver le compte de {{name}} ? L'utilisateur ne pourra plus se connecter.",
+      "confirmDeactivate": "Voulez-vous désactiver le compte de {{name}} ? L'utilisateur ne pourra plus se connecter. Sa demande reste ouverte, pour anonymiser le compte ou la rejeter ensuite.",
       "confirmAnonymize": "ATTENTION : Voulez-vous anonymiser definitivement le compte de {{name}} ? Cette action est irreversible.",
       "confirmReject": "Voulez-vous rejeter la demande de suppression de {{name}} ? L'utilisateur sera notifie.",
       "messages": {

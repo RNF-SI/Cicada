@@ -22,7 +22,7 @@
 
 | Action | Endpoint | Effet |
 |---|---|---|
-| Désactiver | `POST …/{id}/deactivate_rgpd/` | `active=False`, demande effacée, données conservées ; notification `account_deactivated`. Réversible depuis *Utilisateurs*, mais la page n'offre plus ensuite l'anonymisation. |
+| Désactiver | `POST …/{id}/deactivate_rgpd/` | `active=False`, données conservées ; notification `account_deactivated`. La demande **reste ouverte** (#897) : le compte reste dans la liste, inactif, et se clôt par l'anonymisation ou le rejet. Réversible depuis *Utilisateurs*. |
 | Anonymiser | `POST …/{id}/anonymize_rgpd/` | `Role.anonymize()` (ci-dessous), irréversible ; journalisé `rgpd_anonymized`. |
 | Rejeter | `POST …/{id}/reject_rgpd/` | demande effacée, compte inchangé, utilisateur notifié. |
 

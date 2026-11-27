@@ -1,6 +1,7 @@
 import { Component, inject, signal, computed, OnInit, ChangeDetectionStrategy } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -31,6 +32,7 @@ interface SearchUser {
   standalone: true,
   imports: [
     FormsModule,
+    MatButtonModule,
     MatProgressSpinnerModule,
     MatSnackBarModule,
     TranslateModule,
@@ -57,6 +59,9 @@ export class AdminRedacteursPrincipauxComponent implements OnInit {
 
   // Confirm remove
   confirmRemoveUser = signal<RedacteurPrincipal | null>(null);
+
+  /** #897 — utilisateur choisi, en attente de confirmation avant d'attribuer le rôle. */
+  confirmPromoteUser = signal<SearchUser | null>(null);
 
   ngOnInit(): void {
     this.loadRedacteurs();
@@ -115,7 +120,28 @@ export class AdminRedacteursPrincipauxComponent implements OnInit {
     });
   }
 
-  promoteUser(user: SearchUser): void {
+  /** Libellé du rôle actuel d'un utilisateur (jamais son code). */
+  roleLabel(role: string): string {
+    return this.translate.instant(`admin.users.roles.${role}`);
+  }
+
+  /** Un clic sur un résultat ne fait que demander confirmation (#897). */
+  askPromote(user: SearchUser): void {
+    this.confirmPromoteUser.set(user);
+  }
+
+  cancelPromote(): void {
+    this.confirmPromoteUser.set(null);
+  }
+
+  confirmPromote(): void {
+    const user = this.confirmPromoteUser();
+    if (!user) return;
+    this.confirmPromoteUser.set(null);
+    this.promoteUser(user);
+  }
+
+  private promoteUser(user: SearchUser): void {
     this.adminService.setRedacteurPrincipal(user.id_role).subscribe({
       next: () => {
         this.snackBar.open(
@@ -128,7 +154,7 @@ export class AdminRedacteursPrincipauxComponent implements OnInit {
       },
       error: (err) => {
         this.snackBar.open(
-          err.error?.error || 'Erreur',
+          err.error?.error || this.translate.instant('errors.generic'),
           this.translate.instant('common.actions.close'),
           { duration: 3000 }
         );
@@ -160,7 +186,7 @@ export class AdminRedacteursPrincipauxComponent implements OnInit {
       },
       error: (err) => {
         this.snackBar.open(
-          err.error?.error || 'Erreur',
+          err.error?.error || this.translate.instant('errors.generic'),
           this.translate.instant('common.actions.close'),
           { duration: 3000 }
         );

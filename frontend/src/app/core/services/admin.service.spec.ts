@@ -491,6 +491,22 @@ describe('AdminService', () => {
       req.flush(mockUser);
     });
 
+    it('envoie la raison saisie à la désactivation (#897)', () => {
+      service.toggleUserStatus(1, false, 'Départ de la structure').subscribe();
+
+      const req = httpMock.expectOne('/api/users/users/1/');
+      expect(req.request.body).toEqual({ active: false, deactivation_reason: 'Départ de la structure' });
+      req.flush(mockUser);
+    });
+
+    it('n\'envoie aucune raison à la réactivation', () => {
+      service.toggleUserStatus(1, true, 'ignorée').subscribe();
+
+      const req = httpMock.expectOne('/api/users/users/1/');
+      expect(req.request.body).toEqual({ active: true });
+      req.flush(mockUser);
+    });
+
     it('should assign organisme to user', () => {
       service.assignOrganismeToUser(1, 'uuid-123').subscribe(user => {
         expect(user.id_role).toBe(1);

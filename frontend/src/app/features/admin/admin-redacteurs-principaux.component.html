@@ -78,18 +78,40 @@
           } @else if (searchResults().length > 0) {
             <div class="search-results">
               @for (user of searchResults(); track user.id_role) {
-                <div class="search-result-item" (click)="promoteUser(user)">
+                <div class="search-result-item" (click)="askPromote(user)">
                   <div class="user-info">
                     <span class="user-name">{{ user.nom_complet || user.prenom_role + ' ' + user.nom_role }}</span>
                     <span class="user-email">{{ user.email }}</span>
                   </div>
-                  <span class="role-badge">{{ user.role_level }}</span>
+                  <span class="role-badge">{{ roleLabel(user.role_level) }}</span>
                 </div>
               }
             </div>
           } @else if (searchQuery().length >= 2) {
             <p class="no-results">{{ 'admin.users.messages.noUsers' | translate }}</p>
           }
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Confirmation avant d'attribuer le rôle (#897) -->
+  @if (confirmPromoteUser(); as candidat) {
+    <div class="dialog-overlay" (click)="cancelPromote()">
+      <div class="dialog dialog-sm" (click)="$event.stopPropagation()" data-testid="confirm-promote">
+        <div class="dialog-header">
+          <h2>{{ 'admin.redacteursPrincipaux.add' | translate }}</h2>
+        </div>
+        <div class="dialog-body">
+          <p>{{ 'admin.redacteursPrincipaux.confirmAdd' | translate:{ name: candidat.nom_complet } }}</p>
+        </div>
+        <div class="dialog-actions">
+          <button mat-stroked-button (click)="cancelPromote()">
+            {{ 'common.actions.cancel' | translate }}
+          </button>
+          <button mat-flat-button color="primary" (click)="confirmPromote()">
+            {{ 'admin.redacteursPrincipaux.confirmAddButton' | translate }}
+          </button>
         </div>
       </div>
     </div>

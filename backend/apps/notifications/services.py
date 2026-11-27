@@ -806,32 +806,36 @@ class NotificationService:
 
     @staticmethod
     def notify_user_deactivated(user, deactivated_by, reason=None):
-        """Notifie de la desactivation d'un compte."""
-        # Notifier l'utilisateur desactive
-        title = "Votre compte a été désactivé"
-        message = "Votre compte a été désactivé par un administrateur."
-        if reason:
-            message += f" Motif : {reason}"
+        """Prévient la personne que son compte est désactivé (#897).
 
+        Le motif saisi par l'administrateur n'est pas recopié : c'est un texte
+        libre écrit pour les administrateurs, il reste dans le journal
+        d'activité (`reason` n'est gardé que pour la compatibilité des appels).
+        Les autres super administrateurs sont informés dans l'application, sans
+        e-mail ; l'auteur du geste ne l'est pas.
+        """
         NotificationService.create_notification(
             recipient=user,
             notification_type='account_deactivated',
-            title=title,
-            message=message,
+            title="Votre compte a été désactivé",
+            message="Votre compte a été désactivé par un administrateur. Si vous pensez "
+                    "qu'il s'agit d'une erreur, contactez un administrateur de votre structure.",
             priority='critical',
             related_user=deactivated_by,
             send_email=True
         )
 
-        # Notifier les super admins
-        NotificationService.notify_super_admins(
-            notification_type='account_deactivated',
-            title=f"Compte désactivé : {user}",
-            message=f"Le compte de {user} a été désactivé par {deactivated_by}.",
-            priority='high',
-            related_user=user,
-            send_email=True
-        )
+        for admin in Role.objects.filter(role_level='super_admin', active=True).exclude(
+                pk__in=[user.pk, getattr(deactivated_by, 'pk', None)]):
+            NotificationService.create_notification(
+                recipient=admin,
+                notification_type='account_deactivated',
+                title=f"Compte désactivé : {user}",
+                message=f"Le compte de {user} a été désactivé par {deactivated_by}.",
+                priority='medium',
+                related_user=user,
+                send_email=False
+            )
 
     @staticmethod
     def notify_csrpn_transition(plan, old_status, new_status, triggered_by):

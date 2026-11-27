@@ -799,14 +799,17 @@ class TestNotificationServiceNotifyUserDeactivated:
             notification_type='account_deactivated'
         )
         assert user_notifs.exists()
-        assert 'Inactive' in user_notifs.first().message
+        # #897 — le motif, écrit pour les administrateurs, ne part pas chez la
+        # personne : il reste dans le journal d'activité.
+        assert 'Inactive' not in user_notifs.first().message
 
-        # Super admin should also be notified
-        admin_notifs = Notification.objects.filter(
-            recipient=admin,
-            notification_type='account_deactivated'
-        )
-        assert admin_notifs.exists()
+        # Les autres super admins sont informés ; l'auteur du geste ne l'est pas.
+        autre_admin = SuperAdminFactory()
+        NotificationService.notify_user_deactivated(RoleFactory(), admin)
+        assert Notification.objects.filter(
+            recipient=autre_admin, notification_type='account_deactivated').exists()
+        assert not Notification.objects.filter(
+            recipient=admin, notification_type='account_deactivated').exists()
 
 
 # =============================================================================

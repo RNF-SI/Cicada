@@ -21,7 +21,7 @@ Le rôle de rédacteur général s'attribue depuis sa propre page ([§ 6.3](reda
 
 ## 6.2.2. Désactiver ou réactiver un compte
 
-« **Désactiver** » retire à la personne l'accès à l'application : elle ne peut plus se connecter, y compris par GeoNature ou par un fournisseur d'identité. Une raison d'au moins 10 caractères est demandée. Ses plans, ses saisies et ses rattachements sont conservés.
+« **Désactiver** » retire à la personne l'accès à l'application : elle ne peut plus se connecter, y compris par GeoNature ou par un fournisseur d'identité. Une raison d'au moins 10 caractères est demandée : elle est enregistrée dans l'historique d'activité, avec votre nom et la date, et n'est pas communiquée à la personne. Celle-ci est prévenue que son compte est désactivé, par une notification et par email. Ses plans, ses saisies et ses rattachements sont conservés.
 
 « **Activer** » rouvre le compte aussitôt. Vous êtes le seul à pouvoir réactiver un compte : un administrateur d'organisme qui retire quelqu'un de son organisme le désactive, sans pouvoir le réactiver.
 
