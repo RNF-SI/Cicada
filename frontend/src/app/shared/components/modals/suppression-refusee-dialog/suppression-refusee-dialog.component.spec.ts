@@ -67,4 +67,32 @@ describe('#829 — suppression refusée parce qu\'elle effacerait du suivi', () 
     expect(items[0].textContent).toContain('suivi saisi en 2024, 2025');
     expect(items[0].textContent).toContain('Où : Suivis › Suivi des actions');
   });
+
+  it('#901 — sur un brouillon : ni « à effacer d\'abord » ni écran où effacer', async () => {
+    const brouillon = {
+      ...REFUS.error, brouillon: true,
+      elements: REFUS.error.elements.map(e => ({ ...e, ou: '' })),
+    };
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [
+        SuppressionRefuseeDialogComponent,
+        TranslateModule.forRoot({ loader: { provide: TranslateLoader, useClass: FrLoader } }),
+      ],
+      providers: [{ provide: MAT_DIALOG_DATA, useValue: brouillon as unknown as SuppressionRefuseeData }],
+    }).compileComponents();
+    await firstValueFrom(TestBed.inject(TranslateService).use('fr'));
+    const fixture = TestBed.createComponent(SuppressionRefuseeDialogComponent);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.textContent).toContain('Éléments qui portent du suivi :');
+    expect(el.textContent).not.toContain('À effacer d\'abord');
+    expect(el.textContent).not.toContain('Où :');
+  });
+
+  it('#901 — un plan en brouillon (`statut_plan`) est signalé à la fenêtre', () => {
+    const dialog = { open: jest.fn() } as unknown as MatDialog;
+    ouvrirSiSuppressionRefusee(dialog, { ...REFUS, error: { ...REFUS.error, statut_plan: 'draft' } });
+    expect((dialog.open as jest.Mock).mock.calls[0][1].data.brouillon).toBe(true);
+  });
 });

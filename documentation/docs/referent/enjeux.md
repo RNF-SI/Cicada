@@ -58,15 +58,10 @@ Supprimer un élément de l'arborescence (enjeu, FCR, facteur d'influence, press
 
 La même règle vaut pour « Retirer d'ici » quand l'élément n'a plus d'autre emplacement : le retirer reviendrait à le supprimer ([§ 4.6](lier-copier.md)).
 
-La fenêtre « **Suppression impossible : du suivi est saisi** » s'ouvre alors. Sous « À effacer d'abord : », elle liste chaque élément qui porte du suivi, ce qui est saisi (les années, le nombre de mesures) et, après « Où : », l'écran où l'effacer :
+La fenêtre « **Suppression impossible : du suivi est saisi** » s'ouvre alors. Sous « Éléments qui portent du suivi : », elle liste chacun d'eux et ce qui est saisi (les années, le nombre de mesures).
 
-- la réalisation d'une action : menu « Suivis », « Suivi des actions », saisie de chaque année citée, bouton « **Effacer la saisie de** » suivi de l'année ([§ 4.9.2](suivi.md#492-le-suivi-des-actions-de-gestion)) ;
-- le niveau de réalisation global d'une action : sa page globale, en revenant au niveau calculé ;
-- les mesures et les scores d'un indicateur : menu « Suivis », « Tableau de bord », saisie de l'indicateur, bouton « Effacer la saisie de » suivi de l'année, pour chaque année citée ([§ 4.9.1](suivi.md#491-le-tableau-de-bord-et-le-suivi-des-indicateurs-état-et-pression)) ;
-- l'évaluation globale d'un indicateur : sa page globale, en retirant l'évaluation ajustée.
+Un élément ne se supprime que sur un plan en brouillon, et le suivi ne s'efface pas sur un brouillon : la fenêtre vous propose donc de faire la suppression dans une nouvelle version du plan ([§ 4.1.1](creer-plan.md#411-partir-dun-plan-existant)). Son brouillon ne porte pas encore le suivi, la suppression y passe, et le suivi des éléments retirés reste consultable sur la version actuelle ([§ 4.9.5](suivi.md#495-le-suivi-dune-version-à-lautre)). La programmation d'une action et les ajustements de sa planification annuelle ne bloquent pas : ils partent avec elle.
 
-Une fois ce suivi effacé, la suppression passe. La programmation d'une action et les ajustements de sa planification annuelle ne bloquent pas : ils partent avec elle.
+!!! tip "Et si ce suivi a été saisi par erreur ?"
 
-!!! warning "Le suivi ne s'efface que sur un plan validé"
-
-    Le suivi ne se saisit et ne s'efface que sur un plan validé (ou modifié), alors qu'un élément ne se supprime que sur un plan en brouillon. Pour retirer d'un plan déjà suivi des éléments qui portent du suivi, créez plutôt une nouvelle version ([§ 4.1.1](creer-plan.md#411-partir-dun-plan-existant)) : son brouillon ne porte pas encore le suivi, la suppression y passe, et le suivi des éléments supprimés reste consultable sur la version précédente ([§ 4.9.5](suivi.md#495-le-suivi-dune-version-à-lautre)). Effacer une saisie de suivi est définitif.
+    Effacez-le sur le plan validé, avant de le remettre en brouillon : menu « Suivis », « Suivi des actions », saisie de chaque année concernée, bouton « **Effacer la saisie de** » suivi de l'année ([§ 4.9.2](suivi.md#492-le-suivi-des-actions-de-gestion)) ; pour un indicateur, « Tableau de bord », saisie de l'indicateur, même bouton ([§ 4.9.1](suivi.md#491-le-tableau-de-bord-et-le-suivi-des-indicateurs-état-et-pression)). Effacer une saisie de suivi est définitif.

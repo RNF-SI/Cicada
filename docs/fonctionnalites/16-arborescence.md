@@ -56,7 +56,7 @@ Les enjeux, FCR, OLT, OO et actions ont un code calculé (« Enjeu 2 », « FCR 
 
 ### Supprimer
 
-- Supprimer un enjeu, un facteur, une pression, un OLT, un NE, un OO, un RA, un indicateur, une métrique ou une action est refusé (**409 `porte_du_suivi`**) si la cascade emporterait du suivi réalisé : `SuppressionSansPerteDeSuiviMixin` (`apps/plans/suivi_porte.py`, #829). Les `unlink` qui suppriment le dernier rattachement d'un facteur ou d'un OO font le même contrôle (`refuser_si_suivi()`). La réponse dit quoi effacer d'abord et où.
+- Supprimer un enjeu, un facteur, une pression, un OLT, un NE, un OO, un RA, un indicateur, une métrique ou une action est refusé (**409 `porte_du_suivi`**) si la cascade emporterait du suivi réalisé : `SuppressionSansPerteDeSuiviMixin` (`apps/plans/suivi_porte.py`, #829). Les `unlink` qui suppriment le dernier rattachement d'un facteur ou d'un OO font le même contrôle (`refuser_si_suivi()`). La réponse dit ce qui porte du suivi ; sur un brouillon, elle propose une nouvelle version du plan plutôt qu'un effacement impossible depuis l'écran (#901).
 - Le prévu (programmation, ajustements annuels) part avec l'action.
 - Écran : `ouvrirSiSuppressionRefusee()` dans chaque gestionnaire d'erreur de suppression.
 

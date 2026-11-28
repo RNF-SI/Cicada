@@ -23,6 +23,9 @@ export interface ElementPortantDuSuivi {
 export interface SuppressionRefuseeData {
   detail: string;
   elements: ElementPortantDuSuivi[];
+  /** #901 — plan en brouillon : le suivi ne s'y efface pas, la fenêtre ne dit
+   *  pas « à effacer d'abord » et n'indique pas d'écran où le faire. */
+  brouillon?: boolean;
 }
 
 const ICONES: Record<ElementPortantDuSuivi['type'], string> = {
@@ -42,7 +45,9 @@ const ICONES: Record<ElementPortantDuSuivi['type'], string> = {
     </h2>
     <mat-dialog-content>
       <p class="message" data-testid="suppression-refusee-detail">{{ data.detail }}</p>
-      <p class="liste-titre">{{ 'modals.suppressionRefusee.aEffacer' | translate }}</p>
+      <p class="liste-titre">
+        {{ (data.brouillon ? 'modals.suppressionRefusee.portentDuSuivi' : 'modals.suppressionRefusee.aEffacer') | translate }}
+      </p>
       <ul class="elements" data-testid="suppression-refusee-elements">
         @for (el of data.elements; track $index) {
           <li class="element">
@@ -50,7 +55,9 @@ const ICONES: Record<ElementPortantDuSuivi['type'], string> = {
             <div class="element-texte">
               <span class="element-libelle">{{ el.libelle }}</span>
               <span class="element-suivi">{{ el.suivi }}</span>
-              <span class="element-ou">{{ 'modals.suppressionRefusee.ou' | translate }} {{ el.ou }}</span>
+              @if (el.ou) {
+                <span class="element-ou">{{ 'modals.suppressionRefusee.ou' | translate }} {{ el.ou }}</span>
+              }
             </div>
           </li>
         }
@@ -85,6 +92,8 @@ export function ouvrirSiSuppressionRefusee(dialog: MatDialog, err: unknown): boo
     data: {
       detail: String(e['detail'] ?? ''),
       elements: Array.isArray(e['elements']) ? e['elements'] as ElementPortantDuSuivi[] : [],
+      // #901 — le serveur dit le statut du plan (`statut_plan`).
+      brouillon: e['statut_plan'] === 'draft',
     } satisfies SuppressionRefuseeData,
     width: '1300px', maxWidth: '95vw', maxHeight: '90vh',
   });

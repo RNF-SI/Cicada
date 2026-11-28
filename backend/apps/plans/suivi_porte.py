@@ -175,11 +175,28 @@ def refuser_si_suivi(instance):
     elements = suivi_emporte(instance)
     if not elements:
         return
+    plan = instance.get_plan_de_gestion() if hasattr(instance, 'get_plan_de_gestion') else None
+    brouillon = plan is not None and plan.statut == 'draft'
+    if brouillon:
+        # #901 — un élément ne se supprime que sur un brouillon, où le suivi ne
+        # s'efface pas depuis l'écran : renvoyer vers « Effacer la saisie »
+        # menait à une impasse. La sortie est une nouvelle version du plan.
+        for element in elements:
+            element['ou'] = ''
+        detail = (f"« {libelle_objet(instance)} » ne peut pas être supprimé : du suivi est saisi "
+                  "sur ce qu'il contient, et il serait effacé avec lui. Sur un plan en brouillon, "
+                  "le suivi ne s'efface pas. Pour retirer cet élément, faites-le dans une "
+                  "nouvelle version du plan : son brouillon ne porte pas encore le suivi, et le "
+                  "suivi des éléments retirés reste consultable sur la version actuelle.")
+    else:
+        detail = (f"« {libelle_objet(instance)} » ne peut pas être supprimé : du suivi est "
+                  "saisi sur ce qu'il contient, et il serait effacé avec lui. Effacez "
+                  "d'abord le suivi des éléments ci-dessous, puis recommencez la suppression.")
     raise SuppressionBloqueeParLeSuivi({
         'code': CODE,
-        'detail': (f"« {libelle_objet(instance)} » ne peut pas être supprimé : du suivi est "
-                   "saisi sur ce qu'il contient, et il serait effacé avec lui. Effacez "
-                   "d'abord le suivi des éléments ci-dessous, puis recommencez la suppression."),
+        'detail': detail,
+        # Chaîne, pas booléen : DRF convertit en texte les valeurs du détail.
+        'statut_plan': plan.statut if plan is not None else '',
         'elements': elements,
     })
 

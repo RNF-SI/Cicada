@@ -54,10 +54,21 @@ def test_supprimer_une_action_suivie_est_refuse():
     (element,) = corps['elements']
     assert element['type'] == 'action'
     assert 'Action PC-01' in element['libelle']
-    # Les deux années suivies, et où les effacer.
+    # Les deux années suivies.
     annee = pc.annee
     assert f'{annee - 1}' in element['suivi'] and f'{annee}' in element['suivi']
-    assert element['ou']
+
+
+def test_sur_un_brouillon_le_refus_propose_une_nouvelle_version():
+    """#901 — Une suppression n'a lieu que sur un brouillon, où le suivi ne
+    s'efface pas : le refus ne renvoie plus vers « Effacer la saisie »
+    (indisponible), il propose une nouvelle version du plan."""
+    pc = construire_plan_complet()  # brouillon : plan remis en brouillon après validation
+    corps = _refus(pc, f'/api/plans/operations/{pc.action.pk}/')
+    assert corps['statut_plan'] == 'draft'
+    assert 'nouvelle version' in corps['detail']
+    assert 'Effacez' not in corps['detail']
+    assert all(e['ou'] == '' for e in corps['elements'])
 
 
 @pytest.mark.parametrize('niveau', ['metrique', 'indicateur', 'ne', 'olt', 'enjeu'])
