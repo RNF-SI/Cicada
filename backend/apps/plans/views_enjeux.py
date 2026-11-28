@@ -39,7 +39,7 @@ from apps.users.permissions import IsReferent, IsSuperAdmin, IsAdminOrganisme
 from .permissions import CanModifyOnlyDraftPlan, IsReferentOrReadOnly, PeutEcrireLePlan, PeutGererLeSite
 from .access import assert_plan_access, plan_scope_q, scope_by_plan
 from .exploration import LectureExplorationMixin
-from .suivi_porte import SuppressionSansPerteDeSuiviMixin, refuser_si_suivi
+from .suivi_porte import SuppressionSansPerteDeSuiviMixin, refuser_si_suivi, supprimer_sans_orphelines
 from .filters_enjeux import EnjeuFilter, ResponsabiliteFilter
 from .reorder import do_reorder
 
@@ -1521,9 +1521,9 @@ class ObjectifOperationnelViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplo
             oo.pressions.remove(pression_id)
             if not oo.pressions.exists() and not oo.id_enjeu_id:
                 # #829 — l'OO va être supprimé : refusé s'il emporte du suivi
-                # (l'exception annule aussi le retrait du lien).
-                refuser_si_suivi(oo)
-                oo.delete()
+                # (l'exception annule aussi le retrait du lien) ; #885 — les
+                # actions sans suivi qu'il laisserait orphelines partent avec lui.
+                supprimer_sans_orphelines(oo)
                 return Response(status=status.HTTP_204_NO_CONTENT)
 
         oo.id_utilisateur_maj = request.user

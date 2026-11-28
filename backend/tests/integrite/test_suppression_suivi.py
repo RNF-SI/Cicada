@@ -237,3 +237,67 @@ def test_import_remplacer_un_plan_sans_suivi_passe():
     assert reponse.status_code == 201, reponse.content[:400]
     assert not type(ancien).objects.filter(pk=ancien.pk).exists()
     assert list(plan.enjeux.values_list('libelle', flat=True)) == ['Nouvel enjeu']
+
+
+# ---------------------------------------------------------------------------
+# #885 — Une action ne tient au plan que par ses métriques : supprimer la
+# dernière (ou un parent) la laissait orpheline, invisible avec son suivi.
+# ---------------------------------------------------------------------------
+
+def _actions_du_plan(plan):
+    from apps.plans.access import plan_operation_ids
+    return plan_operation_ids(plan)
+
+
+def test_supprimer_l_enjeu_d_une_action_suivie_est_refuse_meme_sans_mesures():
+    """Scénario de l'issue : mesures effacées, puis suppression de l'enjeu.
+    L'action garde son suivi et perdrait son dernier rattachement : refus."""
+    pc = construire_plan_complet()
+    Mesure.objects.filter(id_metrique=pc.metrique).delete()
+    enjeu = pc.metrique.id_indicateur.id_ne.id_olt.id_enjeu
+    avant = _actions_du_plan(pc.plan)
+
+    corps = _refus(pc, f'/api/plans/enjeux/{enjeu.pk}/')
+
+    assert any('Action PC-01' in libelle for libelle in _libelles(corps))
+    assert _actions_du_plan(pc.plan) == avant
+
+
+def test_une_action_sans_suivi_part_avec_sa_derniere_metrique():
+    """Comme le reste du contenu : supprimer un élément supprime ce qu'il
+    contient (notice § 4.5.1) ; une action sans suivi ne reste pas orpheline."""
+    pc = construire_plan_complet()
+    seule = OperationFactory(metriques=[MetriqueFactory(id_indicateur=pc.metrique.id_indicateur)],
+                             code_operation='PC-08')
+    metrique = seule.metriques.get()
+    reponse = _client(pc.referent).delete(f'/api/plans/metriques/{metrique.pk}/')
+    assert reponse.status_code == 204, reponse.content[:300]
+    assert not Operation.objects.filter(pk=seule.pk).exists()
+
+
+def test_une_action_qui_garde_une_autre_metrique_reste():
+    pc = construire_plan_complet()
+    indicateur = pc.metrique.id_indicateur
+    m1, m2 = MetriqueFactory(id_indicateur=indicateur), MetriqueFactory(id_indicateur=indicateur)
+    partagee = OperationFactory(metriques=[m1, m2], code_operation='PC-07')
+    reponse = _client(pc.referent).delete(f'/api/plans/metriques/{m1.pk}/')
+    assert reponse.status_code == 204, reponse.content[:300]
+    assert Operation.objects.filter(pk=partagee.pk).exists()
+    assert partagee.pk in _actions_du_plan(pc.plan)
+
+
+def test_detacher_un_oo_dont_l_action_suivie_perdrait_son_rattachement_est_refuse():
+    pc = construire_plan_complet()
+    pression = PressionFactory(id_facteur_influence=FacteurInfluenceFactory(
+        enjeux=[EnjeuFactory(id_pg=pc.plan)]))
+    oo = ObjectifOperationnelFactory(pressions=[pression])
+    ra = ResultatAttenduFactory(id_oo=oo)
+    metrique = MetriqueFactory(id_indicateur=IndicateurFactory(id_ne=None, id_resultat_attendu=ra))
+    pc.action.metriques.set([metrique])   # l'action suivie ne tient plus que par cet OO
+    avant = inventaire()
+    reponse = _client(pc.referent).post(
+        f'/api/plans/objectifs-operationnels/{oo.pk}/unlink/', {'pression_id': pression.pk},
+        format='json')
+    assert reponse.status_code == 409, reponse.content[:300]
+    assert any('Action PC-01' in e['libelle'] for e in reponse.json()['elements'])
+    assert not ecarts(avant, inventaire())

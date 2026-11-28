@@ -57,6 +57,42 @@ def _lignes_emportees(*lots):
     return lignes
 
 
+def actions_detachees(lignes):
+    """#885 — Actions que la suppression laisserait sans rattachement au plan.
+
+    Une action tient à l'arborescence par ses métriques (plusieurs-à-plusieurs) :
+    supprimer la dernière, ou un de ses parents, ne la supprime pas, elle
+    devient orpheline, invisible partout avec son suivi. Sont détachées les
+    actions liées à une métrique supprimée, non supprimées elles-mêmes, sans
+    autre métrique, et qu'aucun suivi du plan ne rattache.
+    """
+    from .models_indicateurs import Metrique
+    from .models_operations import Operation
+
+    supprimees = {m.pk for m in lignes.get(Metrique, [])}
+    if not supprimees:
+        return []
+    deja = {o.pk for o in lignes.get(Operation, [])}
+    detachees = []
+    for op in (Operation.objects.filter(metriques__in=supprimees).exclude(pk__in=deja)
+               .distinct().select_related('id_suivi').prefetch_related('metriques')):
+        if any(m.pk not in supprimees for m in op.metriques.all()):
+            continue
+        if op.id_suivi_id and op.id_suivi.id_pg_id:
+            continue  # encore rattachée au plan par son suivi
+        detachees.append(op)
+    return detachees
+
+
+def _avec_actions_detachees(lignes):
+    """Ajoute à ``lignes`` ce que contiennent les actions détachées (leur suivi)."""
+    detachees = actions_detachees(lignes)
+    if detachees:
+        for modele, objets in _lignes_emportees(detachees).items():
+            lignes[modele].extend(objets)
+    return detachees
+
+
 def _annees(valeurs):
     return ', '.join(str(a) for a in sorted({a for a in valeurs if a is not None}))
 
@@ -70,7 +106,9 @@ def suivi_emporte(instance):
     """Éléments dont le suivi serait effacé avec ``instance`` : liste de
     ``{type, libelle, suivi, ou}`` (vide : rien de suivi n'est emporté)."""
     plan = instance.get_plan_de_gestion() if hasattr(instance, 'get_plan_de_gestion') else None
-    return _elements(_lignes_emportees([instance]), plan)
+    lignes = _lignes_emportees([instance])
+    _avec_actions_detachees(lignes)  # #885 — leur suivi disparaîtrait aussi
+    return _elements(lignes, plan)
 
 
 def suivi_emporte_par_remplacement(plan, lots):
@@ -81,16 +119,8 @@ def suivi_emporte_par_remplacement(plan, lots):
     et les actions suivies que la purge **détache** sans les effacer — une
     action ne tient au plan que par ses métriques, elle n'apparaîtrait plus
     nulle part (#885)."""
-    from .models_indicateurs import Metrique
-    from .models_operations import Operation
-
     lignes = _lignes_emportees(*lots)
-    metriques = [m.pk for m in lignes.get(Metrique, [])]
-    if metriques:
-        detachees = (Operation.objects.filter(metriques__in=metriques)
-                     .exclude(pk__in=[o.pk for o in lignes.get(Operation, [])]).distinct())
-        for modele, objets in _lignes_emportees(detachees).items():
-            lignes[modele].extend(objets)
+    _avec_actions_detachees(lignes)
     return _elements(lignes, plan)
 
 
@@ -171,10 +201,13 @@ def libelle_objet(instance):
 
 def refuser_si_suivi(instance):
     """Lève ``SuppressionBloqueeParLeSuivi`` (409) si supprimer ``instance``
-    effacerait du suivi saisi."""
+    effacerait du suivi saisi, ou détacherait une action suivie (#885).
+
+    Sinon, rend les actions que la suppression détacherait (sans suivi) : à
+    supprimer avec ``instance`` (:func:`supprimer_sans_orphelines`)."""
     elements = suivi_emporte(instance)
     if not elements:
-        return
+        return actions_detachees(_lignes_emportees([instance]))
     plan = instance.get_plan_de_gestion() if hasattr(instance, 'get_plan_de_gestion') else None
     brouillon = plan is not None and plan.statut == 'draft'
     if brouillon:
@@ -217,10 +250,22 @@ def refuser_remplacement_si_suivi(plan, lots):
     })
 
 
+def supprimer_sans_orphelines(instance, supprimer=None):
+    """Supprime ``instance`` après le contrôle de :func:`refuser_si_suivi`, avec
+    les actions sans suivi qu'elle laisserait sans rattachement (#885) : comme
+    le reste de son contenu, elles partent avec elle."""
+    detachees = refuser_si_suivi(instance) or []
+    (supprimer or instance.delete)()
+    for op in detachees:
+        op.delete()
+
+
 class SuppressionSansPerteDeSuiviMixin:
     """ViewSets de l'arborescence : une suppression qui emporterait du suivi
-    saisi est refusée (409), avec ce qu'il faut effacer d'abord (#829)."""
+    saisi, ou détacherait une action suivie, est refusée (409), avec ce qu'il
+    faut effacer d'abord (#829, #885). Les actions sans suivi qu'elle laisserait
+    orphelines partent avec elle."""
 
     def perform_destroy(self, instance):
-        refuser_si_suivi(instance)
-        super().perform_destroy(instance)
+        supprimer_sans_orphelines(instance, lambda: super(
+            SuppressionSansPerteDeSuiviMixin, self).perform_destroy(instance))

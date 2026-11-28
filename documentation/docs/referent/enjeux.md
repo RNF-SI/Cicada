@@ -58,6 +58,8 @@ Supprimer un élément de l'arborescence (enjeu, FCR, facteur d'influence, press
 
 La même règle vaut pour « Retirer d'ici » quand l'élément n'a plus d'autre emplacement : le retirer reviendrait à le supprimer ([§ 4.6](lier-copier.md)).
 
+Une action rattachée à plusieurs métriques n'appartient pas qu'à un élément : supprimer l'une de ses métriques, ou un élément qui la contient, la laisse en place tant qu'il lui reste une autre métrique. Si c'était sa dernière, l'action part avec l'élément ; si elle porte du suivi, la suppression est refusée et la fenêtre la nomme.
+
 La fenêtre « **Suppression impossible : du suivi est saisi** » s'ouvre alors. Sous « Éléments qui portent du suivi : », elle liste chacun d'eux et ce qui est saisi (les années, le nombre de mesures).
 
 Un élément ne se supprime que sur un plan en brouillon, et le suivi ne s'efface pas sur un brouillon : la fenêtre vous propose donc de faire la suppression dans une nouvelle version du plan ([§ 4.1.1](creer-plan.md#411-partir-dun-plan-existant)). Son brouillon ne porte pas encore le suivi, la suppression y passe, et le suivi des éléments retirés reste consultable sur la version actuelle ([§ 4.9.5](suivi.md#495-le-suivi-dune-version-à-lautre)). La programmation d'une action et les ajustements de sa planification annuelle ne bloquent pas : ils partent avec elle.

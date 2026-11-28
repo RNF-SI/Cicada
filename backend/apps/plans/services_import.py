@@ -2153,13 +2153,20 @@ def _purge_arborescence(plan, lots=None) -> None:
     ``replace``, sous confirmation côté appelant, et jamais sur un plan qui
     porte du suivi (``refuser_remplacement_si_suivi``, #907).
     """
-    _, facteurs, oo = lots or _lots_arborescence(plan)
+    lots = lots or _lots_arborescence(plan)
+    _, facteurs, oo = lots
+    # #885 — actions que la purge laisserait sans rattachement : sans suivi
+    # (sinon le remplacement a été refusé), elles partent avec l'arborescence.
+    from .suivi_porte import _lignes_emportees, actions_detachees
+    detachees = actions_detachees(_lignes_emportees(*lots))
     # 1) Enjeux → OLT/NE/indicateurs état/métriques/opérations + CorFacteurEnjeu + OO FCR.
     plan.enjeux.all().delete()
     # 2) Facteurs (désormais orphelins) → pressions + CorOoPression.
     FacteurInfluence.objects.filter(pk__in=[f.pk for f in facteurs]).delete()
     # 3) OO restants (branche pression) → RA → indicateurs réponse → opérations.
     ObjectifOperationnel.objects.filter(pk__in=[o.pk for o in oo]).delete()
+    for op in detachees:
+        op.delete()
 
 
 def _message_suivi_bloquant(elements) -> str:
