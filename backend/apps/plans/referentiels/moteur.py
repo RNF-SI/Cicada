@@ -156,9 +156,13 @@ class HabRef(Referentiel):
     cibles = ('enjeu_habitat', 'responsabilite_habitat', 'suivi_habitat')
 
     def version_initiale(self):
-        from apps.habitats.management.commands.import_habref import HABREF_URL
-        m = re.search(r'HABREF_(\d)(\d+)', HABREF_URL)
-        version = f'{m.group(1)}.{m.group(2)}' if m else '?'
+        # #905 — la version chargée, notée par import_habref (v50 avant qu'elle
+        # ne le soit) ; « 50 » s'écrit « 5.0 », comme avant.
+        from apps.habitats.management.commands.import_habref import (
+            VERSION_AVANT_SUIVI, version_installee,
+        )
+        brute = version_installee() or VERSION_AVANT_SUIVI
+        version = f'{brute[0]}.{brute[1:]}' if brute.isdigit() and len(brute) > 1 else brute
         return f'HABREF_V{version}', f'HabRef {version}'
 
     def libelles(self, codes):

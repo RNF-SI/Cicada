@@ -96,20 +96,20 @@ Les structures (noms de schémas et de tables) suivent GeoNature, mais CICADA le
 
 ### Démarrage
 
-`backend/docker/entrypoint.sh` : `migrate` → `import_nomenclatures` → `import_habref` → `import_taxref ${TAXREF_IMPORT_OPTS}` → `import_inpg` → `import_campanule` → `import_ref_geo` → `rebuild_search_index --if-stale` → `collectstatic` → `check`. Chaque import est **non bloquant** (`|| echo "WARN: …"`). `TAXREF_IMPORT_OPTS` n'est transmis au conteneur que par le `docker-compose.yml` de développement (pas par celui du paquet).
+`backend/docker/entrypoint.sh` : `migrate` → `import_nomenclatures` → `import_habref` → `import_taxref ${TAXREF_IMPORT_OPTS}` → `import_inpg` → `import_campanule` → `import_ref_geo` → `rebuild_search_index --if-stale` → `collectstatic` → `check`. Chaque import est **non bloquant** (`|| echo "WARN: …"`). `TAXREF_IMPORT_OPTS` est transmis au conteneur `web` par les deux compose (développement et paquet, #903).
 
 ### Nomenclatures (`ref_nomenclatures`)
 
 - Tables : `bib_nomenclatures_types` (`id_type`, `mnemonique`, `label`, `definition`), `t_nomenclatures` (`id_nomenclature`, `id_type`, `cd_nomenclature`, `mnemonique`, `label`, `definition`, `hierarchy`, `actif`). Modèles `TypeNomenclature`, `Nomenclature` (`apps/core/models.py`).
 - Fichiers : `backend/nomenclatures_data/types_inserts.sql`, `nomenclatures_inserts.sql` (identifiants explicites, jamais ≥ `REFERENTIEL_ID_BASE`).
-- `import_nomenclatures` : sans option, ne fait rien si les tables comptent au moins autant de lignes que les fichiers ont d'`INSERT` ; base partielle → upsert. `--force` : upsert `INSERT … ON CONFLICT DO UPDATE` (ajoute, met à jour libellés / définitions / hiérarchies, ne supprime rien), puis `reappliquer_version_courante()` et `reappliquer_versions_courantes()`. `--prune` (implique `--force`) : supprime les entrées absentes des fichiers, sauf celles référencées (avertissement) et la plage des passages.
+- `import_nomenclatures` : sans option, ne fait rien si les tables comptent au moins autant de lignes **d'identifiant inférieur à `REFERENTIEL_ID_BASE`** que les fichiers ont d'`INSERT` (#905 : les nomenclatures créées par un passage ne masquent plus une valeur ajoutée aux fichiers) ; base partielle → upsert. `--force` : upsert `INSERT … ON CONFLICT DO UPDATE` (ajoute, met à jour libellés / définitions / hiérarchies, ne supprime rien), puis `reappliquer_version_courante()` et `reappliquer_versions_courantes()`. `--prune` (implique `--force`) : supprime les entrées absentes des fichiers, sauf celles référencées (avertissement) et la plage des passages.
 - Après modification des fichiers SQL : `import_nomenclatures --force` en local ; sur les instances, la donnée doit arriver par une migration ou par le rechargement du démarrage (jamais une commande à lancer après la mise à jour).
 - API : `GET /api/nomenclatures/?type=<mnémonique>` (`search`, `prefix`, `ordering`), `GET /api/nomenclatures/{id}/`.
 
 ### TaxRef (`taxonomie`)
 
 - Tables : `taxref` (PK `cd_nom`), `bib_taxref_rangs`, `bib_taxref_habitats`, `bib_taxref_statuts`, `t_meta_taxref` (version, `taxref` ou `taxref_lite`), vue matérialisée `vm_taxref_list_forautocomplete` (noms valides, `search_name` = nom latin + vernaculaire). Modèles `Taxref`, `TMetaTaxref` (`apps/taxonomy/`).
-- `import_taxref` (`--taxref-version`, `--force`, `--lite`, `--cache-dir`) : archive téléchargée depuis `geonature.fr` (`TAXREF_VERSIONS`, sinon `TAXREF_URL_TEMPLATE`), gardée dans `<tmp>/cicada_taxref_cache/TAXREF_v<version>.zip` ; puis, dans une transaction : référentiels annexes, `COPY FROM STDIN` du CSV (WIN1252, tabulation), vue matérialisée, index trigramme (`gin_trgm_ops`), métadonnées. Une version `lite` installée est rechargée en complet dès qu'on lance l'import sans `--lite`.
+- `import_taxref` (`--taxref-version`, `--force`, `--lite`, `--cache-dir`) : archive téléchargée depuis `geonature.fr` à l'adresse de `TAXREF_VERSIONS` (`adresse_taxref()` ; une version absente de la table est refusée, aucune adresse n'est devinée, #905), gardée dans `<tmp>/cicada_taxref_cache/TAXREF_v<version>.zip` ; puis, dans une transaction : référentiels annexes, `COPY FROM STDIN` du CSV (WIN1252, tabulation), vue matérialisée, index trigramme (`gin_trgm_ops`), métadonnées. Une version `lite` installée est rechargée en complet dès qu'on lance l'import sans `--lite`.
 - Index sans accents : `ALTER FUNCTION public.unaccent(text) IMMUTABLE` puis index sur `unaccent(search_name)`, dans un SAVEPOINT : si l'application n'est pas propriétaire de `unaccent`, l'index est sauté sans annuler l'import.
 - `--lite` : noms de référence seulement, rangs espèce et supérieurs (`LITE_RANGS_ALLOWED`), plafond par groupe INPN (`LITE_GROUP_CAPS`, défaut `LITE_DEFAULT_CAP`).
 - **Nouvelle version** : changer `DEFAULT_VERSION` (et ajouter son URL dans `TAXREF_VERSIONS`), livrer le dossier `referentiels_versions/taxref/<version>/`. Chaque instance télécharge la nouvelle version au démarrage qui suit sa mise à jour ; le super admin fait ensuite le passage.
@@ -119,7 +119,7 @@ Les structures (noms de schémas et de tables) suivent GeoNature, mais CICADA le
 ### HabRef (`ref_habitats`)
 
 - Tables : `typoref`, `habref` (PK `cd_hab`), `habref_corresp_hab`, `habref_corresp_taxon`, `autocomplete_habitat` (dénormalisée). Modèles `Habref`, `Typoref` (`apps/habitats/`).
-- `import_habref` (`--force`, `--cache-dir`) : URL fixe `HABREF_URL` (HabRef 5.0) ; « installé » = `habref` non vide. Une autre version demande donc de changer l'URL et de recharger avec `--force`.
+- `import_habref` (`--habref-version`, `--force`, `--cache-dir`) : adresse de `HABREF_VERSIONS` (`adresse_habref()`), version chargée notée dans `ref_habitats.t_meta_habref` ; « installé » = `habref` non vide **à cette version** (une instance chargée avant #905, sans version notée, a la v50). **Nouvelle version**, comme TaxRef : l'ajouter à `HABREF_VERSIONS`, changer `DEFAULT_VERSION`, livrer `referentiels_versions/habref/<version>/` ; chaque instance la charge au démarrage qui suit sa mise à jour, puis le super admin fait le passage. Pas de FK vers `habref` (les plans stockent `cd_hab`) : le rechargement ne touche pas leurs données.
 
 ### INPG (`ref_inpg`)
 

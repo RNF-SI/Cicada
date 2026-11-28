@@ -28,18 +28,28 @@ from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
-# URL template - la version est injectée dynamiquement
-TAXREF_URL_TEMPLATE = (
-    'https://geonature.fr/data/inpn/taxonomie/TAXREF_v{version}_2025.zip'
-)
-
-# Versions connues et leurs URLs
+# Versions connues et leurs URLs. Le nom du fichier porte l'année de
+# publication, imprévisible : une nouvelle version s'ajoute ici, avec son
+# adresse exacte, et devient DEFAULT_VERSION (#905). Aucune adresse n'est devinée.
 TAXREF_VERSIONS = {
     '18': 'https://geonature.fr/data/inpn/taxonomie/TAXREF_v18_2025.zip',
     '17': 'https://geonature.fr/data/inpn/taxonomie/TAXREF_v17_2024.zip',
 }
 
 DEFAULT_VERSION = '18'
+
+
+def adresse_taxref(version):
+    """Adresse du ZIP d'une version de TaxRef ; refus net si elle est inconnue."""
+    from django.core.management.base import CommandError
+    try:
+        return TAXREF_VERSIONS[str(version)]
+    except KeyError:
+        raise CommandError(
+            f"TaxRef v{version} : version inconnue. Ajoutez son adresse exacte à "
+            f"TAXREF_VERSIONS (import_taxref.py) ; versions connues : "
+            f"{', '.join(sorted(TAXREF_VERSIONS))}.") from None
+
 
 # Mapping CSV colonne -> DB colonne
 # Les noms CSV (en majuscules) diffèrent parfois des noms de colonnes DB.
@@ -259,10 +269,7 @@ class Command(BaseCommand):
 
     def _download_zip(self, version, cache_dir):
         """Télécharge le ZIP TaxRef (avec cache local)."""
-        url = TAXREF_VERSIONS.get(
-            version,
-            TAXREF_URL_TEMPLATE.format(version=version),
-        )
+        url = adresse_taxref(version)
         zip_filename = f'TAXREF_v{version}.zip'
         zip_path = os.path.join(cache_dir, zip_filename)
 

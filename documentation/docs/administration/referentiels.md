@@ -103,7 +103,7 @@ sudo docker exec cicada_prod_web python manage.py import_ref_geo
 | `import_nomenclatures` | `--force` : ajoute les valeurs manquantes et rétablit les libellés des fichiers livrés, sans toucher aux données qui les utilisent ; rétablit aussi la version en service de Gestref et de PressRef |
 | `import_taxref` | `--force` : recharge la version attendue ; `--cache-dir <dossier>` : dossier où chercher ou déposer l'archive (défaut : `/tmp/cicada_taxref_cache`) |
 | `refresh_taxref_views` | reconstruit la liste de recherche des espèces, sans rien télécharger |
-| `import_habref` | `--force`, `--cache-dir <dossier>` (défaut : `/tmp/cicada_habref_cache`) |
+| `import_habref` | `--force` : recharge la version attendue ; `--cache-dir <dossier>` (défaut : `/tmp/cicada_habref_cache`) |
 | `import_inpg`, `import_campanule` | `--force` |
 | `import_ref_geo` | `--force` : recharge les contours ; `--no-link` : sans recalculer le rattachement des sites |
 | `refresh_site_areas` | recalcule le rattachement des sites aux départements et régions : tous, `--site <id>` (répétable), ou `--missing` (sites sans rattachement) |
@@ -205,7 +205,7 @@ sudo docker cp TAXREF_v18_2025.zip cicada_prod_web:/tmp/cicada_taxref_cache/TAXR
 sudo docker exec cicada_prod_web python manage.py import_taxref
 ```
 
-Le nom attendu dans le dossier est `TAXREF_v<version>.zip` (la version attendue s'affiche en tête de l'import : `=== IMPORT TAXREF v18 ===`). Même principe pour HabRef : archive `https://geonature.fr/data/inpn/habitats/HABREF_50.zip`, déposée sous le nom `HABREF_50.zip` dans `/tmp/cicada_habref_cache`, puis `import_habref`.
+Le nom attendu dans le dossier est `TAXREF_v<version>.zip` (la version attendue s'affiche en tête de l'import : `=== IMPORT TAXREF v18 ===`). Même principe pour HabRef : archive `https://geonature.fr/data/inpn/habitats/HABREF_50.zip`, déposée sous le nom `HABREF_50.zip` dans `/tmp/cicada_habref_cache`, puis `import_habref` (la version attendue s'affiche aussi en tête : `=== IMPORT HABREF v50 ===`).
 
 L'archive disparaît quand le conteneur est recréé (mise à jour) ; elle n'est plus utile une fois le référentiel chargé.
 

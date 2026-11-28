@@ -25,7 +25,43 @@ from django.db import connection, transaction
 
 logger = logging.getLogger(__name__)
 
-HABREF_URL = 'https://geonature.fr/data/inpn/habitats/HABREF_50.zip'
+# Versions connues (#905), comme TaxRef : une nouvelle version s'ajoute ici avec
+# son adresse exacte et devient DEFAULT_VERSION ; elle se charge alors au
+# démarrage suivant (entrypoint), puis le passage de référentiel remappe les
+# codes des plans (#779). Les plans désignent un habitat par son `cd_hab`,
+# sans clé étrangère : recharger les tables ne touche pas leurs données.
+HABREF_VERSIONS = {
+    '50': 'https://geonature.fr/data/inpn/habitats/HABREF_50.zip',
+}
+DEFAULT_VERSION = '50'
+# Version chargée avant que CICADA ne la note (#905).
+VERSION_AVANT_SUIVI = '50'
+
+
+def version_installee():
+    """Version de HabRef notée au dernier chargement, ou None (#905)."""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT to_regclass('ref_habitats.t_meta_habref')")
+            if cursor.fetchone()[0] is None:
+                return None
+            cursor.execute('SELECT version FROM ref_habitats.t_meta_habref LIMIT 1')
+            ligne = cursor.fetchone()
+            return ligne[0] if ligne else None
+    except Exception:
+        return None
+
+
+def adresse_habref(version):
+    """Adresse du ZIP d'une version de HabRef ; refus net si elle est inconnue."""
+    from django.core.management.base import CommandError
+    try:
+        return HABREF_VERSIONS[str(version)]
+    except KeyError:
+        raise CommandError(
+            f"HabRef v{version} : version inconnue. Ajoutez son adresse exacte à "
+            f"HABREF_VERSIONS (import_habref.py) ; versions connues : "
+            f"{', '.join(sorted(HABREF_VERSIONS))}.") from None
 
 # Mapping des fichiers CSV -> tables SQL
 # csv_to_db : mapping { nom_colonne_CSV -> nom_colonne_DB }
@@ -89,6 +125,12 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument(
+            '--habref-version',
+            default=DEFAULT_VERSION,
+            dest='habref_version',
+            help=f'Version de HabRef à charger (défaut : {DEFAULT_VERSION})',
+        )
+        parser.add_argument(
             '--force',
             action='store_true',
             help='Force le rechargement complet',
@@ -101,18 +143,19 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         force = options['force']
+        version = str(options.get('habref_version') or DEFAULT_VERSION)
         cache_dir = options['cache_dir'] or os.path.join(
             tempfile.gettempdir(), 'cicada_habref_cache'
         )
 
         self.stdout.write(self.style.MIGRATE_HEADING(
-            '=== IMPORT HABREF ==='
+            f'=== IMPORT HABREF v{version} ==='
         ))
 
-        # Vérifier si déjà installé
-        if not force and self._is_installed():
+        # Vérifier si déjà installé (#905 : à cette version)
+        if not force and self._is_installed(version):
             self.stdout.write(self.style.SUCCESS(
-                'HabRef est déjà installé. '
+                f'HabRef v{version} est déjà installé. '
                 'Utilisez --force pour forcer le rechargement.'
             ))
             return
@@ -120,7 +163,7 @@ class Command(BaseCommand):
         os.makedirs(cache_dir, exist_ok=True)
 
         # Étape 1 : Télécharger
-        zip_path = self._download_zip(cache_dir)
+        zip_path = self._download_zip(cache_dir, version)
 
         # Étape 2 : Décompresser
         extract_dir = self._extract_zip(zip_path, cache_dir)
@@ -131,34 +174,49 @@ class Command(BaseCommand):
             csv_files = self._find_csv_files(extract_dir)
             self._load_csv_files(csv_files)
             self._generate_autocomplete_data()
+            self._noter_version(version)
 
         self.stdout.write(self.style.SUCCESS(
             'Import HabRef terminé avec succès!'
         ))
 
-    def _is_installed(self):
-        """Vérifie si HabRef est déjà importé."""
+    def _is_installed(self, version=DEFAULT_VERSION):
+        """HabRef est-il chargé, à cette version ? (#905)
+
+        Une instance chargée avant que la version ne soit notée a la v50."""
         try:
             with connection.cursor() as cursor:
-                cursor.execute(
-                    'SELECT COUNT(*) FROM ref_habitats.habref'
-                )
-                return cursor.fetchone()[0] > 0
+                cursor.execute('SELECT COUNT(*) FROM ref_habitats.habref')
+                if cursor.fetchone()[0] == 0:
+                    return False
+            return (version_installee() or VERSION_AVANT_SUIVI) == str(version)
         except Exception:
             return False
 
-    def _download_zip(self, cache_dir):
+    def _noter_version(self, version):
+        """Retient la version chargée (#905)."""
+        with connection.cursor() as cursor:
+            cursor.execute('CREATE SCHEMA IF NOT EXISTS ref_habitats')
+            cursor.execute(
+                'CREATE TABLE IF NOT EXISTS ref_habitats.t_meta_habref '
+                '(version varchar(20) NOT NULL, date_import timestamptz NOT NULL DEFAULT now())')
+            cursor.execute('DELETE FROM ref_habitats.t_meta_habref')
+            cursor.execute('INSERT INTO ref_habitats.t_meta_habref (version) VALUES (%s)',
+                           [str(version)])
+
+    def _download_zip(self, cache_dir, version=DEFAULT_VERSION):
         """Télécharge le ZIP HabRef (avec cache local)."""
-        zip_filename = 'HABREF_50.zip'
+        url = adresse_habref(version)
+        zip_filename = f'HABREF_{version}.zip'
         zip_path = os.path.join(cache_dir, zip_filename)
 
         if os.path.exists(zip_path):
             self.stdout.write(f'  Fichier en cache : {zip_path}')
             return zip_path
 
-        self.stdout.write(f'  Téléchargement de {HABREF_URL} ...')
+        self.stdout.write(f'  Téléchargement de {url} ...')
         try:
-            urllib.request.urlretrieve(HABREF_URL, zip_path)
+            urllib.request.urlretrieve(url, zip_path)
         except Exception as e:
             self.stderr.write(self.style.ERROR(
                 f'Erreur de téléchargement : {e}'
@@ -169,7 +227,9 @@ class Command(BaseCommand):
 
     def _extract_zip(self, zip_path, cache_dir):
         """Décompresse le ZIP."""
-        extract_dir = os.path.join(cache_dir, 'HABREF_50')
+        # Un dossier par version (#905) : sinon une nouvelle version relirait
+        # l'archive décompressée de la précédente.
+        extract_dir = os.path.join(cache_dir, os.path.splitext(os.path.basename(zip_path))[0])
         if os.path.isdir(extract_dir) and os.listdir(extract_dir):
             self.stdout.write(f'  Répertoire déjà décompressé : {extract_dir}')
             return extract_dir

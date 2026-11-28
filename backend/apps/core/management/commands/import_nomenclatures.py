@@ -121,7 +121,7 @@ class Command(BaseCommand):
             self.stderr.write(self.style.ERROR(f'✗ Erreur lors de l\'import: {e}'))
             raise
 
-    def _nomenclatures_already_exist(self):
+    def _nomenclatures_already_exist(self, dossier=None):
         """Vérifie si l'import des nomenclatures est complet.
 
         Compare le nombre de lignes en base au nombre d'INSERT dans les fichiers
@@ -129,9 +129,10 @@ class Command(BaseCommand):
         ont été créées par ailleurs (migrations, seed_testdata partiels, etc.).
         """
         try:
-            project_dir = Path(__file__).resolve().parents[4]
-            types_file = project_dir / 'nomenclatures_data' / 'types_inserts.sql'
-            noms_file = project_dir / 'nomenclatures_data' / 'nomenclatures_inserts.sql'
+            dossier = Path(dossier) if dossier else (
+                Path(__file__).resolve().parents[4] / 'nomenclatures_data')
+            types_file = dossier / 'types_inserts.sql'
+            noms_file = dossier / 'nomenclatures_inserts.sql'
             if not types_file.exists() or not noms_file.exists():
                 return False
 
@@ -144,10 +145,17 @@ class Command(BaseCommand):
                 if line.strip().upper().startswith('INSERT')
             )
 
+            # #905 — seuls comptent les identifiants que livrent les fichiers :
+            # ceux qu'un passage de référentiel crée (Gestref, PressRef…, à
+            # partir de REFERENTIEL_ID_BASE) masquaient une valeur ajoutée par
+            # une version de CICADA, jamais chargée au démarrage.
+            from apps.plans.referentiel_actions import REFERENTIEL_ID_BASE
             with connection.cursor() as cursor:
-                cursor.execute('SELECT COUNT(*) FROM bib_nomenclatures_types')
+                cursor.execute('SELECT COUNT(*) FROM bib_nomenclatures_types WHERE id_type < %s',
+                               [REFERENTIEL_ID_BASE])
                 types_count = cursor.fetchone()[0]
-                cursor.execute('SELECT COUNT(*) FROM t_nomenclatures')
+                cursor.execute('SELECT COUNT(*) FROM t_nomenclatures WHERE id_nomenclature < %s',
+                               [REFERENTIEL_ID_BASE])
                 noms_count = cursor.fetchone()[0]
             return types_count >= expected_types and noms_count >= expected_noms
         except Exception:
