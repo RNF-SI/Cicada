@@ -1551,3 +1551,37 @@ class TestRaisonDeDesactivation:
         assert reponse.status_code == 200, reponse.data
         user.refresh_from_db()
         assert user.active is True and not user.deactivation_reason
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
+class TestPeutAdministrerDansLaListe:
+    """#896 — la liste dit pour chaque compte si l'on peut l'administrer
+    (même règle que le serveur, `peut_administrer_compte`) : l'écran n'affiche
+    plus « Retirer de l'organisme » sur un compte que le serveur refusera."""
+
+    def _liste(self, api_client, qui):
+        api_client.force_authenticate(user=qui)
+        corps = api_client.get('/api/users/users/', {'page_size': 100}).json()
+        lignes = corps['results'] if isinstance(corps, dict) else corps
+        return {ligne['id_role']: ligne['peut_administrer'] for ligne in lignes}
+
+    def test_admin_d_organisme(self, api_client):
+        admin = AdminOrganismeFactory()
+        collegue_admin = AdminOrganismeFactory(id_organisme=admin.id_organisme)
+        membre = RoleFactory(id_organisme=admin.id_organisme)
+
+        droits = self._liste(api_client, admin)
+
+        assert droits[membre.id_role] is True
+        assert droits[collegue_admin.id_role] is False   # rang égal : refusé par le serveur
+        assert droits[admin.id_role] is False            # son propre compte
+
+    def test_super_admin(self, api_client):
+        super_admin = SuperAdminFactory()
+        admin = AdminOrganismeFactory()
+
+        droits = self._liste(api_client, super_admin)
+
+        assert droits[admin.id_role] is True
+        assert droits[super_admin.id_role] is False

@@ -211,6 +211,8 @@ export interface AdminUser {
   last_login?: string;
   /** #771 — dernier passage sur CICADA (à 15 min près). */
   derniere_activite?: string | null;
+  /** #896 — l'utilisateur courant peut administrer ce compte (règle du serveur). */
+  peut_administrer?: boolean;
   sites_lies?: UserSiteRelation[];
   plans_referent?: UserPlanRelation[];
   // RGPD fields

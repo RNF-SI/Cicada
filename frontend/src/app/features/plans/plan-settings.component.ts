@@ -99,20 +99,8 @@ export class PlanSettingsComponent {
     });
   });
 
-  /** Seuls référent du plan, admin_og et super_admin accèdent aux paramètres. */
-  readonly canManage = computed<boolean>(() => {
-    if (
-      this.authService.isSuperAdmin() ||
-      this.authService.isRedacteurPrincipal() ||
-      this.authService.isAdminOrganisme()
-    ) {
-      return true;
-    }
-    const p = this.plan();
-    const currentUser = this.authService.currentUser();
-    if (!p || !currentUser) return false;
-    return p.referents?.some(r => r.id_role === currentUser.id) || false;
-  });
+  /** Paramètres : à qui gère ce plan, droit calculé par le serveur (`peut_gerer`, #896). */
+  readonly canManage = computed<boolean>(() => this.plan()?.peut_gerer === true);
 
   /**
    * Une version validée ou archivée est l'historique du plan : elle s'archive,

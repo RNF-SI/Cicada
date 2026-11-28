@@ -68,6 +68,8 @@ interface DisplayUser {
   // RGPD fields
   deletionRequestedAt?: string | null;
   isAnonymized: boolean;
+  /** #896 — le serveur accepte les gestes sur ce compte (`peut_administrer`). */
+  peutAdministrer: boolean;
   daysUntilDeletion?: number;
 }
 
@@ -81,6 +83,16 @@ interface DisplayOrganisme {
  * propose que les sites de l'organisme de la personne : sans cet organisme,
  * elle n'en proposait aucun.
  */
+/**
+ * #896 — « Retirer de l'organisme » : un membre de son organisme que le serveur
+ * laisse administrer (jamais un administrateur de même rang).
+ */
+export function peutRetirerDeLOrganisme(
+  user: Pick<DisplayUser, 'peutAdministrer' | 'organismeId'>, monOrganismeId: number | undefined,
+): boolean {
+  return user.peutAdministrer && monOrganismeId != null && user.organismeId === monOrganismeId;
+}
+
 export function donneesAssignationSites(user: Pick<DisplayUser,
   'id' | 'email' | 'nom' | 'prenom' | 'organisme' | 'organismeId' | 'organismeUuid' | 'sites'>) {
   return {
@@ -339,6 +351,7 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
       plans,
       deletionRequestedAt: user.deletion_requested_at,
       isAnonymized: user.is_anonymized || false,
+      peutAdministrer: user.peut_administrer === true,
       daysUntilDeletion
     };
   }
@@ -364,6 +377,10 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
 
   getRoleLabel(role: UserRole): string {
     return this.translate.instant('admin.users.roles.' + role);
+  }
+
+  peutRetirer(user: DisplayUser): boolean {
+    return peutRetirerDeLOrganisme(user, this.currentUser()?.organisme?.id_organisme);
   }
 
   canManageUser(user: DisplayUser): boolean {

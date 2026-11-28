@@ -36,18 +36,11 @@ export class PlanSidebarComponent implements OnInit {
    *  de relire le plan. `null` (défaut) → la sidebar le lit elle-même. */
   peutVoirSuivis = input<boolean | null>(null);
 
-  /** #578 — Référents du plan, chargés à la demande pour évaluer le droit de gestion
-   *  quand aucun override n'est fourni et que le rôle seul ne suffit pas. */
-  private readonly planReferentIds = signal<number[]>([]);
   /** #740 — l'API dit si l'utilisateur consulte les suivis (membre du plan, usager d'un de ses sites). */
   private readonly planPeutVoirSuivis = signal(false);
 
-  /** Accès gestion via le rôle seul (aucune donnée du plan requise). */
-  private readonly roleCanManage = computed(() =>
-    this.authService.isSuperAdmin() ||
-    this.authService.isRedacteurPrincipal() ||
-    this.authService.isAdminOrganisme()
-  );
+  /** #896 — `peut_gerer` du plan (règle du serveur), quand la page ne le fournit pas. */
+  private readonly planPeutGerer = signal(false);
 
   /** #578 — Droit effectif d'afficher la section « Paramétrage »
    *  (Paramètres, Postes). Réservé au référent du plan, admin_og, super_admin
@@ -55,9 +48,7 @@ export class PlanSidebarComponent implements OnInit {
   effectiveCanManage = computed(() => {
     const override = this.canManage();
     if (override !== null) return override;
-    if (this.roleCanManage()) return true;
-    const userId = this.authService.currentUser()?.id;
-    return userId != null && this.planReferentIds().includes(userId);
+    return this.planPeutGerer();
   });
 
   // Signal partagé service : la sidebar reflète automatiquement les
@@ -144,16 +135,15 @@ export class PlanSidebarComponent implements OnInit {
       const planId = this.planId();
       if (this.canManage() === true) return;  // la page fournit déjà le droit
       if (this.canManage() === false && this.peutVoirSuivis() !== null) return;  // idem (#740)
-      if (this.roleCanManage()) return;       // rôle suffisant, référents inutiles
       if (!planId) return;
       untracked(() => {
         this.adminService.getPlan(planId).subscribe({
           next: p => {
-            this.planReferentIds.set((p.referents || []).map(r => r.id_role));
+            this.planPeutGerer.set(p.peut_gerer === true);
             this.planPeutVoirSuivis.set(!!p.peut_voir_suivis);
           },
           error: () => {
-            this.planReferentIds.set([]);
+            this.planPeutGerer.set(false);
             this.planPeutVoirSuivis.set(false);
           },
         });

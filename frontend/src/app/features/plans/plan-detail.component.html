@@ -720,7 +720,7 @@
                 size="md"
                 [showLine]="true">
               </app-section-title>
-              @if (canEditPlan()) {
+              @if (canManageUsers()) {
                 <button class="btn-manage-inline" (click)="managePlanUsers()"
                         [title]="'plans.detail.manageUsers' | translate">
                   <i class="fi fi-rr-pencil"></i>

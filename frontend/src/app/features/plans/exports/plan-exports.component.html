@@ -48,7 +48,7 @@
           </div>
         </div>
       } @else {
-      @for (group of groups; track group.titleKey) {
+      @for (group of visibleGroups(); track group.titleKey) {
         <section class="exports-section">
           <h2 class="section-title">{{ group.titleKey | translate }}</h2>
           <div class="exports-list">

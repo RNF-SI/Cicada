@@ -67,7 +67,6 @@ export class IndicateurGlobalComponent implements OnInit {
   showOverride = signal<boolean>(false);
 
   /** Droits gestionnaire (cf. canManageLifecycle). */
-  private planReferentIds = signal<number[]>([]);
 
   /** Badges smileys de score (mêmes assets que la légende du tableau de bord). */
   private readonly scoreIconsBasePath = 'assets/images/icons/score-badges/';
@@ -89,11 +88,10 @@ export class IndicateurGlobalComponent implements OnInit {
     { score: 1, level: 'very-bad', labelKey: 'plans.suivis.indicateurGlobal.eval.tresMauvais' },
   ];
 
-  canManageGlobal = computed<boolean>(() => {
-    if (this.authService.hasGlobalAccess() || this.authService.isAdminOrganisme()) return true;
-    const uid = this.authService.currentUser()?.id;
-    return uid != null && this.planReferentIds().includes(uid);
-  });
+  /** #896 — forcer le résultat global : qui gère le plan (`peut_gerer`, même
+   *  règle que le serveur, `user_can_manage_plan`). */
+  private planPeutGerer = signal(false);
+  canManageGlobal = computed<boolean>(() => this.planPeutGerer());
 
   /** Score effectif affiché pour l'état courant (surcharge si posée, sinon calcul). */
   etatCourantEffectif = computed<number | null>(() => {
@@ -158,7 +156,7 @@ export class IndicateurGlobalComponent implements OnInit {
       this.adminService.getPlanBySlug(slug).subscribe({
         next: (plan) => {
           this.planId.set(plan.id_pg);
-          this.planReferentIds.set((plan.referents ?? []).map(r => r.id_role));
+          this.planPeutGerer.set(plan.peut_gerer === true);
         }
       });
     }

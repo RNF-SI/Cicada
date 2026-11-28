@@ -34,12 +34,15 @@ class MockHeaderComponent {}
 })
 class MockPlanSidebarComponent {}
 
-/** L'utilisateur connecté (id 42) est référent du plan : il a donc accès aux exports. */
+/** L'utilisateur connecté (id 42) est référent du plan : le serveur lui ouvre les
+ *  exports (`peut_exporter`) et les suivis (`peut_voir_suivis`, #896). */
 const mockPlan = {
   id_pg: 10,
   nom: 'Plan Test',
   slug: 'plan-test',
   referents: [{ id_role: 42 }],
+  peut_exporter: true,
+  peut_voir_suivis: true,
   annee_debut: 2024,
   annee_fin: 2027,
 };
@@ -189,7 +192,8 @@ describe('PlanExportsComponent (#617)', () => {
   });
 
   it('masque les exports pour un utilisateur lié au plan mais non référent', () => {
-    component.plan.set({ ...mockPlan, referents: [] } as any);
+    // #896 — c'est le serveur qui le dit (`peut_exporter`), plus la liste des référents.
+    component.plan.set({ ...mockPlan, referents: [], peut_exporter: false } as any);
     fixture.detectChanges();
 
     expect(component.canManage()).toBe(false);
@@ -206,5 +210,33 @@ describe('PlanExportsComponent (#617)', () => {
     component.download(item);
     expect(component.isDownloading(item.key)).toBe(false);
     expect(mockSnackBar.open).toHaveBeenCalled();
+  });
+
+  // #896 — le droit vient du serveur, pas du rôle.
+  describe('droits venus du serveur (#896)', () => {
+    const recharger = (plan: Record<string, unknown>) => {
+      component.plan.set({ ...mockPlan, ...plan } as any);
+      fixture.detectChanges();
+    };
+    const cles = () => component.visibleGroups().flatMap(g => g.items.map(i => i.key));
+
+    it('sans `peut_exporter`, aucun export, même pour un référent', () => {
+      recharger({ peut_exporter: false });
+      expect(component.canManage()).toBe(false);
+    });
+
+    it('sans accès aux suivis (rédacteur externe), les exports de suivi ne sont pas proposés', () => {
+      recharger({ peut_voir_suivis: false });
+      expect(component.canManage()).toBe(true);
+      expect(cles()).toEqual(expect.arrayContaining(['docx', 'budget-prev', 'rh-prev', 'arborescence']));
+      for (const cle of ['budget-suivi', 'rh-suivi', 'fiches-suivi', 'planification-annuelle']) {
+        expect(cles()).not.toContain(cle);
+      }
+    });
+
+    it('avec accès aux suivis, tous les exports sont proposés', () => {
+      recharger({});
+      expect(cles()).toEqual(expect.arrayContaining(['budget-suivi', 'rh-suivi', 'fiches-suivi', 'planification-annuelle']));
+    });
   });
 });

@@ -121,6 +121,9 @@ export class PlansListComponent implements OnInit {
   private redacteurTerme = '';
   readonly isAdminOrganisme = this.authService.isAdminOrganisme;
 
+  /** #896 — le rédacteur externe ne crée pas de plan (`CanCreatePlan`, #700). */
+  readonly canCreatePlan = computed(() => !this.isRedacteur());
+
   /**
    * #712 — Un utilisateur simple rattaché à un organisme peut consulter, en
    * lecture seule, les plans de son organisme (le backend les lui sert déjà :

@@ -46,7 +46,7 @@ Le détail des règles (durée de session, révocation, fournisseurs d'identité
 - **Impersonation** : `impersonationInterceptor` bloque les écritures quand `environment.allowImpersonationModifications` est faux (build de production) ; `ImpersonationGuardService.isReadOnly` désactive les boutons. Le serveur refuse de son côté (voir [Impersonation](../fonctionnalites/05-impersonnation.md)).
 - **CGU** : `CguGateComponent` (`shared/components/cgu-gate/`), monté dans `app.component.html`. Ce n'est pas une `MatDialog`, car `AppComponent` ferme toutes les modales à chaque navigation. Il est chargé en `@defer (on idle)` pour tenir le budget du bundle initial (§ 7).
 
-**Le front masque, le serveur décide.** Un bouton caché n'est pas une protection : chaque écriture est vérifiée par l'API. Pour afficher ou masquer une action, lisez les droits que renvoie le serveur (`peut_exporter`, `peut_voir_suivis`, `peut_saisir_suivis`, `acces_exploration` du détail du plan) plutôt que de recalculer une règle de droits à partir des rôles.
+**Le front masque, le serveur décide.** Un bouton caché n'est pas une protection : chaque écriture est vérifiée par l'API. Pour afficher ou masquer une action, lisez les droits que renvoie le serveur (`peut_gerer`, `peut_exporter`, `peut_voir_suivis`, `peut_saisir_suivis`, `acces_exploration` du détail du plan ; `peut_administrer` de la liste des utilisateurs) plutôt que de recalculer une règle de droits à partir des rôles. Le filet `features/plans/droits-du-plan.spec.ts` le vérifie sur les écrans d'un plan (#896).
 
 ## 4. Autres intercepteurs
 

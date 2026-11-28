@@ -115,7 +115,6 @@ export class ActionGlobalComponent implements OnInit {
   legendItems = ACTION_LEGEND_ITEMS;
 
   /** Surcharge globale : droits gestionnaire (cf. canManageLifecycle). */
-  private planReferentIds = signal<number[]>([]);
   private niveauIdByMnemonique = signal<Map<string, number>>(new Map());
   /** mesures par métrique (indicateurs de réponse). */
   private mesuresByMetrique = signal<Map<number, Mesure[]>>(new Map());
@@ -126,11 +125,10 @@ export class ActionGlobalComponent implements OnInit {
     { value: 'NON_REALISE', labelKey: 'plans.suivis.actionGlobal.statut.nonRealise' },
   ];
 
-  canManageGlobal = computed<boolean>(() => {
-    if (this.authService.hasGlobalAccess() || this.authService.isAdminOrganisme()) return true;
-    const uid = this.authService.currentUser()?.id;
-    return uid != null && this.planReferentIds().includes(uid);
-  });
+  /** #896 — forcer le résultat global : qui gère le plan (`peut_gerer`, même
+   *  règle que le serveur, `user_can_manage_plan`). */
+  private planPeutGerer = signal(false);
+  canManageGlobal = computed<boolean>(() => this.planPeutGerer());
 
   /** Années couvertes par l'action (annee_min..annee_max). */
   years = computed<number[]>(() => {
@@ -274,7 +272,7 @@ export class ActionGlobalComponent implements OnInit {
       this.adminService.getPlanBySlug(slug).subscribe({
         next: (plan) => {
           this.planId.set(plan.id_pg);
-          this.planReferentIds.set((plan.referents ?? []).map(r => r.id_role));
+          this.planPeutGerer.set(plan.peut_gerer === true);
           // #794 — prévu de la planification annuelle ajustée.
           this.planificationService.ajustements(plan.id_pg).subscribe({
             next: (r) => this.ajustements.set(ranger(r.ajustements)),

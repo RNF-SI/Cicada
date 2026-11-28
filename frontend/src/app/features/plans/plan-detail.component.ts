@@ -369,6 +369,8 @@ export class PlanDetailComponent implements OnInit, OnDestroy {
   // Édition : mêmes personnes, et seulement en brouillon (#248). Les actions de
   // cycle de vie restent accessibles hors brouillon via canManageLifecycle.
   canEditPlan = computed(() => this.isPlanDraft() && this.canManageLifecycle());
+  /** #896 — ajouter ou retirer des utilisateurs du plan : quel que soit son statut. */
+  canManageUsers = computed(() => this.canManageLifecycle());
 
   /**
    * #713 — Documents du plan : ajout/suppression hors brouillon aussi

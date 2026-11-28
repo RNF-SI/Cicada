@@ -154,7 +154,6 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
   planNom = signal<string>('');
   planAnneeDebut = signal<number | null>(null);
   planAnneeFin = signal<number | null>(null);
-  planReferentIds = signal<number[]>([]);
   isLoading = signal(true);
   errorMessage = signal<string | null>(null);
 
@@ -189,17 +188,12 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     return this.planStatut() === 'draft';
   });
 
-  // Permissions édition: super_admin, redacteur_principal, admin_og, ou référent du plan
-  // ET le plan doit être en brouillon (#248).
-  canEditPlan = computed(() => {
-    if (!this.isPlanDraft()) return false;
-    if (this.authService.isSuperAdmin() || this.authService.isRedacteurPrincipal() || this.authService.isAdminOrganisme()) {
-      return true;
-    }
-    const currentUser = this.authService.currentUser();
-    if (!currentUser) return false;
-    return this.planReferentIds().includes(currentUser.id);
-  });
+  /** #896 — gérer ce plan : droit calculé par le serveur (`peut_gerer`,
+   *  `user_can_manage_plan`), jamais déduit du rôle. */
+  planPeutGerer = signal(false);
+
+  // Édition : qui gère le plan ET le plan doit être en brouillon (#248).
+  canEditPlan = computed(() => this.isPlanDraft() && this.planPeutGerer());
 
   /** Gestionnaire du plan : admin/super/RP ou référent du plan (indépendant du
    *  statut brouillon). Sert à distinguer un simple consultant non référent,
@@ -208,12 +202,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     // #683 — un lecteur d'exploration n'est jamais gestionnaire, quel que
     // soit son rôle dans sa propre structure.
     if (this.accesExploration()) return false;
-    if (this.authService.isSuperAdmin() || this.authService.isRedacteurPrincipal() || this.authService.isAdminOrganisme()) {
-      return true;
-    }
-    const currentUser = this.authService.currentUser();
-    if (!currentUser) return false;
-    return this.planReferentIds().includes(currentUser.id);
+    return this.planPeutGerer();
   });
 
   planEnjeuxData = signal<PlanEnjeuxResponse | null>(null);
@@ -733,7 +722,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         this.peutExporter.set(plan.peut_exporter === true);
         this.planAnneeDebut.set(plan.annee_debut || null);
         this.planAnneeFin.set(planEndYear(plan) || null);  // #672
-        this.planReferentIds.set((plan.referents || []).map(r => r.id_role));
+        this.planPeutGerer.set(plan.peut_gerer === true);
         this.planStatut.set(plan.statut);
         this.provenanceDistante.set(plan.instance_libelle ? plan : null);
 

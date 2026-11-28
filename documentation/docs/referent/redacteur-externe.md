@@ -32,7 +32,7 @@ Une fois référent, vous travaillez sur le plan comme tout référent :
 - vous gérez ses utilisateurs ([§ 4.14](utilisateurs-plan.md)) ;
 - vous exportez ses documents : fiche plan de gestion, arborescence, fiches action, budget et RH prévisionnels ([§ 4.12](exports.md)).
 
-**Vous n'accédez jamais aux suivis** : le menu « Suivis » (« Bilan », « Suivi des actions », « Ajustement planification annuelle », « Tableau de bord ») ne vous est pas proposé, la fiche action n'affiche ni la réalisation ni le bouton « Voir le suivi de l'action », et les exports qui contiennent du suivi (suivi budgétaire, suivi RH, fiches de suivi des actions, planification annuelle) vous sont refusés.
+**Vous n'accédez jamais aux suivis** : le menu « Suivis » (« Bilan », « Suivi des actions », « Ajustement planification annuelle », « Tableau de bord ») ne vous est pas proposé, la fiche action n'affiche ni la réalisation ni le bouton « Voir le suivi de l'action », et les exports qui contiennent du suivi (suivi budgétaire, suivi RH, fiches de suivi des actions, planification annuelle) ne vous sont pas proposés. Vous ne créez pas non plus de plan : le bouton « **Créer un plan de gestion** » ne vous est pas proposé.
 
 **Votre organisme** apparaît parmi les « Autres organismes rédacteurs » du plan ([§ 4.1](creer-plan.md)). Il n'en devient jamais gestionnaire, et ce lien n'ouvre le plan à aucun autre utilisateur de votre organisme. Le gestionnaire peut retirer votre organisme de cette liste sans vous retirer l'accès au plan.
 

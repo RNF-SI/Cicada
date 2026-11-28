@@ -1,4 +1,4 @@
-import { derniereActivite, donneesAssignationSites } from './admin-users.component';
+import { derniereActivite, donneesAssignationSites, peutRetirerDeLOrganisme } from './admin-users.component';
 
 /** #771 — colonne « Dernière activité » de la liste des utilisateurs. */
 describe('derniereActivite (#771)', () => {
@@ -34,5 +34,20 @@ describe('donneesAssignationSites (#895)', () => {
   it('sans organisme, n\'en invente pas', () => {
     const { user } = donneesAssignationSites({ ...personne, organismeId: 0, organismeUuid: undefined });
     expect(user.organisme).toBeUndefined();
+  });
+});
+
+/** #896 — « Retirer de l'organisme » suit la règle du serveur (`peut_administrer`). */
+describe('peutRetirerDeLOrganisme (#896)', () => {
+  it('pas sur un autre administrateur d\'organisme, que le serveur refuse', () => {
+    expect(peutRetirerDeLOrganisme({ peutAdministrer: false, organismeId: 3 }, 3)).toBe(false);
+  });
+
+  it('sur un membre de son organisme que le serveur laisse administrer', () => {
+    expect(peutRetirerDeLOrganisme({ peutAdministrer: true, organismeId: 3 }, 3)).toBe(true);
+  });
+
+  it('jamais sur un compte d\'un autre organisme', () => {
+    expect(peutRetirerDeLOrganisme({ peutAdministrer: true, organismeId: 4 }, 3)).toBe(false);
   });
 });

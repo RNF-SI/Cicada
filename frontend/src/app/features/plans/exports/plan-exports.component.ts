@@ -71,22 +71,13 @@ export class PlanExportsComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
 
   /**
-   * Seuls référent du plan, admin organisme, rédacteur principal et super admin
-   * accèdent aux exports (même règle que « Paramètres » et « Suivis »).
+   * Droit d'exporter, calculé par le serveur pour ce plan (`peut_exporter`,
+   * `user_can_export_plan`) : référents et gestionnaires du plan (#896).
    */
-  readonly canManage = computed<boolean>(() => {
-    if (
-      this.authService.isSuperAdmin() ||
-      this.authService.isRedacteurPrincipal() ||
-      this.authService.isAdminOrganisme()
-    ) {
-      return true;
-    }
-    const p = this.plan();
-    const currentUser = this.authService.currentUser();
-    if (!p || !currentUser) return false;
-    return p.referents?.some(r => r.id_role === currentUser.id) || false;
-  });
+  readonly canManage = computed<boolean>(() => this.plan()?.peut_exporter === true);
+
+  /** Accès aux suivis : jamais pour le rédacteur externe (`peut_voir_suivis`, #700). */
+  readonly peutVoirSuivis = computed<boolean>(() => this.plan()?.peut_voir_suivis === true);
 
   /** #727 — années du plan (prolongation comprise), pour les exports par année. */
   readonly anneesPlan = computed<number[]>(() => {
@@ -120,6 +111,19 @@ export class PlanExportsComponent implements OnInit {
     titleKey: g.titleKey,
     items: g.keys.map(k => this.catalogue[k]),
   }));
+
+  /** Exports que le serveur exige d'ouvrir aux seuls lecteurs des suivis (`suivi=True`). */
+  private static readonly EXPORTS_DE_SUIVI: ReadonlySet<string> = new Set([
+    'budget-suivi', 'rh-suivi', 'fiches-suivi', 'planification-annuelle',
+  ]);
+
+  /** #896 — exports proposés : ceux de suivi seulement à qui voit les suivis. */
+  readonly visibleGroups = computed<PlanExportGroup[]>(() => {
+    const suivis = this.peutVoirSuivis();
+    return this.groups
+      .map(g => ({ ...g, items: g.items.filter(i => suivis || !PlanExportsComponent.EXPORTS_DE_SUIVI.has(i.key)) }))
+      .filter(g => g.items.length > 0);
+  });
 
   ngOnInit(): void {
     this.route.paramMap.subscribe(params => {

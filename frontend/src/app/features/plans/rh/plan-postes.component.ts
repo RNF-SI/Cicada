@@ -86,7 +86,8 @@ export class PlanPostesComponent implements OnInit {
         next: (plan) => {
           this.planId.set(plan.id_pg);
           this.planNom.set(plan.nom);
-          this.canManage.set(this.computeCanManage(plan.referents));
+          // #896 — droit calculé par le serveur pour ce plan.
+          this.canManage.set(plan.peut_gerer === true);
           this.loadPostes(plan.id_pg);
         },
         error: () => {
@@ -97,19 +98,6 @@ export class PlanPostesComponent implements OnInit {
         },
       });
     });
-  }
-
-  private computeCanManage(referents?: { id_role: number }[]): boolean {
-    if (
-      this.authService.isSuperAdmin() ||
-      this.authService.isRedacteurPrincipal() ||
-      this.authService.isAdminOrganisme()
-    ) {
-      return true;
-    }
-    const currentUser = this.authService.currentUser();
-    if (!currentUser) return false;
-    return referents?.some((r) => r.id_role === currentUser.id) || false;
   }
 
   private loadPostes(planId: number): void {

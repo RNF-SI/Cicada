@@ -402,22 +402,19 @@ describe('PlanSidebarComponent', () => {
       expect(component.effectiveCanManage()).toBe(false);
     });
 
-    it('grants management to an admin/super admin from role alone (no plan fetch)', () => {
-      // `roleCanManage` est un computed : il fige sa valeur au 1er calcul. En
-      // prod `isSuperAdmin` est un signal réactif ; ici le mock jest.fn() ne
-      // l'est pas, donc on positionne le flag AVANT de créer le composant.
-      mockAuthService.isSuperAdmin.mockReturnValue(true);
-      mockAdminService.getPlan.mockClear();
-      const fx = TestBed.createComponent(PlanSidebarComponent);
-      fx.componentRef.setInput('planId', 30);
-      fx.componentRef.setInput('planSlug', 'plan-test');
-      fx.detectChanges();
-      expect(fx.componentInstance.effectiveCanManage()).toBe(true);
-      expect(mockAdminService.getPlan).not.toHaveBeenCalled();
+    // #896 — le droit vient du serveur (`peut_gerer`), jamais du rôle seul : un
+    // admin d'organisme d'une autre structure ne voit plus « Paramétrage ».
+    it('ne donne pas la gestion à un admin d\'organisme que le serveur ne laisse pas gérer le plan', () => {
+      mockAuthService.isAdminOrganisme.mockReturnValue(true);
+      mockAdminService.getPlan.mockReturnValue(of({ referents: [], peut_gerer: false }));
+      componentRef.setInput('planId', 30);
+      fixture.detectChanges();
+      expect(mockAdminService.getPlan).toHaveBeenCalledWith(30);
+      expect(component.effectiveCanManage()).toBe(false);
     });
 
-    it('grants management to a plain user who is a referent of the plan', () => {
-      mockAdminService.getPlan.mockReturnValue(of({ referents: [{ id_role: 42 }] }));
+    it('donne la gestion quand le serveur la donne (`peut_gerer`)', () => {
+      mockAdminService.getPlan.mockReturnValue(of({ referents: [{ id_role: 42 }], peut_gerer: true }));
       componentRef.setInput('planId', 31); // re-déclenche l'effect de fetch
       fixture.detectChanges();
       expect(mockAdminService.getPlan).toHaveBeenCalledWith(31);

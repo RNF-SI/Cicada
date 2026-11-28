@@ -460,3 +460,35 @@ describe('PlansListComponent — recherche du rédacteur externe (#700)', () => 
     expect(component.redacteurResultats()).toEqual([resultat]);
   });
 });
+
+/** #896 — Le rédacteur externe ne crée pas de plan (`CanCreatePlan`) : le bouton ne lui est pas proposé. */
+describe('PlansListComponent — bouton « Créer un plan de gestion » (#896)', () => {
+  async function setup(redacteur: boolean): Promise<PlansListComponent> {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [PlansListComponent, HttpClientTestingModule, NoopAnimationsModule, RouterTestingModule,
+        TranslateModule.forRoot()],
+      providers: [
+        { provide: AdminService, useValue: { getPlans: () => of({ results: [] }), getSites: () => of({ results: [] }) } },
+        { provide: ValidationService, useValue: { getMyRequests: () => of([]) } },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal(CURRENT_USER), isSuperAdmin: signal(false),
+            isRedacteurPrincipal: signal(false), isRedacteur: signal(redacteur),
+            isAdminOrganisme: signal(false),
+          },
+        },
+      ],
+    }).compileComponents();
+    return TestBed.createComponent(PlansListComponent).componentInstance;
+  }
+
+  it('n\'est pas proposé au rédacteur externe', async () => {
+    expect((await setup(true)).canCreatePlan()).toBe(false);
+  });
+
+  it('reste proposé aux autres comptes', async () => {
+    expect((await setup(false)).canCreatePlan()).toBe(true);
+  });
+});

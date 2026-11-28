@@ -597,6 +597,21 @@ describe('PlanDetailComponent', () => {
     });
   });
 
+  // #896 — ajouter ou retirer des utilisateurs du plan est permis quel que soit
+  // son statut : le crayon ne dépend pas du brouillon.
+  describe('canManageUsers computed signal (#896)', () => {
+    it('est proposé sur un plan validé à qui gère le plan', () => {
+      setup({ plan: createMockPlan({ statut: 'valide', peut_gerer: true }) });
+      expect(component.canEditPlan()).toBe(false);
+      expect(component.canManageUsers()).toBe(true);
+    });
+
+    it('n\'est pas proposé à qui ne gère pas le plan', () => {
+      setup({ isAdminOrganisme: true, plan: createMockPlan({ statut: 'draft', peut_gerer: false }) });
+      expect(component.canManageUsers()).toBe(false);
+    });
+  });
+
   // =========================================================================
   // #713 — documents ajoutables hors brouillon
   // =========================================================================

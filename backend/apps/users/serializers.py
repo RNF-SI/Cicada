@@ -2,6 +2,7 @@
 Serializers pour l'API REST des utilisateurs.
 """
 from django.db import transaction
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
@@ -137,15 +138,24 @@ class RoleListSerializer(serializers.ModelSerializer):
         many=True,
         read_only=True
     )
+    # #896 — l'écran n'affiche les gestes sur le compte (détacher, désactiver)
+    # que si le serveur les acceptera (`peut_administrer_compte`).
+    peut_administrer = serializers.SerializerMethodField()
 
     class Meta:
         model = Role
         fields = [
             'id_role', 'email', 'identifiant', 'nom_role', 'prenom_role', 'nom_complet',
             'role_level', 'organisme', 'active', 'is_staff', 'date_insert',
-            'sites_lies', 'plans_referent', 'last_login', 'derniere_activite'
+            'sites_lies', 'plans_referent', 'last_login', 'derniere_activite',
+            'peut_administrer',
         ]
         read_only_fields = ['id_role', 'date_insert', 'last_login', 'derniere_activite']
+
+    @extend_schema_field(OpenApiTypes.BOOL)
+    def get_peut_administrer(self, obj) -> bool:
+        user = getattr(self.context.get('request'), 'user', None)
+        return bool(user and user.is_authenticated and user.peut_administrer_compte(obj))
 
 
 class PermissionsInfoSchema(serializers.Serializer):
