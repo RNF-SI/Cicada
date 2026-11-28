@@ -77,6 +77,30 @@ interface DisplayOrganisme {
 }
 
 /**
+ * #895 — Données de la fenêtre « Assigner un site (référent) ». La fenêtre ne
+ * propose que les sites de l'organisme de la personne : sans cet organisme,
+ * elle n'en proposait aucun.
+ */
+export function donneesAssignationSites(user: Pick<DisplayUser,
+  'id' | 'email' | 'nom' | 'prenom' | 'organisme' | 'organismeId' | 'organismeUuid' | 'sites'>) {
+  return {
+    user: {
+      id_role: user.id,
+      email: user.email,
+      nom_role: user.nom,
+      prenom_role: user.prenom,
+      organisme: user.organismeId
+        ? { id_organisme: user.organismeId, uuid_organisme: user.organismeUuid, nom_organisme: user.organisme }
+        : undefined,
+      sites_lies: user.sites.map(s => ({
+        site: { id_site: s.id, nom_site: s.nom, active: true },
+        referent: s.isReferent,
+      })),
+    },
+  };
+}
+
+/**
  * #771 — « Dernière activité » : le dernier passage sur CICADA (la session se
  * rafraîchit seule, la dernière connexion ne bouge plus). Un compte pas revu
  * depuis la mise à jour retombe sur sa dernière connexion.
@@ -382,28 +406,10 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
   }
 
   openAssignSiteModal(user: DisplayUser): void {
-    // Build sites_lies from DisplaySite array
-    const sitesLies = user.sites.map(s => ({
-      site: {
-        id_site: s.id,
-        nom_site: s.nom,
-        active: true
-      },
-      referent: s.isReferent
-    }));
-
     const dialogRef = this.dialog.open(LinkUserSiteModalComponent, {
       width: '650px',
       maxHeight: '85vh',
-      data: {
-        user: {
-          id_role: user.id,
-          email: user.email,
-          nom_role: user.nom,
-          prenom_role: user.prenom,
-          sites_lies: sitesLies
-        }
-      }
+      data: donneesAssignationSites(user),
     });
 
     dialogRef.afterClosed().subscribe(result => {

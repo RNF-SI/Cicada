@@ -900,4 +900,51 @@ describe('SiteFormModalComponent', () => {
       expect(component.pointGeometry()).toEqual(point);
     });
   });
+
+  // #895 — Après une création validée d'office, le serveur a déjà rattaché
+  // l'organisme du créateur (en principal s'il n'y en avait pas) : la fenêtre
+  // ne doit plus rappeler `assign_site`, qui retirait ce statut (Sites) ou
+  // répondait 403 à un administrateur d'organisme (Organismes).
+  describe('rattachement à l\'organisme après création (#895)', () => {
+    const creer = (data: SiteFormModalData, reponse: Record<string, unknown>) => {
+      (component as any).data = data;
+      adminService.createSite.mockReturnValue(of({ id_site: 7, nom_site: 'Nouveau site', ...reponse } as any));
+      component.form.patchValue({ nom_site: 'Nouveau site' });
+      component.onSubmit();
+    };
+    const dejaPrincipal = { validation_pending: false, organismes: [{ id_organisme: 3, nom_organisme: 'CEN', principal: true }] };
+
+    it('ne retire pas le statut principal posé par la validation (page Sites)', () => {
+      creer({ organismeId: 3, principal: false }, dejaPrincipal);
+
+      expect(adminService.assignSiteToOrganisme).not.toHaveBeenCalled();
+      expect(dialogRef.close).toHaveBeenCalledWith(expect.objectContaining({ validationPending: false }));
+    });
+
+    it('ne redemande pas le rattachement principal déjà fait (page Organismes)', () => {
+      creer({ organismeId: 3, principal: true }, dejaPrincipal);
+
+      expect(adminService.assignSiteToOrganisme).not.toHaveBeenCalled();
+      expect(component.errorMessage()).toBeFalsy();
+    });
+
+    it('rattache encore un organisme que la création n\'a pas lié (super admin, autre organisme)', () => {
+      creer({ organismeId: 9, principal: true }, dejaPrincipal);
+
+      expect(adminService.assignSiteToOrganisme).toHaveBeenCalledWith(9, 7, true);
+    });
+
+    it('demande le statut principal quand l\'organisme est lié sans l\'être', () => {
+      creer({ organismeId: 3, principal: true },
+        { validation_pending: false, organismes: [{ id_organisme: 3, nom_organisme: 'CEN', principal: false }] });
+
+      expect(adminService.assignSiteToOrganisme).toHaveBeenCalledWith(3, 7, true);
+    });
+
+    it('ne rattache rien tant que la création attend une validation', () => {
+      creer({ organismeId: 3, principal: true }, { validation_pending: true, organismes: [] });
+
+      expect(adminService.assignSiteToOrganisme).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -1,4 +1,4 @@
-import { derniereActivite } from './admin-users.component';
+import { derniereActivite, donneesAssignationSites } from './admin-users.component';
 
 /** #771 — colonne « Dernière activité » de la liste des utilisateurs. */
 describe('derniereActivite (#771)', () => {
@@ -14,5 +14,25 @@ describe('derniereActivite (#771)', () => {
 
   it('rien du tout : jamais', () => {
     expect(derniereActivite({})).toBeNull();
+  });
+});
+
+/** #895 — « Assigner un site (référent) » propose les sites de l'organisme de la personne. */
+describe('donneesAssignationSites (#895)', () => {
+  const personne = {
+    id: 5, email: 'agnes@example.org', nom: 'Martin', prenom: 'Agnès',
+    organisme: 'CEN Test', organismeId: 3, organismeUuid: 'uuid-3',
+    sites: [{ id: 11, nom: 'Marais', isReferent: true }],
+  };
+
+  it('transmet l\'organisme de la personne, dont la fenêtre tire les sites à proposer', () => {
+    const { user } = donneesAssignationSites(personne);
+    expect(user.organisme).toEqual({ id_organisme: 3, uuid_organisme: 'uuid-3', nom_organisme: 'CEN Test' });
+    expect(user.sites_lies).toEqual([{ site: { id_site: 11, nom_site: 'Marais', active: true }, referent: true }]);
+  });
+
+  it('sans organisme, n\'en invente pas', () => {
+    const { user } = donneesAssignationSites({ ...personne, organismeId: 0, organismeUuid: undefined });
+    expect(user.organisme).toBeUndefined();
   });
 });

@@ -1,6 +1,7 @@
 import { Component, inject, signal, computed, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -92,6 +93,7 @@ export class AdminSitesComponent implements OnInit, OnDestroy {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly translate = inject(TranslateService);
+  private readonly route = inject(ActivatedRoute);
 
   readonly currentUser = this.authService.currentUser;
   readonly isSuperAdmin = this.authService.isSuperAdmin;
@@ -137,6 +139,9 @@ export class AdminSitesComponent implements OnInit, OnDestroy {
   });
 
   ngOnInit(): void {
+    // #895 — « Gérer » depuis les sites orphelins passe le nom du site dans `?q=`.
+    this.searchQuery = this.route.snapshot.queryParamMap.get('q')?.trim() ?? '';
+
     this.searchSubject.pipe(
       debounceTime(300),
     ).subscribe(() => {

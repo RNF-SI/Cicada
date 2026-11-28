@@ -477,8 +477,11 @@ export class SiteFormModalComponent implements OnInit, OnDestroy {
           // Check if validation is pending (response from backend includes this flag)
           const validationPending = response.validation_pending || false;
 
-          // If organismeId is provided, auto-link the site (only if site is active)
-          if (this.data?.organismeId && !validationPending) {
+          // Rattacher le site à l'organisme demandé, une fois le site validé.
+          // #895 — la validation d'office a déjà lié l'organisme du créateur
+          // (principal s'il n'y en avait pas) : le rappeler retirait ce statut,
+          // ou répondait 403 à un administrateur d'organisme.
+          if (this.data?.organismeId && !validationPending && !this.dejaRattache(response)) {
             this.adminService.assignSiteToOrganisme(
               this.data.organismeId,
               response.id_site,
@@ -512,6 +515,12 @@ export class SiteFormModalComponent implements OnInit, OnDestroy {
         }
       });
     }
+  }
+
+  /** Le site créé est-il déjà lié à l'organisme demandé, avec le statut voulu ? */
+  private dejaRattache(site: { organismes?: { id_organisme: number; principal?: boolean }[] }): boolean {
+    const lien = (site.organismes ?? []).find(o => o.id_organisme === this.data?.organismeId);
+    return !!lien && (!this.data?.principal || !!lien.principal);
   }
 
   onCancel(): void {

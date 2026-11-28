@@ -20,7 +20,7 @@ La barre de recherche (« Rechercher un utilisateur... ») et les filtres « **R
 
 Les boutons de la colonne « **Actions** » ne s'affichent pas sur votre propre compte, ni sur celui d'un super administrateur ou d'un rédacteur général.
 
-**« Assigner un site (référent) »** ouvre la liste des sites de la personne. Pour chacun, cochez ou décochez la case **R** pour la rendre référente ou simple membre, ou retirez-la du site (icône corbeille). Cliquez sur « **Enregistrer** » pour appliquer.
+**« Assigner un site (référent) »** ouvre la liste des sites de la personne. Pour chacun, cochez ou décochez la case **R** pour la rendre référente ou simple membre, ou retirez-la du site (icône corbeille). Pour lui en donner un nouveau, cherchez-le sous « **Ajouter un site** » : la liste propose les sites de son organisme. Cliquez sur « **Enregistrer** » pour appliquer.
 
 !!! tip "Comment rattacher un utilisateur à un nouveau site ?"
 

@@ -15,7 +15,7 @@ La barre de recherche (« Rechercher un site... ») et le filtre « **Type d'air
 
 ## 5.3.2. Créer un site
 
-Cliquez sur « **Ajouter un site** » : la fenêtre de création d'un site s'ouvre (nom, type, code INPN, contour sur la carte…), la même que dans le module « Mes sites » ([§ 3.5](../utilisateur/notice/rejoindre-creer-site.md)). Le site créé est rattaché à votre organisme.
+Cliquez sur « **Ajouter un site** » : la fenêtre de création d'un site s'ouvre (nom, type, code INPN, contour sur la carte…), la même que dans le module « Mes sites » ([§ 3.5](../utilisateur/notice/rejoindre-creer-site.md)). Le site créé est rattaché à votre organisme, qui en devient l'organisme principal (pastille **P**).
 
 - Si le code INPN saisi existe déjà, la création est bloquée : « Ce code INPN est déjà utilisé par un site existant ». Demandez plutôt l'accès au site existant ou le rattachement de votre organisme ([§ 3.5](../utilisateur/notice/rejoindre-creer-site.md)) ;
 - Si le nom ressemble à celui d'un site existant, CICADA l'indique (« Des sites avec un nom similaire existent déjà ») et vous les propose, sans bloquer la création ;
