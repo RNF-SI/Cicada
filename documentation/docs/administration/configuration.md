@@ -80,6 +80,7 @@ Redis est toujours le conteneur `redis` du paquet : son adresse n'est pas régla
 | `EMAIL_USE_TLS` | STARTTLS (`true` / `false`) | `true` | [Envoi des emails](email.md) |
 | `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` | compte SMTP ; vides si le serveur n'exige pas d'authentification | vides | [Envoi des emails](email.md) |
 | `DEFAULT_FROM_EMAIL` | adresse d'expédition | `noreply@cicada.fr` | [Envoi des emails](email.md) |
+| `EMAIL_TIMEOUT` | délai maximal d'un appel SMTP, en secondes | `15` | [Envoi des emails](email.md) |
 
 ### Connexion
 
@@ -92,6 +93,8 @@ Redis est toujours le conteneur `redis` du paquet : son adresse n'est pas régla
 | `USERSHUB_DB_HOST` / `USERSHUB_DB_PORT` / `USERSHUB_DB_NAME` | base UsersHub | vide / `5432` / vide | [Vérification par la base UsersHub](connexion-geonature.md#verification-par-la-base-usershub) |
 | `USERSHUB_DB_USER` / `USERSHUB_DB_PASSWORD` | compte de lecture créé par `cicada-usershub-lecture` | vides | [Vérification par la base UsersHub](connexion-geonature.md#verification-par-la-base-usershub) |
 | `USERSHUB_DB_SSLMODE` | chiffrement de la connexion : `require` pour une base distante (installateur), `verify-full` pour vérifier aussi le serveur | `prefer` | [Base sur un autre serveur](connexion-geonature.md#base-distante) |
+| `USERSHUB_DB_SCHEMA` | schéma des tables UsersHub | `utilisateurs` | [Vérification par la base UsersHub](connexion-geonature.md#verification-par-la-base-usershub) |
+| `GEONATURE_AUTH_TIMEOUT` | délai de connexion à la base UsersHub, en secondes | `10` | [Vérification par la base UsersHub](connexion-geonature.md#verification-par-la-base-usershub) |
 | `USERSHUB_DB_SSLROOTCERT` | avec `verify-ca` / `verify-full` : certificat de l'autorité, dans `/etc/cicada/usershub/` | vide | [Base sur un autre serveur](connexion-geonature.md#base-distante) |
 | `GEONATURE_AUTH_URL` | ancienne vérification par l'API GeoNature, **retirée**. Encore lue pour l'avertissement de démarrage `authentication.W004` : supprimez la ligne | vide | [Connexion par GeoNature](connexion-geonature.md) |
 
@@ -116,6 +119,17 @@ Les fournisseurs d'identité (Keycloak, Entra ID…) ne se règlent qu'à l'écr
 | Variable | Rôle | Défaut | Voir |
 |---|---|---|---|
 | `CELERY_CONCURRENCY` | nombre de processus du worker Celery (e-mails, tâches planifiées, publication vers le hub) | `2` | [Installation § 8](installation.md#8-modifier-la-configuration) |
+
+### Application
+
+| Variable | Rôle | Défaut | Voir |
+|---|---|---|---|
+| `JWT_SESSION_DUREE_MAX_JOURS` | durée maximale d'une session : reconnexion obligatoire au-delà, même si l'utilisateur est actif | `7` | [Sécurité et supervision](securite-supervision.md) |
+| `LOG_LEVEL` | niveau des journaux de l'application (`DEBUG`, `INFO`, `WARNING`, `ERROR`) | `INFO` | [Sécurité et supervision](securite-supervision.md) |
+| `CICADA_DB_STATEMENT_TIMEOUT_MS` | durée maximale d'une requête SQL du serveur web, en millisecondes | `90000` | — |
+| `TAXREF_IMPORT_OPTS` | options de l'import de TaxRef au démarrage. `--lite` : TaxRef allégé, pour une instance de démonstration | vide (TaxRef complet) | [Référentiels](referentiels.md) |
+| `EXPORT_MAP_TILE_URL` | serveur de tuiles du fond de carte des exports (fiches action, fiches de suivi), modèle `…/{z}/{x}/{y}.png`. Remplacez-le par le serveur de votre structure pour que la zone cartographiée ne parte pas vers OpenStreetMap | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | — |
+| `EXPORT_MAP_ATTRIBUTION` | mention de la source du fond de carte, imprimée sur la carte | `© OpenStreetMap` | — |
 
 ### Fédération et hub
 
@@ -151,22 +165,14 @@ Ces valeurs ne se règlent pas dans le `.env` d'une instance installée par le p
 | Sujet | Valeur | Variable sans effet |
 |---|---|---|
 | Mode de l'application | production, jamais en mode débogage | `DEBUG` |
-| Durée d'une session | jeton d'accès 30 min, renouvelé seul ; reconnexion obligatoire au bout de 7 jours | `JWT_SESSION_DUREE_MAX_JOURS` |
 | Impersonation (« se connecter en tant que ») | lecture seule, 1 h au plus | `IMPERSONATION_ECRITURE` |
-| Durée maximale d'une requête SQL du serveur web | 90 s | `CICADA_DB_STATEMENT_TIMEOUT_MS` |
-| Délai de connexion à la base UsersHub | 10 s | `GEONATURE_AUTH_TIMEOUT` |
-| Schéma des tables UsersHub | `utilisateurs` | `USERSHUB_DB_SCHEMA` |
-| Envoi des e-mails | par SMTP dès que `EMAIL_HOST` est renseigné, sinon aucun envoi ([Envoi des emails § 1](email.md#1-configurer-le-serveur-smtp)) ; 15 s au plus par appel SMTP | `EMAIL_BACKEND`, `EMAIL_TIMEOUT` |
-| Journaux | fichiers JSON dans `/var/log/cicada/` ; avertissements et erreurs, plus les informations de l'application, des tâches de fond et de l'audit | `LOG_LEVEL`, `LOG_SQL`, `LOG_DIR` |
-| Référentiels chargés au démarrage | TaxRef complet | `TAXREF_IMPORT_OPTS` |
-| Fond des cartes des exports (fiches action, fiches de suivi) | tuiles OpenStreetMap | `EXPORT_MAP_TILE_URL`, `EXPORT_MAP_ATTRIBUTION` |
-| Redis | conteneur `redis`, port 6379 | `REDIS_HOST`, `REDIS_PORT` |
-| Port de l'application | non publié sur l'hôte : tout passe par le frontend (ou Traefik) | `DJANGO_PORT` |
+| Envoi des e-mails | par SMTP dès que `EMAIL_HOST` est renseigné, sinon aucun envoi ([Envoi des emails § 1](email.md#1-configurer-le-serveur-smtp)) | `EMAIL_BACKEND` |
+| Journaux | fichiers JSON dans `/var/log/cicada/` ; le niveau se règle par `LOG_LEVEL` | `LOG_SQL`, `LOG_DIR` |
 
 !!! note "Les exports appellent un serveur de tuiles externe"
-    Pour dessiner la carte d'une fiche action ou d'une fiche de suivi, le **serveur** CICADA télécharge les tuiles qui couvrent l'emprise auprès de `tile.openstreetmap.org` : ce service reçoit donc la zone cartographiée. Sans accès à Internet depuis le serveur, la carte est dessinée sur un fond uni et l'export se fait quand même.
+    Pour dessiner la carte d'une fiche action ou d'une fiche de suivi, le **serveur** CICADA télécharge les tuiles qui couvrent l'emprise auprès de `tile.openstreetmap.org` : ce service reçoit donc la zone cartographiée. Pour l'éviter, renseignez `EXPORT_MAP_TILE_URL` avec le serveur de tuiles de votre structure ([Application](#application)). Sans accès à Internet depuis le serveur, la carte est dessinée sur un fond uni et l'export se fait quand même.
 
-L'installateur écrit aussi `REDIS_HOST`, `REDIS_PORT`, `DJANGO_PORT`, `EMAIL_BACKEND` et `INSTANCE_TOKEN` dans le `.env` : ces lignes sont sans effet (l'identité de l'instance auprès du serveur de suivi est `/etc/cicada/instance_token`).
+L'installateur écrit aussi `EMAIL_BACKEND` et `INSTANCE_TOKEN` dans le `.env` : ces lignes sont sans effet (l'identité de l'instance auprès du serveur de suivi est `/etc/cicada/instance_token`). Sur une instance installée avant ce changement, les lignes `REDIS_HOST`, `REDIS_PORT` et `DJANGO_PORT` restent dans le `.env`, sans effet : elles peuvent y rester.
 
 ---
 

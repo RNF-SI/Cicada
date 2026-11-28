@@ -82,7 +82,8 @@ def test_installation_complete(service, tmp_path, extra):
 
     assert result.get('success') is True, result
     env = read_env(tmp_path)
-    assert env['DJANGO_PORT'] == '1700'
+    # #903 — l'application n'est publiée que par le frontend : pas de DJANGO_PORT.
+    assert 'DJANGO_PORT' not in env
     assert env['FRONTEND_PORT'] == extra.get('frontend_port', '80')
     assert env['SITE_URL'].startswith(('http://', 'https://'))
     assert result['redirect_url'].startswith(('http://', 'https://'))

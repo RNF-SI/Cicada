@@ -63,6 +63,16 @@ services:
       - EMAIL_HOST_PASSWORD=${EMAIL_HOST_PASSWORD:-}
       - DEFAULT_FROM_EMAIL=${DEFAULT_FROM_EMAIL:-noreply@cicada.fr}
       - SITE_URL=${SITE_URL:-http://localhost:4200}
+      # --- Réglages du .env transmis (#903), valeurs par défaut = base.py ---
+      - JWT_SESSION_DUREE_MAX_JOURS=${JWT_SESSION_DUREE_MAX_JOURS:-7}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - TAXREF_IMPORT_OPTS=${TAXREF_IMPORT_OPTS:-}
+      - EMAIL_TIMEOUT=${EMAIL_TIMEOUT:-15}
+      - CICADA_DB_STATEMENT_TIMEOUT_MS=${CICADA_DB_STATEMENT_TIMEOUT_MS:-90000}
+      - GEONATURE_AUTH_TIMEOUT=${GEONATURE_AUTH_TIMEOUT:-10}
+      - USERSHUB_DB_SCHEMA=${USERSHUB_DB_SCHEMA:-utilisateurs}
+      - EXPORT_MAP_TILE_URL=${EXPORT_MAP_TILE_URL:-https://tile.openstreetmap.org/{z}/{x}/{y}.png}
+      - EXPORT_MAP_ATTRIBUTION=${EXPORT_MAP_ATTRIBUTION:-© OpenStreetMap}
       # Proxys devant Django, pour lire l'adresse du client dans
       # X-Forwarded-For (limite des essais de connexion) : 2 = Apache / Nginx
       # d'entrée + Apache du conteneur frontend ; 1 = Traefik seul.
@@ -195,6 +205,12 @@ services:
       - EMAIL_HOST_PASSWORD=${EMAIL_HOST_PASSWORD:-}
       - DEFAULT_FROM_EMAIL=${DEFAULT_FROM_EMAIL:-noreply@cicada.fr}
       - SITE_URL=${SITE_URL:-http://localhost:4200}
+      # --- Réglages du .env transmis (#903) : journaux, délai SMTP (envoi des
+      # e-mails), fond de carte des exports faits en tâche de fond ---
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - EMAIL_TIMEOUT=${EMAIL_TIMEOUT:-15}
+      - EXPORT_MAP_TILE_URL=${EXPORT_MAP_TILE_URL:-https://tile.openstreetmap.org/{z}/{x}/{y}.png}
+      - EXPORT_MAP_ATTRIBUTION=${EXPORT_MAP_ATTRIBUTION:-© OpenStreetMap}
       # --- Exploration federee (#636) ---
       # Vides par defaut : sans elles, l'instance ne publie rien et sert son
       # exploration depuis son propre index. Renseignees a l'installation ou
@@ -275,6 +291,7 @@ services:
       - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD}@redis:6379/0
       - CELERY_RESULT_BACKEND=redis://:${REDIS_PASSWORD}@redis:6379/0
       - DJANGO_SETTINGS_MODULE=config.settings.production
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
       # #847 — le créneau de publication de nuit se calcule ici (réglages
       # chargés par beat) : sans l'identifiant, toutes les instances
       # publient à la même heure.

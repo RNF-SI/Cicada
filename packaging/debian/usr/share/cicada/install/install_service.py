@@ -369,12 +369,11 @@ class InstallService:
             f"POSTGRES_SSLMODE={self.db_sslmode(data, db_type)}",
             f"DB_TYPE={db_type}",
             "",
-            f"REDIS_HOST={data.get('redis_host', 'redis')}",
-            f"REDIS_PORT={data.get('redis_port', 6379)}",
+            # Redis est le conteneur `redis` du paquet (port 6379 interne) :
+            # seul son mot de passe se règle (#903).
             f"REDIS_PASSWORD={secrets_data['redis_password']}",
             "",
             f"FRONTEND_PORT={frontend_port}",
-            f"DJANGO_PORT={data.get('backend_port', 8000)}",
             "",
             f"SITE_URL={site_url}",
             "",

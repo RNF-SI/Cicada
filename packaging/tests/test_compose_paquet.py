@@ -6,6 +6,7 @@ les réglages de développement) : on les vérifie donc sur le fichier livré.
 import importlib.util
 from pathlib import Path
 
+import pytest
 import yaml
 
 RACINE = Path(__file__).resolve().parents[2]
@@ -216,3 +217,46 @@ def test_traefik_a_un_controle_de_sante():
     traefik = _services_definis(RACINE / 'packaging/debian/usr/share/cicada/docker-compose.traefik.yml')['traefik']
     assert '--ping=true' in traefik['command']
     assert 'healthcheck' in ' '.join(traefik['healthcheck']['test'])
+
+
+# ---------------------------------------------------------------------------
+# #903 — réglages du .env qui atteignent vraiment les conteneurs
+# ---------------------------------------------------------------------------
+
+COMPOSE_PAQUET = RACINE / 'packaging/debian/usr/share/cicada/docker-compose.yml'
+
+# Réglage → (services qui le lisent, valeur par défaut = celle de base.py).
+# Une valeur par défaut est obligatoire : une variable transmise vide ferait
+# échouer `int('')` au démarrage de Django.
+REGLABLES = {
+    'JWT_SESSION_DUREE_MAX_JOURS': (('web',), '7'),
+    'LOG_LEVEL': (('web', 'celery-worker', 'celery-beat'), 'INFO'),
+    'TAXREF_IMPORT_OPTS': (('web',), ''),
+    'EMAIL_TIMEOUT': (('web', 'celery-worker'), '15'),
+    'CICADA_DB_STATEMENT_TIMEOUT_MS': (('web',), '90000'),
+    'GEONATURE_AUTH_TIMEOUT': (('web',), '10'),
+    'USERSHUB_DB_SCHEMA': (('web',), 'utilisateurs'),
+    'EXPORT_MAP_TILE_URL': (('web', 'celery-worker'), 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
+    'EXPORT_MAP_ATTRIBUTION': (('web', 'celery-worker'), '© OpenStreetMap'),
+}
+
+
+def _env_du_paquet(service):
+    services = yaml.safe_load(COMPOSE_PAQUET.read_text())['services']
+    return {ligne.split('=', 1)[0]: ligne.split('=', 1)[1] for ligne in services[service]['environment']}
+
+
+@pytest.mark.parametrize('variable', sorted(REGLABLES))
+def test_un_reglage_du_env_atteint_les_conteneurs_qui_le_lisent(variable):
+    services, defaut = REGLABLES[variable]
+    for service in services:
+        env = _env_du_paquet(service)
+        assert variable in env, f"{variable} n'est pas transmis à {service}"
+        assert env[variable] == f'${{{variable}:-{defaut}}}', (service, env[variable])
+
+
+def test_l_installateur_n_ecrit_plus_de_lignes_mortes():
+    """REDIS_HOST, REDIS_PORT et DJANGO_PORT ne sont lus par personne."""
+    source = (RACINE / 'packaging/debian/usr/share/cicada/install/install_service.py').read_text()
+    for morte in ('REDIS_HOST=', 'REDIS_PORT=', 'DJANGO_PORT='):
+        assert morte not in source, morte

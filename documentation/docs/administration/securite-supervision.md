@@ -30,7 +30,7 @@ L'interface s'authentifie auprès de l'API par des jetons JWT, envoyés dans l'e
 | Lien « mot de passe oublié » | valable 1 h, utilisable une seule fois. 3 e-mails au plus par destinataire et par heure. La réponse est la même que le compte existe ou non. |
 | Mots de passe des comptes locaux | 10 caractères au moins, ni trop courant, ni seulement numérique, ni trop proche du nom ou de l'adresse. |
 
-La durée absolue vient du réglage `JWT_SESSION_DUREE_MAX_JOURS` (défaut : 7). Les fichiers compose du paquet ne le transmettent pas au conteneur : sur une instance installée par le paquet, la valeur par défaut s'applique ([valeurs fixées dans le paquet](configuration.md#fixe-dans-le-paquet)).
+La durée absolue vient du réglage `JWT_SESSION_DUREE_MAX_JOURS` du `.env` (défaut : 7 jours ; [Configuration](configuration.md#application)). Après une modification, recréez les conteneurs (`cicada_compose up -d`).
 
 Une coupure réseau ou une erreur du serveur ne déconnecte jamais l'utilisateur. Seul un refus du serveur (session expirée ou révoquée) le renvoie à la page de connexion, avec le message « session expirée ».
 

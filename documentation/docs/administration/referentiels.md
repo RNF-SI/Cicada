@@ -59,7 +59,7 @@ Pendant ce chargement, l'application n'est pas encore prête : c'est normal. Lor
 
 ### TaxRef allégé (`TAXREF_IMPORT_OPTS`)
 
-`TAXREF_IMPORT_OPTS=--lite` ne charge qu'environ 8 000 taxons représentatifs (noms valides, rangs espèce et supérieurs, nombre limité par groupe). Il sert au **développement et aux tests** : la variable est lue par l'environnement de développement, pas par le paquet. Une instance installée charge toujours **TaxRef complet** ; si une version allégée y avait été chargée à la main, elle est remplacée par la version complète au démarrage suivant.
+`TAXREF_IMPORT_OPTS=--lite` ne charge qu'environ 8 000 taxons représentatifs (noms valides, rangs espèce et supérieurs, nombre limité par groupe). Il sert au **développement, aux tests et aux instances de démonstration** : ajoutez la ligne au `.env` puis recréez les conteneurs (`cicada_compose up -d`). Sans elle, une instance charge **TaxRef complet** ; si une version allégée y avait été chargée, elle est remplacée par la version complète au démarrage suivant.
 
 ---
 
