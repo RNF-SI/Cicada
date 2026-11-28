@@ -71,6 +71,8 @@ RETOUR_VERSION = 'retour_version'  # origine d'une tentative lancée par cicada-
 #: exécuté dans un conteneur y posait un lien vers un fichier système que root
 #: complétait ensuite avec un texte de son choix (requested_by).
 JOURNAUX_ROOT = 'var/log/cicada-maint'
+# Journaux d'échec `maj-*.log` gardés (#906) : de quoi diagnostiquer, pas toute l'histoire.
+JOURNAUX_ECHEC_GARDES = 20
 
 #: Taille maximale d'un fichier d'échange lu par root.
 TAILLE_MAX_ECHANGE = 64 * 1024
@@ -628,9 +630,20 @@ class Instance:
         except OSError:
             return None
         chemin = str(self.c.journaux / nom)
+        self.purger_journaux_d_echec()
         if t is not None:
             self.noter(t, journal=chemin)
         return chemin
+
+    def purger_journaux_d_echec(self):
+        """Ne garde que les JOURNAUX_ECHEC_GARDES journaux d'échec les plus récents
+        (#906). Une erreur ici ne doit jamais gêner le traitement de l'échec."""
+        try:
+            journaux = sorted(self.c.journaux.glob('maj-*.log'), key=lambda f: f.stat().st_mtime)
+            for ancien in journaux[:-JOURNAUX_ECHEC_GARDES]:
+                ancien.unlink(missing_ok=True)
+        except OSError:
+            pass
 
     @staticmethod
     def cause_lisible(journal):

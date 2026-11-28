@@ -179,3 +179,40 @@ def test_les_proxys_de_confiance_du_frontend_se_reglent():
     """Un reverse proxy d'une autre machine qui joint le port du frontend doit
     pouvoir être déclaré, sinon tous les utilisateurs partagent son adresse."""
     assert 'FRONTEND_PROXYS_CONFIANCE' in _environnement(_services()['frontend'])
+
+
+# ---------------------------------------------------------------------------
+# #906 — supervision : journaux de maintenance, message de l'écran, Traefik
+# ---------------------------------------------------------------------------
+
+def test_les_journaux_de_maintenance_tournent_aussi():
+    """updater.log et heartbeat.log (root, hors des conteneurs) s'ajoutent à
+    chaque mise à jour et à chaque battement : sans règle, ils grossissent sans fin."""
+    texte = (RACINE / 'packaging/debian/etc/logrotate.d/cicada').read_text()
+    assert '/var/log/cicada-maint/updater.log' in texte
+    assert '/var/log/cicada-maint/heartbeat.log' in texte
+
+
+def test_l_ecran_donne_le_vrai_chemin_du_journal_du_heartbeat():
+    import json
+    import re
+    script = (RACINE / 'packaging/debian/usr/bin/cicada-heartbeat').read_text()
+    chemin = re.search(r'^LOG_FILE = "([^"]+)"', script, re.M).group(1)
+    fr = json.loads((RACINE / 'frontend/src/assets/i18n/fr.json').read_text())
+    messages = [v for v in _chaines(fr) if 'heartbeat.log' in v]
+    assert messages, "aucun message de l'écran ne cite le journal du heartbeat"
+    assert all(chemin in m for m in messages), (chemin, messages)
+
+
+def _chaines(noeud):
+    if isinstance(noeud, dict):
+        for v in noeud.values():
+            yield from _chaines(v)
+    elif isinstance(noeud, str):
+        yield noeud
+
+
+def test_traefik_a_un_controle_de_sante():
+    traefik = _services_definis(RACINE / 'packaging/debian/usr/share/cicada/docker-compose.traefik.yml')['traefik']
+    assert '--ping=true' in traefik['command']
+    assert 'healthcheck' in ' '.join(traefik['healthcheck']['test'])

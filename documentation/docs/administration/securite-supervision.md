@@ -202,8 +202,9 @@ Ils ne se relisent nulle part : le hub n'en garde que l'empreinte. Pour en obten
 
 | Signal | Où | Ce qu'il dit |
 |---|---|---|
-| `GET /api/health/` | `https://cicada.example.org/api/health/`, sans connexion | `200` et `{"status": "healthy", "service": "cicada"}` : l'application répond. Ne teste ni la base ni les tâches de fond. |
-| Contrôles de santé Docker | `cicada_compose ps` ou `sudo cicada-update status` | chaque service (base Docker, Redis, application, frontend, worker et beat Celery) passe à `unhealthy` quand il ne répond plus |
+| `GET /api/health/` | `https://cicada.example.org/api/health/`, sans connexion | `200` et `{"status": "healthy", "service": "cicada"}` : l'application répond. Ne teste ni la base ni Redis : c'est le contrôle de santé Docker du conteneur `web`, qu'une coupure de Redis ne doit pas faire échouer. |
+| `GET /api/health/ready/` | `https://cicada.example.org/api/health/ready/`, sans connexion | `200` et `{"status": "ok", "base": "ok", "redis": "ok"}` quand la base et Redis répondent ; `503` et `"degrade"`, avec `"erreur"` en face de ce qui ne répond pas, sinon. C'est celui-ci qu'interroge un outil de supervision. |
+| Contrôles de santé Docker | `cicada_compose ps` ou `sudo cicada-update status` | chaque service (base Docker, Redis, application, frontend, worker et beat Celery, Traefik s'il est installé) passe à `unhealthy` quand il ne répond plus |
 | Page *Administration › Mise à jour* | interface, super administrateur | dernière mise à jour, dernière sauvegarde, et alertes ci-dessous |
 | Heartbeat | serveur de suivi | chaque jour vers 3 h, l'instance annonce sa version au serveur de suivi, qui répond si une mise à jour existe |
 
@@ -221,7 +222,7 @@ La page affiche un encadré rouge quand :
 Le détail côté utilisateur est dans [Mettre à jour l'application](../admin-instance/mise-a-jour.md).
 
 !!! warning "Aucune alerte n'est envoyée par e-mail"
-    Ces alertes ne s'affichent que sur la page. Pour être prévenu, branchez votre outil de supervision (Zabbix, Nagios, Uptime Kuma…) sur les fichiers ci-dessous et sur `/api/health/`.
+    Ces alertes ne s'affichent que sur la page. Pour être prévenu, branchez votre outil de supervision (Zabbix, Nagios, Uptime Kuma…) sur les fichiers ci-dessous et sur `/api/health/ready/`.
 
 ### Les fichiers d'état, pour une supervision externe
 
@@ -319,7 +320,7 @@ Les outils du paquet, lancés par root, écrivent dans `/var/log/cicada-maint/` 
 | `maj-<date>-<conteneur>.log` | journal d'un conteneur qui n'a pas démarré pendant une mise à jour, gardé pour le diagnostic |
 | `heartbeat.log` | passages du heartbeat |
 
-Ce dossier n'est pas dans `/etc/logrotate.d/cicada`. Ces fichiers grossissent peu (une ligne par passage, un bloc par mise à jour) ; supprimez à la main les anciens `maj-*.log` dont vous n'avez plus besoin. La sauvegarde de nuit apparaît aussi dans le journal systemd : `sudo journalctl -u cicada-backup.service`.
+`updater.log` et `heartbeat.log` tournent chaque semaine (`/etc/logrotate.d/cicada`, huit semaines gardées). Des `maj-*.log`, seuls les 20 plus récents sont gardés : les plus anciens sont supprimés au fil des échecs. La sauvegarde de nuit apparaît aussi dans le journal systemd : `sudo journalctl -u cicada-backup.service`.
 
 ---
 

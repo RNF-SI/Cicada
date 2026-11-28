@@ -1441,7 +1441,7 @@
         "checking": "Vérification en cours…",
         "found": "La version {{version}} est disponible.",
         "upToDate": "Aucune nouvelle version : l'application est à jour.",
-        "failed": "Le serveur de suivi n'a pas pu être interrogé. Détail sur le serveur : /var/log/cicada/heartbeat.log",
+        "failed": "Le serveur de suivi n'a pas pu être interrogé. Détail sur le serveur : /var/log/cicada-maint/heartbeat.log",
         "noHost": "Le serveur n'a pas pris la demande en charge. Ce bouton nécessite le paquet CICADA 0.1.57 ou plus récent.",
         "error": "Impossible de lancer la vérification"
       },

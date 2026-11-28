@@ -18,6 +18,7 @@ import copy
 import importlib.util
 import io
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -913,3 +914,30 @@ def test_sauvegarde_interrompue_purgee_apres_24_h(instance):
     assert not ancienne.exists()
     assert en_cours.exists()
     assert len(instance.sauvegardes()) == 1
+
+
+# ---------------------------------------------------------------------------
+# #906 — journaux d'échec gardés : les plus récents seulement
+# ---------------------------------------------------------------------------
+
+def test_les_journaux_d_echec_ne_s_accumulent_pas(instance):
+    """Un journal `maj-*.log` par conteneur en échec : on garde les plus récents
+    (de quoi diagnostiquer), pas toute l'histoire de l'instance."""
+    journaux = instance.c.journaux
+    journaux.mkdir(parents=True, exist_ok=True)
+    anciens = []
+    for n in range(cm.JOURNAUX_ECHEC_GARDES + 5):
+        f = journaux / f'maj-2025{n:04d}-000000-cicada_prod_web.log'
+        f.write_text('ancien')
+        os.utime(f, (1_700_000_000 + n, 1_700_000_000 + n))
+        anciens.append(f)
+    autre = journaux / 'updater.log'
+    autre.write_text('à garder')
+
+    chemin = instance.conserver_journal(None, 'cicada_prod_web')
+
+    restants = sorted(journaux.glob('maj-*.log'))
+    assert len(restants) == cm.JOURNAUX_ECHEC_GARDES
+    assert pathlib.Path(chemin) in restants            # le journal du jour est gardé
+    assert not anciens[0].exists()                     # le plus ancien est parti
+    assert autre.exists()                              # les autres journaux ne sont pas touchés

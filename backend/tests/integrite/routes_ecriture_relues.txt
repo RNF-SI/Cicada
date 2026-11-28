@@ -15,6 +15,7 @@ POST start_impersonation_view             # vue : is_super_admin(), jamais un su
 POST stop_impersonation_view              # vue : jeton d'impersonation ouvert, auteur super admin actif
 POST accepter_cgu_view                    # son propre compte seulement
 FONCTION config.urls.health_check         # lecture seule
+FONCTION config.urls.health_ready         # lecture seule (GET seul, #906)
 FONCTION apps.core.csp.rapport_csp         # rapports CSP du navigateur : anonyme, borné (8 Ko, 120/min), journal seulement
 
 # --- Son propre compte
