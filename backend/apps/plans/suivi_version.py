@@ -29,16 +29,24 @@ ajoutée part sans suivi. Les versions créées avant #803 n'ont pas ce lien :
 la migration de rattrapage les apparie par code et libellé
 (:func:`apparier_versions`).
 
+**Poste retiré de la nouvelle version** (#834) : il y est recréé, avec ses
+fonctions, pour porter les jours réalisés des années passées (comme un
+financeur). **Version intermédiaire supprimée** : les copies de ses objets
+remontent à leurs originaux avant la suppression (:func:`reporter_origines`).
+
 **Conflit** : une année déjà saisie sur la nouvelle version (même action, même
 année) prime ; celle de l'ancienne version reste où elle est.
 
 Les fonctions acceptent les modèles en paramètre (``modeles=``) pour servir
 telles quelles dans une migration de données (modèles historiques).
 """
+import logging
 from collections import defaultdict
 from types import SimpleNamespace
 
 from .access import INDICATEUR_TO_PG_PATHS, OPERATION_TO_PG_PATHS
+
+logger = logging.getLogger(__name__)
 
 #: Garde-fou contre une chaîne de versions (ou d'origines) qui bouclerait.
 PROFONDEUR_MAX = 100
@@ -54,7 +62,7 @@ def modeles(apps=None):
         'RealisationOperationAnneeRH', 'RealisationFinanceur', 'OperationRealisationGlobale',
         'Financeur', 'Poste', 'Indicateur', 'Metrique', 'Mesure', 'IndicateurMesure',
         'IndicateurRealisationGlobale', 'AjustementAnnuel', 'AjustementAnnuelRH',
-        'AjustementAnnuelFinanceur',
+        'AjustementAnnuelFinanceur', 'PosteFonction', 'Fonction',
     )
     return SimpleNamespace(**{nom: apps.get_model('plans', nom) for nom in noms})
 
@@ -140,6 +148,44 @@ def _financeur_cible(financeur, cible_id, M, cache):
     return cache[cle]
 
 
+def _poste_cible(poste_id, cible_id, M, postes):
+    """Poste de la cible pour une ligne de temps qui y passe.
+
+    #834 — Le poste a sa copie dans la cible : c'est elle. Sinon (poste retiré
+    du brouillon), il est recréé dans la cible avec ses fonctions, comme un
+    financeur (`_financeur_cible`) : les jours réalisés gardent un poste, donc
+    un coût. Recréé une fois ; `postes` (id source → id cible) s'en souvient.
+    """
+    if poste_id is None:
+        return None
+    if poste_id in postes:
+        return postes[poste_id]
+    source = M.Poste._base_manager.filter(pk=poste_id).first()
+    if source is None:
+        return None
+    if source.id_pg_id == cible_id:
+        return poste_id
+    champs = {f.attname: getattr(source, f.attname)
+              for f in M.Poste._meta.concrete_fields if not f.primary_key}
+    champs.update(id_pg_id=cible_id, origine_id=source.pk)
+    copie = M.Poste._base_manager.create(**champs)
+    for lien in M.PosteFonction._base_manager.filter(id_poste_id=source.pk):
+        fonction = M.Fonction._base_manager.get(pk=lien.id_fonction_id)
+        if fonction.id_pg_id is not None and fonction.id_pg_id != cible_id:
+            # Fonction propre à la version source : sa copie dans la cible (#631).
+            fonction, _ = M.Fonction._base_manager.get_or_create(
+                libelle=fonction.libelle, id_pg_id=cible_id,
+                defaults={'type_poste': fonction.type_poste,
+                          'finance_par_defaut': fonction.finance_par_defaut,
+                          'actif': fonction.actif, 'is_socle': False})
+        valeurs = {f.attname: getattr(lien, f.attname)
+                   for f in M.PosteFonction._meta.concrete_fields if not f.primary_key}
+        valeurs.update(id_poste_id=copie.pk, id_fonction_id=fonction.pk)
+        M.PosteFonction._base_manager.create(**valeurs)
+    postes[poste_id] = copie.pk
+    return copie.pk
+
+
 def _annee_saisie(oa, M):
     """L'année d'action porte-t-elle déjà du suivi (année ou organisme) ?"""
     return (M.RealisationOperationAnnee._base_manager.filter(id_operation_annee=oa).exists()
@@ -172,7 +218,7 @@ def _deplacer_annee(oa_src, op_cible_id, cible_id, postes, M, financeurs, stats)
         lignes_rh_cible = list(M.OperationAnneeRH._base_manager.filter(id_operation_annee=oa_cible))
         for ligne in M.RealisationOperationAnneeRH._base_manager.filter(
                 id_realisation_operation_annee=rea):
-            ligne.id_poste_id = postes.get(ligne.id_poste_id)
+            ligne.id_poste_id = _poste_cible(ligne.id_poste_id, cible_id, M, postes)
             ligne.id_operation_annee_rh = next((
                 p for p in lignes_rh_cible
                 if p.id_poste_id == ligne.id_poste_id and p.id_organisme_id == ligne.id_organisme_id
@@ -216,7 +262,7 @@ def _deplacer_operation(op_src, op_cible, cible_id, postes, M, financeurs, stats
         ajustement.id_operation_id = op_cible
         ajustement.save(update_fields=['id_operation'])
         for ligne in M.AjustementAnnuelRH._base_manager.filter(id_ajustement_annuel=ajustement):
-            ligne.id_poste_id = postes.get(ligne.id_poste_id)
+            ligne.id_poste_id = _poste_cible(ligne.id_poste_id, cible_id, M, postes)
             ligne.save(update_fields=['id_poste'])
         for ligne in M.AjustementAnnuelFinanceur._base_manager.filter(
                 id_ajustement_annuel=ajustement).select_related('id_financeur'):
@@ -259,7 +305,7 @@ def deplacer(source_id, cible_id, appariement, M):
     ({nature: {id source: id cible}}). Ce qui n'a pas de correspondant reste."""
     stats = defaultdict(int)
     financeurs = {}
-    postes = appariement['poste']
+    postes = dict(appariement['poste'])  # complété par les postes recréés (#834)
     for src, cible in appariement['operation'].items():
         _deplacer_operation(src, cible, cible_id, postes, M, financeurs, stats)
     _deplacer_indicateurs(appariement, M, stats)
@@ -283,14 +329,40 @@ def anterieures_meme_rang(plan, M):
     return resultat
 
 
+def porte_du_suivi(plan_id, M):
+    """Le plan porte-t-il du suivi saisi (réalisations, niveau global, mesures,
+    scores, ajustements annuels) ?"""
+    o = objets_du_plan(plan_id, M)
+    return any((
+        M.RealisationOperationAnnee._base_manager.filter(
+            id_operation_annee__id_operation_id__in=o['operation']).exists(),
+        M.RealisationOperationAnneeOrganisme._base_manager.filter(
+            id_operation_annee_organisme__id_operation_annee__id_operation_id__in=o['operation']).exists(),
+        M.OperationRealisationGlobale._base_manager.filter(id_operation_id__in=o['operation']).exclude(
+            id_niveau_realisation_id=None, commentaire_override='').exists(),
+        M.AjustementAnnuel._base_manager.filter(id_operation_id__in=o['operation']).exists(),
+        M.Mesure._base_manager.filter(id_metrique_id__in=o['metrique']).exists(),
+        M.IndicateurMesure._base_manager.filter(id_indicateur_id__in=o['indicateur']).exists(),
+    ))
+
+
 def transferer_suivi(plan, apps=None):
     """À la validation de ``plan`` : le suivi des versions antérieures du même
-    rang y est déplacé, et ces versions renvoient vers lui. Idempotent."""
+    rang y est déplacé, et ces versions renvoient vers lui. Idempotent.
+
+    #834 — Une version qui porte du suivi dont rien ne peut être apparié
+    (aucun lien `origine` vers ``plan``) n'est pas marquée : son suivi
+    resterait figé en lecture seule, et la nouvelle version partirait vide."""
     M = modeles(apps)
     total = defaultdict(int)
     for ancienne in anterieures_meme_rang(plan, M):
-        for cle, valeur in deplacer(
-                ancienne.pk, plan.pk, correspondances(ancienne.pk, plan.pk, M), M).items():
+        appariement = correspondances(ancienne.pk, plan.pk, M)
+        if not any(appariement.values()) and porte_du_suivi(ancienne.pk, M):
+            logger.warning(
+                "Suivi non transféré : la version %s n'a aucun objet apparié dans la version %s",
+                ancienne.pk, plan.pk)
+            continue
+        for cle, valeur in deplacer(ancienne.pk, plan.pk, appariement, M).items():
             total[cle] += valeur
         M.PlanGestion._base_manager.filter(pk=ancienne.pk).update(suivi_poursuivi_dans_id=plan.pk)
     # Les versions qui renvoyaient vers une version antérieure renvoient
@@ -303,10 +375,23 @@ def transferer_suivi(plan, apps=None):
     return dict(total)
 
 
+def reporter_origines(plan_id, M):
+    """#834 — Avant la suppression de ``plan_id`` : les copies de ses objets
+    (versions suivantes) remontent à l'origine de l'objet supprimé, au lieu de
+    perdre leur lien (`origine` est en SET_NULL). Sans cela, la version
+    suivante ne retrouvait plus rien de la précédente à sa validation."""
+    for nature, ids in objets_du_plan(plan_id, M).items():
+        modele = _modele(M, nature)
+        for pk, origine in modele._base_manager.filter(pk__in=ids).values_list('pk', 'origine_id'):
+            modele._base_manager.filter(origine_id=pk).exclude(pk__in=ids).update(origine_id=origine)
+
+
 def rendre_suivi(plan, apps=None):
     """Avant la suppression de ``plan`` : s'il porte le suivi de versions
-    antérieures, il le rend à la plus proche du même rang."""
+    antérieures, il le rend à la plus proche du même rang. Les copies de ses
+    objets sont d'abord rattachées à leurs originaux (#834)."""
     M = modeles(apps)
+    reporter_origines(plan.pk, M)
     if not M.PlanGestion._base_manager.filter(suivi_poursuivi_dans_id=plan.pk).exists():
         return {}
     anciennes = anterieures_meme_rang(plan, M)

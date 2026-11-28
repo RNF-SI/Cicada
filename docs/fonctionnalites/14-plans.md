@@ -107,8 +107,9 @@ Une nouvelle version au même rang est le même plan qui continue : son suivi ne
 
 - Pendant la rédaction du brouillon, le suivi continue sur la version en vigueur.
 - À la validation, `transferer_suivi()` **déplace** (sans copier) le suivi des versions antérieures du même rang ; elles sont marquées `suivi_poursuivi_dans` (toujours la version qui porte le suivi). Leur suivi n'est plus saisissable, même par un super admin, et leurs pages Suivis affichent `SuiviPoursuiviBannerComponent`.
-- Correspondance par `origine`. Une action supprimée garde son suivi sur l'ancienne version ; une action ajoutée part vide ; une année déjà saisie sur la nouvelle version prime.
-- Supprimer la version qui porte le suivi le rend à la précédente (`rendre_suivi()`, appelé par `destroy` et `delete-version`).
+- Correspondance par `origine`. Une action supprimée garde son suivi sur l'ancienne version ; une action ajoutée part vide ; une année déjà saisie sur la nouvelle version prime. Un poste supprimé dans la nouvelle version y est recréé (`_poste_cible()`, comme `_financeur_cible()`) : son temps réalisé garde un coût (#834).
+- Une version qui porte du suivi sans aucun objet apparié n'est pas marquée `suivi_poursuivi_dans` (`porte_du_suivi()`, #834) : son suivi reste saisissable.
+- Supprimer une version : `rendre_suivi()` (appelé par `destroy` et `delete-version`) rattache d'abord les copies de ses objets à leurs originaux (`reporter_origines()`, `origine` étant en `SET_NULL`), puis rend le suivi qu'elle porte à la précédente.
 - Un nouveau rang ne reprend rien.
 
 Règles dans `apps/plans/suivi_version.py` (paramétrable par modèles, pour la migration de rattrapage `plans.0153` qui apparie les anciennes versions par code et libellé). Ce que le suivi contient : [18. Suivi](18-suivi.md).

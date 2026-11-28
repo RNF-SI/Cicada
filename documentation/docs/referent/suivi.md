@@ -187,12 +187,14 @@ Ce que devient le suivi d'une action qui a changé entre les deux versions :
 | **inchangée ou modifiée** (libellé, code, budget, mode de ventilation…) | la suit |
 | **sans une année** qui avait été suivie | la suit : l'année est gardée, sans prévu |
 | **sans un organisme** qui avait du réalisé | la suit : l'organisme est gardé pour cette année |
-| **sans le poste** qui portait du temps réalisé | la suit : ce temps reste, sans poste (temps non affecté) |
+| **sans le poste** qui portait du temps réalisé | la suit : le poste est recréé dans la nouvelle version (page « Postes »), sans prévu, et ce temps garde son coût |
 | **avec un financeur renommé** | la suit : le financeur réalisé garde son nom |
 | **supprimée** | reste sur l'ancienne version, consultable |
 | **ajoutée** | part sans suivi |
 
 Si une même année d'une action a été saisie sur les deux versions, c'est la saisie de la nouvelle version qui est gardée ; celle de l'ancienne version reste sur celle-ci.
+
+Si une version intermédiaire est supprimée (une version validée, alors qu'une suivante est en brouillon), le suivi revient à la version précédente ; à la validation du brouillon, il y passe comme prévu.
 
 Supprimer la version qui porte le suivi le rend à la version précédente du rang. **Un nouveau rang** (plan de gestion suivant) n'est pas concerné : il démarre son propre suivi.
 

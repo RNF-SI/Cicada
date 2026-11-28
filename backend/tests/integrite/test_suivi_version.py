@@ -226,13 +226,42 @@ class TestEvolutionDesActions:
             id_operation_annee_organisme__id_operation_annee__id_operation=copie,
             id_operation_annee_organisme__id_organisme=pc.org_b).count() == 2
 
-    def test_poste_supprime_le_temps_realise_reste_sans_poste(self, pc, v2, api_client):
+    @staticmethod
+    def _salaire_realise(action, annee):
+        """Coût salarial réalisé d'une année, tel que le lisent le Bilan et les exports."""
+        from collections import defaultdict
+
+        from apps.plans.services_export_finance import build_action_finance, poste_entry_factory
+        af = build_action_finance(action, {}, defaultdict(poste_entry_factory))
+        return sum((c.rsal_fonct + c.rsal_invest for (_, an), c in af.cells.items() if an == annee),
+                   Decimal('0'))
+
+    def test_poste_supprime_il_est_recree_avec_ses_jours_et_leur_cout(self, pc, v2, api_client):
+        """#834 — Un poste retiré du brouillon v2 revient dans la v2 à sa
+        validation, comme un financeur : ses jours réalisés gardent un poste,
+        donc un coût (jours × coût jour), dans la fiche, le Bilan et les exports."""
+        avant = self._salaire_realise(pc.action, pc.annee - 1)
         Poste.objects.get(id_pg=v2).delete()
         _valider(api_client, v2, pc.admin)
+
         rea = _rea(_copie(pc.action, v2), pc.annee - 1)
         rh = RealisationOperationAnneeRH.objects.get(id_realisation_operation_annee=rea)
-        assert rh.id_poste is None and rh.jours == Decimal('11.00')
-        assert rh.id_organisme_id == pc.poste.id_organisme_id or rh.id_organisme_id is None
+        assert rh.jours == Decimal('11.00')
+        poste = rh.id_poste
+        assert poste is not None and poste.id_pg_id == v2.pk
+        assert (poste.nom_local, poste.cout_jour, poste.id_organisme_id) == (
+            pc.poste.nom_local, pc.poste.cout_jour, pc.poste.id_organisme_id)
+        assert poste.origine_id == pc.poste.pk          # la chaîne des versions continue
+        assert Poste.objects.filter(id_pg=v2).count() == 1  # recréé une fois, pas par ligne
+        # Le coût salarial réalisé de l'année est le même qu'avant, et pas nul.
+        assert avant > 0
+        assert self._salaire_realise(_copie(pc.action, v2), pc.annee - 1) == avant
+
+    def test_poste_supprime_ajustement_annuel_garde_son_poste(self, pc, v2, api_client):
+        Poste.objects.get(id_pg=v2).delete()
+        _valider(api_client, v2, pc.admin)
+        ligne = AjustementAnnuelRH.objects.get(id_ajustement_annuel__id_operation=_copie(pc.action, v2))
+        assert ligne.id_poste is not None and ligne.id_poste.id_pg_id == v2.pk
 
     def test_financeur_renomme_le_realise_garde_son_financeur(self, pc, v2, api_client):
         Financeur.objects.filter(id_pg=v2).update(nom='Région')
@@ -284,6 +313,43 @@ class TestConflitsEtChaines:
         avant = _comptes()
         assert sum(transferer_suivi(v2).values()) == 0
         assert _comptes() == avant
+
+    def test_version_intermediaire_supprimee_le_suivi_arrive_sur_la_suivante(
+            self, pc, v2, api_client):
+        """#834 — v1 → v2 validée → v3 en brouillon, puis suppression de la v2 :
+        les copies de la v3 pointaient sur les objets de la v2. Elles sont
+        rattachées à leurs originaux de la v1 avant la suppression ; à la
+        validation de la v3, le suivi y arrive."""
+        _valider(api_client, v2, pc.admin)
+        v3 = PlanDuplicationService.duplicate_plan(v2, pc.admin)
+        action_v3 = _copie(_copie(pc.action, v2), v3)
+        api_client.force_authenticate(user=pc.admin)
+        rep = api_client.post(f'/api/plans/plans/{v2.pk}/delete-version/')
+        assert rep.status_code == 200, rep.content
+        action_v3.refresh_from_db()
+        assert action_v3.origine_id == pc.action.pk
+
+        _valider(api_client, v3, pc.admin)
+
+        assert _rea(action_v3, pc.annee - 1) is not None
+        assert _rea(pc.action, pc.annee - 1) is None
+        pc.plan.refresh_from_db()
+        assert pc.plan.suivi_poursuivi_dans_id == v3.pk
+
+    def test_rien_d_appariable_la_version_suivie_n_est_pas_marquee(self, pc, v2, api_client):
+        """#834 — Une version qui porte du suivi n'est jamais marquée « suivi
+        poursuivi » quand rien n'a pu en être déplacé : son suivi resterait
+        figé en lecture seule, et la nouvelle version partirait vide."""
+        for modele in (Operation, Metrique, Poste):
+            modele.objects.filter(origine__isnull=False).update(origine=None)
+        from apps.plans.models_indicateurs import Indicateur
+        Indicateur.objects.filter(origine__isnull=False).update(origine=None)
+
+        _valider(api_client, v2, pc.admin)
+
+        pc.plan.refresh_from_db()
+        assert pc.plan.suivi_poursuivi_dans_id is None
+        assert _rea(pc.action, pc.annee - 1) is not None   # le suivi reste saisissable sur la v1
 
     def test_supprimer_la_version_qui_porte_le_suivi_le_rend_a_la_precedente(
             self, pc, v2, api_client):
