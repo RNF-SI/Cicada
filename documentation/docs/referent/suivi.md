@@ -61,6 +61,8 @@ Une grille actions × années pour saisir la réalisation des actions, ainsi que
 
 Le bouton « **Exporter la fiche de suivi** », en tête de page, télécharge la fiche Excel de l'action pour l'année affichée : prévu et réalisé côte à côte (voir [§ 4.12](exports.md)). Il est réservé, comme tous les exports, aux référents du plan et aux gestionnaires.
 
+Chaque onglet d'année affiche sa propre saisie. Si vous changez d'année, ou quittez la page, alors que la saisie de l'année affichée n'est pas enregistrée, CICADA demande confirmation avant de la perdre. La même règle vaut pour l'ajustement d'une action dans la planification annuelle (« précédente », « suivante », retour au tableau).
+
 Pour chaque année, vous pouvez renseigner :
 
 - **Le niveau de réalisation** : réalisée, partiellement réalisée ou non réalisée ;

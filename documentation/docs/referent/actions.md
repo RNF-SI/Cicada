@@ -64,6 +64,8 @@ Le formulaire propose deux boutons :
 - **Enregistrer le brouillon :** sauvegarde votre saisie sans tout valider et vous laisse sur le formulaire (idéal pour saisir progressivement) ; l'action apparaît alors comme « Brouillon » dans les listes ;
 - **Valider** : contrôle que tous les champs requis sont remplis, puis enregistre l'action.
 
+Si vous quittez une fiche modifiée sans l'enregistrer (lien, « Annuler », bouton Précédent, fermeture de l'onglet), CICADA demande confirmation : « **Des modifications ne sont pas enregistrées. Quitter quand même et les perdre ?** ». Une fiche que vous n'avez pas modifiée se quitte sans question.
+
 Une action se supprime depuis l'enjeu, après la confirmation « Supprimer l'action ». Une action dont la réalisation a déjà été saisie ne peut pas être supprimée tant que ce suivi n'est pas effacé : voir [§ 4.5.1](enjeux.md#451-supprimer-un-élément-qui-porte-du-suivi).
 
 !!! tip "Une action ne correspond à aucun type proposé :"

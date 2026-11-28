@@ -2161,3 +2161,48 @@ describe('OperationFormComponent — chargement en échec (#858)', () => {
     expect(html).toMatch(/\(click\)="reessayerChargement\(\)"/);
   });
 });
+
+// ===========================================================================
+// #855 — saisie non enregistrée
+// ===========================================================================
+describe('OperationFormComponent — saisie non enregistrée (#855)', () => {
+  function avecSaisie(valeur: Record<string, unknown>) {
+    const c = createComponentInstance() as any;
+    c.saisieDeReference = new (require('../../../../shared/utils/saisie-non-enregistree').InstantaneSaisie)();
+    c.isReadOnly = () => false;
+    c.isLoadingData = signal(false);
+    c.chargementEchoue = signal(false);
+    c.buildPayload = () => ({ ...valeur });
+    return c;
+  }
+
+  it('une fiche chargée et non touchée se quitte sans question', () => {
+    const c = avecSaisie({ libelle: 'Fauche' });
+    c.poserSaisieDeReference();
+    expect(c.aDesModificationsNonEnregistrees()).toBe(false);
+  });
+
+  it('une fiche modifiée le signale, plus après son enregistrement', () => {
+    let valeur: Record<string, unknown> = { libelle: 'Fauche' };
+    const c = avecSaisie(valeur);
+    c.buildPayload = () => ({ ...valeur });
+    c.poserSaisieDeReference();
+    valeur = { libelle: 'Fauche tardive' };
+    expect(c.aDesModificationsNonEnregistrees()).toBe(true);
+    c.poserSaisieDeReference();   // appelé après un enregistrement réussi
+    expect(c.aDesModificationsNonEnregistrees()).toBe(false);
+  });
+
+  it('en consultation, ou si le chargement a échoué, rien à protéger', () => {
+    let valeur: Record<string, unknown> = { libelle: 'A' };
+    const c = avecSaisie(valeur);
+    c.buildPayload = () => ({ ...valeur });
+    c.poserSaisieDeReference();
+    valeur = { libelle: 'B' };
+    c.isReadOnly = () => true;
+    expect(c.aDesModificationsNonEnregistrees()).toBe(false);
+    c.isReadOnly = () => false;
+    c.chargementEchoue.set(true);
+    expect(c.aDesModificationsNonEnregistrees()).toBe(false);
+  });
+});

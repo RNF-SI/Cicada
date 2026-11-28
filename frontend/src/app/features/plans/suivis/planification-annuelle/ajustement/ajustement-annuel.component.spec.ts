@@ -147,6 +147,20 @@ describe('AjustementAnnuelComponent (#794)', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/plans', 'plan-test', 'planification-annuelle', 13, 2026]);
   });
 
+  it('#855 — signale une saisie modifiée, et plus après son enregistrement', async () => {
+    await rendre(detail());
+    const c = fixture.componentInstance;
+    expect(c.aDesModificationsNonEnregistrees()).toBe(false);
+    c.contenu.budget = '1200';
+    expect(c.aDesModificationsNonEnregistrees()).toBe(true);
+    // « Enregistrer et passer à la suivante » : la garde de sortie ne doit rien demander.
+    let modifieeAuDepart: boolean | undefined;
+    router.navigate.mockImplementation(() => { modifieeAuDepart = c.aDesModificationsNonEnregistrees(); return Promise.resolve(true); });
+    c.enregistrer(true);
+    expect(router.navigate).toHaveBeenCalled();
+    expect(modifieeAuDepart).toBe(false);
+  });
+
   it('le report attend que la saisie soit enregistrée', async () => {
     const el = await rendre(detail());
     const bouton = () => el.querySelector<HTMLButtonElement>('[data-testid="ajustement-reporter"]')!;

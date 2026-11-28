@@ -1,6 +1,7 @@
 /**
  * Routes pour le module Enjeux et FCR.
  */
+import { saisieNonEnregistreeGuard } from '../../../shared/utils/saisie-non-enregistree';
 import { Routes } from '@angular/router';
 import { authGuard } from '../../../core/guards/auth.guard';
 import { planEditableGuard } from './guards/plan-editable.guard';
@@ -25,6 +26,7 @@ export const ENJEUX_ROUTES: Routes = [
     loadComponent: () => import('./operation-form/operation-form.component')
       .then(m => m.OperationFormComponent),
     canActivate: [authGuard, planEditableGuard],
+    canDeactivate: [saisieNonEnregistreeGuard],  // #855
     title: 'Nouvelle action'
   },
   {
@@ -32,6 +34,7 @@ export const ENJEUX_ROUTES: Routes = [
     loadComponent: () => import('./operation-form/operation-form.component')
       .then(m => m.OperationFormComponent),
     canActivate: [authGuard, planEditableGuard],
+    canDeactivate: [saisieNonEnregistreeGuard],  // #855
     title: 'Modifier action'
   },
   {

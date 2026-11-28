@@ -1,3 +1,4 @@
+import { AvecSaisieNonEnregistree, avertirAvantFermeture } from '../../../../../shared/utils/saisie-non-enregistree';
 import {
   ChangeDetectionStrategy, Component, OnInit, computed, inject, signal,
 } from '@angular/core';
@@ -66,12 +67,14 @@ function copie<T>(valeur: T): T {
   styleUrl: './ajustement-annuel.component.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
 })
-export class AjustementAnnuelComponent implements OnInit {
+export class AjustementAnnuelComponent implements OnInit, AvecSaisieNonEnregistree {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly adminService = inject(AdminService);
   private readonly service = inject(PlanificationAnnuelleService);
   private readonly translate = inject(TranslateService);
+  // #855 — fermeture de l'onglet ou F5 avec une saisie en cours.
+  private readonly _avertir = avertirAvantFermeture(() => this.aDesModificationsNonEnregistrees());
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
 
@@ -230,6 +233,11 @@ export class AjustementAnnuelComponent implements OnInit {
 
   modifie(): boolean {
     return JSON.stringify(this.contenu) !== this.reference;
+  }
+
+  /** #855 — garde de sortie (précédente / suivante, retour au tableau, lien). */
+  aDesModificationsNonEnregistrees(): boolean {
+    return !this.verrouille() && this.modifie();
   }
 
   planifiee(): boolean {
@@ -582,6 +590,8 @@ export class AjustementAnnuelComponent implements OnInit {
           this.translate.instant('common.actions.close'), { duration: 3000 });
         const suivante = this.suivante();
         if (ensuite && suivante) {
+          // #855 — enregistré : la garde de sortie ne doit rien demander.
+          this.reference = JSON.stringify(this.contenu);
           this.allerA(suivante);
         } else if (this.estAffichable(detail)) {
           this.afficher(detail);

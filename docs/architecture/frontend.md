@@ -48,6 +48,8 @@ Le détail des règles (durée de session, révocation, fournisseurs d'identité
 
 **Le front masque, le serveur décide.** Un bouton caché n'est pas une protection : chaque écriture est vérifiée par l'API. Pour afficher ou masquer une action, lisez les droits que renvoie le serveur (`peut_gerer`, `peut_exporter`, `peut_voir_suivis`, `peut_saisir_suivis`, `acces_exploration` du détail du plan ; `peut_administrer` de la liste des utilisateurs) plutôt que de recalculer une règle de droits à partir des rôles. Le filet `features/plans/droits-du-plan.spec.ts` le vérifie sur les écrans d'un plan (#896).
 
+**Une saisie ne se perd pas en silence** (#855). Un écran de saisie implémente `AvecSaisieNonEnregistree` (`shared/utils/saisie-non-enregistree.ts`) ; sa route porte `canDeactivate: [saisieNonEnregistreeGuard]` et l'écran appelle `avertirAvantFermeture()` (F5, fermeture de l'onglet). Un changement interne qui recharge la saisie (année, action suivante) passe par `confirmerAbandonSaisie()`. La confirmation est `window.confirm`, jamais une `MatDialog` : `AppComponent` ferme toutes les modales au début de chaque navigation. Écrans protégés aujourd'hui : fiche action, saisie du suivi, ajustement annuel (`features/plans/saisies-protegees.spec.ts`).
+
 ## 4. Autres intercepteurs
 
 Ordre dans `app.config.ts` : `loggingInterceptor`, `updateInterceptor`, `planDistantInterceptor`, `authInterceptor`, `impersonationInterceptor`, `matomoInterceptor`.

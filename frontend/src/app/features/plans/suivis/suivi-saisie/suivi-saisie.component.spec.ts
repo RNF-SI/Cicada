@@ -1668,6 +1668,8 @@ describe('SuiviSaisieComponent — #735 sans type de budget', () => {
 describe('SuiviSaisieComponent — montants par financeur (#790)', () => {
   function finComp(): any {
     const c: any = comp();
+    // #855 — saisir un montant marque la saisie modifiée (garde de sortie).
+    c.form = { markAsDirty: jest.fn() };
     c.operation = signal({
       finances: [
         { id_financeur: 1, libelle: 'Agence RMC', categorie_affichage: "Agence de l'eau", montant: '900.00' },
@@ -1811,5 +1813,67 @@ describe('SuiviSaisieComponent — planification annuelle ajustée (#794)', () =
     expect(annees).toHaveLength(1);
     expect(annees[0].id_operation_annee).toBe(77);
     expect(annees[0].organismes[0].realisation.budget_fonctionnement_realise).toBe(400);
+  });
+});
+
+// ===========================================================================
+// #855 — changer d'année avec une saisie en cours
+// ===========================================================================
+describe('SuiviSaisieComponent — changer d\'année avec une saisie modifiée (#855)', () => {
+  function composant() {
+    const { FormControl, FormGroup } = require('@angular/forms');
+    const c = Object.create(SuiviSaisieComponent.prototype) as any;
+    c.form = new FormGroup({ commentaires: new FormControl('') });
+    c.selectedYear = signal(2025);
+    c.editionDemandee = signal(false);
+    c.pendingGeomRealisee = signal(undefined);
+    c.isEditingGeom = signal(false);
+    c.empriseSnapshot = signal(null);
+    c.formVerrouille = () => false;
+    c.translate = { instant: (cle: string) => cle };
+    c.hydrateFormFromCurrentYear = jest.fn();
+    c.refreshIndicateursForYear = jest.fn();
+    return c;
+  }
+
+  let confirmer: jest.SpyInstance;
+  beforeEach(() => { confirmer = jest.spyOn(window, 'confirm'); });
+  afterEach(() => confirmer.mockRestore());
+
+  it('sans modification, change d\'année sans question', () => {
+    const c = composant();
+    c.selectYear(2026);
+    expect(confirmer).not.toHaveBeenCalled();
+    expect(c.selectedYear()).toBe(2026);
+  });
+
+  it('avec une saisie modifiée, demande confirmation et reste sur l\'année si on refuse', () => {
+    const c = composant();
+    c.form.get('commentaires').setValue('Fauche faite en juin');
+    c.form.markAsDirty();
+    confirmer.mockReturnValue(false);
+    c.selectYear(2026);
+    expect(confirmer).toHaveBeenCalled();
+    expect(c.selectedYear()).toBe(2025);
+    expect(c.hydrateFormFromCurrentYear).not.toHaveBeenCalled();
+
+    confirmer.mockReturnValue(true);
+    c.selectYear(2026);
+    expect(c.selectedYear()).toBe(2026);
+    expect(c.aDesModificationsNonEnregistrees()).toBe(false);   // la nouvelle année repart intacte
+  });
+
+  it('une emprise en cours d\'édition compte comme une modification', () => {
+    const c = composant();
+    c.pendingGeomRealisee.set({ type: 'Point', coordinates: [5, 45] });
+    expect(c.aDesModificationsNonEnregistrees()).toBe(true);
+  });
+
+  it('un montant par financeur, saisi hors du formulaire, compte aussi', () => {
+    const c = composant();
+    c.financeursAnnee = signal([{ id_financeur: 3, montant: null }]);
+    c.montantSaisi = (v: unknown) => (v === '' || v == null ? null : Number(v));
+    c.setMontantFinanceur(3, '1500');
+    expect(c.aDesModificationsNonEnregistrees()).toBe(true);
   });
 });

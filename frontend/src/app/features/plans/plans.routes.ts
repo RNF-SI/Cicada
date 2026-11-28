@@ -1,3 +1,4 @@
+import { saisieNonEnregistreeGuard } from '../../shared/utils/saisie-non-enregistree';
 import { Routes } from '@angular/router';
 import { authGuard } from '../../core/guards/auth.guard';
 import { PlansListComponent } from './plans-list.component';
@@ -38,7 +39,8 @@ export const PLANS_ROUTES: Routes = [
   {
     path: ':slug/suivi-actions/saisie/:operation_id/:annee',
     loadComponent: () => import('./suivis/suivi-saisie/suivi-saisie.component').then(m => m.SuiviSaisieComponent),
-    canActivate: [authGuard]
+    canActivate: [authGuard],
+    canDeactivate: [saisieNonEnregistreeGuard],  // #855
   },
   {
     // #794 — Ajustement de la planification annuelle (tableau d'une année)
@@ -52,7 +54,8 @@ export const PLANS_ROUTES: Routes = [
     path: ':slug/planification-annuelle/:operation_id/:annee',
     loadComponent: () => import('./suivis/planification-annuelle/ajustement/ajustement-annuel.component')
       .then(m => m.AjustementAnnuelComponent),
-    canActivate: [authGuard]
+    canActivate: [authGuard],
+    canDeactivate: [saisieNonEnregistreeGuard],  // #855
   },
   {
     // #379 — Page globale d'une action (statut, budget, RH, récap annuel)

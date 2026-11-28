@@ -5,6 +5,7 @@
  * Refactorisé pour utiliser OperationAnnee[] (table relationnelle)
  * au lieu de JSONField programmation_annuelle/programmation_mensuelle.
  */
+import { AvecSaisieNonEnregistree, InstantaneSaisie, avertirAvantFermeture } from '../../../../shared/utils/saisie-non-enregistree';
 import { Component, OnInit, inject, signal, computed, effect, ElementRef, DestroyRef, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, Location } from '@angular/common';
@@ -163,7 +164,7 @@ export function buildGridTypeMetriqueOptions(
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './operation-form.component.scss'
 })
-export class OperationFormComponent implements OnInit {
+export class OperationFormComponent implements OnInit, AvecSaisieNonEnregistree {
   private readonly elRef = inject(ElementRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -176,6 +177,10 @@ export class OperationFormComponent implements OnInit {
   private readonly inventaireService = inject(InventaireService);
   private readonly reorderService = inject(ReorderService);
   private readonly translate = inject(TranslateService);
+  /** #855 — contenu de la fiche tel qu'enregistré (chargement ou dernier enregistrement). */
+  private saisieDeReference = new InstantaneSaisie();
+  // #855 — fermeture de l'onglet ou F5 avec une saisie en cours.
+  private readonly _avertir = avertirAvantFermeture(() => this.aDesModificationsNonEnregistrees());
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
   private readonly referentielActions = inject(ReferentielActionsService);
@@ -1493,6 +1498,34 @@ export class OperationFormComponent implements OnInit {
     return m;
   }
 
+  /**
+   * #855 — La fiche diffère-t-elle de ce qui est enregistré ? On compare le
+   * contenu qui partirait au serveur (`buildPayload()`), ce qui couvre aussi
+   * les tableaux tenus hors du formulaire (budgets, RH, financeurs).
+   */
+  aDesModificationsNonEnregistrees(): boolean {
+    if (this.isReadOnly() || this.chargementEchoue() || this.isLoadingData()) return false;
+    try {
+      return this.saisieDeReference.differe(this.buildPayload());
+    } catch {
+      return false;
+    }
+  }
+
+  /** Après chargement ou enregistrement : la fiche affichée devient la référence. */
+  private poserSaisieDeReference(): void {
+    try {
+      this.saisieDeReference.poser(this.buildPayload());
+    } catch {
+      // Fiche incomplète (aucune donnée encore) : rien à protéger.
+    }
+  }
+
+  /** Référence posée une fois les derniers réglages appliqués (au tour suivant). */
+  private poserSaisieDeReferenceApresRendu(): void {
+    setTimeout(() => this.poserSaisieDeReference());
+  }
+
   private loadOperationIfEdit(): void {
     const opId = this.operationId();
     if (!opId) {
@@ -1509,6 +1542,7 @@ export class OperationFormComponent implements OnInit {
       this.isLoadingData.set(false);
       // #641 — reprend le paramétrage de ventilation de la dernière action saisie.
       this.applyVentilationDefaults();
+      this.poserSaisieDeReferenceApresRendu();
       return;
     }
 
@@ -1528,6 +1562,7 @@ export class OperationFormComponent implements OnInit {
           this.typeActionSearchCtrl.disable();
         }
         this.isLoadingData.set(false);
+        this.poserSaisieDeReferenceApresRendu();
       },
       error: () => {
         // #858 — pas de formulaire vide : « Enregistrer » y écrasait l'action
@@ -1563,6 +1598,8 @@ export class OperationFormComponent implements OnInit {
         if (!defaults || defaults.source_operation_id == null) return;
         this.declinaisonParTypeCout.set(defaults.declinaison_par_type_cout !== false);
         this.coutSalarialAuto.set(defaults.cout_salarial_auto !== false);
+        // #855 — réglages hérités appliqués : ils font partie de la référence.
+        this.poserSaisieDeReferenceApresRendu();
         // Passe par onModeToggle pour réaligner la déclinaison par poste et le
         // tableau RH sur le mode hérité.
         this.declinaisonParPoste.set(!!defaults.declinaison_par_poste);
@@ -2604,6 +2641,7 @@ export class OperationFormComponent implements OnInit {
       this.enjeuService.updateOperation(opId, payload).subscribe({
         next: () => {
           this.isLoading.set(false);
+          this.poserSaisieDeReference();  // #855 — enregistré
           this.snackBar.open(
             this.translate.instant(successKey),
             this.translate.instant('common.actions.close'),
@@ -2665,6 +2703,7 @@ export class OperationFormComponent implements OnInit {
             next: () => {
               this.pendingResponseIndicators = [];
               this.isLoading.set(false);
+              this.poserSaisieDeReference();  // #855 — enregistré
               this.snackBar.open(
                 this.translate.instant(successKey),
                 this.translate.instant('common.actions.close'),
@@ -2680,6 +2719,7 @@ export class OperationFormComponent implements OnInit {
             error: () => {
               // L'action est créée ; seul l'ajout d'un indicateur a échoué.
               this.isLoading.set(false);
+              this.poserSaisieDeReference();  // #855 — l'action, elle, est enregistrée
               this.snackBar.open(
                 this.translate.instant('enjeux.operations.indicateursAddError'),
                 this.translate.instant('common.actions.close'),

@@ -110,6 +110,9 @@
     "reset": "Réinitialiser",
     "yes": "Oui",
     "no": "Non",
+    "saisieNonEnregistree": {
+      "confirmer": "Des modifications ne sont pas enregistrées. Quitter quand même et les perdre ?"
+    },
     "requiredFields": "Les champs avec * sont obligatoires",
     "carte": {
       "importer": "Importer",

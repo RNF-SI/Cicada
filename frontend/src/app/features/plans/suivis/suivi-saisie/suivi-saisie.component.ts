@@ -12,6 +12,7 @@
  *
  * La carte SIG et les indicateurs de réponse seront ajoutés en itération suivante.
  */
+import { AvecSaisieNonEnregistree, avertirAvantFermeture, confirmerAbandonSaisie } from '../../../../shared/utils/saisie-non-enregistree';
 import { SuiviPoursuiviBannerComponent } from '../suivi-poursuivi-banner/suivi-poursuivi-banner.component';
 import { SuiviPoursuiviDans } from '../../../../core/models/admin.model';
 import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
@@ -89,7 +90,7 @@ type ActionStatus = 'planned' | 'planned-realized' | 'planned-partial' | 'realiz
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './suivi-saisie.component.scss',
 })
-export class SuiviSaisieComponent implements OnInit {
+export class SuiviSaisieComponent implements OnInit, AvecSaisieNonEnregistree {
   /** #803 — version du même rang qui porte désormais le suivi (renvoi). */
   suiteSuivi = signal<SuiviPoursuiviDans | null>(null);
 
@@ -99,6 +100,8 @@ export class SuiviSaisieComponent implements OnInit {
   private readonly snack = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
   private readonly translate = inject(TranslateService);
+  // #855 — fermeture de l'onglet ou F5 avec une saisie en cours.
+  private readonly _avertir = avertirAvantFermeture(() => this.aDesModificationsNonEnregistrees());
   private readonly adminService = inject(AdminService);
   private readonly enjeuService = inject(EnjeuService);
   private readonly realisationService = inject(RealisationService);
@@ -1501,6 +1504,8 @@ export class SuiviSaisieComponent implements OnInit {
     this.proposerNiveauReporte();  // #794
     this.hydrateFinanceurs(oa);
     this.applyReadOnlyLock();
+    // #855 — le formulaire reflète l'enregistré : rien n'est modifié.
+    this.form.markAsPristine();
   }
 
   /**
@@ -1849,7 +1854,18 @@ export class SuiviSaisieComponent implements OnInit {
       .reduce((a, b) => a + b, 0);
   }
 
+  /** #855 — saisie de l'année modifiée et pas encore enregistrée (formulaire ou emprise). */
+  aDesModificationsNonEnregistrees(): boolean {
+    if (this.formVerrouille()) return false;
+    return this.form.dirty || this.pendingGeomRealisee() !== undefined;
+  }
+
   selectYear(year: number): void {
+    // #855 — changer d'année recharge le formulaire : ne pas écraser une saisie en cours.
+    if (year !== this.selectedYear()
+        && !confirmerAbandonSaisie(this.aDesModificationsNonEnregistrees(), this.translate)) {
+      return;
+    }
     this.selectedYear.set(year);
     // #762 — chaque année s'ouvre dans son propre état : en lecture si elle est
     // déjà enregistrée, en saisie sinon.
@@ -1865,6 +1881,7 @@ export class SuiviSaisieComponent implements OnInit {
     this.pendingGeomRealisee.set(undefined);
     this.isEditingGeom.set(false);
     this.empriseSnapshot.set(null);
+    this.form.markAsPristine();
   }
 
   /**
@@ -2233,6 +2250,7 @@ export class SuiviSaisieComponent implements OnInit {
         // #762 — l'année est enregistrée : elle s'affiche en lecture.
         this.editionDemandee.set(false);
         this.applyReadOnlyLock();
+        this.form.markAsPristine();  // #855 — enregistré : plus rien à protéger
         // « Enregistrer et quitter » : retour à la liste de suivi des actions.
         if (quit) this.goBack();
       },
@@ -2307,11 +2325,13 @@ export class SuiviSaisieComponent implements OnInit {
 
   retirerFinanceur(id: number): void {
     this.financeursAnnee.update(l => l.filter(x => x.id_financeur !== id || x.prevuParAction));
+    this.form.markAsDirty();  // #855
   }
 
   setMontantFinanceur(id: number, valeur: string | number | null): void {
     this.financeursAnnee.update(l => l.map(x =>
       x.id_financeur === id ? { ...x, montant: this.montantSaisi(valeur) } : x));
+    this.form.markAsDirty();  // #855 — saisi hors du formulaire, compte comme une modification
   }
 
   totalFinanceursAnnee(): number | null {
