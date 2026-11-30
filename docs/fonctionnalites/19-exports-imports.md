@@ -36,6 +36,8 @@ Un export extrait **tout** le contenu du plan, au-delà de la consultation (#610
 
 Les deux exports en POST reçoivent du client le tableau tel qu'il est affiché, filtres compris : le serveur ne fait que la mise en forme, pour que l'export soit exactement l'écran.
 
+Page *Inventaires et suivis* (#828) : `GET /api/inventaires/suivis/export/` (`services_export_inventaires.py`), une ligne par suivi ou inventaire de la liste — même périmètre (`get_queryset`), mêmes filtres et même recherche (`filter_queryset`), sans pagination ; nomenclatures en libellés (même règle que `SuiviLabelsMixin`, chargées en une requête). Pas de mesure ni de réalisation.
+
 Une seule action : `GET /api/plans/operations/{id}/export-fiche-xlsx/`, `export-fiche-docx/`, `export-fiche-suivi-xlsx/?annee=` — même rendu que l'export du plan, limité à cette action.
 
 #### Règles communes

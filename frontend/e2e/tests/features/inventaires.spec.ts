@@ -156,12 +156,21 @@ test.describe('Inventaires - List Page', () => {
     await expect(title).toBeVisible();
   });
 
-  test('should display generate button', async ({ referentPage }) => {
+  test('« Générer » télécharge la liste en Excel (#828)', async ({ referentPage }) => {
     await referentPage.goto('/inventaires');
-    await referentPage.waitForTimeout(2000);
-
     const generateBtn = referentPage.locator('.btn-generate');
     await expect(generateBtn).toBeVisible();
+
+    const [telechargement] = await Promise.all([
+      referentPage.waitForEvent('download'),
+      generateBtn.click(),
+    ]);
+    expect(telechargement.suggestedFilename()).toMatch(/^inventaires-suivis-.*\.xlsx$/);
+    const chemin = await telechargement.path();
+    expect(chemin).toBeTruthy();
+    // Un classeur xlsx est une archive zip : signature « PK ».
+    const debut = require('fs').readFileSync(chemin!).subarray(0, 2).toString('latin1');
+    expect(debut).toBe('PK');
   });
 });
 

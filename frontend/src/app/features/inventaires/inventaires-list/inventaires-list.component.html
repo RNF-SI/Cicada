@@ -24,10 +24,11 @@
         <h1>{{ 'inventaires.pageTitle' | translate }}</h1>
 
         <!-- Générer button -->
-        <button mat-flat-button color="primary" class="btn-generate">
+        <button mat-flat-button color="primary" class="btn-generate" (click)="generer()"
+                [disabled]="generation()"
+                [attr.title]="'inventaires.actions.generateTooltip' | translate">
           <i class="fi fi-rr-download"></i>
           {{ 'inventaires.actions.generate' | translate }}
-          <i class="fi fi-rr-angle-small-down"></i>
         </button>
       </div>
     </section>

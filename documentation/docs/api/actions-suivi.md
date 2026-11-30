@@ -70,6 +70,7 @@ Ces routes suivent les droits du suivi. L'ajustement n'est possible que sur un p
 |----------|------|
 | `GET/POST /api/inventaires/suivis/` | Suivis et inventaires, inscrits ou non dans un plan : type, objectifs, cibles, statut, fréquence, protocoles (standardisés ou libres), bancarisation |
 | `GET/PUT/PATCH/DELETE /api/inventaires/suivis/{id_suivi_inventaire}/` | Détail et modification |
+| `GET /api/inventaires/suivis/export/` | Export Excel de la liste (mêmes filtres et recherche que la liste, sans pagination), #828 |
 
 Un suivi créé ici peut ensuite être rattaché à une action de suivi d'un plan (`id_suivi_inventaire` sur l'action). Les protocoles standardisés viennent du catalogue CAMPanule ([Référentiels](referentiels.md)).
 

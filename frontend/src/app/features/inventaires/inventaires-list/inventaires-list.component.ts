@@ -24,6 +24,7 @@ import { InventaireService } from '../../../core/services/inventaire.service';
 import { AdminService } from '../../../core/services/admin.service';
 import { SuiviInventaireList } from '../../../core/models/inventaire.model';
 import { anneeDe } from '../../../shared/utils/dates.utils';
+import { downloadBlob } from '../../../shared/utils/chart-image-export';
 
 @Component({
   selector: 'app-inventaires-list',
@@ -55,6 +56,8 @@ export class InventairesListComponent implements OnInit {
   // State
   isLoading = signal(true);
   errorMessage = signal<string | null>(null);
+  /** #828 — export Excel en cours. */
+  readonly generation = signal(false);
   suivis = signal<SuiviInventaireList[]>([]);
   totalCount = signal(0);
 
@@ -133,15 +136,39 @@ export class InventairesListComponent implements OnInit {
     });
   }
 
+  /** Filtres et recherche de l'écran (sans la pagination). */
+  private filtresAffiches() {
+    return {
+      search: this.searchQuery() || undefined,
+      id_statut: this.filters.statut()[0],
+      site: this.filters.site()[0],
+      annee_min: this.filters.dateDebutMin() || undefined,
+    };
+  }
+
+  /** #828 — « Générer » : export Excel de la liste affichée. */
+  generer(): void {
+    if (this.generation()) return;
+    this.generation.set(true);
+    this.inventaireService.exporterInventaires(this.filtresAffiches()).subscribe({
+      next: (blob) => {
+        const jour = new Date().toISOString().slice(0, 10);
+        downloadBlob(`inventaires-suivis-${jour}.xlsx`, blob);
+        this.generation.set(false);
+      },
+      error: () => {
+        this.errorMessage.set(this.translate.instant('inventaires.errors.exportFailed'));
+        this.generation.set(false);
+      },
+    });
+  }
+
   loadData(): void {
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
     this.inventaireService.getInventaires({
-      search: this.searchQuery() || undefined,
-      id_statut: this.filters.statut()[0],
-      site: this.filters.site()[0],
-      annee_min: this.filters.dateDebutMin() || undefined,
+      ...this.filtresAffiches(),
       page: this.currentPage(),
       page_size: this.pageSize,
     }).subscribe({

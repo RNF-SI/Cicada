@@ -4,6 +4,8 @@
 
 Le bouton « **Ajouter un inventaire/suivi** » ouvre le formulaire « Nouveau suivi / inventaire » : intitulé, type d'action (un type CS du référentiel), inscription ou non dans le plan de gestion, indicateur suivi, objectif et cible principaux (et secondaires), taxons ou habitats suivis, date de lancement, statut, fréquence, protocoles (« Ajouter un protocole » : plusieurs possibles, standardisés ou non) et bancarisation de la donnée. Ce formulaire s'utilise aussi de façon autonome, pour décrire un suivi sans passer par la saisie d'un plan de gestion.
 
+Le bouton « **Générer** » télécharge la liste au format Excel (« inventaires-suivis-*date*.xlsx »), telle qu'elle est affichée : mêmes filtres, même recherche, toutes pages confondues. Une ligne par inventaire ou suivi : intitulé, type d'action, statut, plan de gestion, sites et nombre d'actions liées, objectifs, cibles, taxon et habitats, indicateur, protocoles, dates, fréquence, outils de bancarisation et de saisie, transmission de la donnée, prix indicatif et commentaires.
+
 ## 4.13.1. Un suivi partagé avec la fiche d'une action
 
 Une action de suivi (type CS) d'un plan de gestion porte un inventaire ou suivi ([§ 4.8.1](actions.md#481-la-saisie-dune-action-de-gestion)). Ce suivi est **le même** dans la fiche de l'action et dans ce module : il n'existe qu'une fois, et ce que vous modifiez à un endroit se retrouve à l'autre.

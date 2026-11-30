@@ -5807,7 +5807,8 @@
     "actions": {
       "add": "Ajouter un inventaire/suivi",
       "viewDetail": "Voir le détail",
-      "generate": "Générer"
+      "generate": "Générer",
+      "generateTooltip": "Télécharger la liste affichée (filtres compris) au format Excel"
     },
     "filters": {
       "label": "Filtrer",
@@ -5918,7 +5919,8 @@
       "loadFailed": "Erreur lors du chargement des données",
       "saveFailed": "Erreur lors de l'enregistrement",
       "validationFailed": "Le formulaire contient des erreurs. Veuillez compléter les champs obligatoires marqués d'un *.",
-      "validationFailedWithFields": "Champs obligatoires manquants : {{fields}}."
+      "validationFailedWithFields": "Champs obligatoires manquants : {{fields}}.",
+      "exportFailed": "L'export n'a pas pu être généré. Réessayez."
     }
   },
   "campanule": {

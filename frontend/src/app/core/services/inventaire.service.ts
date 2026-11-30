@@ -51,6 +51,15 @@ export class InventaireService {
   }
 
   /**
+   * #828 — Export Excel de la liste (mêmes filtres et recherche, sans pagination).
+   * GET /api/inventaires/suivis/export/
+   */
+  exporterInventaires(filters?: InventaireFilters): Observable<Blob> {
+    const params = this.buildParams({ ...filters, page: undefined, page_size: undefined });
+    return this.http.get(`${this.apiUrl}/suivis/export/`, { params, responseType: 'blob' });
+  }
+
+  /**
    * Get paginated list of suivis/inventaires.
    */
   getInventaires(filters?: InventaireFilters): Observable<PaginatedInventairesResponse> {

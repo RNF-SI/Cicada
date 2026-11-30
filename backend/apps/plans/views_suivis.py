@@ -3,7 +3,10 @@ Vues API REST pour les Suivis/Inventaires (standalone).
 """
 from django.db.models import Q
 
+from django.http import HttpResponse
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import viewsets, permissions
+from rest_framework.decorators import action
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.filters import SearchFilter, OrderingFilter
 
@@ -75,6 +78,36 @@ class SuiviInventaireViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
             self.queryset, user, 'id_pg', extra=extra,
             exploration=self.lecture_exploration(),  # #683, `retrieve` seul
         )
+
+    @extend_schema(
+        summary="Exporter la liste des inventaires et suivis (Excel)",
+        description=(
+            "#828 — Bouton « Générer » de la page Inventaires et suivis : une ligne par "
+            "inventaire ou suivi de la liste, mêmes filtres et même recherche que "
+            "`GET /api/inventaires/suivis/`, sans pagination. Nomenclatures en libellés."
+        ),
+        responses={(200, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'):
+                   OpenApiResponse(description="Classeur Excel")},
+    )
+    @action(detail=False, methods=['get'], url_path='export', pagination_class=None)
+    def export(self, request):
+        """
+        #828 — Export Excel de la liste, telle que l'écran la montre.
+
+        GET /api/inventaires/suivis/export/?<filtres de la liste>
+        """
+        from django.utils import timezone
+        from .services_export_inventaires import construire_export_inventaires
+
+        suivis = (self.filter_queryset(self.get_queryset())
+                  .prefetch_related('operations__sites')
+                  .order_by('intitule'))
+        contenu = construire_export_inventaires(suivis)
+        nom = f"inventaires-suivis-{timezone.localdate():%Y-%m-%d}.xlsx"
+        reponse = HttpResponse(
+            contenu, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        reponse['Content-Disposition'] = f'attachment; filename="{nom}"'
+        return reponse
 
     def perform_create(self, serializer):
         serializer.save(id_utilisateur_ajout=self.request.user)
