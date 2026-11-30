@@ -10,6 +10,7 @@ from .serializers import (
     CampanuleProtocoleDetailSerializer,
     CampanuleAutocompleteSerializer,
 )
+from apps.core.parametres import entier_borne
 
 
 class CampanuleViewSet(viewsets.ReadOnlyModelViewSet):
@@ -58,7 +59,7 @@ class CampanuleViewSet(viewsets.ReadOnlyModelViewSet):
         """
         search = request.query_params.get('search', '').strip()
 
-        limit = min(int(request.query_params.get('limit', 20)), 100)
+        limit = entier_borne(request.query_params, 'limit', 20, 1, 100)
 
         from django.db import connection
         with connection.cursor() as cursor:

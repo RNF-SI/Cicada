@@ -7,6 +7,7 @@ from rest_framework.response import Response
 
 from .models import Inpg
 from .serializers import InpgDetailSerializer, InpgListSerializer
+from apps.core.parametres import entier_borne
 
 
 class InpgViewSet(viewsets.ReadOnlyModelViewSet):
@@ -41,7 +42,7 @@ class InpgViewSet(viewsets.ReadOnlyModelViewSet):
         if len(search) < 2:
             return Response([])
 
-        limit = min(int(request.query_params.get('limit', 20)), 100)
+        limit = entier_borne(request.query_params, 'limit', 20, 1, 100)
 
         from django.db import connection
         # Recherche par mots : chaque mot doit apparaître (sous-chaîne, sans

@@ -51,6 +51,7 @@ PARAM_ID_ORGANISME = OpenApiParameter(
     'id', OpenApiTypes.INT, OpenApiParameter.PATH,
     description="Identifiant de l'organisme (id_organisme)",
 )
+from apps.core.parametres import entier_borne
 _ORGANISME_DETAIL_ACTIONS = [
     'retrieve', 'update', 'partial_update', 'destroy', 'assign_site', 'bulk_assign_sites', 'sites',
 ]
@@ -1235,7 +1236,7 @@ class SiteViewSet(viewsets.ModelViewSet):
             )
 
         # Pagination
-        page_size = min(int(request.query_params.get('page_size', 100)), 500)
+        page_size = entier_borne(request.query_params, 'page_size', 100, 1, 500)
         sites = sites[:page_size]
 
         # Pré-calculer les sites accessibles à l'utilisateur pour déterminer has_access
@@ -1319,7 +1320,7 @@ class SiteViewSet(viewsets.ModelViewSet):
             )
 
         # Pagination simple
-        page_size = int(request.query_params.get('page_size', 100))
+        page_size = entier_borne(request.query_params, 'page_size', 100, 1, 500)
         sites = sites[:page_size]
 
         sites_data = []

@@ -1263,3 +1263,38 @@ def test_lisez_moi_decrit_les_six_modes():
     for label in _MODE_LABELS.values():
         assert label in text
     assert "Catégorie de dépense" in text
+
+
+@pytest.mark.parametrize("colonne,valeur", [
+    ("budget_fonctionnement", "inf"),
+    ("budget_fonctionnement", "NaN"),
+    ("budget_fonctionnement", "1e999"),
+    ("budget_fonctionnement", "10000000000"),   # ≥ 10¹⁰ : hors de numeric(12,2)
+    ("jours", "1000000"),                       # ≥ 10⁶ : hors de numeric(8,2)
+    ("jours", "-inf"),
+])
+def test_841_valeur_extreme_erreur_de_ligne_et_jamais_500(colonne, valeur):
+    """#841 — une cellule inf / NaN / 1e999 ou un montant hors bornes est une
+    erreur désignant l'onglet et la ligne, pas un 500 à l'écriture."""
+    user = SuperAdminFactory()
+    plan, ind = _plan_with_indicateur(user)
+    poste = _add_poste(plan)
+    parsed = _parsed_with_budget_rh("I1", ind.id_indicateur, "Q1", poste.id_poste)
+    onglet = "budgets" if colonne.startswith("budget") else "rh"
+    parsed[onglet][0][colonne] = valeur
+
+    report = validate_actions_import(plan, parsed)
+
+    assert not report.can_import
+    erreurs = [e for e in report.errors if e["column"] == colonne]
+    assert erreurs and erreurs[0]["row"] == 3, report.errors
+    assert erreurs[0]["sheet"] in ("Budgets", "RH")
+
+
+def test_841_entier_et_decimal_extremes_de_l_import_arborescence():
+    from apps.plans.services_import import _as_decimal, _as_int
+    for texte in ("inf", "-inf", "NaN", "1e999"):
+        assert _as_int(texte) is None
+        assert _as_decimal(texte) is None
+    assert _as_int("12") == 12
+    assert _as_decimal("2,5") == Decimal("2.5")

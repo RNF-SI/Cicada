@@ -145,7 +145,8 @@ def _ligne_ou_vierge():
 
 
 def lire_organismes(texte):
-    return frozenset(int(x) for x in (texte or '').split(',') if x.strip().lstrip('-').isdigit())
+    # #841 — « --5 » passait `lstrip('-').isdigit()` puis faisait échouer int().
+    return frozenset(int(x) for x in (texte or '').split(',') if re.fullmatch(r'-?\d{1,10}', x.strip()))
 
 
 def _environnement(champ):
@@ -263,7 +264,7 @@ def _valider(champ, valeur):
         return valeur
     if champ == 'organismes_exclus':
         morceaux = [m.strip() for m in valeur.split(',') if m.strip()]
-        if any(not m.lstrip('-').isdigit() for m in morceaux):
+        if any(not re.fullmatch(r'-?\d{1,10}', m) for m in morceaux):
             raise ErreurReglage('invalide', "Organismes à ignorer : des id_organisme séparés par des virgules.")
         return ','.join(morceaux)
     if champ in ('code_application', 'db_name', 'db_user') and re.search(r'\s', valeur):

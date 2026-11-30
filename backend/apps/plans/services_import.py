@@ -1975,7 +1975,7 @@ def _as_int(value):
         return None
     try:
         return int(float(text.replace(",", ".")))
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, OverflowError):  # #841 — « inf », « 1e999 », « NaN »
         return None
 
 
@@ -2938,9 +2938,12 @@ def _as_decimal(value):
     if not text:
         return None
     try:
-        return Decimal(text)
+        valeur = Decimal(text)
     except InvalidOperation:
         return None
+    # #841 — « NaN », « inf », « 1e999 » se lisent en Decimal mais ne
+    # s'écrivent pas : invalides comme une cellule non numérique.
+    return valeur if valeur.is_finite() and abs(valeur) < Decimal("1e15") else None
 
 
 def _params_bloc(row) -> dict:

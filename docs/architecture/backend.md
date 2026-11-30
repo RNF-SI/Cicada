@@ -76,6 +76,8 @@ Les règles elles-mêmes, et leurs raisons, sont dans les fiches : droits ([23](
 - Un serializer d'écriture avec des listes imbriquées hérite de `SansValeurParDefautEnMiseAJourMixin` (`apps/core/serializer_mixins.py`) : un `PUT` qui omet une liste garde l'existant au lieu de la vider.
 - Chaque modèle rattaché à un plan expose `get_plan_de_gestion()`. Le verrou brouillon et le contrôle d'écriture (`plan_de()`) s'en servent : un nouveau modèle de l'arborescence doit l'avoir.
 
+**Entrées.** Un paramètre de requête numérique se lit par `entier_borne(params, nom, defaut, mini, maxi)` (`apps/core/parametres.py`), jamais par `int(request.query_params.get(…))` : une valeur vide, non numérique, négative ou énorme donnait un 500 (#841). Une liste d'identifiants (`?zones=…`) : `entiers()` (`apps/search/filters.py`, idem au hub). Dans un classeur d'import, une cellule `inf`, `NaN` ou `1e999` est invalide, et un montant est borné par sa colonne (`numeric(12,2)`, `numeric(8,2)`) : erreur de ligne, pas d'exception à l'écriture.
+
 **Journal d'activité.** Les signaux de `apps/core/activity_signals.py` journalisent créations, modifications et changements de membres. Un geste qu'ils ne voient pas (action d'une vue, réglage) s'écrit par `ActivityService` (`apps/core/services.py`). Détail : [04. Historique d'activité](../fonctionnalites/04-activite.md).
 
 **Celery.**

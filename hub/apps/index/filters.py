@@ -12,6 +12,7 @@ ce qui supprime la classe de bugs où une facette filtrait différemment selon l
 mode.
 """
 
+import re
 import datetime
 
 from django.contrib.postgres.search import (
@@ -56,8 +57,11 @@ def liste(params, cle):
 
 
 def entiers(params, cle):
-    """Idem, en ne gardant que les valeurs numériques."""
-    return [int(v) for v in liste(params, cle) if v.lstrip('-').isdigit()]
+    """Idem, en ne gardant que les valeurs numériques qu'une colonne entière
+    accepte (#841 : « --5 » passait `lstrip('-').isdigit()` puis faisait
+    échouer `int()`, un entier énorme faisait échouer PostgreSQL)."""
+    return [int(v) for v in liste(params, cle)
+            if re.fullmatch(r'-?\d{1,10}', v) and abs(int(v)) <= 2 ** 31 - 1]
 
 
 def booleen(params, cle, defaut=False):

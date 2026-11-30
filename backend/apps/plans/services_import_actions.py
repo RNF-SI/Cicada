@@ -96,9 +96,12 @@ def _as_decimal(value):
     if not text:
         return None
     try:
-        return Decimal(text.replace(",", ".").replace(" ", ""))
+        valeur = Decimal(text.replace(",", ".").replace(" ", ""))
     except (InvalidOperation, ValueError):
         return None
+    # #841 — « NaN », « inf », « 1e999 » se lisent en Decimal mais ne
+    # s'écrivent pas : invalides comme une cellule non numérique.
+    return valeur if valeur.is_finite() else None
 
 
 _HEADER_ROW = 2
@@ -2133,7 +2136,7 @@ def validate_actions_import(plan, parsed: dict, appariements: dict | None = None
                 )
         return annee
 
-    def _check_amount(sheet, row, col, label):
+    def _check_amount(sheet, row, col, label, maximum=Decimal("1e10")):
         raw = row.get(col)
         if not _cell_str(raw):
             return
@@ -2143,6 +2146,13 @@ def validate_actions_import(plan, parsed: dict, appariements: dict | None = None
         elif value < 0:
             report.add(
                 sheet, row["_row"], col, ERROR, f"{label} ne peut pas être négatif."
+            )
+        elif value >= maximum:
+            # #841 — sinon la valeur passait la validation et l'écriture
+            # échouait (colonnes numeric(12,2) et numeric(8,2)) : erreur 500.
+            report.add(
+                sheet, row["_row"], col, ERROR,
+                f"{label} est trop grand (au plus {maximum - Decimal('0.01'):,.2f}).".replace(",", " "),
             )
 
     a_creer = parsed.get("postes_a_creer", {})
@@ -2263,7 +2273,7 @@ def validate_actions_import(plan, parsed: dict, appariements: dict | None = None
     for row in parsed.get("rh", []):
         ac = _cell_str(row.get("action"))
         _check_action_annee("RH", row, ac)
-        _check_amount("RH", row, "jours", "Le nombre de jours")
+        _check_amount("RH", row, "jours", "Le nombre de jours", maximum=Decimal("1e6"))
         categorie_raw = _cell_str(row.get("categorie_depense"))
         categorie = _parse_categorie(categorie_raw)
         if categorie_raw and categorie is None:

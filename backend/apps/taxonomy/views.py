@@ -14,6 +14,7 @@ from .serializers import (
     TaxrefAutocompleteSerializer,
     TaxrefVersionSerializer,
 )
+from apps.core.parametres import entier_borne
 
 
 class TaxrefViewSet(viewsets.ReadOnlyModelViewSet):
@@ -195,7 +196,7 @@ class TaxrefViewSet(viewsets.ReadOnlyModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        limit = min(int(request.query_params.get('limit', 20)), 100)
+        limit = entier_borne(request.query_params, 'limit', 20, 1, 100)
         qs = Taxref.objects.filter(
             **{f'{field}__icontains': ilike}
         ).order_by('cd_nom')[:limit]
