@@ -70,6 +70,17 @@ def clear_cache():
 
 
 @pytest.fixture(autouse=True)
+def coupe_circuit_du_hub_ferme():
+    """#849 — Le relais vers le hub garde, par processus, la trace d'un échec
+    récent (coupe-circuit) : sans cette remise à zéro, l'échec simulé d'un test
+    couperait les appels des suivants."""
+    from apps.search import relay
+    relay.reinitialiser_coupe_circuit()
+    yield
+    relay.reinitialiser_coupe_circuit()
+
+
+@pytest.fixture(autouse=True)
 def identite_instance_non_gardee():
     """
     L'identité de l'instance lue en base est gardée quelques secondes par

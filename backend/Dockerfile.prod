@@ -72,10 +72,15 @@ EXPOSE 8000
 
 ENTRYPOINT ["/entrypoint.sh"]
 
-# Gunicorn en production (3 workers, recyclés toutes les ~1000 requêtes — #846)
+# Gunicorn en production (3 workers, recyclés toutes les ~1000 requêtes — #846).
+# #849 — 4 fils d'exécution par processus : trois opérations lentes (export,
+# relais vers un hub lent, gros document) ne figent plus l'instance pour tous.
+# Délais : proxy du frontend 130 s > gunicorn 120 s > requête SQL 90 s.
 CMD ["gunicorn", "config.wsgi:application", \
      "--bind", "0.0.0.0:8000", \
      "--workers", "3", \
+     "--worker-class", "gthread", \
+     "--threads", "4", \
      "--timeout", "120", \
      "--max-requests", "1000", \
      "--max-requests-jitter", "100", \

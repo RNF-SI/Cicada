@@ -26,6 +26,7 @@ réponse incomplète qui se fait passer pour complète.
 """
 
 import logging
+import time
 
 import requests
 from rest_framework import status
@@ -37,8 +38,32 @@ from .raccordement import exploration_source, hub_url, jeton_lecture, raccordeme
 logger = logging.getLogger(__name__)
 
 #: L'exploration est une interface interactive : on préfère échouer vite plutôt
-#: que laisser tourner une roue pendant une minute.
-DELAI = 30
+#: que laisser tourner une roue pendant une minute. #849 — (connexion, lecture) :
+#: un hub lent (pas en panne) immobilisait un processus web 30 s par recherche.
+DELAI = (3, 10)
+
+#: #849 — Coupe-circuit : après un échec, le hub n'est plus appelé pendant
+#: COUPURE secondes (par processus) ; les recherches répondent 502 aussitôt au
+#: lieu d'attendre chacune le délai.
+COUPURE = 30
+_coupe_jusqua = 0.0
+
+
+def reinitialiser_coupe_circuit():
+    global _coupe_jusqua
+    _coupe_jusqua = 0.0
+
+
+def _hub_indisponible():
+    return Response(
+        {
+            'detail': (
+                "L'exploration centralisée est momentanément indisponible. "
+                "Les résultats ne peuvent pas être affichés."
+            )
+        },
+        status=status.HTTP_502_BAD_GATEWAY,
+    )
 
 
 def relais_actif():
@@ -77,6 +102,9 @@ def relayer(chemin, params=None):
     relais n'ait rien à traduire. Toute traduction ici serait un endroit de plus
     où les deux implémentations peuvent diverger.
     """
+    global _coupe_jusqua
+    if time.monotonic() < _coupe_jusqua:
+        return _hub_indisponible()
     ligne = raccordement()
     url = f"{hub_url(ligne)}{chemin}"
     try:
@@ -88,15 +116,8 @@ def relayer(chemin, params=None):
         )
     except requests.RequestException as erreur:
         logger.error("Hub d'exploration injoignable (%s) : %s", url, erreur)
-        return Response(
-            {
-                'detail': (
-                    "L'exploration centralisée est momentanément indisponible. "
-                    "Les résultats ne peuvent pas être affichés."
-                )
-            },
-            status=status.HTTP_502_BAD_GATEWAY,
-        )
+        _coupe_jusqua = time.monotonic() + COUPURE
+        return _hub_indisponible()
 
     if reponse.status_code >= 500:
         logger.error(

@@ -247,6 +247,10 @@ sudo a2enmod proxy proxy_http proxy_wstunnel ssl headers
     ProxyPreserveHost On
     ProxyRequests Off
 
+    # Au-delà des 120 s de l'application : un export ou une duplication longs
+    # n'aboutissent pas en erreur 502 (le défaut d'Apache est 60 s).
+    ProxyTimeout 130
+
     # Tout passe par le conteneur frontend, qui transmet lui-même /api à l'application.
     ProxyPass / http://127.0.0.1:8090/
     ProxyPassReverse / http://127.0.0.1:8090/
@@ -267,7 +271,7 @@ sudo systemctl reload apache2
 sudo certbot --apache -d cicada.mon-organisme.org
 ```
 
-Certbot crée le virtual host HTTPS (`cicada-le-ssl.conf`) en recopiant le précédent, et redirige HTTP vers HTTPS. Relisez-le : on ne doit y trouver que les deux lignes `ProxyPass /` et `ProxyPassReverse /`, plus les lignes de certificat.
+Certbot crée le virtual host HTTPS (`cicada-le-ssl.conf`) en recopiant le précédent, et redirige HTTP vers HTTPS. Relisez-le : on ne doit y trouver que les lignes `ProxyTimeout`, `ProxyPass /` et `ProxyPassReverse /`, plus les lignes de certificat.
 
 Ajoutez-y une ligne, pour que le navigateur ne revienne jamais en clair (et n'y envoie jamais la session) — module `headers` (`sudo a2enmod headers`) :
 

@@ -41,6 +41,7 @@ vhost() {
     ProxyPreserveHost On
     ProxyRequests Off
 $regle_api
+    ProxyTimeout 130
     ProxyPass / http://127.0.0.1:$FRONTEND_PORT/
     ProxyPassReverse / http://127.0.0.1:$FRONTEND_PORT/
 </VirtualHost>
