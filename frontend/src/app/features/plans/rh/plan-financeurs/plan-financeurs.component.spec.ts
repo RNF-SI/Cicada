@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 
 import { AdminService } from '../../../../core/services/admin.service';
 import { RhService } from '../../../../core/services/rh.service';
@@ -63,5 +63,17 @@ describe('PlanFinanceursComponent (#790)', () => {
     expect(rh.updateFinanceur).toHaveBeenCalledWith(1, expect.objectContaining({
       nom: 'Agence RMC (contrat)', id_categorie: 3, categorie_libre: '',
     }));
+  });
+
+  it('#864 — un double clic sur « Ajouter » ne crée qu\'un financeur', () => {
+    const reponse = new Subject<unknown>();
+    rh.createFinanceur.mockReturnValue(reponse.asObservable());
+    component.nom = 'Région';
+    component.enregistrer();
+    component.enregistrer();
+    expect(rh.createFinanceur).toHaveBeenCalledTimes(1);
+    expect(component.peutEnregistrer()).toBe(false);
+    reponse.error({ status: 500 });
+    expect(component.peutEnregistrer()).toBe(true);
   });
 });

@@ -63,6 +63,7 @@ Quel que soit le mode, la connexion aboutit au même couple de jetons JWT (`repo
 - Le rafraîchissement (`RafraichissementSerializer`, `apps/authentication/sessions.py`) refuse aussi un compte désactivé, un jeton antérieur à un changement de mot de passe et, en mode GeoNature, un compte retiré de UsersHub.
 - Compte désactivé (`Role.active = False`) : refusé dès la requête suivante (`regles.compte_autorise()`, appliqué par `JWTAuthentificationActivite.get_user`). Django et simplejwt ne lisaient que `is_active`.
 - **Côté écran** : seul un refus du rafraîchissement (400, 401, 403 : `sessionRefusee()`, `auth.service.ts`) clôt la session et renvoie à `/auth/login?raison=session-expiree`. Une coupure réseau ou une erreur 5xx ne déconnecte jamais. `SessionEcheanceService` prévient avant `session_fin` (`AuthService.finDeSession()`).
+- **Stockage du navigateur** (#864) : `auth.service.ts` n'y accède que par `lire()` / `ecrire()` / `retirer()` / `lireJson()`, qui ne lèvent jamais. Une valeur illisible est purgée et l'application démarre déconnectée ; un stockage bloqué laisse la session en mémoire, sans plus.
 - Impersonation : jetons propres, une heure au plus, lecture seule — voir [05. Impersonnation](05-impersonnation.md).
 
 ### Essais de connexion

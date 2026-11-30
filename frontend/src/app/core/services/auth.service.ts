@@ -36,6 +36,49 @@ const IMPERSONATION_KEY = 'impersonation_info';
 const ORIGINAL_TOKENS_KEY = 'original_auth_tokens';
 const ORIGINAL_USER_KEY = 'original_user';
 
+/*
+ * #864 — Accès au stockage du navigateur qui ne lève jamais. Une valeur
+ * illisible (non JSON) ou un stockage bloqué par le navigateur faisaient
+ * échouer le service à chaque injection (gardes, intercepteurs) : application
+ * inutilisable jusqu'à l'effacement manuel des données du site. Désormais, la
+ * valeur illisible est purgée et l'application démarre déconnectée ; sans
+ * stockage, la session ne survit pas au rechargement, rien de plus.
+ */
+function lire(cle: string): string | null {
+  try {
+    return localStorage.getItem(cle);
+  } catch {
+    return null;
+  }
+}
+
+function ecrire(cle: string, valeur: string): void {
+  try {
+    localStorage.setItem(cle, valeur);
+  } catch {
+    // stockage indisponible : la session reste en mémoire
+  }
+}
+
+function retirer(cle: string): void {
+  try {
+    localStorage.removeItem(cle);
+  } catch {
+    // stockage indisponible : rien à retirer
+  }
+}
+
+function lireJson<T>(cle: string): T | null {
+  const valeur = lire(cle);
+  if (!valeur) return null;
+  try {
+    return JSON.parse(valeur) as T;
+  } catch {
+    retirer(cle);
+    return null;
+  }
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -116,7 +159,7 @@ export class AuthService {
 
       // Only verify token if it's been more than 30 minutes since last verification
       // This avoids unnecessary API calls on every page load/new window
-      const lastVerified = localStorage.getItem(TOKEN_TIMESTAMP_KEY);
+      const lastVerified = lire(TOKEN_TIMESTAMP_KEY);
       const thirtyMinutesAgo = Date.now() - (30 * 60 * 1000);
       // #746 — Un profil mis en cache avant l'arrivée des CGU ne dit pas s'il
       // faut les accepter : on le relit sans attendre.
@@ -190,7 +233,7 @@ export class AuthService {
    * Update the last verification timestamp
    */
   private updateVerificationTimestamp(): void {
-    localStorage.setItem(TOKEN_TIMESTAMP_KEY, Date.now().toString());
+    ecrire(TOKEN_TIMESTAMP_KEY, Date.now().toString());
   }
 
   /**
@@ -249,9 +292,9 @@ export class AuthService {
           this.storeUser(response.user);
           this.updateVerificationTimestamp();
           if (response.deconnexion) {
-            localStorage.setItem(SSO_LOGOUT_KEY, response.deconnexion);
+            ecrire(SSO_LOGOUT_KEY, response.deconnexion);
           } else {
-            localStorage.removeItem(SSO_LOGOUT_KEY);
+            retirer(SSO_LOGOUT_KEY);
           }
           this.currentUserSignal.set(response.user);
           this.isInitializedSignal.set(true);
@@ -329,8 +372,8 @@ export class AuthService {
     const tokens = this.getStoredTokens();
     // #690 — connecté par un fournisseur d'identité : sa session aussi se ferme,
     // sinon « Se connecter avec … » rouvrirait CICADA sans rien demander.
-    const finFournisseur = localStorage.getItem(SSO_LOGOUT_KEY);
-    localStorage.removeItem(SSO_LOGOUT_KEY);
+    const finFournisseur = lire(SSO_LOGOUT_KEY);
+    retirer(SSO_LOGOUT_KEY);
     const quitterLeFournisseur = () => {
       if (finFournisseur && /^https?:\/\//.test(finFournisseur)) {
         this.quitterVers(finFournisseur);
@@ -463,21 +506,19 @@ export class AuthService {
 
   // Private storage methods
   private storeTokens(tokens: AuthTokens): void {
-    localStorage.setItem(TOKEN_KEY, JSON.stringify(tokens));
+    ecrire(TOKEN_KEY, JSON.stringify(tokens));
   }
 
   private getStoredTokens(): AuthTokens | null {
-    const tokens = localStorage.getItem(TOKEN_KEY);
-    return tokens ? JSON.parse(tokens) : null;
+    return lireJson<AuthTokens>(TOKEN_KEY);
   }
 
   private storeUser(user: User): void {
-    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    ecrire(USER_KEY, JSON.stringify(user));
   }
 
   private getStoredUser(): User | null {
-    const user = localStorage.getItem(USER_KEY);
-    return user ? JSON.parse(user) : null;
+    return lireJson<User>(USER_KEY);
   }
 
   /**
@@ -487,9 +528,9 @@ export class AuthService {
    * l'accueil.
    */
   private clearAuthData(raison?: 'expiree'): void {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
-    localStorage.removeItem(TOKEN_TIMESTAMP_KEY);
+    retirer(TOKEN_KEY);
+    retirer(USER_KEY);
+    retirer(TOKEN_TIMESTAMP_KEY);
     this.clearImpersonationData();
     this.impersonationInfoSignal.set(null);
     this.currentUserSignal.set(null);
@@ -621,19 +662,18 @@ export class AuthService {
 
   // Private impersonation storage methods
   private storeImpersonationInfo(info: ImpersonationInfo): void {
-    localStorage.setItem(IMPERSONATION_KEY, JSON.stringify(info));
+    ecrire(IMPERSONATION_KEY, JSON.stringify(info));
   }
 
   private getStoredImpersonationInfo(): ImpersonationInfo | null {
-    const info = localStorage.getItem(IMPERSONATION_KEY);
-    return info ? JSON.parse(info) : null;
+    return lireJson<ImpersonationInfo>(IMPERSONATION_KEY);
   }
 
   private clearImpersonationData(): void {
-    localStorage.removeItem(IMPERSONATION_KEY);
+    retirer(IMPERSONATION_KEY);
     // Anciennes versions : jetons du super admin gardés pendant l'impersonation.
-    localStorage.removeItem(ORIGINAL_TOKENS_KEY);
-    localStorage.removeItem(ORIGINAL_USER_KEY);
+    retirer(ORIGINAL_TOKENS_KEY);
+    retirer(ORIGINAL_USER_KEY);
   }
 
   // ==================== CGU (#746) ====================

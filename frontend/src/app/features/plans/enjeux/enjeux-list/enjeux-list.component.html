@@ -697,7 +697,7 @@
 </app-form-field>
                             </div>
                             <div class="inline-form-actions">
-                              <button mat-flat-button color="primary" (click)="savePression(facteur)" [disabled]="!newPressionLibelle.trim()">
+                              <button mat-flat-button color="primary" (click)="savePression(facteur)" [disabled]="!newPressionLibelle.trim() || envoiEnCours('pression')">
                                 {{ 'common.actions.save' | translate }}
                               </button>
                               <button mat-stroked-button (click)="cancelAddPression()">
@@ -712,7 +712,7 @@
                               {{ 'enjeux.pression.addButton' | translate }}
                             </button>
                             @if (!(facteur.pressions && facteur.pressions.length)) {
-                              <button class="none-item-btn" (click)="createUndefinedPression(facteur)">
+                              <button class="none-item-btn" (click)="createUndefinedPression(facteur)" [disabled]="envoiEnCours('nonDefini')">
                                 {{ 'enjeux.pression.noneButton' | translate }}
                               </button>
                             }
@@ -741,7 +741,7 @@
 </app-form-field>
                     </div>
                     <div class="inline-form-actions">
-                      <button mat-flat-button color="primary" (click)="saveFacteurInfluence()" [disabled]="!newFacteurLibelle.trim()">
+                      <button mat-flat-button color="primary" (click)="saveFacteurInfluence()" [disabled]="!newFacteurLibelle.trim() || envoiEnCours('facteur')">
                         {{ 'common.actions.save' | translate }}
                       </button>
                       <button mat-stroked-button (click)="cancelAddFacteur()">
@@ -756,7 +756,7 @@
                       {{ 'enjeux.facteurInfluence.addButton' | translate }}
                     </button>
                     @if (selectedFacteurs().length === 0) {
-                      <button class="none-item-btn" (click)="createUndefinedFacteur()">
+                      <button class="none-item-btn" (click)="createUndefinedFacteur()" [disabled]="envoiEnCours('nonDefini')">
                         {{ 'enjeux.facteurInfluence.noneButton' | translate }}
                       </button>
                     }
@@ -1455,7 +1455,7 @@
                                           <i class="fi fi-rr-plus-small"></i> {{ 'enjeux.indicateurs.addButton' | translate }}
                                         </button>
                                         @if (!(ne.indicateurs && ne.indicateurs.length)) {
-                                          <button class="none-item-btn" (click)="createUndefinedIndicateur(ne)">
+                                          <button class="none-item-btn" (click)="createUndefinedIndicateur(ne)" [disabled]="envoiEnCours('nonDefini')">
                                             {{ 'enjeux.indicateurs.noneButton' | translate }}
                                           </button>
                                         }
@@ -1483,7 +1483,7 @@
 </app-form-field>
                                   </div>
                                   <div class="inline-form-actions">
-                                    <button mat-flat-button color="primary" (click)="saveNe(olt)" [disabled]="!newNeLibelle.trim()">
+                                    <button mat-flat-button color="primary" (click)="saveNe(olt)" [disabled]="!newNeLibelle.trim() || envoiEnCours('ne')">
                                       {{ 'common.actions.save' | translate }}
                                     </button>
                                     <button mat-stroked-button (click)="cancelAddNe()">
@@ -1498,7 +1498,7 @@
                                     {{ 'enjeux.niveauExigence.addButton' | translate }}
                                   </button>
                                   @if (!(olt.niveaux_exigence && olt.niveaux_exigence.length)) {
-                                    <button class="none-item-btn" (click)="createUndefinedNe(olt)">
+                                    <button class="none-item-btn" (click)="createUndefinedNe(olt)" [disabled]="envoiEnCours('nonDefini')">
                                       {{ 'enjeux.niveauExigence.noneButton' | translate }}
                                     </button>
                                   }
@@ -1526,7 +1526,7 @@
 </app-form-field>
                   </div>
                   <div class="inline-form-actions">
-                    <button mat-flat-button color="primary" (click)="saveOlt()" [disabled]="!newOltLibelle.trim()">
+                    <button mat-flat-button color="primary" (click)="saveOlt()" [disabled]="!newOltLibelle.trim() || envoiEnCours('olt')">
                       {{ 'common.actions.save' | translate }}
                     </button>
                     <button mat-stroked-button (click)="cancelAddOlt()">
@@ -2346,7 +2346,7 @@
                                   <i class="fi fi-rr-plus-small"></i> {{ 'enjeux.indicateurPression.addButton' | translate }}
                                 </button>
                                 @if (!(ra.indicateurs && ra.indicateurs.length)) {
-                                  <button class="none-item-btn" (click)="createUndefinedIndicateurForRa(ra)">
+                                  <button class="none-item-btn" (click)="createUndefinedIndicateurForRa(ra)" [disabled]="envoiEnCours('nonDefini')">
                                     {{ 'enjeux.indicateurPression.noneButton' | translate }}
                                   </button>
                                 }
@@ -2375,7 +2375,7 @@
 </app-form-field>
                           </div>
                           <div class="inline-form-actions">
-                            <button mat-flat-button color="primary" (click)="saveRa(oo)" [disabled]="!newRaLibelle.trim()">
+                            <button mat-flat-button color="primary" (click)="saveRa(oo)" [disabled]="!newRaLibelle.trim() || envoiEnCours('ra')">
                               {{ 'common.actions.save' | translate }}
                             </button>
                             <button mat-stroked-button (click)="cancelAddRa()">
@@ -2390,7 +2390,7 @@
                             {{ 'enjeux.resultatAttendu.addButton' | translate }}
                           </button>
                           @if (!(oo.resultats_attendus && oo.resultats_attendus.length)) {
-                            <button class="none-item-btn" (click)="createUndefinedRa(oo)">
+                            <button class="none-item-btn" (click)="createUndefinedRa(oo)" [disabled]="envoiEnCours('nonDefini')">
                               {{ 'enjeux.resultatAttendu.noneButton' | translate }}
                             </button>
                           }
@@ -2456,7 +2456,7 @@
                     }
                   </div>
                   <div class="inline-form-actions">
-                    <button mat-flat-button color="primary" (click)="saveOo()" [disabled]="!newOoLibelle.trim() || (!isSelectedFcr() && newOoPressionIds.length === 0)">
+                    <button mat-flat-button color="primary" (click)="saveOo()" [disabled]="!newOoLibelle.trim() || (!isSelectedFcr() && newOoPressionIds.length === 0) || envoiEnCours('oo')">
                       {{ 'common.actions.save' | translate }}
                     </button>
                     <button mat-stroked-button (click)="cancelAddOo()">

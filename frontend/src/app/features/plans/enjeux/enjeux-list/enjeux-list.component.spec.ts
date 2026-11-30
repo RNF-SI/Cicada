@@ -3031,6 +3031,77 @@ describe('EnjeuxListComponent', () => {
       ]);
     });
   });
+
+  // =========================================================================
+  // #864 — double clic sur « Enregistrer » : une seule requête
+  // =========================================================================
+  describe('double clic sur « Enregistrer » (#864)', () => {
+    type Cas = { nom: string; service: string; preparer: () => void; enregistrer: () => void };
+    const cas: Cas[] = [
+      { nom: 'facteur', service: 'createFacteurInfluence',
+        preparer: () => { component['selectedEnjeuSlug'].set('protection-zones-humides'); component.newFacteurLibelle = 'F'; },
+        enregistrer: () => component.saveFacteurInfluence() },
+      { nom: 'pression', service: 'createPression',
+        preparer: () => { component.newPressionLibelle = 'P'; },
+        enregistrer: () => component.savePression({ id_facteur_influence: 101 } as any) },
+      { nom: 'OLT', service: 'createObjectifLongTerme',
+        preparer: () => { component['selectedEnjeuSlug'].set('protection-zones-humides'); component.newOltLibelle = 'O'; },
+        enregistrer: () => component.saveOlt() },
+      { nom: 'niveau d\'exigence', service: 'createNiveauExigence',
+        preparer: () => { component.newNeLibelle = 'N'; },
+        enregistrer: () => component.saveNe({ id_olt: 501 } as any) },
+      { nom: 'indicateur d\'état', service: 'createIndicateur',
+        preparer: () => { component.newIndicateurNom = 'I'; },
+        enregistrer: () => component.saveIndicateur({ id_ne: 701 } as any) },
+      { nom: 'OO', service: 'createObjectifOperationnel',
+        preparer: () => { component['selectedEnjeuSlug'].set('protection-zones-humides'); component.newOoLibelle = 'OO'; component.newOoPressionIds = [301]; },
+        enregistrer: () => component.saveOo() },
+      { nom: 'résultat attendu', service: 'createResultatAttendu',
+        preparer: () => { component.newRaLibelle = 'R'; },
+        enregistrer: () => component.saveRa({ id_oo: 1001 } as any) },
+      { nom: 'indicateur de pression', service: 'createIndicateur',
+        preparer: () => { component.newOoIndicateurNom = 'IP'; component.ooIndicateurFormMetriques = []; },
+        enregistrer: () => component.saveIndicateurForRa({ id_ra: 1101 } as any) },
+      { nom: '« Je n\'ai pas de facteur »', service: 'createFacteurInfluence',
+        preparer: () => { component['selectedEnjeuSlug'].set('protection-zones-humides'); },
+        enregistrer: () => component.createUndefinedFacteur() },
+      { nom: '« Je n\'ai pas de résultat attendu »', service: 'createResultatAttendu',
+        preparer: () => undefined,
+        enregistrer: () => component.createUndefinedRa({ id_oo: 1001 } as any) },
+    ];
+
+    beforeEach(() => setup());
+
+    for (const c of cas) {
+      it(`${c.nom} : un second clic pendant l'envoi n'envoie rien, l'envoi fini le permet de nouveau`, () => {
+        const reponse = new Subject<any>();
+        mockEnjeuService[c.service].mockReturnValue(reponse.asObservable());
+        c.preparer();
+        c.enregistrer();
+        c.preparer();
+        c.enregistrer();
+        expect(mockEnjeuService[c.service]).toHaveBeenCalledTimes(1);
+
+        reponse.error({ status: 500 });
+        mockEnjeuService[c.service].mockReturnValue(new Subject<any>().asObservable());
+        c.preparer();
+        c.enregistrer();
+        expect(mockEnjeuService[c.service]).toHaveBeenCalledTimes(2);
+      });
+    }
+
+    it('le bouton « Enregistrer » de chaque création est désactivé pendant l\'envoi', () => {
+      const gabarit = readFileSync(join(__dirname, 'enjeux-list.component.html'), 'utf8');
+      const appels = ['saveFacteurInfluence()', 'savePression(', 'saveOlt()', 'saveNe(', 'saveOo()', 'saveRa('];
+      for (const appel of appels) {
+        const boutons = gabarit.match(new RegExp(`<button[^>]*\\(click\\)="${appel.replace(/[()]/g, '\\$&')}[^>]*>`, 'g')) ?? [];
+        expect(boutons.length).toBeGreaterThan(0);
+        for (const bouton of boutons) {
+          expect(bouton).toContain('envoiEnCours(');
+        }
+      }
+    });
+  });
 });
 
 describe('EnjeuxListComponent — partage/copie d\'une action (#585)', () => {
@@ -3904,4 +3975,5 @@ describe('EnjeuxListComponent — partage d\'un indicateur (#585)', () => {
       expect(carte.querySelector('button[title="enjeux.share.indicateurPression.linkAction"]')).toBeTruthy();
     });
   });
+
 });

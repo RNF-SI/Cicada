@@ -10,6 +10,7 @@ import { ChangeDetectionStrategy, Component, OnChanges, inject, input, signal } 
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { finalize } from 'rxjs';
 
 import { AdminService } from '../../../../core/services/admin.service';
 import { RhService } from '../../../../core/services/rh.service';
@@ -62,8 +63,12 @@ export class PlanFinanceursComponent implements OnChanges {
     });
   }
 
+  /** #864 — un seul envoi à la fois : un double clic ne crée pas deux financeurs. */
+  private envoiEnCours = false;
+
   peutEnregistrer(): boolean {
-    return !!this.nom.trim() && (this.categorie !== AUTRE_CATEGORIE || !!this.categorieLibre.trim());
+    return !this.envoiEnCours && !!this.nom.trim()
+      && (this.categorie !== AUTRE_CATEGORIE || !!this.categorieLibre.trim());
   }
 
   modifier(f: Financeur): void {
@@ -94,7 +99,8 @@ export class PlanFinanceursComponent implements OnChanges {
     const appel = this.enEdition
       ? this.rhService.updateFinanceur(this.enEdition.id_financeur, payload)
       : this.rhService.createFinanceur(payload);
-    appel.subscribe({
+    this.envoiEnCours = true;
+    appel.pipe(finalize(() => { this.envoiEnCours = false; })).subscribe({
       next: () => { this.annuler(); this.charger(); },
       error: (err) => this.erreur.set(
         err?.error?.nom?.[0] || this.translate.instant('plans.financeurs.saveError')),

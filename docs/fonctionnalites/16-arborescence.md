@@ -51,6 +51,7 @@ Les enjeux, FCR, OLT, OO et actions ont un code calculé (« Enjeu 2 », « FCR 
 
 - Tout utilisateur lié au plan lit toute l'arborescence (#610), un plan validé s'ouvre en lecture d'exploration à tout utilisateur connecté, sans données sensibles (#683).
 - Seuls les référents du plan et les gestionnaires écrivent, et **seulement en brouillon** (#248). Voir [23. Rôles et droits](23-droits.md).
+- **Créations en ligne** (#864) : un seul envoi à la fois par formulaire (`unSeulEnvoi(cle, () => requete)`, `envoiEnCours(cle)` désactive le bouton) — un double clic sur « Enregistrer » ou « Je n'ai pas de… » ne crée pas deux éléments. Tout nouveau formulaire de création de la page passe par là.
 - Le périmètre de lecture est centralisé dans `apps/plans/access.py` (`scope_by_plan()`), à réutiliser dans tout nouveau ViewSet.
 - Chaque modèle de l'arborescence porte `get_plan_de_gestion()` : c'est par elle que le verrou brouillon (`CanModifyOnlyDraftPlan`) et le droit d'écrire retrouvent le plan. Les ViewSets de l'arborescence portent `IsReferentOrReadOnly` + `CanModifyOnlyDraftPlan`. Mesures et réalisations n'ont pas le verrou : elles se saisissent sur un plan validé. Détail : [14. Plans § Verrouillage](14-plans.md#verrouillage-et-suppressions).
 

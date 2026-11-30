@@ -9,7 +9,7 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { FormsModule, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, forkJoin, map, Observable, of, switchMap } from 'rxjs';
+import { catchError, EMPTY, finalize, forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import { PlanStatut } from '../../../../core/models/admin.model';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatButtonModule } from '@angular/material/button';
@@ -1581,11 +1581,11 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     const enjeu = this.selectedEnjeu();
     if (!enjeu || !this.newFacteurLibelle.trim()) return;
 
-    this.enjeuService.createFacteurInfluence({
+    this.unSeulEnvoi('facteur', () => this.enjeuService.createFacteurInfluence({
       id_enjeu: enjeu.id_enjeu,
       libelle: this.newFacteurLibelle.trim(),
       description: this.newFacteurDescription.trim() || undefined
-    }).subscribe({
+    })).subscribe({
       next: () => {
         this.snackBar.open(
           this.translate.instant('enjeux.facteurInfluence.createSuccess'),
@@ -1613,8 +1613,31 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
   }
 
   /** Souscrit à la création d'un placeholder et affiche la préconisation. */
-  private createUndefinedElement(request$: Observable<any>): void {
-    request$.subscribe({
+  /**
+   * #864 — Un seul envoi à la fois par formulaire de création : un double clic
+   * (ou un clic répété sur un réseau lent) sur « Enregistrer » ou « Je n'ai
+   * pas de… » ne crée pas deux éléments. Le second appel ne part pas ; la fin
+   * de l'envoi, réussi ou non, rend la main. `envoiEnCours(cle)` désactive le
+   * bouton dans le gabarit.
+   */
+  private readonly envois = signal<ReadonlySet<string>>(new Set());
+
+  envoiEnCours(cle: string): boolean {
+    return this.envois().has(cle);
+  }
+
+  private unSeulEnvoi<T>(cle: string, requete: () => Observable<T>): Observable<T> {
+    if (this.envois().has(cle)) return EMPTY;
+    this.envois.update(e => new Set(e).add(cle));
+    return requete().pipe(finalize(() => this.envois.update(e => {
+      const reste = new Set(e);
+      reste.delete(cle);
+      return reste;
+    })));
+  }
+
+  private createUndefinedElement(requete: () => Observable<any>): void {
+    this.unSeulEnvoi('nonDefini', requete).subscribe({
       next: () => {
         this.snackBar.open(
           this.translate.instant('enjeux.undefined.recommendation'),
@@ -1632,7 +1655,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
   createUndefinedFacteur(): void {
     const enjeu = this.selectedEnjeu();
     if (!enjeu) return;
-    this.createUndefinedElement(
+    this.createUndefinedElement(() =>
       this.enjeuService.createFacteurInfluence({
         id_enjeu: enjeu.id_enjeu,
         libelle: this.undefinedLabel
@@ -1641,7 +1664,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
   }
 
   createUndefinedPression(facteur: FacteurInfluence): void {
-    this.createUndefinedElement(
+    this.createUndefinedElement(() =>
       this.enjeuService.createPression({
         id_facteur_influence: facteur.id_facteur_influence,
         libelle: this.undefinedLabel
@@ -1650,7 +1673,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
   }
 
   createUndefinedNe(olt: ObjectifLongTerme): void {
-    this.createUndefinedElement(
+    this.createUndefinedElement(() =>
       this.enjeuService.createNiveauExigence({
         id_olt: olt.id_olt,
         libelle: this.undefinedLabel
@@ -1659,7 +1682,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
   }
 
   createUndefinedRa(oo: ObjectifOperationnel): void {
-    this.createUndefinedElement(
+    this.createUndefinedElement(() =>
       this.enjeuService.createResultatAttendu({
         id_oo: oo.id_oo,
         libelle: this.undefinedLabel
@@ -1668,7 +1691,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
   }
 
   createUndefinedIndicateur(ne: NiveauExigence): void {
-    this.createUndefinedElement(
+    this.createUndefinedElement(() =>
       this.enjeuService.createIndicateur({
         id_ne: ne.id_ne,
         nom_indicateur: this.undefinedLabel,
@@ -1678,7 +1701,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
   }
 
   createUndefinedIndicateurForRa(ra: ResultatAttendu): void {
-    this.createUndefinedElement(
+    this.createUndefinedElement(() =>
       this.enjeuService.createIndicateur({
         id_resultat_attendu: ra.id_ra,
         nom_indicateur: this.undefinedLabel,
@@ -1816,12 +1839,12 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
   savePression(facteur: FacteurInfluence): void {
     if (!this.newPressionLibelle.trim()) return;
 
-    this.enjeuService.createPression({
+    this.unSeulEnvoi('pression', () => this.enjeuService.createPression({
       id_facteur_influence: facteur.id_facteur_influence,
       id_type_pression: this.selectedPressref()?.id_nomenclature || undefined,
       libelle: this.newPressionLibelle.trim(),
       description: this.newPressionDescription.trim() || undefined
-    }).subscribe({
+    })).subscribe({
       next: () => {
         this.snackBar.open(
           this.translate.instant('enjeux.pression.createSuccess'),
@@ -2598,11 +2621,11 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     const enjeu = this.selectedEnjeu();
     if (!enjeu || !this.newOltLibelle.trim()) return;
 
-    this.enjeuService.createObjectifLongTerme({
+    this.unSeulEnvoi('olt', () => this.enjeuService.createObjectifLongTerme({
       id_enjeu: enjeu.id_enjeu,
       libelle: this.newOltLibelle.trim(),
       description: this.newOltDescription.trim() || undefined
-    }).subscribe({
+    })).subscribe({
       next: (newOlt) => {
         this.snackBar.open(
           this.translate.instant('enjeux.olt.createSuccess'),
@@ -2747,11 +2770,11 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
   saveNe(olt: ObjectifLongTerme): void {
     if (!this.newNeLibelle.trim()) return;
 
-    this.enjeuService.createNiveauExigence({
+    this.unSeulEnvoi('ne', () => this.enjeuService.createNiveauExigence({
       id_olt: olt.id_olt,
       libelle: this.newNeLibelle.trim(),
       description: this.newNeDescription.trim() || undefined
-    }).subscribe({
+    })).subscribe({
       next: () => {
         this.snackBar.open(
           this.translate.instant('enjeux.niveauExigence.createSuccess'),
@@ -3413,7 +3436,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     if (this.newIndicateurType) payload.type_indicateur = this.newIndicateurType;
     if (this.newIndicateurDescription.trim()) payload.description = this.newIndicateurDescription.trim();
 
-    this.enjeuService.createIndicateur(payload).pipe(
+    this.unSeulEnvoi('indicateur', () => this.enjeuService.createIndicateur(payload)).pipe(
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: (createdIndicateur: any) => {
@@ -5593,13 +5616,13 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     //           (chaîne Facteur → Pression → OO). On bloque si rien n'est sélectionné.
     if (!isFcr && this.newOoPressionIds.length === 0) return;
 
-    this.enjeuService.createObjectifOperationnel({
+    this.unSeulEnvoi('oo', () => this.enjeuService.createObjectifOperationnel({
       ...(isFcr
         ? { id_enjeu: enjeu.id_enjeu, ...(this.newOoPressionIds.length ? { pression_ids: this.newOoPressionIds } : {}) }
         : { pression_ids: this.newOoPressionIds }),
       libelle: this.newOoLibelle.trim(),
       description: this.newOoDescription.trim() || undefined,
-    }).subscribe({
+    })).subscribe({
       next: () => {
         this.snackBar.open(
           this.translate.instant('enjeux.oo.createSuccess'),
@@ -5716,11 +5739,11 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
   saveRa(oo: ObjectifOperationnel): void {
     if (!this.newRaLibelle.trim()) return;
 
-    this.enjeuService.createResultatAttendu({
+    this.unSeulEnvoi('ra', () => this.enjeuService.createResultatAttendu({
       id_oo: oo.id_oo,
       libelle: this.newRaLibelle.trim(),
       description: this.newRaDescription.trim() || undefined
-    }).subscribe({
+    })).subscribe({
       next: () => {
         this.snackBar.open(
           this.translate.instant('enjeux.resultatAttendu.createSuccess'),
@@ -5869,13 +5892,13 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     if (!this.validateMetriquesActiveLevels(metriquesRetenues)) return;
 
     this.isSavingOoIndicateur.set(true);
-    this.enjeuService.createIndicateur({
+    this.unSeulEnvoi('indicateurRa', () => this.enjeuService.createIndicateur({
       id_resultat_attendu: ra.id_ra,
       nom_indicateur: this.newOoIndicateurNom.trim(),
       description: this.newOoIndicateurDescription.trim() || undefined,
       type_indicateur: this.newOoIndicateurType || undefined,
       est_standardise: this.newOoIndicateurStandardise
-    }).subscribe({
+    })).subscribe({
       next: (indicateur) => {
         // Create metriques if any.
         // #574 — aligner sur le flux NE (saveIndicateur) : conserver les
