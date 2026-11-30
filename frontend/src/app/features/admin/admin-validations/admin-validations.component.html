@@ -1,7 +1,7 @@
 <div class="admin-validations">
   <header class="page-header">
-    <h1>Validations</h1>
-    <p class="subtitle">Gerez les demandes de validation en attente</p>
+    <h1>{{ 'admin.validations.title' | translate }}</h1>
+    <p class="subtitle">{{ 'admin.validations.subtitle' | translate }}</p>
   </header>
 
   <!-- Filtres -->
@@ -14,13 +14,13 @@
 
       <app-filter-dropdown #statusDd
         testId="validations-status"
-        label="Statut"
+        [label]="'admin.validations.filters.status' | translate"
         [activeCount]="filters.status().length">
         <ng-template appFilterPanel>
           <app-filter-option-list
             testId="validations-status"
             [multiple]="false"
-            allLabel="Tous les statuts"
+            [allLabel]="'admin.validations.filters.allStatuses' | translate"
             [options]="statusOptions()"
             [selected]="filters.status()"
             (selectedChange)="filters.status.set($event); applyFilters()"
@@ -31,13 +31,13 @@
 
       <app-filter-dropdown #typeDd
         testId="validations-type"
-        label="Type de demande"
+        [label]="'admin.validations.filters.type' | translate"
         [activeCount]="filters.requestType().length">
         <ng-template appFilterPanel>
           <app-filter-option-list
             testId="validations-type"
             [multiple]="false"
-            allLabel="Tous les types"
+            [allLabel]="'admin.validations.filters.allTypes' | translate"
             [options]="typeOptions()"
             [selected]="filters.requestType()"
             (selectedChange)="filters.requestType.set($event); applyFilters()"
@@ -58,15 +58,15 @@
     @if (validations().length === 0) {
       <div class="empty-state">
         <i class="fi fi-rr-check-circle empty-icon"></i>
-        <h3>Aucune demande</h3>
-        <p>Il n'y a aucune demande de validation correspondant a vos criteres.</p>
+        <h3>{{ 'admin.validations.empty.title' | translate }}</h3>
+        <p>{{ 'admin.validations.empty.text' | translate }}</p>
       </div>
     } @else {
       <div class="table-container">
       <table mat-table [dataSource]="validations()" class="validations-table">
         <!-- Type -->
         <ng-container matColumnDef="type">
-          <th mat-header-cell *matHeaderCellDef>Type</th>
+          <th mat-header-cell *matHeaderCellDef>{{ 'admin.validations.table.type' | translate }}</th>
           <td mat-cell *matCellDef="let validation">
             <span class="type-badge">
               <i class="fi" [ngClass]="getTypeIcon(validation.request_type)"></i>
@@ -77,7 +77,7 @@
 
         <!-- Demandeur -->
         <ng-container matColumnDef="requester">
-          <th mat-header-cell *matHeaderCellDef>Demandeur</th>
+          <th mat-header-cell *matHeaderCellDef>{{ 'admin.validations.table.requester' | translate }}</th>
           <td mat-cell *matCellDef="let validation">
             {{ validation.requester_name }}
           </td>
@@ -85,7 +85,7 @@
 
         <!-- Cible -->
         <ng-container matColumnDef="target">
-          <th mat-header-cell *matHeaderCellDef>Cible</th>
+          <th mat-header-cell *matHeaderCellDef>{{ 'admin.validations.table.target' | translate }}</th>
           <td mat-cell *matCellDef="let validation">
             {{ validation.target_name || '-' }}
           </td>
@@ -93,7 +93,7 @@
 
         <!-- Date de demande -->
         <ng-container matColumnDef="date">
-          <th mat-header-cell *matHeaderCellDef class="col-secondary">Demande</th>
+          <th mat-header-cell *matHeaderCellDef class="col-secondary">{{ 'admin.validations.table.requestDate' | translate }}</th>
           <td mat-cell *matCellDef="let validation" class="col-secondary">
             {{ formatDate(validation.created_at) }}
           </td>
@@ -101,7 +101,7 @@
 
         <!-- Date de validation -->
         <ng-container matColumnDef="validated_at">
-          <th mat-header-cell *matHeaderCellDef class="col-secondary">Valide le</th>
+          <th mat-header-cell *matHeaderCellDef class="col-secondary">{{ 'admin.validations.table.validatedAt' | translate }}</th>
           <td mat-cell *matCellDef="let validation" class="col-secondary">
             @if (validation.validated_at) {
               {{ formatDate(validation.validated_at) }}
@@ -113,7 +113,7 @@
 
         <!-- Statut -->
         <ng-container matColumnDef="status">
-          <th mat-header-cell *matHeaderCellDef>Statut</th>
+          <th mat-header-cell *matHeaderCellDef>{{ 'admin.validations.table.status' | translate }}</th>
           <td mat-cell *matCellDef="let validation">
             <app-tag
               [variant]="getStatusTag(validation.status).variant"
@@ -125,7 +125,7 @@
 
         <!-- Validateur -->
         <ng-container matColumnDef="validator">
-          <th mat-header-cell *matHeaderCellDef class="col-secondary">Valide par</th>
+          <th mat-header-cell *matHeaderCellDef class="col-secondary">{{ 'admin.validations.table.validatedBy' | translate }}</th>
           <td mat-cell *matCellDef="let validation" class="col-secondary">
             @if (validation.validator_name) {
               <span class="validator-info">
@@ -140,7 +140,7 @@
 
         <!-- Actions -->
         <ng-container matColumnDef="actions">
-          <th mat-header-cell *matHeaderCellDef>Actions</th>
+          <th mat-header-cell *matHeaderCellDef>{{ 'admin.validations.table.actions' | translate }}</th>
           <td mat-cell *matCellDef="let validation">
             <div class="actions-cell">
               @if (validation.status === 'pending') {
@@ -148,7 +148,7 @@
                   mat-icon-button
                   color="primary"
                   (click)="quickApprove(validation, $event)"
-                  matTooltip="Approuver"
+                  [matTooltip]="'admin.validations.actions.approve' | translate"
                 >
                   <i class="fi fi-rr-check"></i>
                 </button>
@@ -156,7 +156,7 @@
               <button
                 mat-icon-button
                 (click)="openDetail(validation); $event.stopPropagation()"
-                matTooltip="Voir les details"
+                [matTooltip]="'admin.validations.actions.viewDetails' | translate"
               >
                 <i class="fi fi-rr-eye"></i>
               </button>

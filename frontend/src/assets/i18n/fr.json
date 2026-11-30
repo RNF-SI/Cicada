@@ -121,6 +121,12 @@
         "modifier": "Contour tracé : <strong>crayon</strong> pour le modifier, <strong>poubelle</strong> pour le supprimer.",
         "importer": "<strong>« Importer »</strong> (en haut à droite) : GeoJSON ou shapefile (.zip)."
       }
+    },
+    "relativeTime": {
+      "justNow": "À l'instant",
+      "minutesAgo": "Il y a {{count}} min",
+      "hoursAgo": "Il y a {{count}} h",
+      "daysAgo": "Il y a {{count}} j"
     }
   },
   "auth": {
@@ -168,7 +174,6 @@
         "geonatureHint": "Connectez-vous avec l'identifiant et le mot de passe de votre compte {{libelle}}.",
         "geonatureUsername": "Identifiant {{libelle}}",
         "geonatureUsernamePlaceholder": "votre identifiant",
-        "externalOnly": "Sur cette instance, la connexion se fait uniquement avec votre compte {{libelle}}. Si vous n'en avez pas, demandez-en un avec l'adresse email de votre compte CICADA.",
         "backToLogin": "Aller à la connexion"
       },
       "errors": {
@@ -675,8 +680,8 @@
       }
     },
     "validations": {
-      "title": "Demandes de validation",
-      "subtitle": "Traitez les demandes en attente",
+      "title": "Validations",
+      "subtitle": "Gérez les demandes de validation en attente",
       "pending": "En attente",
       "table": {
         "type": "Type",
@@ -684,7 +689,10 @@
         "target": "Cible",
         "date": "Date",
         "status": "Statut",
-        "actions": "Actions"
+        "actions": "Actions",
+        "requestDate": "Demande",
+        "validatedAt": "Validé le",
+        "validatedBy": "Validé par"
       },
       "types": {
         "user_registration": "Inscription",
@@ -703,7 +711,9 @@
         "approveAsUser": "Approuver (utilisateur)"
       },
       "empty": {
-        "noValidations": "Aucune demande de validation"
+        "noValidations": "Aucune demande de validation",
+        "title": "Aucune demande",
+        "text": "Il n'y a aucune demande de validation correspondant à vos critères."
       },
       "warnings": {
         "checkDuplicateSite": "Avant d'approuver, assurez-vous que ce site n'existe pas déjà dans l'application pour éviter les doublons.",
@@ -719,6 +729,46 @@
       "referentRequest": {
         "site": "Demande : souhaite devenir référent du site. Vous pouvez aussi ne l'approuver que comme simple utilisateur.",
         "plan": "Demande : souhaite devenir référent du plan (droit de saisie). Vous pouvez aussi n'accorder qu'un accès en consultation."
+      },
+      "filters": {
+        "status": "Statut",
+        "allStatuses": "Tous les statuts",
+        "type": "Type de demande",
+        "allTypes": "Tous les types"
+      },
+      "messages": {
+        "loadError": "Erreur lors du chargement des validations",
+        "approved": "Demande approuvée",
+        "approveError": "Erreur lors de l'approbation"
+      },
+      "detail": {
+        "title": "Détail de la demande",
+        "type": "Type",
+        "status": "Statut",
+        "requester": "Demandeur",
+        "site": "Site",
+        "plan": "Plan",
+        "targetUser": "Utilisateur cible",
+        "requestedOrganisme": "Organisme demandé",
+        "organismeToCreate": "Organisme à créer",
+        "linkedToRegistration": "Cette demande est liée à une inscription : approuvez-la d'abord, puis approuvez le compte.",
+        "justification": "Justification",
+        "requestDate": "Date de demande",
+        "processedDate": "Date de traitement",
+        "processedBy": "Traité par",
+        "comment": "Commentaire",
+        "processTitle": "Traiter la demande",
+        "processing": "Traitement en cours...",
+        "commentLabel": "Commentaire (facultatif pour approuver, obligatoire pour rejeter)",
+        "commentPlaceholder": "Ajoutez un commentaire...",
+        "commentRequired": "Un commentaire est requis pour rejeter une demande",
+        "loadError": "Impossible de charger les détails de cette demande.",
+        "close": "Fermer",
+        "approved": "Demande approuvée.",
+        "approvedAsReferent": "Demande approuvée comme référent.",
+        "approvedAsUser": "Demande approuvée comme utilisateur.",
+        "rejected": "Demande rejetée.",
+        "rejectError": "Erreur lors du rejet"
       }
     },
     "modules": {
@@ -771,7 +821,12 @@
       "emptyContent": "Ce fichier est vide (aucune ligne pour ce filtre).",
       "truncated": "Affichage des {{returned}} dernières lignes sur {{total}}.",
       "loadError": "Impossible de charger les logs.",
-      "downloadError": "Le téléchargement a échoué."
+      "downloadError": "Le téléchargement a échoué.",
+      "levels": {
+        "ERROR": "Erreur",
+        "WARNING": "Avertissement",
+        "INFO": "Information"
+      }
     },
     "settings": {
       "title": "Paramètres",
@@ -1496,21 +1551,21 @@
         "email": "Email",
         "organisme": "Organisme",
         "requestedAt": "Date de demande",
-        "days": "Delai",
+        "days": "Délai",
         "daysLabel": "jour(s)",
         "status": "Statut compte"
       },
       "actions": {
-        "deactivate": "Desactiver",
-        "deactivateTooltip": "Desactiver le compte (l'utilisateur ne pourra plus se connecter)",
+        "deactivate": "Désactiver",
+        "deactivateTooltip": "Désactiver le compte (l'utilisateur ne pourra plus se connecter)",
         "anonymize": "Anonymiser",
-        "anonymizeTooltip": "Anonymiser definitivement les donnees personnelles",
+        "anonymizeTooltip": "Anonymiser définitivement les données personnelles",
         "reject": "Rejeter",
         "rejectTooltip": "Rejeter la demande et conserver le compte actif"
       },
       "empty": {
         "title": "Aucune demande en cours",
-        "message": "Il n'y a actuellement aucune demande de suppression de compte a traiter."
+        "message": "Il n'y a actuellement aucune demande de suppression de compte à traiter."
       },
       "usershubMode": {
         "title": "Les comptes de cette instance viennent de GeoNature / UsersHub",
@@ -1519,17 +1574,17 @@
       "info": {
         "title": "Actions disponibles",
         "deactivate": "Désactiver : le compte est désactivé mais les données sont conservées. L'utilisateur ne peut plus se connecter. La demande reste dans la liste : vous pouvez ensuite anonymiser le compte ou rejeter la demande.",
-        "anonymize": "Anonymiser : Les donnees personnelles sont definitivement supprimees (email, nom, prenom). Action irreversible.",
-        "reject": "Rejeter : La demande est annulee. L'utilisateur est notifie et son compte reste inchange."
+        "anonymize": "Anonymiser : les données personnelles sont définitivement supprimées (email, nom, prénom). Action irréversible.",
+        "reject": "Rejeter : la demande est annulée. L'utilisateur est notifié et son compte reste inchangé."
       },
       "confirmDeactivate": "Voulez-vous désactiver le compte de {{name}} ? L'utilisateur ne pourra plus se connecter. Sa demande reste ouverte, pour anonymiser le compte ou la rejeter ensuite.",
-      "confirmAnonymize": "ATTENTION : Voulez-vous anonymiser definitivement le compte de {{name}} ? Cette action est irreversible.",
-      "confirmReject": "Voulez-vous rejeter la demande de suppression de {{name}} ? L'utilisateur sera notifie.",
+      "confirmAnonymize": "ATTENTION : Voulez-vous anonymiser définitivement le compte de {{name}} ? Cette action est irréversible.",
+      "confirmReject": "Voulez-vous rejeter la demande de suppression de {{name}} ? L'utilisateur sera notifié.",
       "messages": {
         "loadError": "Erreur lors du chargement des demandes RGPD",
-        "deactivated": "Le compte a ete desactive",
-        "anonymized": "Le compte a ete anonymise",
-        "rejected": "La demande a ete rejetee"
+        "deactivated": "Le compte a été désactivé",
+        "anonymized": "Le compte a été anonymisé",
+        "rejected": "La demande a été rejetée"
       }
     },
     "logs": {
@@ -1549,7 +1604,15 @@
         "acknowledged": "Statut",
         "search": "Recherche",
         "searchPlaceholder": "Rechercher par message, corrélation ID ou chemin...",
-        "reset": "Réinitialiser"
+        "reset": "Réinitialiser",
+        "allLevels": "Tous les niveaux",
+        "levels": {
+          "WARNING": "Avertissement",
+          "ERROR": "Erreur",
+          "CRITICAL": "Critique"
+        },
+        "acknowledgedYes": "Acquittés",
+        "acknowledgedNo": "Non acquittés"
       },
       "status": {
         "acknowledged": "Acquitté",
@@ -1624,6 +1687,54 @@
       "annulerFait": "Passage annulé.",
       "erreur": "L'opération n'a pas abouti.",
       "erreurChargement": "Les référentiels n'ont pas pu être chargés."
+    },
+    "nav": {
+      "dashboard": "Tableau de bord",
+      "validations": "Validations",
+      "users": "Utilisateurs",
+      "organismes": "Organismes",
+      "sites": "Sites",
+      "plans": "Plans de gestion",
+      "orphans": "Orphelins",
+      "redacteursPrincipaux": "Rédacteurs généraux",
+      "modules": "Accès modules",
+      "errorLogs": "Logs erreurs",
+      "serverLogs": "Logs serveur",
+      "rgpd": "RGPD",
+      "settings": "Paramètres",
+      "referentiels": "Référentiels",
+      "update": "Mise à jour"
+    },
+    "layout": {
+      "roles": {
+        "super_admin": "Super administrateur",
+        "redacteur_principal": "Rédacteur général",
+        "admin_og": "Administrateur d'organisme",
+        "utilisateur": "Utilisateur",
+        "redacteur": "Rédacteur externe",
+        "referent": "Référent"
+      },
+      "title": "Administration",
+      "menu": "Menu",
+      "home": "Accueil",
+      "close": "Fermer",
+      "backHome": "Retour à l'accueil",
+      "version": "CICADA v{{version}}"
+    },
+    "dashboard": {
+      "title": "Tableau de bord",
+      "welcome": "Bienvenue, {{name}}",
+      "globalScope": "Vue globale (tous les organismes)",
+      "unknownOrganisme": "Organisme inconnu",
+      "retry": "Réessayer",
+      "loading": "Chargement des statistiques...",
+      "stats": {
+        "plans": "Plans de gestion",
+        "activePlans": "Plans actifs",
+        "users": "Utilisateurs",
+        "sites": "Sites",
+        "organismes": "Organismes"
+      }
     }
   },
   "session": {
@@ -1715,7 +1826,11 @@
         "userAdded": "Utilisateur \"{{name}}\" ajouté à la liste",
         "removeError": "Erreur lors de la suppression: {{error}}",
         "error": "Erreur: {{error}}"
-      }
+      },
+      "undo": "Annuler",
+      "referentInfoLabel": "Référent :",
+      "referentInfoText": "peut gérer le site et ses plans de gestion.",
+      "defaultRolesLabel": "Rôles par défaut :"
     },
     "linkPlanSite": {
       "title": "Gérer les sites du plan",
@@ -1730,7 +1845,8 @@
       "cancelRemoval": "Annuler la suppression",
       "badges": {
         "new": "Nouveau",
-        "deleted": "Supprimé"
+        "deleted": "Supprimé",
+        "restore": "Restaurer"
       },
       "messages": {
         "siteAdded": "Site \"{{name}}\" ajouté à la liste",
@@ -1741,7 +1857,9 @@
         "titleSingle": "Retirer ce site du plan ?",
         "titlePlural": "Retirer {{count}} sites du plan ?",
         "message": "Vous êtes sur le point de retirer {{count}} site(s) de ce plan de gestion. Cette action est définitive."
-      }
+      },
+      "loading": "Chargement des données...",
+      "saveInfo": "Les modifications ne s'appliquent qu'après avoir cliqué sur « Enregistrer »."
     },
     "linkPlanReferent": {
       "title": "Gérer les utilisateurs du plan",
@@ -1828,7 +1946,16 @@
         "siteAdded": "Site \"{{name}}\" ajouté à la liste",
         "removeError": "Erreur lors de la suppression: {{error}}",
         "error": "Erreur: {{error}}"
-      }
+      },
+      "titleManageSiteOrganismes": "Gérer les organismes du site",
+      "managedSites": "Sites gérés ({{count}})",
+      "emptyManagedSites": "Aucun site géré. Utilisez le formulaire ci-dessous pour ajouter un site.",
+      "managers": "Organismes gestionnaires ({{count}})",
+      "emptyManagers": "Aucun organisme gestionnaire. Utilisez le formulaire ci-dessous pour ajouter un organisme.",
+      "undo": "Annuler",
+      "principalOrganisme": "Organisme principal",
+      "principalInfoLabel": "Organisme principal :",
+      "principalInfoText": "désigne l'organisme gestionnaire principal du site."
     },
     "invite": {
       "titleOrganisme": "Inviter un organisme",
@@ -3878,10 +4005,6 @@
     "title": "Mon profil",
     "subtitle": "Consultez vos informations et suivez vos demandes",
     "backToHome": "Retour à l'accueil",
-    "tabs": {
-      "info": "Informations",
-      "requests": "Mes demandes"
-    },
     "info": {
       "role": "Rôle",
       "identifier": "Identifiant",
@@ -3907,52 +4030,35 @@
         "generic": "Impossible d'enregistrer l'identifiant."
       }
     },
-    "requests": {
-      "empty": {
-        "title": "Aucune demande",
-        "message": "Vous n'avez fait aucune demande de validation pour le moment."
-      },
-      "description": "Retrouvez ici l'état de vos demandes d'accès aux sites et plans de gestion.",
-      "table": {
-        "type": "Type",
-        "target": "Cible",
-        "date": "Demande",
-        "validatedAt": "Validé le",
-        "status": "Statut",
-        "validator": "Traité par"
-      },
-      "pending": "En attente",
-      "loadError": "Erreur lors du chargement des demandes"
-    },
     "rgpd": {
       "title": "Gestion de mon compte",
       "deleteAccount": "Demander la suppression de mon compte",
-      "deleteDescription": "Conformement au RGPD, vous pouvez demander la suppression de votre compte et de vos donnees personnelles.",
+      "deleteDescription": "Conformément au RGPD, vous pouvez demander la suppression de votre compte et de vos données personnelles.",
       "pendingDeletion": {
         "title": "Demande de suppression en cours",
-        "message": "Votre demande de suppression a ete enregistree le {{date}}. Un administrateur traitera votre demande dans les meilleurs delais.",
+        "message": "Votre demande de suppression a été enregistrée le {{date}}. Un administrateur traitera votre demande dans les meilleurs délais.",
         "cancelButton": "Annuler la suppression"
       },
       "dialog": {
         "title": "Supprimer mon compte",
-        "warning": "Attention : cette demande est irreversible une fois traitee !",
+        "warning": "Attention : cette demande est irréversible une fois traitée !",
         "consequences": {
           "title": "En demandant la suppression de votre compte :",
           "item1": "Votre demande sera transmise aux administrateurs",
           "item2": "Votre compte reste actif jusqu'au traitement",
-          "item3": "Vous serez notifie lorsque votre demande sera traitee",
-          "item4": "Vous pouvez annuler cette demande a tout moment avant son traitement"
+          "item3": "Vous serez notifié lorsque votre demande sera traitée",
+          "item4": "Vous pouvez annuler cette demande à tout moment avant son traitement"
         },
-        "gracePeriod": "Vous pouvez annuler cette demande tant qu'elle n'a pas ete traitee par un administrateur.",
+        "gracePeriod": "Vous pouvez annuler cette demande tant qu'elle n'a pas été traitée par un administrateur.",
         "confirmLabel": "Pour confirmer, tapez votre adresse email :",
         "confirmPlaceholder": "Votre adresse email",
         "confirmButton": "Demander la suppression de mon compte",
         "cancelButton": "Annuler"
       },
       "messages": {
-        "deletionRequested": "Votre demande de suppression a ete enregistree. Un administrateur traitera votre demande dans les meilleurs delais.",
-        "deletionCancelled": "Votre demande de suppression a ete annulee.",
-        "error": "Une erreur est survenue. Veuillez reessayer."
+        "deletionRequested": "Votre demande de suppression a été enregistrée. Un administrateur traitera votre demande dans les meilleurs délais.",
+        "deletionCancelled": "Votre demande de suppression a été annulée.",
+        "error": "Une erreur est survenue. Veuillez réessayer."
       }
     }
   },
@@ -4266,7 +4372,20 @@
     "title": "Notifications",
     "empty": "Aucune notification",
     "markAllRead": "Tout marquer comme lu",
-    "newNotifications": "{{count}} nouvelle(s) notification(s)"
+    "newNotifications": "{{count}} nouvelle(s) notification(s)",
+    "bell": {
+      "ariaLabel": "Notifications",
+      "pendingTitle": "Validations en attente",
+      "pendingCount": "{{count}} demande(s) à traiter",
+      "seeAllActivity": "Voir toute l'activité"
+    },
+    "dialog": {
+      "title": "Mes notifications",
+      "viewDetails": "Voir les détails",
+      "markRead": "Marquer comme lu",
+      "loadMore": "Charger plus",
+      "close": "Fermer"
+    }
   },
   "activity": {
     "title": "Activité",

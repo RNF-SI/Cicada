@@ -3,6 +3,8 @@
  * Permet aux super admins de consulter et acquitter les erreurs.
  */
 import { Component, inject, signal, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 
 import { FormsModule } from '@angular/forms';
 import { MatTableModule } from '@angular/material/table';
@@ -92,16 +94,21 @@ export class AdminLogsComponent implements OnInit, OnDestroy {
   // Options de filtres
   // La valeur « tout » n'est plus une option porteuse d'une chaîne vide : c'est la ligne
   // `allLabel` du composant, qui vide la sélection.
-  readonly levelOptions: FilterOption<string>[] = [
-    { value: 'WARNING', label: 'Avertissement' },
-    { value: 'ERROR', label: 'Erreur' },
-    { value: 'CRITICAL', label: 'Critique' }
-  ];
+  // #899 — libellés dans fr.json, relus quand les traductions arrivent
+  // (`stream`) : la page peut s'ouvrir avant leur chargement.
+  readonly levelOptions = toSignal(
+    this.translate.stream(['WARNING', 'ERROR', 'CRITICAL'].map(n => `admin.logs.filters.levels.${n}`)).pipe(
+      map((t: Record<string, string>): FilterOption<string>[] => ['WARNING', 'ERROR', 'CRITICAL'].map(
+        value => ({ value, label: t[`admin.logs.filters.levels.${value}`] })))),
+    { initialValue: [] as FilterOption<string>[] });
 
-  readonly acknowledgedOptions: FilterOption<string>[] = [
-    { value: 'true', label: 'Acquittes' },
-    { value: 'false', label: 'Non acquittes' }
-  ];
+  readonly acknowledgedOptions = toSignal(
+    this.translate.stream(['admin.logs.filters.acknowledgedYes', 'admin.logs.filters.acknowledgedNo']).pipe(
+      map((t: Record<string, string>): FilterOption<string>[] => [
+        { value: 'true', label: t['admin.logs.filters.acknowledgedYes'] },
+        { value: 'false', label: t['admin.logs.filters.acknowledgedNo'] },
+      ])),
+    { initialValue: [] as FilterOption<string>[] });
 
   ngOnInit(): void {
     this.loadErrorLogs();

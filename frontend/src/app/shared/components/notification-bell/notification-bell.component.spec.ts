@@ -7,6 +7,14 @@ import { NotificationBellComponent } from './notification-bell.component';
 import { NotificationService } from '../../../core/services/notification.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationListItem } from '../../../core/models/notification.model';
+import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
+
+// #899 — textes réels de fr.json (cloche traduite).
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const fr = require('../../../../assets/i18n/fr.json');
+class FrLoader implements TranslateLoader {
+  getTranslation() { return of(fr); }
+}
 
 // Dummy component for routes
 @Component({ template: '' })
@@ -78,6 +86,7 @@ describe('NotificationBellComponent', () => {
     await TestBed.configureTestingModule({
       imports: [
         NotificationBellComponent,
+        TranslateModule.forRoot({ loader: { provide: TranslateLoader, useClass: FrLoader }, fallbackLang: 'fr' }),
         NoopAnimationsModule
       ],
       providers: [
@@ -366,9 +375,9 @@ describe('NotificationBellComponent', () => {
       jest.useRealTimers();
     });
 
-    it('should return "A l\'instant" for recent times', () => {
+    it('should return "À l\'instant" for recent times', () => {
       const now = new Date();
-      expect(component.getRelativeTime(now.toISOString())).toBe('A l\'instant');
+      expect(component.getRelativeTime(now.toISOString())).toBe('À l\'instant');
     });
 
     it('should return minutes ago for times less than an hour', () => {
@@ -378,12 +387,12 @@ describe('NotificationBellComponent', () => {
 
     it('should return hours ago for times less than a day', () => {
       const threeHoursAgo = new Date('2024-01-15T09:00:00Z');
-      expect(component.getRelativeTime(threeHoursAgo.toISOString())).toBe('Il y a 3h');
+      expect(component.getRelativeTime(threeHoursAgo.toISOString())).toBe('Il y a 3 h');
     });
 
     it('should return days ago for times less than a week', () => {
       const twoDaysAgo = new Date('2024-01-13T12:00:00Z');
-      expect(component.getRelativeTime(twoDaysAgo.toISOString())).toBe('Il y a 2j');
+      expect(component.getRelativeTime(twoDaysAgo.toISOString())).toBe('Il y a 2 j');
     });
 
     it('should return formatted date for times more than a week', () => {

@@ -12,7 +12,7 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { ValidationService } from '../../../core/services/validation.service';
 import { ValidationRequest, ValidationStatus, ValidationRequestType } from '../../../core/models/notification.model';
@@ -40,7 +40,7 @@ interface DialogData {
   template: `
     <h2 mat-dialog-title>
       <i class="fi" [ngClass]="getTypeIcon($safeNavigationMigration(validation()?.request_type))"></i>
-      Detail de la demande
+      {{ 'admin.validations.detail.title' | translate }}
     </h2>
 
     <mat-dialog-content>
@@ -52,7 +52,7 @@ interface DialogData {
         <div class="detail-content">
           <!-- Type et statut -->
           <div class="detail-row">
-            <span class="detail-label">Type</span>
+            <span class="detail-label">{{ 'admin.validations.detail.type' | translate }}</span>
             <span class="detail-value">
               <span class="type-badge">
                 <i class="fi" [ngClass]="getTypeIcon(validation()!.request_type)"></i>
@@ -62,7 +62,7 @@ interface DialogData {
           </div>
 
           <div class="detail-row">
-            <span class="detail-label">Statut</span>
+            <span class="detail-label">{{ 'admin.validations.detail.status' | translate }}</span>
             <span class="detail-value">
               <mat-chip [ngClass]="getStatusClass(validation()!.status)">
                 {{ validation()!.status_display }}
@@ -73,7 +73,7 @@ interface DialogData {
           <!-- Demandeur -->
           @if (validation()!.requester) {
             <div class="detail-row">
-              <span class="detail-label">Demandeur</span>
+              <span class="detail-label">{{ 'admin.validations.detail.requester' | translate }}</span>
               <span class="detail-value">
                 {{ validation()!.requester!.nom_complet }}
                 <span class="email">({{ validation()!.requester!.email }})</span>
@@ -84,7 +84,7 @@ interface DialogData {
           <!-- Cible selon le type -->
           @if (validation()!.target_site) {
             <div class="detail-row">
-              <span class="detail-label">Site</span>
+              <span class="detail-label">{{ 'admin.validations.detail.site' | translate }}</span>
               <span class="detail-value">{{ validation()!.target_site!.nom_site }}</span>
             </div>
           }
@@ -99,14 +99,14 @@ interface DialogData {
 
           @if (validation()!.target_plan) {
             <div class="detail-row">
-              <span class="detail-label">Plan</span>
+              <span class="detail-label">{{ 'admin.validations.detail.plan' | translate }}</span>
               <span class="detail-value">{{ validation()!.target_plan!.nom }}</span>
             </div>
           }
 
           @if (validation()!.target_user) {
             <div class="detail-row">
-              <span class="detail-label">Utilisateur cible</span>
+              <span class="detail-label">{{ 'admin.validations.detail.targetUser' | translate }}</span>
               <span class="detail-value">
                 {{ validation()!.target_user!.nom_complet }}
                 <span class="email">({{ validation()!.target_user!.email }})</span>
@@ -116,7 +116,7 @@ interface DialogData {
 
           @if (validation()!.requested_organisme) {
             <div class="detail-row">
-              <span class="detail-label">Organisme demande</span>
+              <span class="detail-label">{{ 'admin.validations.detail.requestedOrganisme' | translate }}</span>
               <span class="detail-value">{{ validation()!.requested_organisme!.nom_organisme }}</span>
             </div>
           }
@@ -124,7 +124,7 @@ interface DialogData {
           <!-- Détail du nouvel organisme proposé (demande organisme_creation) -->
           @if (validation()!.request_type === 'organisme_creation' && validation()!.requested_data; as org) {
             <div class="detail-row full-width">
-              <span class="detail-label">Organisme à créer</span>
+              <span class="detail-label">{{ 'admin.validations.detail.organismeToCreate' | translate }}</span>
               <div class="detail-value org-proposal">
                 <div class="org-name"><strong>{{ org.nom_organisme }}</strong></div>
                 @if (org.adresse_organisme) {
@@ -147,7 +147,7 @@ interface DialogData {
             <div class="referent-request-info">
               <i class="fi fi-rr-info"></i>
               <div class="info-content">
-                Cette demande est <strong>liée à une inscription</strong> : approuvez-la d'abord, puis approuvez le compte.
+                {{ 'admin.validations.detail.linkedToRegistration' | translate }}
               </div>
             </div>
           }
@@ -182,27 +182,27 @@ interface DialogData {
           <!-- Justification -->
           @if (validation()!.justification) {
             <div class="detail-row full-width">
-              <span class="detail-label">Justification</span>
+              <span class="detail-label">{{ 'admin.validations.detail.justification' | translate }}</span>
               <span class="detail-value justification">{{ validation()!.justification }}</span>
             </div>
           }
 
           <!-- Dates -->
           <div class="detail-row">
-            <span class="detail-label">Date de demande</span>
+            <span class="detail-label">{{ 'admin.validations.detail.requestDate' | translate }}</span>
             <span class="detail-value">{{ formatDate(validation()!.created_at) }}</span>
           </div>
 
           @if (validation()!.validated_at) {
             <div class="detail-row">
-              <span class="detail-label">Date de traitement</span>
+              <span class="detail-label">{{ 'admin.validations.detail.processedDate' | translate }}</span>
               <span class="detail-value">{{ formatDate(validation()!.validated_at!) }}</span>
             </div>
           }
 
           @if (validation()!.validator) {
             <div class="detail-row">
-              <span class="detail-label">Traite par</span>
+              <span class="detail-label">{{ 'admin.validations.detail.processedBy' | translate }}</span>
               <span class="detail-value">
                 {{ validation()!.validator!.nom_complet }}
               </span>
@@ -211,7 +211,7 @@ interface DialogData {
 
           @if (validation()!.validation_comment) {
             <div class="detail-row full-width">
-              <span class="detail-label">Commentaire</span>
+              <span class="detail-label">{{ 'admin.validations.detail.comment' | translate }}</span>
               <span class="detail-value justification">{{ validation()!.validation_comment }}</span>
             </div>
           }
@@ -247,21 +247,21 @@ interface DialogData {
           <!-- Formulaire action si en attente -->
           @if (validation()!.status === 'pending' && !actionSuccess()) {
             <div class="action-section">
-              <h3>Traiter la demande</h3>
+              <h3>{{ 'admin.validations.detail.processTitle' | translate }}</h3>
 
               @if (processing()) {
                 <div class="processing-overlay">
                   <mat-spinner diameter="32"></mat-spinner>
-                  <span>Traitement en cours...</span>
+                  <span>{{ 'admin.validations.detail.processing' | translate }}</span>
                 </div>
               } @else {
                 <mat-form-field appearance="outline" class="comment-field">
-                  <mat-label>Commentaire (optionnel pour approbation, requis pour rejet)</mat-label>
+                  <mat-label>{{ 'admin.validations.detail.commentLabel' | translate }}</mat-label>
                   <textarea
                     matInput
                     [(ngModel)]="comment"
                     rows="3"
-                    placeholder="Ajoutez un commentaire..."
+                    [placeholder]="'admin.validations.detail.commentPlaceholder' | translate"
                   ></textarea>
                 </mat-form-field>
 
@@ -275,7 +275,7 @@ interface DialogData {
                       [disabled]="processing() || isBlocked()"
                     >
                       <i class="fi fi-rr-user-check"></i>
-                      Approuver (référent)
+                      {{ 'admin.validations.actions.approveAsReferent' | translate }}
                     </button>
                     <button
                       mat-stroked-button
@@ -283,7 +283,7 @@ interface DialogData {
                       [disabled]="processing() || isBlocked()"
                     >
                       <i class="fi fi-rr-user"></i>
-                      Approuver (utilisateur)
+                      {{ 'admin.validations.actions.approveAsUser' | translate }}
                     </button>
                   } @else {
                     <!-- Demande standard: un seul bouton d'approbation -->
@@ -294,7 +294,7 @@ interface DialogData {
                       [disabled]="processing() || isBlocked()"
                     >
                       <i class="fi fi-rr-check"></i>
-                      Approuver
+                      {{ 'admin.validations.actions.approve' | translate }}
                     </button>
                   }
                   <button
@@ -302,10 +302,10 @@ interface DialogData {
                     color="warn"
                     (click)="reject()"
                     [disabled]="processing() || !comment.trim()"
-                    matTooltip="Un commentaire est requis pour rejeter une demande"
+                    [matTooltip]="'admin.validations.detail.commentRequired' | translate"
                   >
                     <i class="fi fi-rr-cross"></i>
-                    Rejeter
+                    {{ 'admin.validations.actions.reject' | translate }}
                   </button>
                 </div>
               }
@@ -323,13 +323,13 @@ interface DialogData {
       } @else {
         <div class="error-state">
           <i class="fi fi-rr-exclamation error-icon"></i>
-          <p>Impossible de charger les details de cette demande.</p>
+          <p>{{ 'admin.validations.detail.loadError' | translate }}</p>
         </div>
       }
     </mat-dialog-content>
 
     <mat-dialog-actions align="end">
-      <button mat-button (click)="close()">Fermer</button>
+      <button mat-button (click)="close()">{{ 'admin.validations.detail.close' | translate }}</button>
     </mat-dialog-actions>
   `,
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -623,6 +623,7 @@ export class ValidationDetailDialogComponent implements OnInit {
   private readonly dialogRef = inject(MatDialogRef<ValidationDetailDialogComponent>);
   private readonly data: DialogData = inject(MAT_DIALOG_DATA);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly translate = inject(TranslateService);
 
   readonly loading = signal(false);
   readonly processing = signal(false);
@@ -685,14 +686,14 @@ export class ValidationDetailDialogComponent implements OnInit {
     this.validationService.approveRequest(this.data.validationId, data).subscribe({
       next: () => {
         this.processing.set(false);
-        this.actionSuccess.set('Demande approuvee avec succes !');
+        this.actionSuccess.set(this.translate.instant('admin.validations.detail.approved'));
         // Fermer le dialog apres un court delai pour montrer le succes
         setTimeout(() => {
           this.dialogRef.close(true);
         }, 1500);
       },
       error: (error: { error?: { error?: string } }) => {
-        this.snackBar.open(error.error?.error || 'Erreur lors de l\'approbation', 'Fermer', {
+        this.snackBar.open(error.error?.error || this.translate.instant('admin.validations.messages.approveError'), this.translate.instant('common.actions.close'), {
           duration: 5000
         });
         this.processing.set(false);
@@ -714,15 +715,15 @@ export class ValidationDetailDialogComponent implements OnInit {
     this.validationService.approveRequest(this.data.validationId, data).subscribe({
       next: () => {
         this.processing.set(false);
-        const roleText = asReferent ? 'comme référent' : 'comme utilisateur';
-        this.actionSuccess.set(`Demande approuvee ${roleText} !`);
+        this.actionSuccess.set(this.translate.instant(
+          asReferent ? 'admin.validations.detail.approvedAsReferent' : 'admin.validations.detail.approvedAsUser'));
         // Fermer le dialog apres un court delai pour montrer le succes
         setTimeout(() => {
           this.dialogRef.close(true);
         }, 1500);
       },
       error: (error: { error?: { error?: string } }) => {
-        this.snackBar.open(error.error?.error || 'Erreur lors de l\'approbation', 'Fermer', {
+        this.snackBar.open(error.error?.error || this.translate.instant('admin.validations.messages.approveError'), this.translate.instant('common.actions.close'), {
           duration: 5000
         });
         this.processing.set(false);
@@ -735,7 +736,7 @@ export class ValidationDetailDialogComponent implements OnInit {
    */
   reject(): void {
     if (!this.comment.trim()) {
-      this.snackBar.open('Un commentaire est requis pour rejeter une demande', 'OK', {
+      this.snackBar.open(this.translate.instant('admin.validations.detail.commentRequired'), this.translate.instant('common.actions.close'), {
         duration: 3000
       });
       return;
@@ -746,14 +747,14 @@ export class ValidationDetailDialogComponent implements OnInit {
     this.validationService.rejectRequest(this.data.validationId, { comment: this.comment }).subscribe({
       next: () => {
         this.processing.set(false);
-        this.actionSuccess.set('Demande rejetee.');
+        this.actionSuccess.set(this.translate.instant('admin.validations.detail.rejected'));
         // Fermer le dialog apres un court delai pour montrer le succes
         setTimeout(() => {
           this.dialogRef.close(true);
         }, 1500);
       },
       error: (error: { error?: { error?: string } }) => {
-        this.snackBar.open(error.error?.error || 'Erreur lors du rejet', 'Fermer', {
+        this.snackBar.open(error.error?.error || this.translate.instant('admin.validations.detail.rejectError'), this.translate.instant('common.actions.close'), {
           duration: 5000
         });
         this.processing.set(false);

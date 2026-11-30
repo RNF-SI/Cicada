@@ -1,4 +1,4 @@
-<h2 mat-dialog-title>Gerer les sites du plan</h2>
+<h2 mat-dialog-title>{{ 'modals.linkPlanSite.title' | translate }}</h2>
 
 <mat-dialog-content>
   <div class="modal-form">
@@ -16,7 +16,7 @@
     @if (isLoadingData()) {
       <div class="loading-container">
         <mat-spinner diameter="32"></mat-spinner>
-        <p>Chargement des donnees...</p>
+        <p>{{ 'modals.linkPlanSite.loading' | translate }}</p>
       </div>
     } @else {
       <!-- Error banner -->
@@ -39,13 +39,13 @@
       <div class="sites-section">
         <h3 class="section-title">
           <i class="fi fi-rr-marker"></i>
-          Sites lies au plan ({{ visibleAssignments.length }})
+          {{ 'modals.linkPlanSite.planSites' | translate: { count: visibleAssignments.length } }}
         </h3>
 
         @if (siteAssignments().length === 0) {
           <div class="empty-state">
             <i class="fi fi-rr-info"></i>
-            <span>Aucun site lie a ce plan</span>
+            <span>{{ 'modals.linkPlanSite.emptySites' | translate }}</span>
           </div>
         } @else {
           <div class="sites-list">
@@ -62,16 +62,16 @@
                 </div>
 
                 @if (assignment.isNew) {
-                  <span class="badge new-badge">Nouveau</span>
+                  <span class="badge new-badge">{{ 'modals.linkPlanSite.badges.new' | translate }}</span>
                 }
                 @if (assignment.isDeleted) {
-                  <span class="badge deleted-badge">Supprime</span>
+                  <span class="badge deleted-badge">{{ 'modals.linkPlanSite.badges.deleted' | translate }}</span>
                 }
 
                 @if (!assignment.isDeleted) {
                   <button class="btn-remove"
                           type="button"
-                          title="Retirer ce site"
+                          [title]="'modals.linkPlanSite.removeSite' | translate"
                           (click)="removeSite(assignment)">
                     <i class="fi fi-rr-cross-small"></i>
                   </button>
@@ -80,7 +80,7 @@
                           type="button"
                           (click)="restoreSite(assignment)">
                     <i class="fi fi-rr-undo"></i>
-                    Restaurer
+                    {{ 'modals.linkPlanSite.badges.restore' | translate }}
                   </button>
                 }
               </div>
@@ -93,11 +93,11 @@
       <div class="add-site-section">
         <h3 class="section-title">
           <i class="fi fi-rr-add"></i>
-          Ajouter un site
+          {{ 'modals.linkPlanSite.addSite' | translate }}
         </h3>
 
         <div class="add-site-form">
-          <label class="app-mat-label">Rechercher un site</label>
+          <label class="app-mat-label">{{ 'modals.linkPlanSite.searchSite' | translate }}</label>
       <!-- #331 — Recherche conservée en mat-autocomplete (typeahead avec liste de
            résultats sélectionnables) : pattern volontairement distinct de la barre
            de filtre unifiée SearchBarComponent (#298), qui ne propose pas de
@@ -107,7 +107,7 @@
             <input matInput
                    [formControl]="siteControl"
                    [matAutocomplete]="siteAuto"
-                   placeholder="Tapez pour rechercher...">
+                   [placeholder]="'modals.linkPlanSite.searchPlaceholder' | translate">
             <mat-autocomplete #siteAuto="matAutocomplete"
                               [displayWith]="displaySite"
                               (optionSelected)="addSite($event.option.value)">
@@ -130,16 +130,14 @@
       <!-- Info box -->
       <div class="info-box">
         <i class="fi fi-rr-info"></i>
-        <span>
-          Les modifications ne seront appliquees qu'apres avoir clique sur <strong>Enregistrer</strong>.
-        </span>
+        <span>{{ 'modals.linkPlanSite.saveInfo' | translate }}</span>
       </div>
     }
   </div>
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  <button mat-button (click)="onCancel()">Annuler</button>
+  <button mat-button (click)="onCancel()">{{ 'modals.common.cancel' | translate }}</button>
   <button mat-raised-button
           color="primary"
           [disabled]="isLoading() || isLoadingData() || !hasChanges"
@@ -147,7 +145,7 @@
     @if (isLoading()) {
       <mat-spinner diameter="20"></mat-spinner>
     } @else {
-      Enregistrer
+      {{ 'modals.common.save' | translate }}
     }
   </button>
 </mat-dialog-actions>

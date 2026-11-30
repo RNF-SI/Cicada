@@ -41,7 +41,7 @@
             testId="serverlogs-level"
             [multiple]="false"
             [allLabel]="'common.filters.all' | translate"
-            [options]="levelOptions"
+            [options]="levelOptions()"
             [selected]="levelSelection()"
             (selectedChange)="onLevelSelection($event)"
             (optionPicked)="lvlDd.close()">

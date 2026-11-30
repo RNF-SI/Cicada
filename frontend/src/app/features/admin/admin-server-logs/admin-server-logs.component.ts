@@ -1,4 +1,6 @@
 import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -56,11 +58,14 @@ export class AdminServerLogsComponent implements OnInit {
   lines = signal<number>(300);
   // #592 — options au format du kit UI. La valeur « tout » n'est plus une entrée à
   // chaîne vide : c'est la ligne `allLabel` du composant, qui vide la sélection.
-  readonly levelOptions: FilterOption<string>[] = [
-    { value: 'ERROR', label: 'ERROR' },
-    { value: 'WARNING', label: 'WARNING' },
-    { value: 'INFO', label: 'INFO' },
-  ];
+  // #899 — niveaux en français (la valeur envoyée au serveur reste le code
+  // du journal) ; relus quand les traductions arrivent.
+  private static readonly NIVEAUX = ['ERROR', 'WARNING', 'INFO'];
+  readonly levelOptions = toSignal(
+    this.translate.stream(AdminServerLogsComponent.NIVEAUX.map(n => `admin.serverLogs.levels.${n}`)).pipe(
+      map((t: Record<string, string>): FilterOption<string>[] => AdminServerLogsComponent.NIVEAUX.map(
+        value => ({ value, label: t[`admin.serverLogs.levels.${value}`] })))),
+    { initialValue: [] as FilterOption<string>[] });
 
   readonly lineOptions: FilterOption<number>[] = [100, 300, 500, 1000].map((n) => ({
     value: n,

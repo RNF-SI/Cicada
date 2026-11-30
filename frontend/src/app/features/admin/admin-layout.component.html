@@ -4,12 +4,12 @@
     <div class="impersonation-content">
       <i class="fi fi-rr-eye"></i>
       <span class="impersonation-text">
-        <strong>Mode visualisation</strong> - Vous visualisez en tant que <strong>{{ userDisplayName }}</strong>
-        <span class="impersonation-info">(connecte en tant que {{ originalUserDisplayName }})</span>
+        <strong>{{ 'header.impersonation.banner' | translate }}</strong> - {{ 'header.impersonation.viewing' | translate }} <strong>{{ userDisplayName }}</strong>
+        <span class="impersonation-info">({{ 'header.impersonation.connectedAs' | translate }} {{ originalUserDisplayName }})</span>
       </span>
       <button class="stop-impersonation-btn" (click)="stopImpersonation()">
         <i class="fi fi-rr-cross-circle"></i>
-        Revenir a mon compte
+        {{ 'header.impersonation.stopButton' | translate }}
       </button>
     </div>
   </div>
@@ -21,11 +21,11 @@
 <div class="admin-layout" [class.with-impersonation]="isImpersonating()">
   <!-- Mobile Header (sous le header standard pour la nav admin) -->
   <header class="mobile-header">
-    <button class="hamburger-btn" (click)="toggleSidebar()" aria-label="Menu">
+    <button class="hamburger-btn" (click)="toggleSidebar()" [attr.aria-label]="'admin.layout.menu' | translate">
       <i class="fi fi-rr-menu-burger"></i>
     </button>
-    <span class="mobile-title">Administration</span>
-    <a routerLink="/accueil" class="home-link" aria-label="Accueil">
+    <span class="mobile-title">{{ 'admin.layout.title' | translate }}</span>
+    <a routerLink="/accueil" class="home-link" [attr.aria-label]="'admin.layout.home' | translate">
       <i class="fi fi-rr-home"></i>
     </a>
   </header>
@@ -38,16 +38,16 @@
   <!-- Sidebar -->
   <aside class="admin-sidebar" [class.open]="sidebarOpen()">
     <div class="sidebar-header">
-      <button class="sidebar-close-btn" (click)="closeSidebar()" aria-label="Fermer">
+      <button class="sidebar-close-btn" (click)="closeSidebar()" [attr.aria-label]="'admin.layout.close' | translate">
         <i class="fi fi-rr-cross"></i>
       </button>
-      <h2>Administration</h2>
-      <span class="role-badge">{{ roleLabel() }}</span>
+      <h2>{{ 'admin.layout.title' | translate }}</h2>
+      <span class="role-badge">{{ roleLabelKey() | translate }}</span>
 
       <!-- Retour à l'accueil déplacé en haut sous le tag rôle (revue design #319) -->
       <a routerLink="/accueil" class="back-link-top">
         <i class="fi fi-rr-arrow-left"></i>
-        <span>Retour à l'accueil</span>
+        <span>{{ 'admin.layout.backHome' | translate }}</span>
       </a>
     </div>
 
@@ -58,7 +58,7 @@
           routerLinkActive="active"
           class="nav-item">
           <i class="fi" [class]="item.icon"></i>
-          <span>{{ item.label }}</span>
+          <span>{{ item.labelKey | translate }}</span>
           @if (item.badgeSignal === 'errorLogCount' && errorLogCount() > 0) {
             <span class="badge">{{ errorLogCount() > 99 ? '99+' : errorLogCount() }}</span>
           }
@@ -72,7 +72,7 @@
     <!-- #646 — Version de l'instance, visible depuis n'importe quelle page
          d'administration (support : savoir sur quelle version on parle). -->
     @if (appVersion(); as version) {
-      <div class="sidebar-version">CICADA v{{ version }}</div>
+      <div class="sidebar-version">{{ 'admin.layout.version' | translate: { version: version } }}</div>
     }
   </aside>
 

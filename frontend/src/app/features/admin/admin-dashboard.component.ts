@@ -1,13 +1,14 @@
 import { Component, inject, signal, computed, OnInit, ChangeDetectionStrategy } from '@angular/core';
 
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { TranslateModule } from '@ngx-translate/core';
 import { AuthService } from '../../core/services/auth.service';
 import { AdminService, DashboardStats } from '../../core/services/admin.service';
 
 @Component({
   selector: 'app-admin-dashboard',
   standalone: true,
-  imports: [MatProgressSpinnerModule],
+  imports: [MatProgressSpinnerModule, TranslateModule],
   templateUrl: './admin-dashboard.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './admin-dashboard.component.scss'
@@ -36,7 +37,8 @@ export class AdminDashboardComponent implements OnInit {
 
   organismeName = computed(() => {
     const user = this.currentUser();
-    return user?.organisme?.nom_organisme || 'Organisme inconnu';
+    // #899 — sans organisme : « Organisme inconnu » (fr.json), posé par le gabarit.
+    return user?.organisme?.nom_organisme || '';
   });
 
   ngOnInit(): void {

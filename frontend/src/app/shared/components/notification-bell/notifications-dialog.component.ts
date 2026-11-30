@@ -8,9 +8,11 @@ import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDividerModule } from '@angular/material/divider';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { NotificationService } from '../../../core/services/notification.service';
 import { NotificationListItem } from '../../../core/models/notification.model';
+import { tempsRelatif } from '../../utils/temps-relatif';
 
 @Component({
   selector: 'app-notifications-dialog',
@@ -21,14 +23,15 @@ import { NotificationListItem } from '../../../core/models/notification.model';
     MatDialogModule,
     MatButtonModule,
     MatProgressSpinnerModule,
-    MatDividerModule
+    MatDividerModule,
+    TranslateModule
   ],
   template: `
     <div class="notifications-dialog">
       <div class="dialog-header">
-        <h2>Mes notifications</h2>
+        <h2>{{ 'notifications.dialog.title' | translate }}</h2>
         <div class="header-actions">
-          <button class="close-btn" (click)="close()">
+          <button class="close-btn" (click)="close()" [attr.aria-label]="'notifications.dialog.close' | translate">
             <i class="fi fi-rr-cross"></i>
           </button>
         </div>
@@ -44,7 +47,7 @@ import { NotificationListItem } from '../../../core/models/notification.model';
         } @else if (notifications().length === 0) {
           <div class="empty-state">
             <i class="fi fi-rr-bell-slash"></i>
-            <p>Aucune notification</p>
+            <p>{{ 'notifications.empty' | translate }}</p>
           </div>
         } @else {
           <div class="notifications-list">
@@ -73,13 +76,13 @@ import { NotificationListItem } from '../../../core/models/notification.model';
                       @if (notification.action_url) {
                         <button class="action-btn primary" (click)="goToAction(notification, $event)">
                           <i class="fi fi-rr-arrow-right"></i>
-                          Voir les details
+                          {{ 'notifications.dialog.viewDetails' | translate }}
                         </button>
                       }
                       @if (!notification.read) {
                         <button class="action-btn" (click)="markAsRead(notification, $event)">
                           <i class="fi fi-rr-check"></i>
-                          Marquer lu
+                          {{ 'notifications.dialog.markRead' | translate }}
                         </button>
                       }
                     </div>
@@ -98,7 +101,7 @@ import { NotificationListItem } from '../../../core/models/notification.model';
                 @if (loadingMore()) {
                   <mat-spinner diameter="16"></mat-spinner>
                 } @else {
-                  Charger plus
+                  {{ 'notifications.dialog.loadMore' | translate }}
                 }
               </button>
             </div>
@@ -423,6 +426,7 @@ import { NotificationListItem } from '../../../core/models/notification.model';
 export class NotificationsDialogComponent implements OnInit {
   private readonly notificationService = inject(NotificationService);
   private readonly dialogRef = inject(MatDialogRef<NotificationsDialogComponent>);
+  private readonly translate = inject(TranslateService);
 
   readonly notifications = signal<NotificationListItem[]>([]);
   readonly loading = signal(true);
@@ -549,21 +553,6 @@ export class NotificationsDialogComponent implements OnInit {
   }
 
   formatDate(dateString: string): string {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-
-    if (diffMins < 1) return 'A l\'instant';
-    if (diffMins < 60) return `Il y a ${diffMins} min`;
-    if (diffHours < 24) return `Il y a ${diffHours}h`;
-    if (diffDays < 7) return `Il y a ${diffDays}j`;
-
-    return date.toLocaleDateString('fr-FR', {
-      day: 'numeric',
-      month: 'short'
-    });
+    return tempsRelatif(dateString, this.translate);
   }
 }

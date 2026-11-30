@@ -2,13 +2,13 @@
   <!-- Header -->
   <header class="dashboard-header">
     <div class="header-content">
-      <h1>Tableau de bord</h1>
+      <h1>{{ 'admin.dashboard.title' | translate }}</h1>
       <p class="welcome-message">
-        Bienvenue, {{ userDisplayName() }}
+        {{ 'admin.dashboard.welcome' | translate: { name: userDisplayName() } }}
         @if (isSuperAdmin()) {
-          <span class="scope-info">- Vue globale (tous les organismes)</span>
+          <span class="scope-info">- {{ 'admin.dashboard.globalScope' | translate }}</span>
         } @else {
-          <span class="scope-info">- {{ organismeName() }}</span>
+          <span class="scope-info">- {{ organismeName() || ('admin.dashboard.unknownOrganisme' | translate) }}</span>
         }
       </p>
     </div>
@@ -21,7 +21,7 @@
       <span>{{ errorMessage() }}</span>
       <button class="retry-btn" (click)="loadDashboardData()">
         <i class="fi fi-rr-refresh"></i>
-        Reessayer
+        {{ 'admin.dashboard.retry' | translate }}
       </button>
     </div>
   }
@@ -30,7 +30,7 @@
   @if (isLoading()) {
     <div class="loading-container">
       <mat-spinner diameter="40"></mat-spinner>
-      <p>Chargement des statistiques...</p>
+      <p>{{ 'admin.dashboard.loading' | translate }}</p>
     </div>
   } @else {
     <!-- Stats Cards -->
@@ -42,7 +42,7 @@
           </div>
           <div class="stat-content">
             <span class="stat-value">{{ stats().totalPlans }}</span>
-            <span class="stat-label">Plans de gestion</span>
+            <span class="stat-label">{{ 'admin.dashboard.stats.plans' | translate }}</span>
           </div>
         </div>
 
@@ -52,7 +52,7 @@
           </div>
           <div class="stat-content">
             <span class="stat-value">{{ stats().plansActifs }}</span>
-            <span class="stat-label">Plans actifs</span>
+            <span class="stat-label">{{ 'admin.dashboard.stats.activePlans' | translate }}</span>
           </div>
         </div>
 
@@ -62,7 +62,7 @@
           </div>
           <div class="stat-content">
             <span class="stat-value">{{ stats().totalUtilisateurs }}</span>
-            <span class="stat-label">Utilisateurs</span>
+            <span class="stat-label">{{ 'admin.dashboard.stats.users' | translate }}</span>
           </div>
         </div>
 
@@ -72,7 +72,7 @@
           </div>
           <div class="stat-content">
             <span class="stat-value">{{ stats().totalSites }}</span>
-            <span class="stat-label">Sites</span>
+            <span class="stat-label">{{ 'admin.dashboard.stats.sites' | translate }}</span>
           </div>
         </div>
 
@@ -83,7 +83,7 @@
             </div>
             <div class="stat-content">
               <span class="stat-value">{{ stats().totalOrganismes }}</span>
-              <span class="stat-label">Organismes</span>
+              <span class="stat-label">{{ 'admin.dashboard.stats.organismes' | translate }}</span>
             </div>
           </div>
         }

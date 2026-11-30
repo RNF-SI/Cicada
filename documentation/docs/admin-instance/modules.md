@@ -4,7 +4,7 @@
 
 Un module est une partie de l'application qui s'ouvre par une tuile de la page d'accueil (« Mes plans de gestion », « Mes sites »…). La plupart sont ouverts à tous les utilisateurs. Certains sont **sur demande** : leur tuile n'apparaît sur la page d'accueil d'un utilisateur qu'une fois l'accès accordé.
 
-La page « **Gestion des accès aux modules** » (entrée « Acces modules » du menu de l'espace d'administration) sert à accorder et retirer ces accès, et à traiter les demandes. Elle est réservée au super administrateur.
+La page « **Gestion des accès aux modules** » (entrée « Accès modules » du menu de l'espace d'administration) sert à accorder et retirer ces accès, et à traiter les demandes. Elle est réservée au super administrateur.
 
 !!! tip "Pourquoi un encadré « Fonctionnalité en cours de développement » ?"
     La gestion des accès aux modules en est à ses débuts et ne couvre pas encore tous les cas d'usage. L'encadré le rappelle en haut de la page.

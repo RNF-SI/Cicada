@@ -1,8 +1,8 @@
 <h2 mat-dialog-title>
   @if (mode === 'select-site') {
-    Gerer les sites de l'organisme
+    {{ 'modals.linkSiteOrganisme.titleManageSites' | translate }}
   } @else {
-    Gerer les organismes du site
+    {{ 'modals.linkSiteOrganisme.titleManageSiteOrganismes' | translate }}
   }
 </h2>
 
@@ -24,7 +24,7 @@
   @if (isLoadingData()) {
     <div class="loading-container">
       <mat-spinner diameter="40"></mat-spinner>
-      <p>Chargement...</p>
+      <p>{{ 'modals.common.loading' | translate }}</p>
     </div>
   } @else {
     <div class="modal-form">
@@ -46,13 +46,13 @@
         <div class="sites-section">
           <h3 class="section-title">
             <i class="fi fi-rr-marker"></i>
-            Sites geres ({{ visibleAssignments.length }})
+            {{ 'modals.linkSiteOrganisme.managedSites' | translate: { count: visibleAssignments.length } }}
           </h3>
 
           @if (siteAssignments().length === 0) {
             <div class="empty-state">
               <i class="fi fi-rr-info"></i>
-              <span>Aucun site gere. Utilisez le formulaire ci-dessous pour ajouter un site.</span>
+              <span>{{ 'modals.linkSiteOrganisme.emptyManagedSites' | translate }}</span>
             </div>
           } @else {
             <div class="sites-list">
@@ -65,13 +65,13 @@
                     <i class="fi fi-rr-marker"></i>
                     <span class="site-name">{{ assignment.site.nom_site }}</span>
                     @if (assignment.isNew) {
-                      <span class="badge new-badge">Nouveau</span>
+                      <span class="badge new-badge">{{ 'modals.linkSiteOrganisme.badges.new' | translate }}</span>
                     }
                     @if (assignment.isModified && !assignment.isDeleted) {
-                      <span class="badge modified-badge">Modifie</span>
+                      <span class="badge modified-badge">{{ 'modals.linkSiteOrganisme.badges.modified' | translate }}</span>
                     }
                     @if (assignment.isDeleted) {
-                      <span class="badge deleted-badge">Supprime</span>
+                      <span class="badge deleted-badge">{{ 'modals.linkSiteOrganisme.badges.deleted' | translate }}</span>
                     }
                   </div>
                   @if (!assignment.isDeleted) {
@@ -79,7 +79,7 @@
                       class="btn-remove"
                       type="button"
                       (click)="removeSite(assignment)"
-                      title="Retirer ce site">
+                      [title]="'modals.linkSiteOrganisme.removeSite' | translate">
                       <i class="fi fi-rr-trash"></i>
                     </button>
                   } @else {
@@ -87,9 +87,9 @@
                       class="btn-restore"
                       type="button"
                       (click)="restoreSite(assignment)"
-                      title="Annuler la suppression">
+                      [title]="'modals.linkSiteOrganisme.cancelRemoval' | translate">
                       <i class="fi fi-rr-undo"></i>
-                      <span>Annuler</span>
+                      <span>{{ 'modals.linkSiteOrganisme.undo' | translate }}</span>
                     </button>
                   }
                 </div>
@@ -102,11 +102,11 @@
         <div class="add-site-section">
           <h3 class="section-title">
             <i class="fi fi-rr-plus"></i>
-            Ajouter un site
+            {{ 'modals.linkSiteOrganisme.addSite' | translate }}
           </h3>
 
           <div class="add-site-form">
-            <label class="app-mat-label">Rechercher un site</label>
+            <label class="app-mat-label">{{ 'modals.linkSiteOrganisme.searchSite' | translate }}</label>
       <!-- #331 — Recherche conservée en mat-autocomplete (typeahead avec liste de
            résultats sélectionnables) : pattern volontairement distinct de la barre
            de filtre unifiée SearchBarComponent (#298), qui ne propose pas de
@@ -118,7 +118,7 @@
                 matInput
                 [formControl]="siteControl"
                 [matAutocomplete]="siteAuto"
-                placeholder="Tapez pour rechercher...">
+                [placeholder]="'modals.linkSiteOrganisme.searchPlaceholder' | translate">
               <i class="fi fi-rr-search" matSuffix></i>
               <mat-autocomplete
                 #siteAuto="matAutocomplete"
@@ -137,9 +137,9 @@
                 @if (filteredSites().length === 0) {
                   <mat-option disabled>
                     @if (availableSitesForAdd.length === 0) {
-                      Tous les sites sont deja associes
+                      {{ 'modals.linkSiteOrganisme.allSitesAssigned' | translate }}
                     } @else {
-                      Aucun site trouve
+                      {{ 'modals.linkSiteOrganisme.noSiteFound' | translate }}
                     }
                   </mat-option>
                 }
@@ -166,13 +166,13 @@
         <div class="organismes-section">
           <h3 class="section-title">
             <i class="fi fi-rr-building"></i>
-            Organismes gestionnaires ({{ visibleOrganismeAssignments.length }})
+            {{ 'modals.linkSiteOrganisme.managers' | translate: { count: visibleOrganismeAssignments.length } }}
           </h3>
 
           @if (organismeAssignments().length === 0) {
             <div class="empty-state">
               <i class="fi fi-rr-info"></i>
-              <span>Aucun organisme gestionnaire. Utilisez le formulaire ci-dessous pour ajouter un organisme.</span>
+              <span>{{ 'modals.linkSiteOrganisme.emptyManagers' | translate }}</span>
             </div>
           } @else {
             <div class="organismes-list">
@@ -188,13 +188,13 @@
                       <span class="organisme-location">{{ assignment.organisme.ville_organisme }}</span>
                     }
                     @if (assignment.isNew) {
-                      <span class="badge new-badge">Nouveau</span>
+                      <span class="badge new-badge">{{ 'modals.linkSiteOrganisme.badges.new' | translate }}</span>
                     }
                     @if (assignment.isModified && !assignment.isDeleted) {
-                      <span class="badge modified-badge">Modifie</span>
+                      <span class="badge modified-badge">{{ 'modals.linkSiteOrganisme.badges.modified' | translate }}</span>
                     }
                     @if (assignment.isDeleted) {
-                      <span class="badge deleted-badge">Supprime</span>
+                      <span class="badge deleted-badge">{{ 'modals.linkSiteOrganisme.badges.deleted' | translate }}</span>
                     }
                   </div>
                   @if (!assignment.isDeleted) {
@@ -205,14 +205,14 @@
                           [checked]="assignment.principal"
                           (change)="toggleOrganismePrincipal(assignment)">
                         <span class="role-label principal">P</span>
-                        <span class="role-text">Principal</span>
+                        <span class="role-text">{{ 'modals.linkSiteOrganisme.principal' | translate }}</span>
                       </label>
                     </div>
                     <button
                       class="btn-remove"
                       type="button"
                       (click)="removeOrganisme(assignment)"
-                      title="Retirer cet organisme">
+                      [title]="'modals.linkSiteOrganisme.removeOrganisme' | translate">
                       <i class="fi fi-rr-trash"></i>
                     </button>
                   } @else {
@@ -220,9 +220,9 @@
                       class="btn-restore"
                       type="button"
                       (click)="restoreOrganisme(assignment)"
-                      title="Annuler la suppression">
+                      [title]="'modals.linkSiteOrganisme.cancelRemoval' | translate">
                       <i class="fi fi-rr-undo"></i>
-                      <span>Annuler</span>
+                      <span>{{ 'modals.linkSiteOrganisme.undo' | translate }}</span>
                     </button>
                   }
                 </div>
@@ -235,11 +235,11 @@
         <div class="add-organisme-section">
           <h3 class="section-title">
             <i class="fi fi-rr-plus"></i>
-            Ajouter un organisme
+            {{ 'modals.linkSiteOrganisme.addOrganisme' | translate }}
           </h3>
 
           <div class="add-organisme-form">
-            <label class="app-mat-label">Rechercher un organisme</label>
+            <label class="app-mat-label">{{ 'modals.linkSiteOrganisme.searchOrganisme' | translate }}</label>
       <mat-form-field class="app-mat-form-field organisme-search-field" appearance="outline">
               <mat-label></mat-label>
               <input
@@ -247,7 +247,7 @@
                 matInput
                 [formControl]="organismeControl"
                 [matAutocomplete]="orgAuto"
-                placeholder="Tapez pour rechercher...">
+                [placeholder]="'modals.linkSiteOrganisme.searchPlaceholder' | translate">
               <i class="fi fi-rr-search" matSuffix></i>
               <mat-autocomplete
                 #orgAuto="matAutocomplete"
@@ -266,9 +266,9 @@
                 @if (filteredOrganismes().length === 0) {
                   <mat-option disabled>
                     @if (availableOrganismesForAdd.length === 0) {
-                      Tous les organismes sont deja associes
+                      {{ 'modals.linkSiteOrganisme.allOrganismesAssigned' | translate }}
                     } @else {
-                      Aucun organisme trouve
+                      {{ 'modals.linkSiteOrganisme.noOrganismeFound' | translate }}
                     }
                   </mat-option>
                 }
@@ -278,7 +278,7 @@
             <div class="new-organisme-roles">
               <label class="role-checkbox-inline">
                 <input type="checkbox" [(ngModel)]="newOrganismePrincipal">
-                <span>Organisme principal</span>
+                <span>{{ 'modals.linkSiteOrganisme.principalOrganisme' | translate }}</span>
               </label>
             </div>
           </div>
@@ -288,7 +288,7 @@
         <div class="info-box">
           <i class="fi fi-rr-info"></i>
           <div>
-            <strong>Organisme principal:</strong> designe l'organisme gestionnaire principal du site.
+            <strong>{{ 'modals.linkSiteOrganisme.principalInfoLabel' | translate }}</strong> {{ 'modals.linkSiteOrganisme.principalInfoText' | translate }}
           </div>
         </div>
       }
@@ -298,7 +298,7 @@
 
 <mat-dialog-actions align="end">
   <button mat-button (click)="onCancel()" [disabled]="isLoading()">
-    Annuler
+    {{ 'modals.common.cancel' | translate }}
   </button>
   <button
     mat-flat-button
@@ -308,7 +308,7 @@
     @if (isLoading()) {
       <mat-spinner diameter="20"></mat-spinner>
     } @else {
-      Enregistrer
+      {{ 'modals.common.save' | translate }}
     }
   </button>
 </mat-dialog-actions>

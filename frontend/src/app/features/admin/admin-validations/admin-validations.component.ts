@@ -14,6 +14,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { ValidationService, ValidationFilters, ValidationTypeOption } from '../../../core/services/validation.service';
 import { NotificationService } from '../../../core/services/notification.service';
@@ -53,7 +54,8 @@ import { ValidationDetailDialogComponent } from './validation-detail-dialog.comp
     FilterBarComponent,
     FilterDropdownComponent,
     FilterOptionListComponent,
-    FilterPanelDirective
+    FilterPanelDirective,
+    TranslateModule
   ],
   templateUrl: './admin-validations.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -65,6 +67,7 @@ export class AdminValidationsComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly route = inject(ActivatedRoute);
+  private readonly translate = inject(TranslateService);
 
   // Etat
   readonly loading = signal(false);
@@ -162,7 +165,7 @@ export class AdminValidationsComponent implements OnInit {
       },
       error: (error) => {
         console.error('Erreur chargement validations:', error);
-        this.snackBar.open('Erreur lors du chargement des validations', 'Fermer', {
+        this.snackBar.open(this.translate.instant('admin.validations.messages.loadError'), this.translate.instant('common.actions.close'), {
           duration: 3000
         });
         this.loading.set(false);
@@ -234,12 +237,12 @@ export class AdminValidationsComponent implements OnInit {
 
     this.validationService.approveRequest(validation.id).subscribe({
       next: () => {
-        this.snackBar.open('Demande approuvee', 'OK', { duration: 3000 });
+        this.snackBar.open(this.translate.instant('admin.validations.messages.approved'), this.translate.instant('common.actions.close'), { duration: 3000 });
         this.loadValidations();
         this.notificationService.refresh().subscribe();
       },
       error: (error) => {
-        this.snackBar.open(error.error?.error || 'Erreur lors de l\'approbation', 'Fermer', {
+        this.snackBar.open(error.error?.error || this.translate.instant('admin.validations.messages.approveError'), this.translate.instant('common.actions.close'), {
           duration: 5000
         });
       }

@@ -4,6 +4,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
+import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 
 import { AdminLayoutComponent } from './admin-layout.component';
 import { AuthService } from '../../core/services/auth.service';
@@ -16,6 +17,13 @@ import { HeaderComponent } from '../../shared/components/header/header.component
 @Component({ selector: 'app-header', standalone: true, template: '' })
 class MockHeaderComponent {}
 
+// #899 — libellés réels de fr.json (menu, badge de rôle, version).
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const fr = require('../../../assets/i18n/fr.json');
+class FrLoader implements TranslateLoader {
+  getTranslation() { return of(fr); }
+}
+
 describe('AdminLayoutComponent — version de l\'application (#646)', () => {
   let fixture: ComponentFixture<AdminLayoutComponent>;
   let component: AdminLayoutComponent;
@@ -25,12 +33,13 @@ describe('AdminLayoutComponent — version de l\'application (#646)', () => {
    * @param niveau rôle de l'utilisateur connecté
    * @param version réponse de l'API version (null = échec ou non chargée)
    */
-  async function setup(niveau: string, version: string | null = '0.1.48') {
+  async function setup(niveau: string, version: string | null = '0.1.48', isReferent = false) {
     getAppVersion = jest.fn().mockReturnValue(of(version));
 
     await TestBed.resetTestingModule()
       .configureTestingModule({
-        imports: [AdminLayoutComponent],
+        imports: [AdminLayoutComponent,
+          TranslateModule.forRoot({ loader: { provide: TranslateLoader, useClass: FrLoader }, fallbackLang: 'fr' })],
         providers: [
           provideRouter([]),
           provideHttpClient(),
@@ -38,7 +47,7 @@ describe('AdminLayoutComponent — version de l\'application (#646)', () => {
           {
             provide: AuthService,
             useValue: {
-              currentUser: signal({ id_role: 1, niveau_role: niveau, is_referent: false }),
+              currentUser: signal({ id_role: 1, niveau_role: niveau, is_referent: isReferent }),
               isSuperAdmin: () => niveau === 'super_admin',
               isAdminOrganisme: () => niveau === 'admin_og' || niveau === 'super_admin',
               isImpersonating: signal(false),
@@ -107,7 +116,7 @@ describe('AdminLayoutComponent — version de l\'application (#646)', () => {
 
     const item = component.visibleNavItems().find(i => i.route === '/administration/mise-a-jour');
     expect(item).toBeDefined();
-    expect(item!.label).toBe('Mise à jour');
+    expect(item!.labelKey).toBe('admin.nav.update');
   });
 
   it('masque l\'entrée « Mise à jour » à un admin organisme', async () => {
@@ -116,5 +125,15 @@ describe('AdminLayoutComponent — version de l\'application (#646)', () => {
     expect(
       component.visibleNavItems().some(i => i.route === '/administration/mise-a-jour')
     ).toBe(false);
+  });
+
+  it('#899 — badge de rôle et menu traduits, accents compris', async () => {
+    await setup('utilisateur', '0.1.48', true);
+    fixture.detectChanges();
+    expect(component.roleLabelKey()).toBe('admin.layout.roles.referent');
+    const texte = fixture.nativeElement.textContent as string;
+    expect(fixture.nativeElement.querySelector('.role-badge').textContent.trim()).toBe('Référent');
+    expect(texte).toContain('Retour à l\'accueil');
+    expect(texte).not.toMatch(/Referent|Revenir a mon compte|Acces modules/);
   });
 });

@@ -34,8 +34,8 @@
           <app-filter-option-list
             testId="logs-level"
             [multiple]="false"
-            allLabel="Tous les niveaux"
-            [options]="levelOptions"
+            [allLabel]="'admin.logs.filters.allLevels' | translate"
+            [options]="levelOptions()"
             [selected]="filters.level()"
             (selectedChange)="filters.level.set($event); applyFilters()"
             (optionPicked)="levelDd.close()">
@@ -52,7 +52,7 @@
             testId="logs-acknowledged"
             [multiple]="false"
             [allLabel]="'common.filters.all' | translate"
-            [options]="acknowledgedOptions"
+            [options]="acknowledgedOptions()"
             [selected]="filters.acknowledged()"
             (selectedChange)="filters.acknowledged.set($event); applyFilters()"
             (optionPicked)="ackDd.close()">

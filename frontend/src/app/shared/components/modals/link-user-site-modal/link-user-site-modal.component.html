@@ -1,8 +1,8 @@
 <h2 mat-dialog-title>
   @if (mode === 'select-site') {
-    Gerer les sites de l'utilisateur
+    {{ 'modals.linkUserSite.titleManageSites' | translate }}
   } @else {
-    Gerer les utilisateurs du site
+    {{ 'modals.linkUserSite.titleManageUsers' | translate }}
   }
 </h2>
 
@@ -24,7 +24,7 @@
   @if (isLoadingData()) {
     <div class="loading-container">
       <mat-spinner diameter="40"></mat-spinner>
-      <p>Chargement...</p>
+      <p>{{ 'modals.common.loading' | translate }}</p>
     </div>
   } @else {
     <div class="modal-form">
@@ -46,13 +46,13 @@
         <div class="sites-section">
           <h3 class="section-title">
             <i class="fi fi-rr-marker"></i>
-            Sites associes ({{ visibleAssignments.length }})
+            {{ 'modals.linkUserSite.sitesSection' | translate: { count: visibleAssignments.length } }}
           </h3>
 
           @if (siteAssignments().length === 0) {
             <div class="empty-state">
               <i class="fi fi-rr-info"></i>
-              <span>Aucun site associe. Utilisez le formulaire ci-dessous pour ajouter un site.</span>
+              <span>{{ 'modals.linkUserSite.emptySites' | translate }}</span>
             </div>
           } @else {
             <div class="sites-list">
@@ -65,13 +65,13 @@
                     <i class="fi fi-rr-marker"></i>
                     <span class="site-name">{{ assignment.site.nom_site }}</span>
                     @if (assignment.isNew) {
-                      <span class="badge new-badge">Nouveau</span>
+                      <span class="badge new-badge">{{ 'modals.linkUserSite.badges.new' | translate }}</span>
                     }
                     @if (assignment.isModified && !assignment.isDeleted) {
-                      <span class="badge modified-badge">Modifie</span>
+                      <span class="badge modified-badge">{{ 'modals.linkUserSite.badges.modified' | translate }}</span>
                     }
                     @if (assignment.isDeleted) {
-                      <span class="badge deleted-badge">Supprime</span>
+                      <span class="badge deleted-badge">{{ 'modals.linkUserSite.badges.deleted' | translate }}</span>
                     }
                   </div>
                   @if (!assignment.isDeleted) {
@@ -82,14 +82,14 @@
                           [checked]="assignment.referent"
                           (change)="toggleReferent(assignment)">
                         <span class="role-label referent">R</span>
-                        <span class="role-text">Referent</span>
+                        <span class="role-text">{{ 'modals.linkUserSite.referent' | translate }}</span>
                       </label>
                     </div>
                     <button
                       class="btn-remove"
                       type="button"
                       (click)="removeSite(assignment)"
-                      title="Retirer ce site">
+                      [title]="'modals.linkUserSite.removeSite' | translate">
                       <i class="fi fi-rr-trash"></i>
                     </button>
                   } @else {
@@ -97,9 +97,9 @@
                       class="btn-restore"
                       type="button"
                       (click)="restoreSite(assignment)"
-                      title="Annuler la suppression">
+                      [title]="'modals.linkUserSite.cancelRemoval' | translate">
                       <i class="fi fi-rr-undo"></i>
-                      <span>Annuler</span>
+                      <span>{{ 'modals.linkUserSite.undo' | translate }}</span>
                     </button>
                   }
                 </div>
@@ -112,11 +112,11 @@
         <div class="add-site-section">
           <h3 class="section-title">
             <i class="fi fi-rr-plus"></i>
-            Ajouter un site
+            {{ 'modals.linkUserSite.addSite' | translate }}
           </h3>
 
           <div class="add-site-form">
-            <label class="app-mat-label">Rechercher un site</label>
+            <label class="app-mat-label">{{ 'modals.linkUserSite.searchSite' | translate }}</label>
       <!-- #331 — Recherche conservée en mat-autocomplete (typeahead avec liste de
            résultats sélectionnables) : pattern volontairement distinct de la barre
            de filtre unifiée SearchBarComponent (#298), qui ne propose pas de
@@ -128,7 +128,7 @@
                 matInput
                 [formControl]="siteControl"
                 [matAutocomplete]="siteAuto"
-                placeholder="Tapez pour rechercher...">
+                [placeholder]="'modals.linkUserSite.searchPlaceholder' | translate">
               <i class="fi fi-rr-search" matSuffix></i>
               <mat-autocomplete
                 #siteAuto="matAutocomplete"
@@ -147,9 +147,9 @@
                 @if (filteredSites().length === 0) {
                   <mat-option disabled>
                     @if (availableSitesForAdd.length === 0) {
-                      Tous les sites sont deja associes
+                      {{ 'modals.linkUserSite.allSitesAssigned' | translate }}
                     } @else {
-                      Aucun site trouve
+                      {{ 'modals.linkUserSite.noSiteFound' | translate }}
                     }
                   </mat-option>
                 }
@@ -157,10 +157,10 @@
             </mat-form-field>
 
             <div class="new-site-roles">
-              <span class="roles-label">Roles par defaut:</span>
+              <span class="roles-label">{{ 'modals.linkUserSite.defaultRolesLabel' | translate }}</span>
               <label class="role-checkbox-inline">
                 <input type="checkbox" [(ngModel)]="newSiteReferent">
-                <span>Referent</span>
+                <span>{{ 'modals.linkUserSite.referent' | translate }}</span>
               </label>
             </div>
           </div>
@@ -170,7 +170,7 @@
         <div class="info-box">
           <i class="fi fi-rr-info"></i>
           <div>
-            <strong>Referent:</strong> peut gerer le site et ses plans de gestion.
+            <strong>{{ 'modals.linkUserSite.referentInfoLabel' | translate }}</strong> {{ 'modals.linkUserSite.referentInfoText' | translate }}
           </div>
         </div>
 
@@ -192,13 +192,13 @@
         <div class="users-section">
           <h3 class="section-title">
             <i class="fi fi-rr-users"></i>
-            Utilisateurs associes ({{ visibleUserAssignments.length }})
+            {{ 'modals.linkUserSite.usersSection' | translate: { count: visibleUserAssignments.length } }}
           </h3>
 
           @if (userAssignments().length === 0) {
             <div class="empty-state">
               <i class="fi fi-rr-info"></i>
-              <span>Aucun utilisateur associe. Utilisez le formulaire ci-dessous pour ajouter un utilisateur.</span>
+              <span>{{ 'modals.linkUserSite.emptyUsers' | translate }}</span>
             </div>
           } @else {
             <div class="users-list">
@@ -212,13 +212,13 @@
                     <span class="user-name">{{ getUserDisplayName(assignment.user) }}</span>
                     <span class="user-email-small">{{ assignment.user.email }}</span>
                     @if (assignment.isNew) {
-                      <span class="badge new-badge">Nouveau</span>
+                      <span class="badge new-badge">{{ 'modals.linkUserSite.badges.new' | translate }}</span>
                     }
                     @if (assignment.isModified && !assignment.isDeleted) {
-                      <span class="badge modified-badge">Modifie</span>
+                      <span class="badge modified-badge">{{ 'modals.linkUserSite.badges.modified' | translate }}</span>
                     }
                     @if (assignment.isDeleted) {
-                      <span class="badge deleted-badge">Supprime</span>
+                      <span class="badge deleted-badge">{{ 'modals.linkUserSite.badges.deleted' | translate }}</span>
                     }
                   </div>
                   @if (!assignment.isDeleted) {
@@ -229,14 +229,14 @@
                           [checked]="assignment.referent"
                           (change)="toggleUserReferent(assignment)">
                         <span class="role-label referent">R</span>
-                        <span class="role-text">Referent</span>
+                        <span class="role-text">{{ 'modals.linkUserSite.referent' | translate }}</span>
                       </label>
                     </div>
                     <button
                       class="btn-remove"
                       type="button"
                       (click)="removeUser(assignment)"
-                      title="Retirer cet utilisateur">
+                      [title]="'modals.linkUserSite.removeUser' | translate">
                       <i class="fi fi-rr-trash"></i>
                     </button>
                   } @else {
@@ -244,9 +244,9 @@
                       class="btn-restore"
                       type="button"
                       (click)="restoreUser(assignment)"
-                      title="Annuler la suppression">
+                      [title]="'modals.linkUserSite.cancelRemoval' | translate">
                       <i class="fi fi-rr-undo"></i>
-                      <span>Annuler</span>
+                      <span>{{ 'modals.linkUserSite.undo' | translate }}</span>
                     </button>
                   }
                 </div>
@@ -259,11 +259,11 @@
         <div class="add-user-section">
           <h3 class="section-title">
             <i class="fi fi-rr-plus"></i>
-            Ajouter un utilisateur
+            {{ 'modals.linkUserSite.addUser' | translate }}
           </h3>
 
           <div class="add-user-form">
-            <label class="app-mat-label">Rechercher un utilisateur</label>
+            <label class="app-mat-label">{{ 'modals.linkUserSite.searchUser' | translate }}</label>
       <mat-form-field class="app-mat-form-field user-search-field" appearance="outline">
               <mat-label></mat-label>
               <input
@@ -271,7 +271,7 @@
                 matInput
                 [formControl]="userControl"
                 [matAutocomplete]="userAuto"
-                placeholder="Tapez pour rechercher...">
+                [placeholder]="'modals.linkUserSite.searchPlaceholder' | translate">
               <i class="fi fi-rr-search" matSuffix></i>
               <mat-autocomplete
                 #userAuto="matAutocomplete"
@@ -294,9 +294,9 @@
                 @if (filteredUsers().length === 0) {
                   <mat-option disabled>
                     @if (availableUsersForAdd.length === 0) {
-                      Tous les utilisateurs sont deja associes
+                      {{ 'modals.linkUserSite.allUsersAssigned' | translate }}
                     } @else {
-                      Aucun utilisateur trouve
+                      {{ 'modals.linkUserSite.noUserFound' | translate }}
                     }
                   </mat-option>
                 }
@@ -304,10 +304,10 @@
             </mat-form-field>
 
             <div class="new-user-roles">
-              <span class="roles-label">Roles par defaut:</span>
+              <span class="roles-label">{{ 'modals.linkUserSite.defaultRolesLabel' | translate }}</span>
               <label class="role-checkbox-inline">
                 <input type="checkbox" [(ngModel)]="newUserReferent">
-                <span>Referent</span>
+                <span>{{ 'modals.linkUserSite.referent' | translate }}</span>
               </label>
             </div>
           </div>
@@ -317,7 +317,7 @@
         <div class="info-box">
           <i class="fi fi-rr-info"></i>
           <div>
-            <strong>Referent:</strong> peut gerer le site et ses plans de gestion.
+            <strong>{{ 'modals.linkUserSite.referentInfoLabel' | translate }}</strong> {{ 'modals.linkUserSite.referentInfoText' | translate }}
           </div>
         </div>
       }
@@ -327,7 +327,7 @@
 
 <mat-dialog-actions align="end">
   <button mat-button (click)="onCancel()" [disabled]="isLoading()">
-    Annuler
+    {{ 'modals.common.cancel' | translate }}
   </button>
   <button
     mat-flat-button
@@ -337,7 +337,7 @@
     @if (isLoading()) {
       <mat-spinner diameter="20"></mat-spinner>
     } @else {
-      Enregistrer
+      {{ 'modals.common.save' | translate }}
     }
   </button>
 </mat-dialog-actions>

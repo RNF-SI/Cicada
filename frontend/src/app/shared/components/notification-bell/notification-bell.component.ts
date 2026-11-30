@@ -5,6 +5,7 @@
 import { Component, inject, computed, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 
 import { Router, RouterModule } from '@angular/router';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatButtonModule } from '@angular/material/button';
 import { MatBadgeModule } from '@angular/material/badge';
@@ -13,6 +14,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { NotificationService } from '../../../core/services/notification.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationListItem } from '../../../core/models/notification.model';
+import { tempsRelatif } from '../../utils/temps-relatif';
 
 @Component({
   selector: 'app-notification-bell',
@@ -22,7 +24,8 @@ import { NotificationListItem } from '../../../core/models/notification.model';
     MatMenuModule,
     MatButtonModule,
     MatBadgeModule,
-    MatDividerModule
+    MatDividerModule,
+    TranslateModule
 ],
   templateUrl: './notification-bell.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -32,6 +35,7 @@ export class NotificationBellComponent implements OnInit, OnDestroy {
   private readonly notificationService = inject(NotificationService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly translate = inject(TranslateService);
 
   // Signals depuis le service
   readonly notifications = this.notificationService.notifications;
@@ -145,18 +149,6 @@ export class NotificationBellComponent implements OnInit, OnDestroy {
    * Formate la date relative.
    */
   getRelativeTime(dateString: string): string {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-
-    if (diffMins < 1) return 'A l\'instant';
-    if (diffMins < 60) return `Il y a ${diffMins} min`;
-    if (diffHours < 24) return `Il y a ${diffHours}h`;
-    if (diffDays < 7) return `Il y a ${diffDays}j`;
-
-    return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+    return tempsRelatif(dateString, this.translate);
   }
 }

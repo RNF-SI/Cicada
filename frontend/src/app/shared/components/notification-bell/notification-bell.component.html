@@ -4,7 +4,7 @@
   [matMenuTriggerFor]="notificationMenu"
   (menuOpened)="onMenuOpened()"
   class="notification-bell-btn"
-  aria-label="Notifications"
+  [attr.aria-label]="'notifications.bell.ariaLabel' | translate"
 >
   <span class="bell-container">
     <i class="fi fi-rr-bell bell-icon"></i>
@@ -26,7 +26,7 @@
 <!-- Menu dropdown des notifications -->
 <mat-menu #notificationMenu="matMenu" class="notification-menu" panelClass="notification-menu-panel">
   <div class="notification-header">
-    <span class="notification-title">Notifications</span>
+    <span class="notification-title">{{ 'notifications.title' | translate }}</span>
   </div>
 
   <mat-divider></mat-divider>
@@ -39,9 +39,9 @@
           <i class="fi fi-rr-check-circle"></i>
         </span>
         <div class="notification-text">
-          <span class="notification-item-title">Validations en attente</span>
+          <span class="notification-item-title">{{ 'notifications.bell.pendingTitle' | translate }}</span>
           <span class="notification-item-message">
-            {{ pendingValidations() }} demande(s) a traiter
+            {{ 'notifications.bell.pendingCount' | translate: { count: pendingValidations() } }}
           </span>
         </div>
         <span class="notification-badge-small">{{ pendingValidations() }}</span>
@@ -55,7 +55,7 @@
     @if (notifications().length === 0) {
       <div class="no-notifications">
         <i class="fi fi-rr-bell-slash"></i>
-        <span>Aucune notification</span>
+        <span>{{ 'notifications.empty' | translate }}</span>
       </div>
     } @else {
       @for (notification of notifications(); track notification.id) {
@@ -91,7 +91,7 @@
   <div class="notification-footer">
     <button class="see-all-link" mat-menu-item (click)="goToActivity()">
       <i class="fi fi-rr-time-past"></i>
-      Voir toute l'activité
+      {{ 'notifications.bell.seeAllActivity' | translate }}
     </button>
   </div>
 </mat-menu>

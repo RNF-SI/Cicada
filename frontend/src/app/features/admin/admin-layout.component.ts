@@ -7,12 +7,14 @@ import { OrphansService } from '../../core/services/orphans.service';
 import { SystemUpdateService } from '../../core/services/system-update.service';
 import { HeaderComponent } from '../../shared/components/header/header.component';
 import { filter } from 'rxjs/operators';
+import { TranslateModule } from '@ngx-translate/core';
 
 // Note: 'referent' is an access level (is_referent computed), not a role level
 type AccessLevel = 'referent' | 'admin_og' | 'super_admin';
 
 interface NavItem {
-  label: string;
+  /** Clé de fr.json (#899). */
+  labelKey: string;
   icon: string;
   route: string;
   minRole?: AccessLevel;
@@ -24,7 +26,7 @@ interface NavItem {
 @Component({
   selector: 'app-admin-layout',
   standalone: true,
-  imports: [RouterModule, HeaderComponent],
+  imports: [RouterModule, HeaderComponent, TranslateModule],
   templateUrl: './admin-layout.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './admin-layout.component.scss'
@@ -121,21 +123,21 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
   // super_admin: sees everything (dashboard, utilisateurs, organismes, sites, plans, validations)
   // utilisateur: NO access to admin
   readonly navItems: NavItem[] = [
-    { label: 'Tableau de bord', icon: 'fi-rr-dashboard', route: '/administration/dashboard', exactRole: 'super_admin' },
-    { label: 'Validations', icon: 'fi-rr-check-circle', route: '/administration/validations', minRole: 'referent' },
-    { label: 'Utilisateurs', icon: 'fi-rr-users', route: '/administration/utilisateurs', minRole: 'admin_og' },
-    { label: 'Organismes', icon: 'fi-rr-building', route: '/administration/organismes', minRole: 'admin_og' },
-    { label: 'Sites', icon: 'fi-rr-marker', route: '/administration/sites', minRole: 'referent' },
-    { label: 'Plans de gestion', icon: 'fi-rr-document', route: '/administration/plans', minRole: 'referent' },
-    { label: 'Orphelins', icon: 'fi-rr-link-slash', route: '/administration/orphelins', minRole: 'admin_og', badgeSignal: 'orphansCount' },
-    { label: 'Rédacteurs généraux', icon: 'fi-rr-pen-nib', route: '/administration/redacteurs-principaux', exactRole: 'super_admin' },
-    { label: 'Acces modules', icon: 'fi-rr-apps', route: '/administration/modules', exactRole: 'super_admin' },
-    { label: 'Logs erreurs', icon: 'fi-rr-bug', route: '/administration/logs', exactRole: 'super_admin', badgeSignal: 'errorLogCount' },
-    { label: 'Logs serveur', icon: 'fi-rr-file-code', route: '/administration/logs-serveur', exactRole: 'super_admin' },
-    { label: 'RGPD', icon: 'fi-rr-shield-check', route: '/administration/rgpd', exactRole: 'super_admin' },
-    { label: 'Paramètres', icon: 'fi-rr-settings', route: '/administration/parametres', exactRole: 'super_admin' },
-    { label: 'Référentiels', icon: 'fi-rr-book-alt', route: '/administration/referentiels', exactRole: 'super_admin' },
-    { label: 'Mise à jour', icon: 'fi-rr-refresh', route: '/administration/mise-a-jour', exactRole: 'super_admin' }
+    { labelKey: 'admin.nav.dashboard', icon: 'fi-rr-dashboard', route: '/administration/dashboard', exactRole: 'super_admin' },
+    { labelKey: 'admin.nav.validations', icon: 'fi-rr-check-circle', route: '/administration/validations', minRole: 'referent' },
+    { labelKey: 'admin.nav.users', icon: 'fi-rr-users', route: '/administration/utilisateurs', minRole: 'admin_og' },
+    { labelKey: 'admin.nav.organismes', icon: 'fi-rr-building', route: '/administration/organismes', minRole: 'admin_og' },
+    { labelKey: 'admin.nav.sites', icon: 'fi-rr-marker', route: '/administration/sites', minRole: 'referent' },
+    { labelKey: 'admin.nav.plans', icon: 'fi-rr-document', route: '/administration/plans', minRole: 'referent' },
+    { labelKey: 'admin.nav.orphans', icon: 'fi-rr-link-slash', route: '/administration/orphelins', minRole: 'admin_og', badgeSignal: 'orphansCount' },
+    { labelKey: 'admin.nav.redacteursPrincipaux', icon: 'fi-rr-pen-nib', route: '/administration/redacteurs-principaux', exactRole: 'super_admin' },
+    { labelKey: 'admin.nav.modules', icon: 'fi-rr-apps', route: '/administration/modules', exactRole: 'super_admin' },
+    { labelKey: 'admin.nav.errorLogs', icon: 'fi-rr-bug', route: '/administration/logs', exactRole: 'super_admin', badgeSignal: 'errorLogCount' },
+    { labelKey: 'admin.nav.serverLogs', icon: 'fi-rr-file-code', route: '/administration/logs-serveur', exactRole: 'super_admin' },
+    { labelKey: 'admin.nav.rgpd', icon: 'fi-rr-shield-check', route: '/administration/rgpd', exactRole: 'super_admin' },
+    { labelKey: 'admin.nav.settings', icon: 'fi-rr-settings', route: '/administration/parametres', exactRole: 'super_admin' },
+    { labelKey: 'admin.nav.referentiels', icon: 'fi-rr-book-alt', route: '/administration/referentiels', exactRole: 'super_admin' },
+    { labelKey: 'admin.nav.update', icon: 'fi-rr-refresh', route: '/administration/mise-a-jour', exactRole: 'super_admin' }
   ];
 
   visibleNavItems = computed(() => {
@@ -176,23 +178,13 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
     });
   });
 
-  roleLabel = computed(() => {
+  /** #899 — clé du badge de rôle, traduite dans le gabarit (pipe : suit le chargement de fr.json). */
+  roleLabelKey = computed(() => {
     const user = this.currentUser();
     if (!user) return '';
 
-    const labels: Record<string, string> = {
-      'super_admin': 'Super Administrateur',
-      'redacteur_principal': 'Rédacteur Général',
-      'admin_og': 'Admin Organisme',
-      'utilisateur': 'Utilisateur',
-      'redacteur': 'Rédacteur externe'
-    };
-
-    // If user is a referent (via is_referent), show that
-    if (user.is_referent && user.niveau_role === 'utilisateur') {
-      return 'Referent';
-    }
-
-    return labels[user.niveau_role] || user.niveau_role;
+    // Référent : niveau calculé (référent d'un site ou d'un plan), pas un rôle.
+    const niveau = user.is_referent && user.niveau_role === 'utilisateur' ? 'referent' : user.niveau_role;
+    return `admin.layout.roles.${niveau}`;
   });
 }

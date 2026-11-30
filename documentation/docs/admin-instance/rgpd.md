@@ -20,12 +20,12 @@ Pour chaque demande, trois boutons, chacun précédé d'une confirmation :
 
 | Bouton | Effet | Après coup |
 |---|---|---|
-| « **Desactiver** » | Le compte est désactivé : la personne ne peut plus se connecter. Ses données sont conservées. Elle est notifiée. | La demande **reste dans la liste**, avec le compte marqué inactif : vous pouvez ensuite l'anonymiser ou rejeter la demande. Le compte se réactive depuis la page « Utilisateurs ». |
+| « **Désactiver** » | Le compte est désactivé : la personne ne peut plus se connecter. Ses données sont conservées. Elle est notifiée. | La demande **reste dans la liste**, avec le compte marqué inactif : vous pouvez ensuite l'anonymiser ou rejeter la demande. Le compte se réactive depuis la page « Utilisateurs ». |
 | « **Anonymiser** » | Les données personnelles sont **effacées définitivement** (voir ci-dessous) et le compte est désactivé. | Irréversible. |
 | « **Rejeter** » | La demande est annulée, le compte reste inchangé. La personne est notifiée. | Elle peut refaire une demande. |
 
 !!! warning "L'anonymisation ne se défait pas"
-    Une fois le compte anonymisé, plus rien ne permet de retrouver la personne ni de lui rendre son compte. « Desactiver » est une mesure d'attente : la demande reste ouverte tant que vous ne l'avez pas close par « Anonymiser » ou « Rejeter », et le délai d'un mois continue de courir.
+    Une fois le compte anonymisé, plus rien ne permet de retrouver la personne ni de lui rendre son compte. « Désactiver » est une mesure d'attente : la demande reste ouverte tant que vous ne l'avez pas close par « Anonymiser » ou « Rejeter », et le délai d'un mois continue de courir.
 
 ## 6.6.3. Ce que l'anonymisation efface
 
