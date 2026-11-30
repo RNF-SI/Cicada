@@ -761,6 +761,40 @@ class TestNotificationServiceNotifySiteOrphaned:
         assert site.nom_site in notifs.first().title
 
 
+    def test_seul_l_organisme_principal_est_prevenu(self):
+        """#522 — un organisme simplement partenaire du site ne reçoit pas
+        l'alerte : seuls les administrateurs de l'organisme principal (et les
+        super admins)."""
+        from tests.factories.users import AdminOrganismeFactory, CorOgSiteFactory
+        site = SiteFactory()
+        principal, partenaire = OrganismeFactory(), OrganismeFactory()
+        CorOgSiteFactory(id_site=site, uuid_og=principal, principal=True)
+        CorOgSiteFactory(id_site=site, uuid_og=partenaire, principal=False)
+        admin_principal = AdminOrganismeFactory(id_organisme=principal)
+        admin_partenaire = AdminOrganismeFactory(id_organisme=partenaire)
+
+        NotificationService.notify_site_orphaned(site)
+
+        recus = set(Notification.objects.filter(notification_type='site_orphaned')
+                    .values_list('recipient_id', flat=True))
+        assert admin_principal.pk in recus
+        assert admin_partenaire.pk not in recus
+
+    def test_sans_principal_tous_les_organismes_rattaches(self):
+        from tests.factories.users import AdminOrganismeFactory, CorOgSiteFactory
+        site = SiteFactory()
+        a, b = OrganismeFactory(), OrganismeFactory()
+        CorOgSiteFactory(id_site=site, uuid_og=a, principal=False)
+        CorOgSiteFactory(id_site=site, uuid_og=b, principal=False)
+        admin_a, admin_b = AdminOrganismeFactory(id_organisme=a), AdminOrganismeFactory(id_organisme=b)
+
+        NotificationService.notify_site_orphaned(site)
+
+        recus = set(Notification.objects.filter(notification_type='site_orphaned')
+                    .values_list('recipient_id', flat=True))
+        assert {admin_a.pk, admin_b.pk} <= recus
+
+
 @pytest.mark.django_db
 @pytest.mark.unit
 class TestNotificationServiceNotifyOrganismeNoAdmin:

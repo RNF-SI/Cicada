@@ -360,8 +360,13 @@ class NotificationService:
             send_email=False
         )
 
-        # Notifier aussi les admin_og des organismes gestionnaires
-        for cor_og in CorOgSite.objects.filter(id_site=site):
+        # Notifier aussi les admin_og de l'organisme gestionnaire principal
+        # (#522 : un organisme simplement partenaire ne se sentait pas concerné) ;
+        # à défaut de principal, ceux de chaque organisme rattaché.
+        rattachements = CorOgSite.objects.filter(id_site=site)
+        if rattachements.filter(principal=True).exists():
+            rattachements = rattachements.filter(principal=True)
+        for cor_og in rattachements:
             admin_ogs = Role.objects.filter(
                 id_organisme=cor_og.uuid_og,
                 role_level='admin_og',

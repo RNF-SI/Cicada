@@ -49,7 +49,7 @@ Les seeders coupent ces signaux (`signals_disabled()`, voir [13. Données de tes
 | Lien plan–site créé (validé ou direct) | référents du plan | `info` (medium) | non |
 | Compte désactivé | l'utilisateur (critical, avec e-mail, **sans le motif**) ; les autres super admins (medium, dans l'application seulement) | `account_deactivated` | utilisateur : oui |
 | Organisme modifié par un admin | l'utilisateur | `organisme_changed` (high) | oui |
-| Site devenu orphelin | super admins, admins OG gestionnaires | `site_orphaned` (medium) | non |
+| Site devenu orphelin | super admins, admins OG de l'organisme principal (à défaut de principal, de chaque organisme rattaché, #522) | `site_orphaned` (medium) | non |
 | Organisme sans administrateur | super admins | `organisme_no_admin` (critical) | oui |
 | Site / plan supprimé | référents, admins OG liés | `site_deleted`, `plan_deleted` (high) | oui |
 | Plan dont le site a disparu (rejet d'une création de site) | admins OG de l'organisme, référents des plans, super admins | `plan_needs_reassignment` (high) | oui |
