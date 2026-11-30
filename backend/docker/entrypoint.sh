@@ -44,10 +44,19 @@ wait_for_db() {
 
 # Fonction pour attendre que Redis soit disponible
 wait_for_redis() {
+    # #851 — attente bornée : l'application sait tourner sans Redis (tâches de
+    # fond en échec, protégées). Un web qui redémarre pendant une panne Redis
+    # doit démarrer quand même.
     echo "En attente de Redis..."
-    while ! nc -z $REDIS_HOST $REDIS_PORT; do
+    _attente=0
+    while ! nc -z -w 2 $REDIS_HOST $REDIS_PORT; do
+        if [ "$_attente" -ge 60 ]; then
+            echo "Redis injoignable depuis 60 s : démarrage sans lui (tâches de fond indisponibles)."
+            return 0
+        fi
         echo "Redis n'est pas encore disponible - attente..."
         sleep 2
+        _attente=$((_attente + 2))
     done
     echo "Redis est disponible !"
 }

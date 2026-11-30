@@ -78,6 +78,8 @@ Les règles elles-mêmes, et leurs raisons, sont dans les fiches : droits ([23](
 
 **Entrées.** Un paramètre de requête numérique se lit par `entier_borne(params, nom, defaut, mini, maxi)` (`apps/core/parametres.py`), jamais par `int(request.query_params.get(…))` : une valeur vide, non numérique, négative ou énorme donnait un 500 (#841). Une liste d'identifiants (`?zones=…`) : `entiers()` (`apps/search/filters.py`, idem au hub). Dans un classeur d'import, une cellule `inf`, `NaN` ou `1e999` est invalide, et un montant est borné par sa colonne (`numeric(12,2)`, `numeric(8,2)`) : erreur de ligne, pas d'exception à l'écriture.
 
+**Délais (#851).** Rien ne doit bloquer une requête au-delà de quelques secondes quand une dépendance ne répond plus : base principale `connect_timeout` (5 s, `POSTGRES_CONNECT_TIMEOUT`), base UsersHub `statement_timeout` 5 s + keepalives TCP, Celery `CELERY_BROKER_TRANSPORT_OPTIONS` / `CELERY_TASK_PUBLISH_RETRY_POLICY` (une mise en file échoue en ~2 s, broker injoignable) et résultats non stockés (`CELERY_TASK_IGNORE_RESULT`). L'entrypoint attend Redis 60 s au plus, puis démarre sans lui. Santé : `/api/health/` (processus, volontairement statique) et `/api/health/ready/` (base + Redis, 503).
+
 **Journal d'activité.** Les signaux de `apps/core/activity_signals.py` journalisent créations, modifications et changements de membres. Un geste qu'ils ne voient pas (action d'une vue, réglage) s'écrit par `ActivityService` (`apps/core/services.py`). Détail : [04. Historique d'activité](../fonctionnalites/04-activite.md).
 
 **Celery.**

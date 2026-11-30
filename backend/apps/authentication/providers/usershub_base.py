@@ -66,6 +66,15 @@ def _connexion(r):
         sslmode=r.db_sslmode,
         connect_timeout=r.timeout,
         application_name='cicada-connexion-usershub',
+        # #851 — une base qui accepte la connexion puis ne répond plus ne
+        # bloque plus un processus web : requête bornée à 5 s, connexion morte
+        # détectée par les keepalives TCP.
+        options='-c statement_timeout=5000',
+        keepalives=1,
+        keepalives_idle=5,
+        keepalives_interval=2,
+        keepalives_count=3,
+        tcp_user_timeout=10000,
         **options,
     )
 

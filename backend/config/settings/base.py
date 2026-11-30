@@ -216,6 +216,10 @@ DATABASES = {
                        # Serveur web seulement (posé par l'entrypoint avant gunicorn).
                        + (f" -c statement_timeout={int(os.environ['CICADA_DB_STATEMENT_TIMEOUT_MS'])}"
                           if os.environ.get('CICADA_DB_STATEMENT_TIMEOUT_MS', '').isdigit() else ''),
+            # #851 — base injoignable (serveur distant, paquets perdus) : échec
+            # en quelques secondes, pas après le délai TCP du système (~130 s,
+            # au-delà de gunicorn).
+            'connect_timeout': int(os.environ.get('POSTGRES_CONNECT_TIMEOUT', '5')),
             # Base sur un autre serveur : « require » (écrit par l'installateur)
             # refuse une connexion en clair. Vide : défaut libpq (« prefer »).
             **({'sslmode': os.environ['POSTGRES_SSLMODE']}
@@ -441,6 +445,25 @@ CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = 30 * 60  # 30 minutes
+# #851 — Redis injoignable : une mise en file depuis une vue échoue en quelques
+# secondes (les appels sont protégés) au lieu de bloquer la requête jusqu'au
+# délai TCP du système (plus de 2 minutes, au-delà de gunicorn). Personne ne
+# lit le résultat des tâches : il n'est pas stocké.
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_BROKER_CONNECTION_TIMEOUT = 2
+CELERY_BROKER_TRANSPORT_OPTIONS = {
+    'socket_connect_timeout': 2,
+    'socket_timeout': 5,
+    'max_retries': 1,
+    'interval_start': 0,
+    'interval_step': 0.5,
+    'interval_max': 1,
+}
+CELERY_TASK_PUBLISH_RETRY_POLICY = {
+    'max_retries': 1, 'interval_start': 0, 'interval_step': 0.5, 'interval_max': 1,
+}
+CELERY_REDIS_SOCKET_CONNECT_TIMEOUT = 2
+CELERY_REDIS_SOCKET_TIMEOUT = 5
 
 # Celery Beat - Taches periodiques
 from celery.schedules import crontab

@@ -62,6 +62,7 @@ Pour rendre la main à l'écran : videz la ligne dans le `.env` (gardez `NOM=`),
 | `POSTGRES_HOST` | serveur de la base. `db` = conteneur du paquet ; `host.docker.internal` = PostgreSQL installé sur ce serveur | `db` | [PostgreSQL sur le serveur CICADA](installation.md#postgresql-sur-le-serveur-cicada) |
 | `POSTGRES_PORT` | port PostgreSQL | `5432` | — |
 | `POSTGRES_SSLMODE` | chiffrement de la connexion (valeurs de libpq). `require` pour une base sur un autre serveur (installateur) ; vide pour la base Docker | vide | [Installation § 8](installation.md#8-modifier-la-configuration) |
+| `POSTGRES_CONNECT_TIMEOUT` | délai de connexion à la base, en secondes : une base injoignable fait échouer la requête vite, au lieu de bloquer le serveur plus de deux minutes | `5` | — |
 
 ### Redis
 

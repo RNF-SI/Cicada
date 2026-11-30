@@ -27,11 +27,19 @@ def system_info(request):
     })
 
 
+FICHIER_MISE_A_JOUR = Path("/var/lib/cicada/update_available.json")
+
+
 def get_update_info():
-    """Récupère les infos de mise à jour"""
-    update_file = Path("/var/lib/cicada/update_available.json")
-    if update_file.exists():
-        return json.loads(update_file.read_text())
+    """Récupère les infos de mise à jour (#851 : un fichier illisible vaut
+    « pas de mise à jour », comme dans `api_views._read_json`)."""
+    try:
+        if FICHIER_MISE_A_JOUR.exists():
+            info = json.loads(FICHIER_MISE_A_JOUR.read_text())
+            if isinstance(info, dict):
+                return info
+    except (OSError, ValueError):
+        pass
     return {'update_available': False, 'current_version': __version__}
 
 
@@ -67,8 +75,11 @@ def trigger_update(request):
     if not request.user.is_superuser:
         return JsonResponse({'error': 'Permissions insuffisantes'}, status=403)
 
-    data = json.loads(request.body)
-    version = data.get('version')
+    try:
+        data = json.loads(request.body)
+    except ValueError:  # #851 — corps illisible : 400, pas 500
+        return JsonResponse({'error': 'Corps de requête JSON invalide'}, status=400)
+    version = data.get('version') if isinstance(data, dict) else None
 
     if not version:
         return JsonResponse({'error': 'Version requise'}, status=400)
