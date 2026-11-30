@@ -119,10 +119,14 @@ class PassageReferentielObjet(models.Model):
     STATUT_APPLIQUE = 'applique'
     STATUT_A_ACTUALISER = 'a_actualiser'
     STATUT_ACTUALISE = 'actualise'
+    # #835 — l'élément (taxon, habitat, pression…) a été retiré depuis le
+    # passage : plus rien à actualiser, la ligne sort du bandeau et des listes.
+    STATUT_RETIRE = 'retire'
     STATUTS = [
         (STATUT_APPLIQUE, _("Changé automatiquement")),
         (STATUT_A_ACTUALISER, _("À actualiser")),
         (STATUT_ACTUALISE, _("Actualisé")),
+        (STATUT_RETIRE, _("Élément retiré")),
     ]
 
     id_passage_objet = models.AutoField(primary_key=True)

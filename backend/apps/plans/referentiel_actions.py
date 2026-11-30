@@ -628,6 +628,8 @@ def _type_par_code(version) -> dict[str, Nomenclature]:
 
 @transaction.atomic
 def appliquer(definition: DefinitionVersion, *, envoyer_email=True) -> PassageReferentielActions:
+    from .referentiels import moteur
+    moteur.verrouiller(REFERENTIEL_TYPES_ACTION)  # #835 — avant le contrôle « déjà en service »
     source = version_de_depart(definition) or _releve_version_initiale()
     cible, _ = VersionReferentielActions.objects.update_or_create(
         code=definition.code,
@@ -681,6 +683,8 @@ def appliquer(definition: DefinitionVersion, *, envoyer_email=True) -> PassageRe
 @transaction.atomic
 def annuler(definition: DefinitionVersion) -> PassageReferentielActions:
     """Revient à la version de départ du dernier passage vers `definition`."""
+    from .referentiels import moteur
+    moteur.verrouiller(REFERENTIEL_TYPES_ACTION)  # #835
     passage = (PassageReferentielActions.objects
                .filter(cible__code=definition.code, cible__referentiel=REFERENTIEL_TYPES_ACTION,
                        statut=PassageReferentielActions.STATUT_APPLIQUE)

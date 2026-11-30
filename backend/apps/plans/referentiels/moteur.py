@@ -278,6 +278,24 @@ NOTE_SANS_TABLE = ("Instance en retard de plusieurs versions : aucune correspond
                    "automatique, le nouveau code est à choisir")
 
 
+def cle_verrou(code: str) -> int:
+    """Clé du verrou consultatif PostgreSQL d'un référentiel (entier signé 64 bits)."""
+    import zlib
+    return zlib.crc32(f'cicada:referentiel:{code}'.encode())
+
+
+def verrouiller(code: str) -> None:
+    """#835 — Sérialise les passages d'un même référentiel. Pris en tête de
+    `appliquer` / `annuler`, dans leur transaction, AVANT le contrôle « déjà en
+    service » : un second clic (requête relancée après un dépassement de délai)
+    attend la fin du premier passage, puis voit la version en service et est
+    refusé, au lieu de créer un second passage. Relâché à la fin de la
+    transaction."""
+    from django.db import connection
+    with connection.cursor() as curseur:
+        curseur.execute('SELECT pg_advisory_xact_lock(%s)', [cle_verrou(code)])
+
+
 def _depart(ref: Referentiel, d: Definition) -> VersionReferentielActions | None:
     """La table de la version en service devient la table en vigueur. Une
     instance restée sur une version sans table livrée (#791) passe sans aide
@@ -406,6 +424,7 @@ def simuler(ref: Referentiel, d: Definition) -> dict:
 
 @transaction.atomic
 def appliquer(ref: Referentiel, d: Definition, *, envoyer_email=True) -> PassageReferentielActions:
+    verrouiller(ref.code)
     source = _depart(ref, d) or _releve_initiale(ref)
     lignes = _lignes_nomenclature(ref, d) if ref.nomenclature else [
         {'code': c, 'libelle': l} for c, l in d.lignes]
@@ -442,6 +461,7 @@ def appliquer(ref: Referentiel, d: Definition, *, envoyer_email=True) -> Passage
 
 @transaction.atomic
 def annuler(ref: Referentiel, d: Definition) -> PassageReferentielActions:
+    verrouiller(ref.code)
     passage = (PassageReferentielActions.objects
                .filter(cible__code=d.code, cible__referentiel=ref.code,
                        statut=PassageReferentielActions.STATUT_APPLIQUE)
@@ -450,7 +470,8 @@ def annuler(ref: Referentiel, d: Definition) -> PassageReferentielActions:
         raise ReferentielErreur(f"Aucun passage vers {d.code} à annuler.")
     if version_courante(ref) != passage.cible:
         raise ReferentielErreur(f"La version en service n'est plus {d.code}.")
-    for obj in passage.objets.exclude(statut=PassageReferentielObjet.STATUT_A_ACTUALISER):
+    for obj in passage.objets.exclude(statut__in=(PassageReferentielObjet.STATUT_A_ACTUALISER,
+                                                  PassageReferentielObjet.STATUT_RETIRE)):
         CIBLES[obj.cible].poser(obj.objet_id, obj.ancien_code, obj.ancien_libelle, obj.nouveau_code)
     activer(ref, passage.source)
     passage.statut = PassageReferentielActions.STATUT_ANNULE
@@ -504,9 +525,12 @@ def notifier(ref: Referentiel, passage, *, envoyer_email=True) -> int:
 # ---------------------------------------------------------------------------
 
 def objets_courants(ref: Referentiel):
+    """Lignes du passage en service, sauf celles dont l'élément a été retiré
+    depuis (#835) : plus rien à actualiser ni à afficher."""
     return PassageReferentielObjet.objects.filter(
         passage__statut=PassageReferentielActions.STATUT_APPLIQUE,
-        passage__cible__courante=True, passage__cible__referentiel=ref.code)
+        passage__cible__courante=True, passage__cible__referentiel=ref.code,
+    ).exclude(statut=PassageReferentielObjet.STATUT_RETIRE)
 
 
 def code_courant(obj) -> str:

@@ -1006,6 +1006,57 @@ class EnjeuDetailSerializer(serializers.ModelSerializer):
         return _prefetched_count(obj, 'objectifs_operationnels_directs')
 
 
+def synchroniser_taxons(modele, parent_champ, parent, taxon_ids, taxons_data):
+    """#835 — Met les taxons d'un enjeu ou d'une responsabilité à jour **en
+    place**, par ``cd_nom`` : une ligne gardée garde sa clé. Supprimer puis
+    recréer à chaque enregistrement changeait les clés, et le journal d'un
+    passage TaxRef (``PassageReferentielObjet.objet_id``) désignait alors une
+    ligne disparue : élément « à actualiser » impossible à solder."""
+    data = {int(t['cd_nom']): t for t in taxons_data or [] if t.get('cd_nom') not in (None, '')}
+    voulus = list(dict.fromkeys(int(c) for c in taxon_ids))
+    gardees = {}
+    for ligne in modele.objects.filter(**{parent_champ: parent}).order_by('pk'):
+        if ligne.cd_nom in voulus and ligne.cd_nom not in gardees:
+            gardees[ligne.cd_nom] = ligne
+        else:
+            ligne.delete()           # retiré, ou doublon d'un même code
+    for cd_nom in voulus:
+        d = data.get(cd_nom, {})
+        ligne = gardees.get(cd_nom)
+        if ligne is None:
+            modele.objects.create(**{parent_champ: parent}, cd_nom=cd_nom,
+                                  nom_complet=d.get('nom_complet', ''), nom_vern=d.get('nom_vern', ''))
+            continue
+        champs = [c for c in ('nom_complet', 'nom_vern') if c in d and (d[c] or '') != (getattr(ligne, c) or '')]
+        for c in champs:
+            setattr(ligne, c, d[c] or '')
+        if champs:
+            ligne.save(update_fields=champs)
+
+
+def synchroniser_habitats(modele, parent_champ, parent, voulus):
+    """#835 — Même règle pour les habitats. ``voulus`` : liste de
+    ``(cd_hab ou None, libellé ou None)`` ; un habitat codé se retrouve par son
+    ``cd_hab``, un habitat libre (#368, sans code) par son libellé. Libellé
+    ``None`` : celui de la ligne gardée ne change pas."""
+    restants = list(modele.objects.filter(**{parent_champ: parent}).order_by('pk'))
+    a_creer = []
+    for cd_hab, libelle in voulus:
+        ligne = next((r for r in restants if (r.cd_hab or None) == cd_hab
+                      and (cd_hab is not None or (r.lb_hab_fr or '') == (libelle or ''))), None)
+        if ligne is None:
+            a_creer.append((cd_hab, libelle))
+            continue
+        restants.remove(ligne)
+        if libelle is not None and (ligne.lb_hab_fr or '') != libelle:
+            ligne.lb_hab_fr = libelle
+            ligne.save(update_fields=['lb_hab_fr'])
+    for ligne in restants:
+        ligne.delete()
+    for cd_hab, libelle in a_creer:
+        modele.objects.create(**{parent_champ: parent}, cd_hab=cd_hab, lb_hab_fr=libelle or '')
+
+
 class EnjeuCreateSerializer(SansValeurParDefautEnMiseAJourMixin, serializers.ModelSerializer):
     """Serializer pour la création/modification d'un Enjeu/FCR."""
 
@@ -1176,14 +1227,18 @@ class EnjeuCreateSerializer(SansValeurParDefautEnMiseAJourMixin, serializers.Mod
             setattr(instance, attr, value)
         instance.save()
 
-        # Mettre à jour les relations si fournies
+        # Mettre à jour les relations si fournies — taxons et habitats en
+        # place (#835 : le journal des passages de référentiel désigne ces lignes).
         if taxon_ids is not None:
-            instance.taxons.all().delete()
-            self._create_taxon_relations(instance, taxon_ids, taxons_data or [])
+            synchroniser_taxons(CorEnjeuTaxon, 'id_enjeu', instance, taxon_ids, taxons_data)
 
         if habitat_ids is not None:
-            instance.habitats.all().delete()
-            self._create_habitat_relations(instance, habitat_ids, habitats_data or [])
+            if habitats_data:
+                voulus = [((h.get('cd_hab') or '').strip() or None, h.get('lb_hab_fr', '') or '')
+                          for h in habitats_data]
+            else:
+                voulus = [(cd_hab, None) for cd_hab in habitat_ids]
+            synchroniser_habitats(CorEnjeuHabitat, 'id_enjeu', instance, voulus)
 
         if geologie_ids is not None:
             instance.geologies.all().delete()
@@ -1473,14 +1528,16 @@ class ResponsabiliteCreateSerializer(SansValeurParDefautEnMiseAJourMixin, serial
             setattr(instance, attr, value)
         instance.save()
 
-        # Mettre à jour les relations si fournies
+        # Mettre à jour les relations si fournies — taxons et habitats en
+        # place (#835, cf. EnjeuCreateSerializer.update).
         if taxon_ids is not None:
-            instance.taxons.all().delete()
-            self._create_taxon_relations(instance, taxon_ids, taxons_data or [])
+            synchroniser_taxons(CorResponsabiliteTaxon, 'id_responsabilite', instance,
+                                taxon_ids, taxons_data)
 
         if habitat_ids is not None:
-            instance.habitats.all().delete()
-            self._create_habitat_relations(instance, habitat_ids, habitats_data or [])
+            libelles = {h.get('cd_hab'): h.get('lb_hab_fr', '') for h in habitats_data or [] if h.get('cd_hab')}
+            synchroniser_habitats(CorResponsabiliteHabitat, 'id_responsabilite', instance,
+                                  [(cd_hab, libelles.get(cd_hab, '')) for cd_hab in habitat_ids])
 
         if geologie_ids is not None:
             instance.geologies.all().delete()

@@ -208,3 +208,30 @@ def supprimer_fichier_du_document(sender, instance, **kwargs):
     ni s'il est encore désigné par une autre ligne (`fichiers_documents`)."""
     from .fichiers_documents import supprimer_apres_commit
     supprimer_apres_commit(instance.chemin_fichier)
+
+
+# #835 — Élément suivi par le journal d'un passage de référentiel (objet_id,
+# sans clé étrangère) : sa suppression clôt ses lignes « à actualiser », qui
+# sortent du bandeau au lieu d'y rester sans pouvoir être soldées.
+CIBLES_DU_JOURNAL = {
+    'CorEnjeuTaxon': 'enjeu_taxon',
+    'CorResponsabiliteTaxon': 'responsabilite_taxon',
+    'CorEnjeuHabitat': 'enjeu_habitat',
+    'CorResponsabiliteHabitat': 'responsabilite_habitat',
+    'Pression': 'pression',
+    'SuiviInventaire': 'suivi_habitat',
+}
+
+
+def clore_lignes_du_journal(sender, instance, **kwargs):
+    from .models_referentiel import PassageReferentielObjet
+
+    PassageReferentielObjet.objects.filter(
+        cible=CIBLES_DU_JOURNAL[sender.__name__], objet_id=instance.pk,
+        statut=PassageReferentielObjet.STATUT_A_ACTUALISER,
+    ).update(statut=PassageReferentielObjet.STATUT_RETIRE)
+
+
+for _modele in CIBLES_DU_JOURNAL:
+    post_delete.connect(clore_lignes_du_journal, sender=f'plans.{_modele}',
+                        dispatch_uid=f'clore_lignes_du_journal_{_modele}')

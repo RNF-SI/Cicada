@@ -83,6 +83,11 @@ PressRef, TaxRef et HabRef suivent le même moteur : `apps/plans/referentiels/mo
 
 TaxRef / HabRef : **importer d'abord** la nouvelle version (`import_taxref --taxref-version …`) ; le passage remappe ensuite les codes, et deux anciens taxons fusionnés dans un même enjeu n'y laissent qu'une ligne.
 
+**Journal et éléments à actualiser (#835).** Le journal (`PassageReferentielObjet`) désigne l'élément par `objet_id`, sans clé étrangère :
+- les formulaires d'enjeu et de responsabilité mettent leurs taxons et habitats à jour **en place**, par code (`synchroniser_taxons()`, `synchroniser_habitats()`, `serializers_enjeux.py`) : jamais supprimer puis recréer une ligne suivie, sa clé changerait ;
+- supprimer l'élément (taxon, habitat, pression, suivi) clôt ses lignes « à actualiser » (statut `retire`, signal `clore_lignes_du_journal`) : elles sortent du bandeau et des listes (`objets_courants()`). Les lignes déjà orphelines ont été rattachées à la ligne recréée ou closes par la migration `plans.0160` ;
+- `appliquer` et `annuler` (moteur et types d'action) prennent d'abord un verrou consultatif PostgreSQL par référentiel (`moteur.verrouiller()`), avant le contrôle « déjà en service » : un second clic attend le premier passage puis est refusé.
+
 ## Consultation, administration, hub
 
 - **Administration › Référentiels** (`/administration/referentiels`, #777, super admin) : version en service, versions livrées, simulation → application → progression → annulation (`views_referentiels_admin.py`, qui délègue aux types d'action ou au moteur).

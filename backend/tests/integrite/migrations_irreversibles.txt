@@ -98,3 +98,8 @@ core.0022_retire_enable_docgestion_fcen : RemoveField siteconfiguration.enable_d
 # laissaient détachées sans réalisation. Rien d'affiché n'est perdu ; le
 # retour ne peut pas recréer ce qui a été supprimé.
 plans.0159_oo_orphelins : RunPython au retour vide
+# #835 — lignes du journal des passages de référentiel dont l'élément a
+# disparu : rattachées à la ligne recréée (même code, même plan) ou closes
+# (« Élément retiré »). Rien de saisi n'est perdu ; le retour ne rouvre pas
+# les lignes closes.
+plans.0160_referentiels_lignes_orphelines : RunPython au retour vide
