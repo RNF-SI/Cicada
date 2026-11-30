@@ -36,7 +36,7 @@ import {
   ParsedData,
   ForeignSheet,
   PlanAccesRecherche,
-  RedacteurExterneDisponible,
+  RedacteurExterneDisponible, UtilisateurGestionnaireDisponible,
 } from '../models/admin.model';
 import { SiteCreationValidatorsResponse } from '../models/notification.model';
 
@@ -1190,6 +1190,16 @@ export class AdminService {
    */
   getRedacteursExternesForPlan(planId: number): Observable<RedacteurExterneDisponible[]> {
     return this.http.get<RedacteurExterneDisponible[]>(`${this.plansApiUrl}/plans/${planId}/redacteurs-externes/`)
+      .pipe(catchError(this.handleError));
+  }
+
+  /**
+   * #900 — Comptes actifs des organismes gestionnaires du plan (collègues qu'un
+   * référent peut ajouter). GET /api/plans/plans/{id}/utilisateurs-gestionnaires/
+   */
+  getUtilisateursGestionnairesForPlan(planId: number): Observable<UtilisateurGestionnaireDisponible[]> {
+    return this.http.get<UtilisateurGestionnaireDisponible[]>(
+      `${this.plansApiUrl}/plans/${planId}/utilisateurs-gestionnaires/`)
       .pipe(catchError(this.handleError));
   }
 

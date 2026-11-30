@@ -329,11 +329,10 @@
     color: $gray-dark;
   }
 
-  // #737 — rédacteur externe : tag + organisme
-  .option-redacteur {
-    display: flex;
-    align-items: center;
-    gap: $spacing-xs;
+  // #900 — contexte du compte proposé : organisme · rôle (rédacteur externe compris)
+  .option-context {
+    font-size: 11px;
+    color: $primary-color;
   }
 }
 

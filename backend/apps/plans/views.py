@@ -1021,6 +1021,60 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
             for r in redacteurs
         ])
 
+    @extend_schema(
+        summary="Comptes des organismes gestionnaires du plan",
+        description=(
+            "#900 — Comptes actifs des organismes qui gèrent les sites du plan, proposés "
+            "dans « Gérer les utilisateurs du plan ». Un référent qui n'est pas "
+            "administrateur n'en voit aucun par `/api/users/`. Réservé aux référents du "
+            "plan et aux gestionnaires."
+        ),
+        responses={200: inline_serializer('UtilisateurGestionnaireDisponible', fields={
+            'id_role': drf_serializers.IntegerField(),
+            'email': drf_serializers.EmailField(),
+            'nom_role': drf_serializers.CharField(allow_null=True),
+            'prenom_role': drf_serializers.CharField(allow_null=True),
+            'nom_organisme': drf_serializers.CharField(allow_null=True),
+            'role_level': drf_serializers.CharField(),
+        }, many=True)},
+    )
+    @action(detail=True, methods=['get'], url_path='utilisateurs-gestionnaires', pagination_class=None,
+            permission_classes=[permissions.IsAuthenticated])
+    def utilisateurs_gestionnaires(self, request, pk=None):
+        """
+        #900 — Collègues que l'on peut ajouter au plan comme membre ou référent.
+
+        GET /api/plans/plans/{id}/utilisateurs-gestionnaires/
+
+        Périmètre du plan : les comptes actifs (ni en attente, ni anonymisés) des
+        organismes qui gèrent l'un de ses sites — en gestion partagée, ceux de
+        chaque organisme. Même forme que `redacteurs-externes` (#737).
+        """
+        from apps.users.models import CorOgSite, Role
+
+        plan = self.get_object()
+        if not self._can_manage_plan(request.user, plan):
+            return Response({'error': 'Vous devez être référent de ce plan ou administrateur.'},
+                            status=status.HTTP_403_FORBIDDEN)
+        organismes = CorOgSite.objects.filter(
+            id_site__in=CorSitePg.objects.filter(plan_de_gestion=plan).values('site_id'),
+        ).values('uuid_og_id')
+        comptes = (Role.objects.filter(id_organisme__in=organismes, active=True,
+                                       pending_validation=False, is_anonymized=False)
+                   .select_related('id_organisme').order_by('nom_role', 'prenom_role'))
+        return Response([
+            {
+                'id_role': r.id_role,
+                'email': r.email,
+                'nom_role': r.nom_role,
+                'prenom_role': r.prenom_role,
+                'nom_organisme': r.id_organisme.nom_organisme if r.id_organisme_id else None,
+                # Contexte affiché sous chaque proposition (organisme · rôle).
+                'role_level': r.role_level,
+            }
+            for r in comptes
+        ])
+
     @action(detail=True, methods=['delete'],
             permission_classes=[permissions.IsAuthenticated])
     def remove_referent(self, request, pk=None):

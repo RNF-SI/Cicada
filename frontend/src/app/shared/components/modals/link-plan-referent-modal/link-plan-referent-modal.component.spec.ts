@@ -19,12 +19,14 @@ describe('LinkPlanReferentModalComponent — rédacteur externe (#714)', () => {
   let adminService: Record<string, jest.Mock>;
   let close: jest.Mock;
   let redacteursInstance: any[] = [];
-  beforeEach(() => { redacteursInstance = []; });
+  let gestionnaires: any[] = [];
+  beforeEach(() => { redacteursInstance = []; gestionnaires = []; });
 
   async function setup(membres: any[] = [], referents: any[] = []): Promise<LinkPlanReferentModalComponent> {
     adminService = {
       getUsers: jest.fn(() => of({ results: [candidat] })),
       getRedacteursExternesForPlan: jest.fn(() => of(redacteursInstance)),
+      getUtilisateursGestionnairesForPlan: jest.fn(() => of(gestionnaires)),
       assignRedacteurExterneToPlan: jest.fn(() => of({})),
       assignReferentToPlan: jest.fn(() => of({})),
       assignMemberToPlan: jest.fn(() => of({})),
@@ -48,8 +50,10 @@ describe('LinkPlanReferentModalComponent — rédacteur externe (#714)', () => {
     }).compileComponents();
     const fixture = TestBed.createComponent(LinkPlanReferentModalComponent);
     fixture.detectChanges();
+    dernierFixture = fixture;
     return fixture.componentInstance;
   }
+  let dernierFixture: { nativeElement: HTMLElement; detectChanges: () => void };
 
   it('ajoute comme rédacteur externe : référent + endpoint dédié', async () => {
     const component = await setup();
@@ -145,6 +149,36 @@ describe('LinkPlanReferentModalComponent — rédacteur externe (#714)', () => {
       expect(component.userAssignments()[0].user.is_redacteur_externe).toBe(true);
       component.setAddAsReferent(true);
       expect(component.userAssignments()[0].user.is_redacteur_externe).toBe(true);
+    });
+  });
+
+  describe('#900 — collègues des organismes gestionnaires, avec leur contexte', () => {
+    const collegue = { id_role: 55, email: 'c@cen.fr', prenom_role: 'Cléo', nom_role: 'Collègue',
+                       nom_organisme: 'CEN Aura', role_level: 'admin_og' };
+
+    it('un référent non administrateur trouve les comptes des organismes gestionnaires', async () => {
+      gestionnaires = [collegue];
+      const component = await setup();
+      expect(adminService['getUtilisateursGestionnairesForPlan']).toHaveBeenCalledWith(7);
+      expect(component.filteredUsers().map(u => u.id_role)).toEqual([42, 55]);
+    });
+
+    it('chaque proposition porte son organisme et son rôle', async () => {
+      gestionnaires = [collegue];
+      redacteursInstance = [{ id_role: 77, email: 'r@b.fr', prenom_role: 'R', nom_role: 'B', nom_organisme: 'Bureau étoile' }];
+      const component = await setup();
+      expect(component.contexteUtilisateur(55)).toEqual({ organisme: 'CEN Aura', role: 'admin_og' });
+      expect(component.contexteUtilisateur(77)).toEqual({ organisme: 'Bureau étoile', role: 'redacteur' });
+    });
+
+    it('la proposition affiche « organisme · rôle »', async () => {
+      gestionnaires = [collegue];
+      const component = await setup();
+      component.filteredUsers.set([component.allUsers().find(u => u.id_role === 55)!]);
+      dernierFixture.detectChanges();
+      const gabarit = require('fs').readFileSync(require('path').join(__dirname, 'link-plan-referent-modal.component.html'), 'utf8');
+      expect(gabarit).toContain('contexteUtilisateur(user.id_role)');
+      expect(gabarit).toContain("'admin.layout.roles.' + ctx.role");
     });
   });
 

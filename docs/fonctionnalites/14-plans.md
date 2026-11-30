@@ -199,7 +199,7 @@ Un site rejeté par un administrateur déclenche `notify_plans_need_reassignment
 ### Membres et référents
 
 - `CorRolePlan` (`general.cor_role_plan`) lie un utilisateur au plan, `referent` vrai ou faux. `PlanGestion.referents` et `CorRolePlan(referent=True)` sont tenus ensemble par signaux (#789) : retirer le rôle garde la ligne membre, supprimer la ligne retire le rôle.
-- Gestes : `assign_referent`, `remove_referent`, `assign_member`, `remove_member`, `assign-redacteur-externe` (#714), `redacteurs-externes` (#737). Modale `LinkPlanReferentModalComponent`.
+- Gestes : `assign_referent`, `remove_referent`, `assign_member`, `remove_member`, `assign-redacteur-externe` (#714), `redacteurs-externes` (#737), `utilisateurs-gestionnaires` (#900 : comptes actifs des organismes gestionnaires des sites du plan, pour qu'un référent non administrateur trouve ses collègues ; organisme et rôle affichés sous chaque proposition). Modale `LinkPlanReferentModalComponent`.
 - Un nouveau membre est signalé aux référents du plan (`notify_plan_referents_new_member`) ; un nouveau référent reçoit `user_associated_plan`.
 
 ### Rédacteurs et relecteurs

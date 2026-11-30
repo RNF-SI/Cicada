@@ -13,7 +13,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { catchError, forkJoin, of } from 'rxjs';
 import { AdminService } from '../../../../core/services/admin.service';
 import { AuthService } from '../../../../core/services/auth.service';
-import { AdminUser, RedacteurExterneDisponible } from '../../../../core/models/admin.model';
+import { AdminUser, RedacteurExterneDisponible, UtilisateurGestionnaireDisponible } from '../../../../core/models/admin.model';
 import { TagComponent } from '../../tag/tag.component';
 
 // Interface for user linked to plan
@@ -89,6 +89,9 @@ export class LinkPlanReferentModalComponent implements OnInit {
   /** #737 — rédacteurs externes de l'instance (id → organisme), hors du périmètre de /api/users/. */
   private readonly redacteursExternes = signal<Map<number, string | null>>(new Map());
 
+  /** #900 — organisme et rôle de chaque compte proposé, affichés sous son nom. */
+  private readonly contextes = signal<Map<number, { organisme: string | null; role: string }>>(new Map());
+
   // Users currently assigned to plan (with modifications tracking)
   userAssignments = signal<UserAssignment[]>([]);
 
@@ -135,19 +138,35 @@ export class LinkPlanReferentModalComponent implements OnInit {
     const redacteurs$ = this.adminService.getRedacteursExternesForPlan(this.data.plan.id_pg)
       .pipe(catchError(() => of([] as RedacteurExterneDisponible[])));
 
-    forkJoin([this.adminService.getUsers(params), redacteurs$]).subscribe({
-      next: ([response, redacteurs]) => {
+    // #900 — un référent non administrateur ne voit que lui-même par /api/users/ :
+    // les comptes des organismes gestionnaires du plan viennent d'une liste dédiée.
+    const gestionnaires$ = this.adminService.getUtilisateursGestionnairesForPlan(this.data.plan.id_pg)
+      .pipe(catchError(() => of([] as UtilisateurGestionnaireDisponible[])));
+
+    forkJoin([this.adminService.getUsers(params), redacteurs$, gestionnaires$]).subscribe({
+      next: ([response, redacteurs, gestionnaires]) => {
         this.redacteursExternes.set(new Map(redacteurs.map(r => [r.id_role, r.nom_organisme])));
+        const contextes = new Map<number, { organisme: string | null; role: string }>();
+        for (const u of response.results) {
+          contextes.set(u.id_role, { organisme: u.organisme?.nom_organisme ?? null, role: u.role_level });
+        }
+        for (const g of gestionnaires) contextes.set(g.id_role, { organisme: g.nom_organisme, role: g.role_level });
+        for (const r of redacteurs) contextes.set(r.id_role, { organisme: r.nom_organisme, role: 'redacteur' });
+        this.contextes.set(contextes);
+
         const known = new Set(response.results.map(u => u.id_role));
-        const extra = redacteurs
-          .filter(r => !known.has(r.id_role))
-          .map(r => ({
+        const extra: AdminUser[] = [];
+        for (const r of [...gestionnaires, ...redacteurs]) {
+          if (known.has(r.id_role)) continue;
+          known.add(r.id_role);
+          extra.push({
             id_role: r.id_role,
             email: r.email,
             nom_role: r.nom_role ?? undefined,
             prenom_role: r.prenom_role ?? undefined,
             active: true,
-          }) as AdminUser);
+          } as AdminUser);
+        }
         this.allUsers.set([...response.results, ...extra]);
         this.initUserAssignments();
       },
@@ -221,6 +240,11 @@ export class LinkPlanReferentModalComponent implements OnInit {
 
   redacteurOrganisme(userId: number): string | null {
     return this.redacteursExternes().get(userId) ?? null;
+  }
+
+  /** #900 — organisme et rôle d'un compte proposé (null si inconnus). */
+  contexteUtilisateur(userId: number): { organisme: string | null; role: string } | null {
+    return this.contextes().get(userId) ?? null;
   }
 
   displayUser(user: AdminUser | null): string {

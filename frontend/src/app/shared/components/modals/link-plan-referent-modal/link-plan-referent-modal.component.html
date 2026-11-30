@@ -143,12 +143,13 @@
                       }
                     </span>
                     <span class="option-email">{{ user.email }}</span>
-                    @if (isRedacteurExterne(user.id_role)) {
-                      <span class="option-redacteur">
-                        <app-tag variant="neutral" size="sm" [label]="'plans.detail.redacteurExterne' | translate"></app-tag>
-                        @if (redacteurOrganisme(user.id_role); as org) {
-                          <span class="option-email">{{ org }}</span>
+                    <!-- #900 — contexte : organisme · rôle sur l'instance. -->
+                    @if (contexteUtilisateur(user.id_role); as ctx) {
+                      <span class="option-context">
+                        @if (ctx.organisme) {
+                          {{ ctx.organisme }} ·
                         }
+                        {{ 'admin.layout.roles.' + ctx.role | translate }}
                       </span>
                     }
                   </div>

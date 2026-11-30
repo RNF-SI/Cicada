@@ -905,6 +905,11 @@ export interface RedacteurExterneDisponible {
   nom_organisme: string | null;
 }
 
+/** #900 — compte d'un organisme gestionnaire du plan, rattachable par un référent. */
+export interface UtilisateurGestionnaireDisponible extends RedacteurExterneDisponible {
+  role_level: string;
+}
+
 export interface PlanAccesRecherche {
   id_pg: number;
   nom: string;

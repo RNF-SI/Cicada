@@ -33,15 +33,18 @@ Dans la section « Ajouter un utilisateur » :
 
 La personne s'ajoute à la liste avec la mention « Nouveau ». Les cases valent aussi pour les personnes déjà choisies et pas encore enregistrées : cocher « Ajouter en tant que référent » après coup les fait passer référents.
 
-La recherche propose les comptes que vous pouvez voir :
+La recherche propose :
 
+- dans tous les cas, **les comptes des organismes qui gèrent les sites du plan** (en gestion partagée, ceux de chaque organisme) : un référent y trouve ses collègues ;
 - les utilisateurs de votre organisme si vous en êtes administrateur ;
 - tous les utilisateurs de l'instance si vous êtes rédacteur général ou super administrateur ;
 - dans tous les cas, **tous les rédacteurs externes de l'instance**, quel que soit leur organisme.
 
+Sous chaque nom, la proposition rappelle l'adresse e-mail, l'**organisme** et le **rôle** du compte sur l'instance (« Utilisateur », « Administrateur d'organisme », « Rédacteur externe »…), pour choisir sans se tromper de personne.
+
 !!! tip "Je suis référent et la recherche ne me propose pas mon collègue"
 
-    Un référent qui n'est pas administrateur ne voit pas les comptes des autres utilisateurs : la recherche ne lui propose que les rédacteurs externes. Votre collègue peut demander lui-même l'accès au plan ([§ 3.6](../utilisateur/notice/consulter-plans.md)) : vous recevez sa demande et la validez. L'administrateur de votre organisme peut aussi l'ajouter depuis cette fenêtre.
+    La recherche propose les comptes des organismes qui gèrent les sites du plan. Un collègue d'un autre organisme n'y figure pas : il peut demander lui-même l'accès au plan ([§ 3.6](../utilisateur/notice/consulter-plans.md)), vous recevez sa demande et la validez.
 
 ## 4.14.3. Changer de rôle ou retirer un utilisateur
 
@@ -63,7 +66,7 @@ Rien n'est appliqué tant que vous n'avez pas cliqué sur « **Enregistrer** » 
 Un rédacteur externe est le compte d'un bureau d'études (ou d'une autre structure) missionné pour rédiger le plan. Pour le rattacher :
 
 1. Cochez « **Ajouter en tant que rédacteur externe** » ;
-2. Recherchez le compte : les rédacteurs externes de l'instance sont proposés avec le tag « Rédacteur externe » et le nom de leur organisme ;
+2. Recherchez le compte : les rédacteurs externes de l'instance sont proposés avec leur organisme et la mention « Rédacteur externe » ;
 3. Cliquez sur « **Enregistrer** ».
 
 Le rédacteur externe devient **référent du plan** : il saisit le contenu, fait avancer le cycle de vie et exporte, mais n'accède jamais aux suivis. Son organisme s'ajoute aux « Autres organismes rédacteurs » du plan ([§ 4.1](creer-plan.md)), sans ouvrir le plan à ses collègues.
