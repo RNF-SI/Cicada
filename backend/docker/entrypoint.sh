@@ -85,6 +85,12 @@ python manage.py migrate --noinput
 echo "=== Import des nomenclatures ==="
 python manage.py import_nomenclatures || echo "WARN: import_nomenclatures a échoué (non bloquant)"
 
+# #866 — CICADA_IMPORTS_TELECHARGES=false saute les référentiels téléchargés
+# (HabRef, TaxRef, INPG, découpage administratif) : test de fumée des images,
+# sans dépendre de sites externes. Jamais posé sur une instance.
+if [ "${CICADA_IMPORTS_TELECHARGES:-true}" = "false" ]; then
+    echo "=== Référentiels téléchargés : sautés (CICADA_IMPORTS_TELECHARGES=false) ==="
+else
 echo "=== Import HabRef ==="
 python manage.py import_habref || echo "WARN: import_habref a échoué (non bloquant)"
 
@@ -93,12 +99,15 @@ python manage.py import_taxref ${TAXREF_IMPORT_OPTS:-} || echo "WARN: import_tax
 
 echo "=== Import INPG ==="
 python manage.py import_inpg || echo "WARN: import_inpg a échoué (non bloquant)"
+fi
 
 echo "=== Import CAMPanule ==="
 python manage.py import_campanule || echo "WARN: import_campanule a échoué (non bloquant)"
 
+if [ "${CICADA_IMPORTS_TELECHARGES:-true}" != "false" ]; then
 echo "=== Import référentiel géographique (régions/départements) ==="
 python manage.py import_ref_geo || echo "WARN: import_ref_geo a échoué (non bloquant)"
+fi
 
 # Amorçage de l'index de recherche : rien à faire si l'index est déjà à jour.
 # En régime courant il est maintenu par les signaux (validation d'un plan) ;

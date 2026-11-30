@@ -1,11 +1,14 @@
-# Build du package .deb au push d'un tag v* (même déclencheur que les images Docker).
-# La version du .deb = version du tag (ex. v0.1.13 → cicada_0.1.13_amd64.deb).
+# Build du package .deb d'un tag v*. La version du .deb = version du tag
+# (ex. v0.1.13 → cicada_0.1.13_amd64.deb).
+#
+# #866 — appelé par docker-publish.yml une fois les tests verts sur ce commit :
+# un paquet ne se construit plus quand les tests échouent. À la main : lancer le
+# workflow sur un tag (« Run workflow », branche = le tag).
 name: Build Debian package
 
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_call:
+  workflow_dispatch:
 
 # Jeton du dépôt en lecture seule par défaut (un job qui doit écrire le
 # déclare lui-même).

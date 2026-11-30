@@ -14,7 +14,7 @@ Cette page s'adresse aux **mainteneurs du projet**, qui publient une nouvelle ve
 ## Vue d’ensemble
 
 - Les **images Docker** (backend, frontend, hub) sont construites et poussées sur GHCR lors d’un **push de tag** `v*` (ex. `v0.1.13`) — voir `.github/workflows/docker-publish.yml`. Le tag est posé **sur `develop`** (cf. §2).
-- Le **package .deb** est construit par la CI au **même moment** (workflow `.github/workflows/build-deb.yml`) : un seul tag déclenche images Docker + .deb avec la même version.
+- Le **package .deb** est construit dans le même workflow, **après les tests** (`.github/workflows/build-deb.yml`, appelé par `docker-publish.yml`) : un seul tag déclenche images Docker + .deb avec la même version, et un tag dont les tests échouent ne produit ni l'un ni l'autre.
 - Le paquet est ensuite **publié dans le dépôt APT** (cf. §4) : les instances le reçoivent par `apt` ou par le bouton « Mettre à jour ». L'installation directe du .deb (`dpkg -i`, §7) reste possible, notamment pour les instances d'une version antérieure à la 0.1.51, qui n'ont pas encore la clé actuelle du dépôt.
 
 ## 1. Préparer la version
@@ -68,7 +68,7 @@ git push origin v0.1.21
 **Effets :**
 
 - Le workflow **Docker Build & Push** lance d'abord toute la suite de tests (`tests.yml`, appelé par le workflow) puis, **seulement si elle passe**, publie les images `ghcr.io/rnf-si/cicada-backend:0.1.13`, `ghcr.io/rnf-si/cicada-frontend:0.1.13` (et `:latest`). Un tag dont les tests échouent ne publie aucune image : corriger, puis poser un nouveau tag (jamais réécrire un tag publié). Le tag doit être de la forme `vX.Y.Z`, sinon les workflows s'arrêtent.
-- Le workflow **Build Debian package** (voir ci‑dessous) s’exécute et produit un artefact `cicada_0.1.13_amd64.deb` (téléchargeable depuis l’onglet Actions ou la Release GitHub si vous en créez une).
+- Dans le même run, le job **paquet-deb** (workflow `build-deb.yml`), lancé lui aussi après les tests, produit un artefact `cicada_0.1.13_amd64.deb` (téléchargeable depuis l’onglet Actions ou la Release GitHub si vous en créez une).
 
 La version du .deb est dérivée du tag (`v0.1.13` → `0.1.13`), donc elle reste alignée avec les images Docker.
 
@@ -196,7 +196,7 @@ sudo apt install cicada
 |-------|--------|
 | 1 | Développement sur `develop`, CI verte. |
 | 2 | Bumper `version.txt`, commiter, **mettre tout `develop` sur `main`**, puis créer et pousser le tag `vX.Y.Z` → la CI construit les images Docker et le .deb. |
-| 3 | Attendre que **Docker Build & Push** et **Build Debian package** soient verts (le workflow `Tests` rejoue aussi la suite sur le tag). |
+| 3 | Attendre que **Docker Build & Push** soit vert : il rejoue la suite `Tests` sur le tag, puis construit les images et le `.deb` (job `paquet-deb`). |
 | 4 | Créer la release GitHub avec le `.deb` en pièce jointe et ses [notes de version](#notes-de-version) (`gh run download <run_id> -n cicada-deb-X.Y.Z`, puis `gh release create … --notes-file`). |
 | 5 | Publier le `.deb` dans le dépôt APT (`publish.sh`, qui vérifie l'index publié) puis mettre l'API de suivi à la version (`tracking-api/mettre-a-jour.sh`, qui annonce `LATEST_VERSION` seulement si le paquet est publié — §4). |
 | 5 bis | Sur chaque instance : bouton « Mettre à jour », `sudo apt install cicada`, ou `sudo dpkg -i` du .deb — le `postinst` fait le reste (voir §7). |
@@ -235,8 +235,9 @@ Le déploiement se fait par **installation directe du `.deb`**. Le `postinst` du
 ### 7.2 Récupérer le .deb
 
 ```bash
-# Sur votre machine : trouver le run du build déclenché par le tag
-gh run list --workflow=build-deb.yml --limit=3
+# Sur votre machine : trouver le run « Docker Build & Push » du tag (il porte
+# aussi le .deb, construit après les tests)
+gh run list --workflow=docker-publish.yml --limit=3
 
 # Télécharger l'artefact (son nom porte la version)
 gh run download <run_id> -n cicada-deb-X.Y.Z -D ~/cicada-releases
@@ -283,11 +284,11 @@ Si vous publiez une version sans tag (ou sans CI) :
 
 | Workflow | Déclencheur | Rôle |
 |---|---|---|
-| `tests.yml` | pull request vers `main` / `develop` (sauf `.md` et `docs/` seuls), à la demande, et appelé par `docker-publish.yml` | backend (pytest), frontend (Jest, contrôle de types E2E compris), E2E Playwright, construction stricte du site d'aide |
+| `tests.yml` | pull request vers `main` / `develop` (sauf `.md` et `docs/` seuls), à la demande, et appelé par `docker-publish.yml` | backend (pytest), hub (pytest), API de suivi (`manage.py test instances`), frontend (Jest, contrôle de types E2E compris), E2E Playwright, construction stricte du site d'aide ; au tag et à la demande, fumée des images de production (`packaging/fumee-images.sh` : images construites puis démarrées avec le compose du paquet) |
 | `documentation.yml` | pull request qui touche `documentation/`, `docs/` ou un `.md`, à la demande | liens et ancres des `.md` du dépôt, site d'aide construit en mode strict |
 | `commitlint.yml` | pull request vers `main` / `develop` | messages de commit au format [Conventional Commits](https://github.com/RNF-SI/Cicada/blob/develop/CONTRIBUTING.md#2-commits) |
-| `docker-publish.yml` | tag `v*` | rejoue `tests.yml`, puis construit et pousse les images `cicada-backend`, `cicada-frontend` et `cicada-hub` sur GHCR (tag de version et `latest`) |
-| `build-deb.yml` | tag `v*` | construit le `.deb` de la même version (artefact `cicada-deb-X.Y.Z`) |
+| `docker-publish.yml` | tag `v*` | rejoue `tests.yml`, puis construit et pousse les images `cicada-backend`, `cicada-frontend` et `cicada-hub` sur GHCR (tag de version et `latest`), et appelle `build-deb.yml` |
+| `build-deb.yml` | appelé par `docker-publish.yml` après les tests ; à la demande sur un tag | construit le `.deb` de la même version (artefact `cicada-deb-X.Y.Z`) |
 | `sbom.yml` | tag `v*`, à la demande | inventaire des dépendances (§ 10) |
 | `audit-dependances.yml` | pull request, chaque lundi, à la demande | vulnérabilités connues des dépendances |
 

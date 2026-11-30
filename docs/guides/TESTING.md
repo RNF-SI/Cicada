@@ -97,7 +97,9 @@ Le workflow `Tests` (`.github/workflows/tests.yml`) tourne sur chaque pull reque
 
 | Job | Contenu |
 |---|---|
-| `backend-tests` | pytest, avec PostgreSQL / PostGIS |
+| `backend-tests` | pytest, avec PostgreSQL / PostGIS (dont `integrite/test_structure.py` : migration oubliée, schéma OpenAPI périmé) |
+| `hub-tests` | pytest du hub (`hub/tests/`), avec PostGIS |
+| `tracking-api-tests` | tests de l'API de suivi (`manage.py test instances`), avec PostgreSQL |
 | `frontend-tests` | Jest |
 | `typecheck` | `tsc --noEmit`, specs E2E comprises |
 | `e2e-tests` | Playwright contre le stack Docker, après `backend-tests` |
@@ -105,6 +107,11 @@ Le workflow `Tests` (`.github/workflows/tests.yml`) tourne sur chaque pull reque
 | `docs-build` | `mkdocs build --strict` : un lien ou une ancre cassés font échouer |
 | `build` | build de production Angular (budgets compris) |
 | `email-tests` | envoi réel par Mailpit, à la demande seulement |
+| `smoke-images` | au tag et à la demande seulement (pas sur les pull requests) : `packaging/fumee-images.sh --construire` construit les images de production et les démarre avec le compose du paquet — web sain, worker et beat stables 60 s, une tâche Celery exécutée, accueil, `/api/health/ready/` et `/aide/` servis, journaux `django.log` / `error.log` / `audit.log` ouverts sur l'hôte |
+
+**Planchers de couverture** : Jest (`coverageThreshold` de `frontend/jest.config.js`) et pytest (`--cov-fail-under` de `backend-tests`) échouent si la couverture passe sous le plancher. Les planchers sont posés juste sous le niveau mesuré : les relever quand la couverture monte, ne jamais les baisser pour faire passer un commit.
+
+Le test de fumée se rejoue en local (`--construire` demande BuildKit, `docker buildx`) ; `FUMEE_GARDER=1` laisse la pile en place pour l'inspecter.
 
 Un job en échec bloque la fusion. Avant un tag, rejouer en local ce que la CI ne voit pas sur `develop` : [Releases § 2](../../documentation/docs/administration/releases.md#2-bumper-la-version-et-créer-le-tag).
 

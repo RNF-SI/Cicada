@@ -5,6 +5,12 @@ module.exports = {
   testPathIgnorePatterns: ['<rootDir>/node_modules/', '<rootDir>/dist/', '<rootDir>/e2e/'],
   coverageDirectory: 'coverage',
   coverageReporters: ['html', 'text', 'text-summary', 'lcov'],
+  // #866 — planchers, juste sous le niveau mesuré le 28/11/2026 (lignes 57,4 %,
+  // fonctions 49,7 %) : une baisse nette fait échouer `npm run test:coverage`
+  // (CI). À relever quand la couverture monte, jamais à baisser pour passer.
+  coverageThreshold: {
+    global: { lines: 55, functions: 47 },
+  },
   collectCoverageFrom: [
     'src/app/**/*.ts',
     '!src/app/**/*.module.ts',
