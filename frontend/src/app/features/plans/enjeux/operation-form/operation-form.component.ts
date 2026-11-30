@@ -25,7 +25,7 @@ import { ReferentielActionsService } from '../../../../core/services/referentiel
 import { MatDialogModule, MatDialog } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { forkJoin, of, Observable, Subject } from 'rxjs';
+import { EMPTY, forkJoin, of, Observable, Subject } from 'rxjs';
 import { debounceTime, distinctUntilChanged, filter, switchMap, groupBy, mergeMap, catchError } from 'rxjs/operators';
 
 import { HeaderComponent } from '../../../../shared/components/header/header.component';
@@ -71,6 +71,7 @@ import { posteDisplayLabel, posteDisplayLabelById } from '../../../../shared/uti
 import { planEndYear } from '../../../../shared/utils/plan-periode';
 import { dateLocaleISO, dateDepuisISO } from '../../../../shared/utils/dates.utils';
 import { ouvrirSiSuppressionRefusee } from '../../../../shared/components/modals/suppression-refusee-dialog/suppression-refusee-dialog.component';
+import { messageErreur } from '../../../../shared/utils/erreur-api';
 
 /** Option de type de métrique brute (nomenclature TYPE_METRIQUE). */
 type TypeMetriqueNomenclature = { id_nomenclature: number; mnemonique?: string; label: string };
@@ -998,18 +999,29 @@ export class OperationFormComponent implements OnInit, AvecSaisieNonEnregistree 
       groupBy(e => e.metriqueId),
       mergeMap(group => group.pipe(
         debounceTime(600),
+        // #860 — l'erreur est traitée DANS le switchMap : un refus (grille
+        // incomplète) ne coupe plus le flux, la grille suivante s'enregistre.
         switchMap(({ metriqueId, data }) =>
-          this.enjeuService.updateMetrique(metriqueId, this.buildResponseGridPayload(data)),
+          this.enjeuService.updateMetrique(metriqueId, this.buildResponseGridPayload(data)).pipe(
+            catchError((err) => {
+              this.signalerEchecEnregistrement(err, 'enjeux.operations.indicateursAddError');
+              return EMPTY;
+            }),
+          ),
         ),
       )),
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe({
-      error: () => this.snackBar.open(
-        this.translate.instant('enjeux.operations.indicateursAddError'),
-        this.translate.instant('common.actions.close'),
-        { duration: 4000 },
-      ),
-    });
+    ).subscribe();
+  }
+
+  /** #860 — Échec d'un enregistrement automatique : le motif de l'API, en
+   *  message court (le formulaire reste tel quel). */
+  private signalerEchecEnregistrement(err: unknown, repli = 'enjeux.messages.updateError'): void {
+    this.snackBar.open(
+      messageErreur(err, this.translate.instant(repli)),
+      this.translate.instant('common.actions.close'),
+      { duration: 6000 },
+    );
   }
 
   /** #452 — Construit le payload PATCH d'une grille d'indicateur de réponse
@@ -2109,6 +2121,7 @@ export class OperationFormComponent implements OnInit, AvecSaisieNonEnregistree 
     const trimmed = (value || '').trim();
     this.enjeuService.updateIndicateur(indicateurId, { nom_indicateur: trimmed }).subscribe({
       next: () => this.patchLocalMetrique(metriqueId, { indicateur_nom: trimmed }),
+      error: (err) => this.signalerEchecEnregistrement(err),
     });
   }
 
@@ -2117,6 +2130,7 @@ export class OperationFormComponent implements OnInit, AvecSaisieNonEnregistree 
     const trimmed = (value || '').trim();
     this.enjeuService.updateMetrique(metriqueId, { nom_metrique: trimmed }).subscribe({
       next: () => this.patchLocalMetrique(metriqueId, { nom_metrique: trimmed }),
+      error: (err) => this.signalerEchecEnregistrement(err),
     });
   }
 
@@ -2128,6 +2142,7 @@ export class OperationFormComponent implements OnInit, AvecSaisieNonEnregistree 
         const label = this.typeMetriqueOptions().find(o => o.id_nomenclature === typeId)?.label || null;
         this.patchLocalMetrique(metriqueId, { type_metrique_id: typeId, type_metrique_label: label });
       },
+      error: (err) => this.signalerEchecEnregistrement(err),
     });
   }
 
@@ -2136,6 +2151,7 @@ export class OperationFormComponent implements OnInit, AvecSaisieNonEnregistree 
     const trimmed = (value || '').trim();
     this.enjeuService.updateMetrique(metriqueId, { etat_reference: trimmed }).subscribe({
       next: () => this.patchLocalMetrique(metriqueId, { etat_reference: trimmed }),
+      error: (err) => this.signalerEchecEnregistrement(err),
     });
   }
 
@@ -2663,7 +2679,7 @@ export class OperationFormComponent implements OnInit, AvecSaisieNonEnregistree 
         error: (error) => {
           this.isLoading.set(false);
           this.errorMessage.set(
-            error.message || this.translate.instant('enjeux.messages.updateError')
+            messageErreur(error, this.translate.instant('enjeux.messages.updateError'))
           );
           this.scrollToError();
         }
@@ -2733,7 +2749,7 @@ export class OperationFormComponent implements OnInit, AvecSaisieNonEnregistree 
         error: (error) => {
           this.isLoading.set(false);
           this.errorMessage.set(
-            error.message || this.translate.instant('enjeux.messages.createError')
+            messageErreur(error, this.translate.instant('enjeux.messages.createError'))
           );
           this.scrollToError();
         }

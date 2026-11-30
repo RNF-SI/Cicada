@@ -5,7 +5,7 @@ import { Component, OnInit, inject, signal, computed, ElementRef, ChangeDetectio
 
 import { ActivatedRoute, Router } from '@angular/router';
 import { AbstractControl, FormArray, FormBuilder, FormControl, FormGroup, Validators, ReactiveFormsModule, FormsModule } from '@angular/forms';
-import { Subscription } from 'rxjs';
+import { of, Subscription } from 'rxjs';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
@@ -18,7 +18,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { debounceTime, distinctUntilChanged, filter, switchMap } from 'rxjs/operators';
+import { catchError, debounceTime, distinctUntilChanged, filter, switchMap } from 'rxjs/operators';
 
 import { HeaderComponent } from '../../../shared/components/header/header.component';
 import { ReferenceItemListComponent } from '../../../shared/components/reference-item-list/reference-item-list.component';
@@ -413,14 +413,12 @@ export class InventaireFormComponent implements OnInit {
         distinctUntilChanged(),
         // Une chaîne vide est acceptée : elle recharge la liste alphabétique (#584).
         filter((val): val is string => typeof val === 'string'),
+        // #860 — erreur absorbée DANS le switchMap : la recherche répond encore.
         switchMap((search) => this.campanuleService.autocomplete(
           search,
           search ? 20 : InventaireFormComponent.CAMPANULE_DEFAULT_LIMIT,
-        ))
-      ).subscribe({
-        next: (results) => this.setCampanuleResults(index, results),
-        error: () => this.setCampanuleResults(index, []),
-      })
+        ).pipe(catchError(() => of([]))))
+      ).subscribe((results) => this.setCampanuleResults(index, results))
     );
 
     // Si l'utilisateur édite le texte après une sélection, on invalide la

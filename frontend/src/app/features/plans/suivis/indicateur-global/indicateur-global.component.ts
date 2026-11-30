@@ -12,6 +12,7 @@ import { PlanSidebarComponent } from '../../shared/plan-sidebar/plan-sidebar.com
 import { AdminService } from '../../../../core/services/admin.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { EnjeuService, IndicateurGlobalResponse, IndicateurMetriqueGlobal } from '../../../../core/services/enjeu.service';
+import { messageErreur } from '../../../../shared/utils/erreur-api';
 
 /** Niveaux des badges de score (réutilisés du tableau de bord). */
 type ScoreLevel = 'very-bad' | 'bad' | 'neutral' | 'good' | 'very-good' | 'no-data';
@@ -228,7 +229,12 @@ export class IndicateurGlobalComponent implements OnInit {
           this.translate.instant('common.actions.close'),
           { duration: 2500 }
         );
-      }
+      },
+      error: (err: unknown) => this.snackBar.open(
+        messageErreur(err, this.translate.instant('plans.suivis.indicateurGlobal.saveError')),
+        this.translate.instant('common.actions.close'),
+        { duration: 6000 },
+      ),
     });
   }
 
@@ -246,7 +252,12 @@ export class IndicateurGlobalComponent implements OnInit {
           this.translate.instant('common.actions.close'),
           { duration: 2500 }
         );
-      }
+      },
+      error: (err: unknown) => this.snackBar.open(
+        messageErreur(err, this.translate.instant('plans.suivis.indicateurGlobal.saveError')),
+        this.translate.instant('common.actions.close'),
+        { duration: 6000 },
+      ),
     });
   }
 

@@ -144,6 +144,7 @@ Schémas compatibles GeoNature / ODASE, préfixe `ccd_` pour ceux propres à CIC
 
 ## Internationalisation
 
+- **Erreurs HTTP à l'écran** : toute écriture traite son erreur, message par `messageErreur(err, repli)` (jamais `error.message` brut), `catchError` à l'intérieur d'un `switchMap` de recherche — garde `ecritures-sans-erreur.spec.ts`, détail dans [frontend § 6](docs/architecture/frontend.md#6-appels-à-lapi).
 - **Tout texte visible** passe par `frontend/src/assets/i18n/fr.json` (ngx-translate, `| translate` ou `translate.instant()`), clés descriptives groupées par module (`admin.users.messages.deleteSuccess`). Ajoutez la clé avant de l'utiliser et importez `TranslateModule` dans le composant standalone.
 - Backend : `gettext_lazy as _` pour les libellés de modèles et les messages d'erreur. Français seul aujourd'hui : pas de fichiers `.po` (`backend/locale/` serait à créer pour une autre langue).
 

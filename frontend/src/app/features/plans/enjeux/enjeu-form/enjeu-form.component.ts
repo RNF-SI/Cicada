@@ -26,6 +26,7 @@ import { EnjeuService } from '../../../../core/services/enjeu.service';
 import { AdminService } from '../../../../core/services/admin.service';
 import { Enjeu, EnjeuCreatePayload, EnjeuUpdatePayload, TaxonRef, HabitatRef, GeologieRef, ObjetGeologiqueRef, EnjeuDocument } from '../../../../core/models/enjeu.model';
 import { buildGeoObjetGroups, groupObjetIds, ObjetGeologiqueGroup, ObjetGeologiqueOption } from './objet-geologique.constant';
+import { messageErreur } from '../../../../shared/utils/erreur-api';
 
 /** #669 — cases « L'enjeu est lié à » de chaque catégorie. */
 const LIEN_ECOLOGIQUE_CONTROLS = [
@@ -668,7 +669,7 @@ export class EnjeuFormComponent implements OnInit {
       error: (error) => {
         this.isLoading.set(false);
         this.errorMessage.set(
-          error.message || this.translate.instant('enjeux.messages.createError')
+          messageErreur(error, this.translate.instant('enjeux.messages.createError'))
         );
         this.scrollToError();
       }
@@ -749,7 +750,7 @@ export class EnjeuFormComponent implements OnInit {
       error: (error) => {
         this.isLoading.set(false);
         this.errorMessage.set(
-          error.message || this.translate.instant('enjeux.messages.updateError')
+          messageErreur(error, this.translate.instant('enjeux.messages.updateError'))
         );
         this.scrollToError();
       }

@@ -10,8 +10,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
-import { merge, Subject, Subscription } from 'rxjs';
-import { debounceTime, switchMap, tap, filter, map } from 'rxjs/operators';
+import { merge, of, Subject, Subscription } from 'rxjs';
+import { catchError, debounceTime, switchMap, tap, filter, map } from 'rxjs/operators';
 
 import { TaxonomyService, TaxrefAutocomplete } from '../../../core/services/taxonomy.service';
 
@@ -101,12 +101,14 @@ export class TaxonAutocompleteComponent implements OnInit, OnDestroy, ControlVal
           // exploratoire), jusqu'à `limit` pour 4+ chars (l'utilisateur cherche
           // un taxon précis et doit pouvoir le voir dans la liste).
           const effectiveLimit = search.length >= 4 ? this.limit() : Math.min(this.limit(), 20);
+          // #860 — erreur absorbée DANS le switchMap : après un échec, la
+          // recherche répond encore et l'indicateur de chargement s'éteint.
           return this.taxonomyService.autocomplete(search, {
             limit: effectiveLimit,
             regne: this.regne(),
             group2_inpn: this.group2Inpn(),
             include_synonyms: this.synonymMode(),
-          });
+          }).pipe(catchError(() => of([] as TaxrefAutocomplete[])));
         }),
       ).subscribe(results => {
         this.results.set(results as TaxrefAutocomplete[]);

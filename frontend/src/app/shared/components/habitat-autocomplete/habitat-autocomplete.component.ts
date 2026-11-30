@@ -10,8 +10,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
-import { Subscription } from 'rxjs';
-import { debounceTime, distinctUntilChanged, switchMap, tap, filter } from 'rxjs/operators';
+import { of, Subscription } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, switchMap, tap, filter } from 'rxjs/operators';
 
 import { HabitatService, HabitatAutocomplete } from '../../../core/services/habitat.service';
 
@@ -85,10 +85,11 @@ export class HabitatAutocompleteComponent implements OnInit, OnDestroy, ControlV
           }
           // #238 — limite dynamique selon longueur de recherche.
           const effectiveLimit = search.length >= 4 ? this.limit() : Math.min(this.limit(), 20);
+          // #860 — erreur absorbée DANS le switchMap (cf. taxon-autocomplete).
           return this.habitatService.autocomplete(search, {
             cdTypo: this.cdTypo(),
             limit: effectiveLimit,
-          });
+          }).pipe(catchError(() => of([] as HabitatAutocomplete[])));
         }),
       ).subscribe(results => {
         this.results.set(results as HabitatAutocomplete[]);

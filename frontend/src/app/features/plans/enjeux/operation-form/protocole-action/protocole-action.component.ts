@@ -8,7 +8,8 @@ import { MatRadioModule } from '@angular/material/radio';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
-import { debounceTime, distinctUntilChanged, filter, switchMap } from 'rxjs/operators';
+import { of } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, filter, switchMap } from 'rxjs/operators';
 
 import { CampanuleService } from '../../../../../core/services/campanule.service';
 import { CampanuleAutocomplete, campanuleProtocoleLabel } from '../../../../../core/models/campanule.model';
@@ -78,15 +79,14 @@ export class ProtocoleActionComponent implements OnInit, OnChanges {
       distinctUntilChanged(),
       // Une chaîne vide est acceptée : elle recharge la liste alphabétique (#584).
       filter((val): val is string => typeof val === 'string'),
+      // #860 — l'erreur est absorbée DANS le switchMap : après un échec, la
+      // recherche répond encore (sinon le flux s'arrête jusqu'au rechargement).
       switchMap((search) => this.campanuleService.autocomplete(
         search,
         search ? 20 : ProtocoleActionComponent.CAMPANULE_DEFAULT_LIMIT,
-      )),
+      ).pipe(catchError(() => of([] as CampanuleAutocomplete[])))),
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe({
-      next: (results) => this.campanuleResults.set(results),
-      error: () => this.campanuleResults.set([]),
-    });
+    ).subscribe((results) => this.campanuleResults.set(results));
   }
 
   ngOnChanges(): void {

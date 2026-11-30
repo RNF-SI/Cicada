@@ -2,6 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
@@ -1052,12 +1053,14 @@ describe('EnjeuxListComponent', () => {
       expect(router.navigate).toHaveBeenCalledWith(['/plans', 'plan-test', 'enjeux']);
     });
 
-    it('should set errorMessage on delete error', () => {
+    it('signale en message court delete error (#860)', () => {
       const mockDialogRef = { afterClosed: () => of(true) } as MatDialogRef<any>;
       jest.spyOn(MatDialog.prototype, 'open').mockReturnValue(mockDialogRef);
       mockEnjeuService.deleteEnjeu.mockReturnValue(throwError(() => new Error('fail')));
       component.onEnjeuDelete(mockEnjeu1);
-      expect(component.errorMessage()).toBeTruthy();
+      // #860 — l'échec d'une écriture ne remplace plus l'arborescence : message court.
+      expect(component.errorMessage()).toBeNull();
+      expect(mockSnackBarOpen).toHaveBeenCalled();
     });
   });
 
@@ -1341,7 +1344,7 @@ describe('EnjeuxListComponent', () => {
       expect(component.editingFacteurId()).toBeNull();
     });
 
-    it('should set errorMessage on update facteur error', () => {
+    it('signale en message court update facteur error (#860)', () => {
       mockEnjeuService.updateFacteurInfluence.mockReturnValue(throwError(() => new Error('Update failed')));
       const facteur: FacteurInfluence = {
         id_facteur_influence: 101,
@@ -1353,7 +1356,9 @@ describe('EnjeuxListComponent', () => {
       component.startEditFacteur(facteur);
       component.editFacteurLibelle = 'Modifié';
       component.saveEditFacteur(facteur);
-      expect(component.errorMessage()).toBeTruthy();
+      // #860 — l'échec d'une écriture ne remplace plus l'arborescence : message court.
+      expect(component.errorMessage()).toBeNull();
+      expect(mockSnackBarOpen).toHaveBeenCalled();
     });
   });
 
@@ -1526,7 +1531,7 @@ describe('EnjeuxListComponent', () => {
       expect(component.editingPressionId()).toBeNull();
     });
 
-    it('should set errorMessage on update pression error', () => {
+    it('signale en message court update pression error (#860)', () => {
       mockEnjeuService.updatePression.mockReturnValue(throwError(() => new Error('Update failed')));
       const pression: Pression = {
         id_pression: 301,
@@ -1538,7 +1543,9 @@ describe('EnjeuxListComponent', () => {
       component.startEditPression(pression);
       component.editPressionLibelle = 'Modifiée';
       component.saveEditPression(pression);
-      expect(component.errorMessage()).toBeTruthy();
+      // #860 — l'échec d'une écriture ne remplace plus l'arborescence : message court.
+      expect(component.errorMessage()).toBeNull();
+      expect(mockSnackBarOpen).toHaveBeenCalled();
     });
   });
 
@@ -1701,12 +1708,14 @@ describe('EnjeuxListComponent', () => {
       expect(component.editingOltId()).toBeNull();
     });
 
-    it('should set errorMessage on OLT update error', () => {
+    it('signale en message court OLT update error (#860)', () => {
       mockEnjeuService.updateObjectifLongTerme.mockReturnValue(throwError(() => new Error('fail')));
       component.startEditOlt(mockOlt);
       component.editOltLibelle = 'Modifié';
       component.saveEditOlt(mockOlt);
-      expect(component.errorMessage()).toBeTruthy();
+      // #860 — l'échec d'une écriture ne remplace plus l'arborescence : message court.
+      expect(component.errorMessage()).toBeNull();
+      expect(mockSnackBarOpen).toHaveBeenCalled();
     });
 
     it('should call deleteObjectifLongTerme after confirm', () => {
@@ -1807,12 +1816,14 @@ describe('EnjeuxListComponent', () => {
       expect(component.editingNeId()).toBeNull();
     });
 
-    it('should set errorMessage on NE update error', () => {
+    it('signale en message court NE update error (#860)', () => {
       mockEnjeuService.updateNiveauExigence.mockReturnValue(throwError(() => new Error('fail')));
       component.startEditNe(mockNe);
       component.editNeLibelle = 'Modifié';
       component.saveEditNe(mockNe);
-      expect(component.errorMessage()).toBeTruthy();
+      // #860 — l'échec d'une écriture ne remplace plus l'arborescence : message court.
+      expect(component.errorMessage()).toBeNull();
+      expect(mockSnackBarOpen).toHaveBeenCalled();
     });
 
     it('should call deleteNiveauExigence after confirm', () => {
@@ -2455,12 +2466,14 @@ describe('EnjeuxListComponent', () => {
       expect(component.editingOoId()).toBeNull();
     });
 
-    it('should set errorMessage on OO update error', () => {
+    it('signale en message court OO update error (#860)', () => {
       mockEnjeuService.updateObjectifOperationnel.mockReturnValue(throwError(() => new Error('fail')));
       component.startEditOo(mockOo);
       component.editOoLibelle = 'Modifié';
       component.saveEditOo(mockOo);
-      expect(component.errorMessage()).toBeTruthy();
+      // #860 — l'échec d'une écriture ne remplace plus l'arborescence : message court.
+      expect(component.errorMessage()).toBeNull();
+      expect(mockSnackBarOpen).toHaveBeenCalled();
     });
 
     it('should call deleteObjectifOperationnel after confirm', () => {
@@ -2561,12 +2574,14 @@ describe('EnjeuxListComponent', () => {
       expect(component.editingRaId()).toBeNull();
     });
 
-    it('should set errorMessage on RA update error', () => {
+    it('signale en message court RA update error (#860)', () => {
       mockEnjeuService.updateResultatAttendu.mockReturnValue(throwError(() => new Error('fail')));
       component.startEditRa(mockRa);
       component.editRaLibelle = 'Modifié';
       component.saveEditRa(mockRa);
-      expect(component.errorMessage()).toBeTruthy();
+      // #860 — l'échec d'une écriture ne remplace plus l'arborescence : message court.
+      expect(component.errorMessage()).toBeNull();
+      expect(mockSnackBarOpen).toHaveBeenCalled();
     });
 
     it('should call deleteResultatAttendu after confirm', () => {
@@ -2660,13 +2675,15 @@ describe('EnjeuxListComponent', () => {
       });
     });
 
-    it('affiche errorMessage si la création du placeholder échoue', () => {
+    it('signale en message court que la création du placeholder échoue (#860)', () => {
       mockEnjeuService.createNiveauExigence.mockReturnValue(throwError(() => new Error('fail')));
       const olt: ObjectifLongTerme = {
         id_olt: 501, id_enjeu: 1, libelle: 'OLT', date_ajout: '', date_maj: '',
       };
       component.createUndefinedNe(olt);
-      expect(component.errorMessage()).toBeTruthy();
+      // #860 — l'échec d'une écriture ne remplace plus l'arborescence : message court.
+      expect(component.errorMessage()).toBeNull();
+      expect(mockSnackBarOpen).toHaveBeenCalled();
     });
   });
 
@@ -3089,6 +3106,17 @@ describe('EnjeuxListComponent', () => {
         expect(mockEnjeuService[c.service]).toHaveBeenCalledTimes(2);
       });
     }
+
+    it('#860 — un refus de l\'API s\'affiche avec son motif, sans remplacer l\'arborescence', () => {
+      mockEnjeuService['createObjectifLongTerme'].mockReturnValue(throwError(() => new HttpErrorResponse({
+        status: 400, error: { libelle: ['Un objectif porte déjà ce libellé.'] },
+      })));
+      component['selectedEnjeuSlug'].set('protection-zones-humides');
+      component.newOltLibelle = 'Doublon';
+      component.saveOlt();
+      expect(mockSnackBarOpen).toHaveBeenCalledWith('Un objectif porte déjà ce libellé.', expect.anything(), expect.anything());
+      expect(component.errorMessage()).toBeNull();
+    });
 
     it('le bouton « Enregistrer » de chaque création est désactivé pendant l\'envoi', () => {
       const gabarit = readFileSync(join(__dirname, 'enjeux-list.component.html'), 'utf8');

@@ -52,11 +52,12 @@ Le détail des règles (durée de session, révocation, fournisseurs d'identité
 
 ## 4. Autres intercepteurs
 
-Ordre dans `app.config.ts` : `loggingInterceptor`, `updateInterceptor`, `planDistantInterceptor`, `authInterceptor`, `impersonationInterceptor`, `matomoInterceptor`.
+Ordre dans `app.config.ts` : `loggingInterceptor`, `erreurReseauInterceptor`, `updateInterceptor`, `planDistantInterceptor`, `authInterceptor`, `impersonationInterceptor`, `matomoInterceptor`.
 
 | Intercepteur | Rôle |
 |---|---|
 | `loggingInterceptor` | relève `X-Correlation-ID` et journalise les erreurs HTTP et les temps de réponse (`LoggingService`, qui reçoit aussi les erreurs non rattrapées de `GlobalErrorHandler`). Ces erreurs restent dans la console du navigateur : rien n'est envoyé au serveur (#863). Une page chargée à la demande introuvable (onglet resté ouvert pendant une mise à jour) affiche « Recharger » au lieu d'échouer en silence |
+| `erreurReseauInterceptor` | filet global (#860) : message court en français sur une coupure (statut 0), un 5xx d'**écriture**, un 413 ou un 429 ; l'erreur continue vers l'écran. Pas répété pendant une rafale ; `/api/system/` exclu ; placé avant `updateInterceptor`, il ne voit pas ce que la mise à jour absorbe |
 | `updateInterceptor` | pendant une mise à jour lancée par le bouton, ignore les 0 / 502 / 503 / 504 (sauf `/api/system/`) |
 | `planDistantInterceptor` | sur `/plans/<instance>:<slug>/…`, réécrit `/api/plans/…` vers `/api/exploration/distant/<ref>/…` : les écrans réels servent un plan d'une autre instance sans le savoir ([Fédération](../fonctionnalites/21-federation.md)) |
 | `matomoInterceptor` | déduit les événements de mesure d'audience des réponses réussies (`matomoTrackingFor()`), au lieu de les semer dans les composants |
@@ -90,6 +91,11 @@ Une règle utilisée par plus d'un écran va dans `shared/utils/` (fonction pure
 - **Proxy de développement** : `proxy.conf.json` (`npm start`, backend sur `localhost:8000`) et `proxy.conf.docker.json` (`npm run start:docker`, service `web`). Ils relaient `/api` et `/media` au backend, et `/aide` au service `docs` (site d'aide).
 - **`environment.ts` / `environment.prod.ts`** ne portent pas d'adresse d'API : seulement `production` et `allowImpersonationModifications`. Le build de production remplace l'un par l'autre (`fileReplacements` d'`angular.json`).
 - **Les décimaux arrivent en chaînes.** DRF sérialise les `DecimalField` en chaînes (`"500.00"`) : `"500.00" + "200.00"` concatène. Convertissez avec `Number()` avant tout calcul ; les fonctions d'`operation-budget.ts` le font déjà.
+- **Erreurs (#860)** :
+  - toute écriture traite son erreur (callback `error`, ou `catchError` dans la chaîne) : garde `shared/utils/ecritures-sans-erreur.spec.ts`, qui analyse le code ; une méthode qui intercepte elle-même ses erreurs s'y déclare (`NE_LEVENT_JAMAIS`) ;
+  - le texte montré vient de `messageErreur(err, repli)` (`shared/utils/erreur-api.ts`) : motif de l'API, sinon message déjà mis en forme par un service (`AdminService.handleError`), sinon le repli traduit — jamais `error.message` d'une `HttpErrorResponse` (« Http failure response… ») ;
+  - une recherche (`valueChanges` → `switchMap`) absorbe l'erreur **dans** le `switchMap` (`catchError(() => of([]))`) : sinon le flux s'arrête jusqu'au rechargement ;
+  - dans une page de contenu, l'échec d'une écriture se signale en message court ; `errorMessage` (panneau qui remplace la page) reste réservé au chargement.
 - Le schéma de l'API fait foi pour la forme des réponses (`/api/docs/`, ou les JSON de `documentation/docs/api/`).
 
 ## 7. Traductions

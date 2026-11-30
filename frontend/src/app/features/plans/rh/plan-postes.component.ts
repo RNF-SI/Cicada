@@ -31,6 +31,7 @@ import {
   PosteFormDialogComponent,
   PosteFormDialogData,
 } from './poste-form-dialog/poste-form-dialog.component';
+import { messageErreur } from '../../../shared/utils/erreur-api';
 
 @Component({
   selector: 'app-plan-postes',
@@ -190,6 +191,9 @@ export class PlanPostesComponent implements OnInit {
       next: () => {
         this.postes.update((list) => list.filter((x) => x.id_poste !== p.id_poste));
       },
+      // #860 — refus (409 : poste portant du suivi) : le motif s'affiche.
+      error: (err: unknown) => this.errorMessage.set(
+        messageErreur(err, this.translate.instant('plans.postes.deleteError'))),
     });
   }
 }

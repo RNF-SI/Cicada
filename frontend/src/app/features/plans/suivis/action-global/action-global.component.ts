@@ -25,6 +25,7 @@ import {
   prevAnnees, yearBudgetPrev, yearBudgetReal, yearJoursAgentsPrev, yearJoursAgentsReal,
 } from '../../../../shared/utils/operation-budget';
 import { dateDepuisISO, anneeDe } from '../../../../shared/utils/dates.utils';
+import { messageErreur } from '../../../../shared/utils/erreur-api';
 
 interface YearRow {
   annee: number;
@@ -417,6 +418,11 @@ export class ActionGlobalComponent implements OnInit {
     const commentArg = (value === null && !comment) ? undefined : comment;
     this.enjeuService.setGlobalRealisation(op.id_operation, niveauId, commentArg).subscribe({
       next: (res) => this.applyGlobalResponse(res),
+      error: (err: unknown) => this.snackBar.open(
+        messageErreur(err, this.translate.instant('plans.suivis.actionGlobal.saveError')),
+        this.translate.instant('common.actions.close'),
+        { duration: 6000 },
+      ),
     });
   }
 
@@ -436,7 +442,12 @@ export class ActionGlobalComponent implements OnInit {
           this.translate.instant('common.actions.close'),
           { duration: 2500 }
         );
-      }
+      },
+      error: (err: unknown) => this.snackBar.open(
+        messageErreur(err, this.translate.instant('plans.suivis.actionGlobal.saveError')),
+        this.translate.instant('common.actions.close'),
+        { duration: 6000 },
+      ),
     });
   }
 

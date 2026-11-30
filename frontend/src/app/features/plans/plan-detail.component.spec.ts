@@ -1021,11 +1021,11 @@ describe('PlanDetailComponent', () => {
     it('should show error snackBar on status change failure', () => {
       mockAdminService.changePlanStatus.mockReturnValue(throwError(() => new Error('Permission denied')));
       component.confirmValidation();
-      // verify snackBar was called with error duration
+      // #860 — le motif du refus est montré (AdminService l'a mis en forme).
       expect(mockSnackBarOpen).toHaveBeenCalledWith(
+        'Permission denied',
         expect.any(String),
-        expect.any(String),
-        expect.objectContaining({ duration: 5000 })
+        expect.objectContaining({ duration: 8000 })
       );
     });
 

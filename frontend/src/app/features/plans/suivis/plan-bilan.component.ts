@@ -743,6 +743,9 @@ export class PlanBilanComponent implements OnInit {
     if (!id) return;
     this.realisationService.bilan(id, this.bilanFilters()).subscribe({
       next: (data) => this.bilan.set(data),
+      // #860 — sinon les chiffres affichés restent ceux des filtres
+      // précédents, sans que rien ne le dise.
+      error: () => this.notify('plans.suivis.bilan.errors.loadFailed'),
     });
   }
 

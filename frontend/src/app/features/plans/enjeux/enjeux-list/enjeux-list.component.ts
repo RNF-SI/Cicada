@@ -89,7 +89,7 @@ type TabType = 'detail' | 'olt' | 'operations';
 import { SurlignerDirective } from '../../../../shared/directives/surligner.directive';
 import { PlanGenerateMenuComponent } from '../../exports/plan-generate-menu/plan-generate-menu.component';
 import { ouvrirSiSuppressionRefusee } from '../../../../shared/components/modals/suppression-refusee-dialog/suppression-refusee-dialog.component';
-import { messageErreurApi } from '../../../../shared/utils/erreur-api';
+import { messageErreur, messageErreurApi } from '../../../../shared/utils/erreur-api';
 
 /** #497/#574 — résultat de l'enregistrement des métriques d'un indicateur. */
 interface BilanMetriques {
@@ -1528,9 +1528,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
           },
           error: (err) => {
             if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
-            this.errorMessage.set(
-              this.translate.instant('enjeux.messages.deleteError')
-            );
+            this.signalerEchec(err, 'enjeux.messages.deleteError');
           }
         });
       }
@@ -1595,8 +1593,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         this.cancelAddFacteur();
         this.loadPlanData(true);
       },
-      error: () => {
-        this.errorMessage.set(this.translate.instant('enjeux.messages.createError'));
+      error: (err: unknown) => {
+        this.signalerEchec(err, 'enjeux.messages.createError');
       }
     });
   }
@@ -1613,6 +1611,21 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
   }
 
   /** Souscrit à la création d'un placeholder et affiche la préconisation. */
+  /**
+   * #860 — Échec d'une écriture de l'arborescence : message court portant le
+   * motif de l'API. Poser `errorMessage` remplaçait toute l'arborescence par
+   * un panneau « Réessayer » qui rechargeait le plan sans rejouer l'écriture,
+   * et faisait perdre le formulaire en cours. `errorMessage` reste réservé à
+   * l'échec du chargement.
+   */
+  private signalerEchec(err: unknown, repli: string): void {
+    this.snackBar.open(
+      messageErreur(err, this.translate.instant(repli)),
+      this.translate.instant('common.actions.close'),
+      { duration: 6000 },
+    );
+  }
+
   /**
    * #864 — Un seul envoi à la fois par formulaire de création : un double clic
    * (ou un clic répété sur un réseau lent) sur « Enregistrer » ou « Je n'ai
@@ -1646,8 +1659,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         );
         this.loadPlanData(true);
       },
-      error: () => {
-        this.errorMessage.set(this.translate.instant('enjeux.messages.createError'));
+      error: (err: unknown) => {
+        this.signalerEchec(err, 'enjeux.messages.createError');
       }
     });
   }
@@ -1767,7 +1780,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
-        this.errorMessage.set(this.translate.instant('enjeux.messages.deleteError'));
+        this.signalerEchec(err, 'enjeux.messages.deleteError');
       }
     });
   }
@@ -1854,8 +1867,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         this.cancelAddPression();
         this.loadPlanData(true);
       },
-      error: () => {
-        this.errorMessage.set(this.translate.instant('enjeux.messages.createError'));
+      error: (err: unknown) => {
+        this.signalerEchec(err, 'enjeux.messages.createError');
       }
     });
   }
@@ -1885,7 +1898,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
           },
           error: (err) => {
             if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
-            this.errorMessage.set(this.translate.instant('enjeux.messages.deleteError'));
+            this.signalerEchec(err, 'enjeux.messages.deleteError');
           }
         });
       }
@@ -2458,8 +2471,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
           })));
         }
       },
-      error: () => {
-        this.errorMessage.set(this.translate.instant('enjeux.messages.updateError'));
+      error: (err: unknown) => {
+        this.signalerEchec(err, 'enjeux.messages.updateError');
       }
     });
   }
@@ -2518,8 +2531,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         this.cancelEditPression();
         this.loadPlanData(true);
       },
-      error: () => {
-        this.errorMessage.set(this.translate.instant('enjeux.messages.updateError'));
+      error: (err: unknown) => {
+        this.signalerEchec(err, 'enjeux.messages.updateError');
       }
     });
   }
@@ -2654,8 +2667,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
           return ns;
         });
       },
-      error: () => {
-        this.errorMessage.set(this.translate.instant('enjeux.messages.createError'));
+      error: (err: unknown) => {
+        this.signalerEchec(err, 'enjeux.messages.createError');
       }
     });
   }
@@ -2706,8 +2719,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
           })));
         }
       },
-      error: () => {
-        this.errorMessage.set(this.translate.instant('enjeux.messages.updateError'));
+      error: (err: unknown) => {
+        this.signalerEchec(err, 'enjeux.messages.updateError');
       }
     });
   }
@@ -2744,7 +2757,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
           },
           error: (err) => {
             if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
-            this.errorMessage.set(this.translate.instant('enjeux.messages.deleteError'));
+            this.signalerEchec(err, 'enjeux.messages.deleteError');
           }
         });
       }
@@ -2784,8 +2797,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         this.cancelAddNe();
         this.loadPlanData(true);
       },
-      error: () => {
-        this.errorMessage.set(this.translate.instant('enjeux.messages.createError'));
+      error: (err: unknown) => {
+        this.signalerEchec(err, 'enjeux.messages.createError');
       }
     });
   }
@@ -2818,8 +2831,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         this.cancelEditNe();
         this.loadPlanData(true);
       },
-      error: () => {
-        this.errorMessage.set(this.translate.instant('enjeux.messages.updateError'));
+      error: (err: unknown) => {
+        this.signalerEchec(err, 'enjeux.messages.updateError');
       }
     });
   }
@@ -2849,7 +2862,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
           },
           error: (err) => {
             if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
-            this.errorMessage.set(this.translate.instant('enjeux.messages.deleteError'));
+            this.signalerEchec(err, 'enjeux.messages.deleteError');
           }
         });
       }
@@ -5632,8 +5645,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         this.cancelAddOo();
         this.loadPlanData(true);
       },
-      error: () => {
-        this.errorMessage.set(this.translate.instant('enjeux.messages.createError'));
+      error: (err: unknown) => {
+        this.signalerEchec(err, 'enjeux.messages.createError');
       }
     });
   }
@@ -5682,8 +5695,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         this.cancelEditOo();
         this.loadPlanData(true);
       },
-      error: () => {
-        this.errorMessage.set(this.translate.instant('enjeux.messages.updateError'));
+      error: (err: unknown) => {
+        this.signalerEchec(err, 'enjeux.messages.updateError');
       }
     });
   }
@@ -5713,7 +5726,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
           },
           error: (err) => {
             if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
-            this.errorMessage.set(this.translate.instant('enjeux.messages.deleteError'));
+            this.signalerEchec(err, 'enjeux.messages.deleteError');
           }
         });
       }
@@ -5753,8 +5766,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         this.cancelAddRa();
         this.loadPlanData(true);
       },
-      error: () => {
-        this.errorMessage.set(this.translate.instant('enjeux.messages.createError'));
+      error: (err: unknown) => {
+        this.signalerEchec(err, 'enjeux.messages.createError');
       }
     });
   }
@@ -5787,8 +5800,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         this.cancelEditRa();
         this.loadPlanData(true);
       },
-      error: () => {
-        this.errorMessage.set(this.translate.instant('enjeux.messages.updateError'));
+      error: (err: unknown) => {
+        this.signalerEchec(err, 'enjeux.messages.updateError');
       }
     });
   }
@@ -5818,7 +5831,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
           },
           error: (err) => {
             if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
-            this.errorMessage.set(this.translate.instant('enjeux.messages.deleteError'));
+            this.signalerEchec(err, 'enjeux.messages.deleteError');
           }
         });
       }
@@ -5937,9 +5950,9 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
           this.signalerMetriquesRefusees(bilan);
         });
       },
-      error: () => {
+      error: (err: unknown) => {
         this.isSavingOoIndicateur.set(false);
-        this.errorMessage.set(this.translate.instant('enjeux.messages.createError'));
+        this.signalerEchec(err, 'enjeux.messages.createError');
       }
     });
   }
@@ -6061,7 +6074,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
           },
           error: (err) => {
             if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
-            this.errorMessage.set(this.translate.instant('enjeux.messages.deleteError'));
+            this.signalerEchec(err, 'enjeux.messages.deleteError');
           }
         });
       }

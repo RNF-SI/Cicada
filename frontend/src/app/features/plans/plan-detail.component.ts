@@ -121,6 +121,7 @@ interface SubAccordion {
 
 import { SurlignerDirective } from '../../shared/directives/surligner.directive';
 import { PlanGenerateMenuComponent } from './exports/plan-generate-menu/plan-generate-menu.component';
+import { messageErreur } from '../../shared/utils/erreur-api';
 
 @Component({
   selector: 'app-plan-detail',
@@ -1291,11 +1292,13 @@ export class PlanDetailComponent implements OnInit, OnDestroy {
         }
         this.loadPlan();
       },
-      error: () => {
+      // #860 — le motif du refus (brouillon plus ancien dans la chaîne,
+      // mi-parcours déjà posé…), plutôt qu'un « erreur de statut » muet.
+      error: (err: unknown) => {
         this.snackBar.open(
-          this.translate.instant('plans.lifecycle.messages.statusError'),
+          messageErreur(err, this.translate.instant('plans.lifecycle.messages.statusError')),
           this.translate.instant('common.actions.close'),
-          { duration: 5000 }
+          { duration: 8000 }
         );
       },
     });

@@ -78,7 +78,9 @@ export class NotificationBellComponent implements OnInit, OnDestroy {
   onNotificationClick(notification: NotificationListItem): void {
     // Marquer comme lue
     if (!notification.read) {
-      this.notificationService.markAsRead(notification.id).subscribe();
+      // #860 — échec : la notification reste non lue, rien à défaire ; une
+      // coupure ou une erreur serveur est signalée par erreurReseauInterceptor.
+      this.notificationService.markAsRead(notification.id).subscribe({ error: () => undefined });
     }
 
     // Naviguer si URL d'action
@@ -105,7 +107,9 @@ export class NotificationBellComponent implements OnInit, OnDestroy {
    */
   onMenuOpened(): void {
     if (this.notificationService.unreadCount() > 0) {
-      this.notificationService.markAllAsRead().subscribe();
+      // #860 — échec : la notification reste non lue, rien à défaire ; une
+      // coupure ou une erreur serveur est signalée par erreurReseauInterceptor.
+      this.notificationService.markAllAsRead().subscribe({ error: () => undefined });
     }
   }
 

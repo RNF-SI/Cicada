@@ -21,6 +21,7 @@ import { EnjeuService } from '../../../../core/services/enjeu.service';
 import { AdminService } from '../../../../core/services/admin.service';
 import { Enjeu, FcrCreatePayload, EnjeuUpdatePayload } from '../../../../core/models/enjeu.model';
 import { FormFieldComponent } from '../../../../shared/components/form-field/form-field.component';
+import { messageErreur } from '../../../../shared/utils/erreur-api';
 
 interface FcrCategorieOption {
   id: number;
@@ -278,7 +279,7 @@ export class FcrFormComponent implements OnInit {
       error: (error) => {
         this.isLoading.set(false);
         this.errorMessage.set(
-          error.message || this.translate.instant('enjeux.messages.createError')
+          messageErreur(error, this.translate.instant('enjeux.messages.createError'))
         );
         this.scrollToError();
       }
@@ -318,7 +319,7 @@ export class FcrFormComponent implements OnInit {
       error: (error) => {
         this.isLoading.set(false);
         this.errorMessage.set(
-          error.message || this.translate.instant('enjeux.messages.updateError')
+          messageErreur(error, this.translate.instant('enjeux.messages.updateError'))
         );
         this.scrollToError();
       }

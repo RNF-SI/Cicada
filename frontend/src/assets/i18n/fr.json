@@ -3592,7 +3592,8 @@
           "hausse": "En amélioration",
           "baisse": "En dégradation",
           "stable": "Stable"
-        }
+        },
+        "saveError": "L'évaluation globale n'a pas pu être enregistrée."
       },
       "actionGlobal": {
         "subtitle": "Vue globale de l'action",
@@ -3646,7 +3647,8 @@
         "commentPlaceholder": "Précisez le contexte de la réalisation globale de l'action…",
         "saveComment": "Enregistrer le commentaire",
         "commentSaved": "Commentaire enregistré",
-        "prevuPg": "Plan de gestion : {{valeur}}"
+        "prevuPg": "Plan de gestion : {{valeur}}",
+        "saveError": "Le résultat global n'a pas pu être enregistré."
       }
     },
     "mindmap": {
@@ -3930,7 +3932,8 @@
       "suiviHint": "Facultatif. Le prévu est global sur l'action : comparez-le au total réalisé de toutes les années.",
       "suiviAjouter": "Ajouter un financeur non prévu",
       "suiviAucun": "Aucun financeur n'est enregistré pour ce plan : ajoutez-en dans « Postes / RH / Financeurs ».",
-      "colMontantAnnee": "Montant {{annee}} (€)"
+      "colMontantAnnee": "Montant {{annee}} (€)",
+      "deleteError": "Le financeur n'a pas pu être supprimé."
     },
     "postes": {
       "sidebarEntry": "Postes / RH / Financeurs",
@@ -3998,7 +4001,8 @@
           "partialQuotite": "Renseignez la quotité de toutes les fonctions, ou d'aucune.",
           "sumQuotite": "La somme des quotités doit faire 100 % (actuellement {{total}} %)."
         }
-      }
+      },
+      "deleteError": "Le poste n'a pas pu être supprimé."
     }
   },
   "profile": {
@@ -4775,6 +4779,12 @@
     "nouvelleVersion": {
       "message": "Cette page n'a pas pu s'ouvrir : CICADA vient sans doute d'être mis à jour. Enregistrez votre saisie en cours, puis rechargez la page.",
       "recharger": "Recharger"
+    },
+    "reseau": {
+      "connexionPerdue": "Connexion perdue : la demande n'a pas abouti. Vérifiez votre connexion, puis réessayez.",
+      "serveur": "Le serveur n'a pas pu enregistrer. Réessayez dans un instant ; si le problème persiste, prévenez votre administrateur.",
+      "tropVolumineux": "Envoi trop volumineux pour le serveur : réduisez la taille du fichier.",
+      "tropDeRequetes": "Trop de demandes en peu de temps : patientez un instant, puis réessayez."
     }
   },
   "enjeux": {

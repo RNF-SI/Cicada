@@ -359,7 +359,8 @@ export class NotificationsComponent implements OnInit {
         this.notifications.update(list =>
           list.map(n => n.id === notification.id ? { ...n, read: true } : n)
         );
-      }
+      },
+      error: () => undefined, // #860 — la notification reste non lue
     });
   }
 
@@ -369,7 +370,8 @@ export class NotificationsComponent implements OnInit {
         this.notifications.update(list =>
           list.map(n => ({ ...n, read: true }))
         );
-      }
+      },
+      error: () => undefined, // #860 — la notification reste non lue
     });
   }
 

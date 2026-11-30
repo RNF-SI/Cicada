@@ -16,6 +16,7 @@ import { impersonationInterceptor } from './core/interceptors/impersonation.inte
 import { matomoInterceptor } from './core/interceptors/matomo.interceptor';
 import { planDistantInterceptor } from './core/interceptors/plan-distant.interceptor';
 import { updateInterceptor } from './core/interceptors/update.interceptor';
+import { erreurReseauInterceptor } from './core/interceptors/erreur-reseau.interceptor';
 import { GlobalErrorHandler } from './core/handlers/global-error.handler';
 
 // Enregistrer la locale francaise
@@ -51,7 +52,8 @@ export const appConfig: ApplicationConfig = {
     provideAnimationsAsync(),
     // Note: loggingInterceptor doit etre avant authInterceptor pour capturer toutes les requetes
     // impersonationInterceptor doit etre apres authInterceptor pour verifier le statut d'impersonnation
-    provideHttpClient(withXhr(), withInterceptors([loggingInterceptor, updateInterceptor, planDistantInterceptor, authInterceptor, impersonationInterceptor, matomoInterceptor])),
+    // erreurReseauInterceptor (#860) doit etre avant updateInterceptor : il ne voit que les erreurs que la mise a jour n'a pas absorbees
+    provideHttpClient(withXhr(), withInterceptors([loggingInterceptor, erreurReseauInterceptor, updateInterceptor, planDistantInterceptor, authInterceptor, impersonationInterceptor, matomoInterceptor])),
     provideTranslateService({
       defaultLanguage: 'fr',
       loader: provideTranslateHttpLoader({

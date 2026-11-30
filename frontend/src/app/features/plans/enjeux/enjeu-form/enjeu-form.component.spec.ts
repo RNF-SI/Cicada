@@ -11,6 +11,7 @@ import { EnjeuFormComponent } from './enjeu-form.component';
 import { EnjeuService } from '../../../../core/services/enjeu.service';
 import { AdminService } from '../../../../core/services/admin.service';
 import { Enjeu } from '../../../../core/models/enjeu.model';
+import { HttpErrorResponse } from '@angular/common/http';
 
 class FakeTranslateLoader implements TranslateLoader {
   getTranslation(_lang: string): Observable<any> {
@@ -364,8 +365,8 @@ describe('EnjeuFormComponent', () => {
       expect(router.navigate).toHaveBeenCalledWith(['/plans', 'plan-test', 'enjeux'], {});
     });
 
-    it('should set errorMessage on error', () => {
-      mockEnjeuService.createEnjeu.mockReturnValue(throwError(() => ({ message: 'Erreur serveur' })));
+    it('should set errorMessage to the API reason on error (#860)', () => {
+      mockEnjeuService.createEnjeu.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { detail: 'Erreur serveur' } })));
       component.form.patchValue({ libelle: 'Test', rang: 1 });
       component.onSubmit();
       expect(component.errorMessage()).toBe('Erreur serveur');
@@ -434,8 +435,8 @@ describe('EnjeuFormComponent', () => {
       expect(mockSnackBarOpen).toHaveBeenCalled();
     });
 
-    it('should set errorMessage on update error', () => {
-      mockEnjeuService.updateEnjeu.mockReturnValue(throwError(() => ({ message: 'Update échoué' })));
+    it('should set errorMessage to the API reason on update error (#860)', () => {
+      mockEnjeuService.updateEnjeu.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { detail: 'Update échoué' } })));
       component.form.patchValue({ libelle: 'Modifié' });
       component.onSubmit();
       expect(component.errorMessage()).toBe('Update échoué');

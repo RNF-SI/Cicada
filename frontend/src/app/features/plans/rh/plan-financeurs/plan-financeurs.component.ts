@@ -17,6 +17,7 @@ import { RhService } from '../../../../core/services/rh.service';
 import { Financeur } from '../../../../core/models/rh.model';
 import { EntityTileComponent } from '../../../../shared/components/entity-tile/entity-tile.component';
 import { FormFieldComponent } from '../../../../shared/components/form-field/form-field.component';
+import { messageErreur } from '../../../../shared/utils/erreur-api';
 
 /** Valeur du sélecteur de catégorie pour « autre catégorie (propre au plan) ». */
 export const AUTRE_CATEGORIE = -1;
@@ -114,6 +115,9 @@ export class PlanFinanceursComponent implements OnChanges {
     if (!window.confirm(msg)) return;
     this.rhService.deleteFinanceur(f.id_financeur).subscribe({
       next: () => this.financeurs.update((l) => l.filter((x) => x.id_financeur !== f.id_financeur)),
+      // #860 — refus (409 : financeur portant du suivi) : le motif s'affiche.
+      error: (err: unknown) => this.erreur.set(
+        messageErreur(err, this.translate.instant('plans.financeurs.deleteError'))),
     });
   }
 }
