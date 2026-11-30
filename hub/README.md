@@ -176,7 +176,6 @@ suffirait à purger l'index de quelqu'un d'autre.
 | Réglage | Effet |
 |---|---|
 | `HUB_LOTS_CONCURRENTS_MAX` | au-delà de ce nombre d'autres instances en cours de dépôt, `POST /lots/` répond **429** |
-| `HUB_LOTS_PAR_INSTANCE_MAX` | lots ouverts à la fois par une même instance (une publication et un retrait qui la croise) ; au-delà, 429 |
 | `HUB_RETRY_AFTER_SECONDES` | valeur de l'en-tête `Retry-After` du 429 |
 | `HUB_LOT_DUREE_MAX_MINUTES` | un lot ouvert depuis plus longtemps est tenu pour expiré et ne compte plus |
 | `HUB_RETARD_PUBLICATION_HEURES` | au-delà sans publication réussie, `GET /api/federation/instances/` marque l'instance `en_retard` |

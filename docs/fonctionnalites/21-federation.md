@@ -128,7 +128,7 @@ Tâche `apps.search.tasks.publier_vers_le_hub` (entrée `push-federation` de `CE
 
 #### Régulation et relance (#701, #847)
 
-- **Hub** : au-delà de `HUB_LOTS_CONCURRENTS_MAX` instances en cours de dépôt, ou de `HUB_LOTS_PAR_INSTANCE_MAX` lots ouverts par la même instance, l'ouverture d'un lot répond **429** + `Retry-After`. Un lot ouvert depuis plus de `HUB_LOT_DUREE_MAX_MINUTES` est tenu pour expiré.
+- **Hub** : au-delà de `HUB_LOTS_CONCURRENTS_MAX` autres instances en cours de dépôt, l'ouverture d'un lot répond **429** + `Retry-After`. Une instance n'a qu'**un lot ouvert** : en ouvrir un clôt les autres (le dernier ouvert fait foi, #853), sans toucher aux plans déjà reçus ; leurs pages et leur bascule répondent 404. Un lot ouvert depuis plus de `HUB_LOT_DUREE_MAX_MINUTES` est tenu pour expiré.
 - **Instance** : `push_federation` lève `HubIndisponible` sur un 429, un 5xx, une erreur réseau, une redirection ou une réponse illisible — jamais sur un refus 4xx, qui n'est pas relancé. La tâche se relance (`RELANCES_MAX`), après `Retry-After` sinon `delai_relance()` (de 5 min à 1 h).
 - `delai_avant_relance()` plafonne le délai sous la visibilité du broker Redis (`DELAI_RELANCE_PLAFOND`) — sinon la tâche est redistribuée et s'exécute deux fois — et ajoute un aléa (`ALEA_RELANCE`) pour que les instances renvoyées par un même 429 ne reviennent pas ensemble.
 - Chaque tentative est consignée en `PublicationHub` (origine `relance`).

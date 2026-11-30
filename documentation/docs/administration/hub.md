@@ -273,14 +273,13 @@ Chaque instance publie chaque nuit, à une heure qui lui est propre entre 1 h et
 | Réglage du hub | Valeur |
 |---|---|
 | `HUB_LOTS_CONCURRENTS_MAX` — autres instances en cours de dépôt | 3 |
-| `HUB_LOTS_PAR_INSTANCE_MAX` — lots ouverts à la fois par une même instance (une publication et un retrait qui la croise) | 2 |
 | `HUB_RETRY_AFTER_SECONDES` — délai suggéré par le 429 | 600 |
 | `HUB_LOT_DUREE_MAX_MINUTES` — au-delà, un lot jamais terminé est tenu pour expiré et ne compte plus | 180 |
 | `HUB_RETARD_PUBLICATION_HEURES` — au-delà sans publication réussie, l'instance est marquée `en_retard` | 48 |
 
 Ce sont les valeurs de l'image : le compose livré ne transmet pas ces variables au conteneur, elles ne se règlent donc pas dans `.env.hub.prod`.
 
-Un dépôt porte l'**état complet** de l'instance : une nuit sautée ne perd rien. À la fin d'un dépôt complet, le hub retire les plans de cette instance qui n'y figurent plus ; un dépôt interrompu ne retire rien.
+Un dépôt porte l'**état complet** de l'instance : une nuit sautée ne perd rien. À la fin d'un dépôt complet, le hub retire les plans de cette instance qui n'y figurent plus ; un dépôt interrompu ne retire rien. Une instance n'a qu'un dépôt ouvert à la fois : en ouvrir un nouveau (republication, tâche relancée) clôt le précédent, dont les plans déjà reçus restent ; seul le dernier peut retirer des plans.
 
 ## Monter de version
 

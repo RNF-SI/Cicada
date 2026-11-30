@@ -51,17 +51,20 @@ class TestLimiteDesLotsConcurrents:
         assert reponse.json()['retry_after'] == 600
         assert not LotPublication.objects.filter(instance_id='dreal').exists()
 
-    def test_une_instance_qui_ouvre_des_lots_en_boucle_ne_bloque_pas_les_autres(self, client, settings):
-        """La limite compte des instances : rnf a beau ouvrir trois lots, cen publie."""
-        settings.HUB_LOTS_PAR_INSTANCE_MAX = 2
+    def test_une_instance_qui_ouvre_des_lots_en_boucle_ne_bloque_pas_les_autres(self, client):
+        """La limite compte des instances : rnf a beau ouvrir trois lots, cen
+        publie. #853 — chaque lot de rnf remplace le précédent : un seul reste
+        ouvert, rnf n'occupe qu'une place."""
         assert ouvrir(client, 'rnf').status_code == 201
         assert ouvrir(client, 'rnf').status_code == 201
-        assert ouvrir(client, 'rnf').status_code == 429  # au-delà, pour rnf seulement
+        assert ouvrir(client, 'rnf').status_code == 201
+        assert LotPublication.objects.filter(instance_id='rnf', etat=LotPublication.ETAT_OUVERT).count() == 1
         assert ouvrir(client, 'cen').status_code == 201
 
-    def test_une_bascule_ferme_les_autres_lots_de_l_instance(self, client):
-        """Un retrait du partage (lot vide basculé) clôt la publication qui le
-        croisait : elle ne peut plus déposer ni basculer, donc ne republie rien."""
+    def test_un_retrait_ferme_la_publication_qui_le_croise(self, client):
+        """Un retrait du partage (lot vide ouvert puis basculé) clôt la
+        publication qui le croisait : elle ne peut plus déposer ni basculer,
+        donc ne republie rien. Depuis #853, dès l'ouverture du retrait."""
         ancien = ouvrir(client, 'rnf').json()['lot_id']
         retrait = ouvrir(client, 'rnf').json()['lot_id']
         entete = {'HTTP_X_FEDERATION_TOKEN': JETONS['rnf']}

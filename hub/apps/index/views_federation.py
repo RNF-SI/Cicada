@@ -10,7 +10,7 @@ from datetime import timedelta
 
 from django.conf import settings
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Count, Max
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -71,14 +71,12 @@ class LotPublicationViewSet(ViewSet):
         ouverts = LotPublication.objects.filter(etat=LotPublication.ETAT_OUVERT)
         # La limite compte des **instances**, pas des lots : un seul jeton qui
         # ouvrait des lots en boucle bloquait toutes les publications — et
-        # tous les retraits — des autres structures.
-        if ouverts.filter(instance_id=request.instance_id).count() >= settings.HUB_LOTS_PAR_INSTANCE_MAX:
-            en_cours = settings.HUB_LOTS_CONCURRENTS_MAX
-        else:
-            en_cours = (
-                ouverts.exclude(instance_id=request.instance_id)
-                .values('instance_id').distinct().count()
-            )
+        # tous les retraits — des autres structures. L'instance qui ouvre ne
+        # compte pas : son lot remplace ceux qu'elle avait ouverts (#853).
+        en_cours = (
+            ouverts.exclude(instance_id=request.instance_id)
+            .values('instance_id').distinct().count()
+        )
         if en_cours >= settings.HUB_LOTS_CONCURRENTS_MAX:
             delai = settings.HUB_RETRY_AFTER_SECONDES
             logger.info(
@@ -94,7 +92,35 @@ class LotPublicationViewSet(ViewSet):
                 headers={'Retry-After': str(delai)},
             )
 
-        lot = LotPublication.objects.create(
+        with transaction.atomic():
+            # #853 — le dernier lot ouvert fait foi : les autres lots ouverts
+            # de l'instance sont clos (leurs pages et leur bascule répondent
+            # 404). Deux publications qui se chevauchaient écrivaient les mêmes
+            # plans ; la première basculée purgeait ceux que la seconde avait
+            # touchés en dernier, puis supprimait la seconde. Les plans déjà
+            # reçus restent (cf. `destroy`). Verrou par instance : deux
+            # ouvertures simultanées ne laissent pas deux lots ouverts.
+            with connection.cursor() as curseur:
+                curseur.execute('SELECT pg_advisory_xact_lock(hashtext(%s))',
+                                [f'hub:lot:{request.instance_id}'])
+            clos, _ = ouverts.filter(instance_id=request.instance_id).delete()
+            if clos:
+                logger.info("Lot(s) ouvert(s) de l'instance %s clos par un lot plus récent : %s.",
+                            request.instance_id, clos)
+            lot = self._creer_lot(request, serializer)
+        logger.info("Lot %s ouvert par l'instance %s.", lot.id, lot.instance_id)
+        return Response(
+            {
+                'lot_id': str(lot.id),
+                'instance_id': lot.instance_id,
+                'format_version': lot.format_version,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+    @staticmethod
+    def _creer_lot(request, serializer):
+        return LotPublication.objects.create(
             instance_id=request.instance_id,
             format_version=serializer.validated_data['format_version'],
             # Identité d'affichage, telle que l'instance se nomme aujourd'hui.
@@ -104,15 +130,6 @@ class LotPublicationViewSet(ViewSet):
             # ferait refuser son propre jeton (cf. `identifier_porteur`).
             libelle_declare=serializer.validated_data['libelle'],
             url_publique_declaree=serializer.validated_data['url_publique'],
-        )
-        logger.info("Lot %s ouvert par l'instance %s.", lot.id, lot.instance_id)
-        return Response(
-            {
-                'lot_id': str(lot.id),
-                'instance_id': lot.instance_id,
-                'format_version': lot.format_version,
-            },
-            status=status.HTTP_201_CREATED,
         )
 
     @action(detail=True, methods=['post'], url_path='plans')

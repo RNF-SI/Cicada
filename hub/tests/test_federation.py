@@ -413,3 +413,42 @@ class TestJournalDesLots:
         assert lot.plans_recus == 2
         assert lot.contenus_recus == 3
         assert lot.date_bascule is not None
+
+
+class TestLotsEntrelaces:
+    """#853 — Deux publications d'une même instance qui se chevauchent (nuit +
+    republication, tâche redistribuée) : le dernier lot ouvert fait foi."""
+
+    def test_apres_bascule_tous_les_plans_du_dernier_lot_sont_presents(self, client):
+        Publication(client).publier(plan_charge(id_pg=1), plan_charge(id_pg=2), plan_charge(id_pg=3))
+        premier, second = Publication(client), Publication(client)
+        assert premier.ouvrir().status_code == 201
+        premier.deposer(plan_charge(id_pg=1))
+        assert second.ouvrir().status_code == 201
+        second.deposer(plan_charge(id_pg=1), plan_charge(id_pg=2))
+        # Le premier reprend : son lot est clos, il ne peut plus rien purger.
+        assert premier.deposer(plan_charge(id_pg=3)).status_code == 404
+        assert premier.basculer().status_code == 404
+        second.deposer(plan_charge(id_pg=3))
+
+        assert second.basculer().status_code == 200
+
+        assert sorted(PlanIndexe.objects.values_list('id_pg', flat=True)) == [1, 2, 3]
+
+    def test_ouvrir_un_lot_clot_les_autres_lots_ouverts_de_l_instance_seulement(self, client):
+        rnf, cen = Publication(client), Publication(client, 'cen')
+        rnf.ouvrir()
+        cen.ouvrir()
+        Publication(client).ouvrir()
+        ouverts = LotPublication.objects.filter(etat=LotPublication.ETAT_OUVERT)
+        assert ouverts.filter(instance_id='rnf').count() == 1
+        assert ouverts.filter(instance_id='cen').count() == 1
+        assert not ouverts.filter(pk=rnf.lot_id).exists()
+
+    def test_les_plans_deja_recus_par_le_lot_clos_restent(self, client):
+        Publication(client).publier(plan_charge(id_pg=1, nom='Ancien'))
+        premier = Publication(client)
+        premier.ouvrir()
+        premier.deposer(plan_charge(id_pg=1, nom='Nouveau'))
+        Publication(client).ouvrir()
+        assert PlanIndexe.objects.get(id_pg=1).nom == 'Nouveau'
