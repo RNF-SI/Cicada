@@ -3,6 +3,8 @@
  */
 import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
+import { Router } from '@angular/router';
+import { referenceDistante } from '../interceptors/plan-distant.interceptor';
 import { Observable, of, tap, catchError, throwError, map } from 'rxjs';
 
 import {
@@ -117,6 +119,19 @@ export interface SuiviReglages {
 })
 export class EnjeuService {
   private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
+
+  /**
+   * #861 — Le numéro d'un plan est une séquence locale : le plan n° 42 de
+   * cette instance et un plan distant n° 42 (exploration, `/plans/rnf:slug/…`,
+   * relayé par `planDistantInterceptor`) ont le même `plan_id`. La clé du
+   * cache porte donc aussi la provenance, lue comme le fait l'intercepteur.
+   */
+  private cleCacheCourante: string | null = null;
+
+  private cleCache(planId: number): string {
+    return `${referenceDistante(this.router.url) ?? 'local'}#${planId}`;
+  }
   private readonly apiUrl = '/api/plans';
 
   // Signals for reactive state
@@ -198,7 +213,8 @@ export class EnjeuService {
    */
   getPlanEnjeux(planId: number, forceRefresh = false): Observable<PlanEnjeuxResponse> {
     const cached = this.currentPlanEnjeuxSignal();
-    if (!forceRefresh && cached && cached.plan_id === planId) {
+    const cle = this.cleCache(planId);
+    if (!forceRefresh && cached && cached.plan_id === planId && this.cleCacheCourante === cle) {
       return of(cached);
     }
 
@@ -207,6 +223,7 @@ export class EnjeuService {
 
     return this.http.get<PlanEnjeuxResponse>(`${this.apiUrl}/enjeux/by-plan/${planId}/`).pipe(
       tap(response => {
+        this.cleCacheCourante = cle;
         this.currentPlanEnjeuxSignal.set(response);
         this.loadingSignal.set(false);
       }),
@@ -1007,10 +1024,12 @@ export class EnjeuService {
    * Clear the current plan enjeux cache.
    */
   clearCurrentPlanEnjeux(): void {
+    this.cleCacheCourante = null;
     this.currentPlanEnjeuxSignal.set(null);
   }
 
   updatePlanEnjeuxCache(data: PlanEnjeuxResponse): void {
+    this.cleCacheCourante = this.cleCache(data.plan_id);
     this.currentPlanEnjeuxSignal.set(data);
   }
 

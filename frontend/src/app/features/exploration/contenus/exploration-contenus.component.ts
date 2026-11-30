@@ -31,6 +31,7 @@ import { criteresDepuisUrl, criteresVersUrl } from '../exploration-url';
 import { ExplorationFiltresComponent } from '../filtres/exploration-filtres.component';
 import { PorteeBanniereComponent } from '../portee-banniere/portee-banniere.component';
 import { ProvenanceTagComponent } from '../../../shared/components/provenance-tag/provenance-tag.component';
+import { DerniereDemande } from '../../../shared/utils/derniere-demande';
 
 /** Une puce de filtre actif, avec de quoi la retirer. */
 interface PuceFiltre {
@@ -381,6 +382,7 @@ export class ExplorationContenusComponent {
   });
 
   private derniersCriteresCharges: ExplorationCriteres | null = null;
+  private readonly recherche = new DerniereDemande();
 
   constructor() {
     this.route.queryParamMap.subscribe((params) => {
@@ -407,7 +409,9 @@ export class ExplorationContenusComponent {
     this.chargement.set(true);
     this.erreur.set(false);
 
-    this.exploration.chercherContenus(criteres).subscribe({
+    // #861 — un nouveau filtre annule la recherche précédente : une réponse
+    // en retard (hub lent) n'écrase plus la plus récente.
+    this.recherche.lancer(this.exploration.chercherContenus(criteres), {
       next: (reponse) => {
         this.resultats.set(reponse.results);
         this.compteurs.set(reponse.compteurs ?? {});

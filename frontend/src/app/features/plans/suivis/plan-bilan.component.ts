@@ -52,6 +52,7 @@ import {
   BilanSeriesResponse, BilanFilters, BilanPeriode, BilanEnjeuRef, BilanTypeIndicateur,
 } from '../../../core/services/realisation.service';
 import { PlanGenerateMenuComponent } from '../exports/plan-generate-menu/plan-generate-menu.component';
+import { DerniereDemande } from '../../../shared/utils/derniere-demande';
 
 /**
  * Séries des barres empilées du Bilan — croisé planifiée × réalisée (kit UI).
@@ -706,6 +707,10 @@ export class PlanBilanComponent implements OnInit {
     return filters;
   }
 
+  private readonly demandeBilan = new DerniereDemande();
+  private readonly demandeIndicateurs = new DerniereDemande();
+  private readonly demandeSeries = new DerniereDemande();
+
   /** Recharge les trois agrégations avec la portée et les filtres courants. */
   private reloadAll(): void {
     this.reloadBilan();
@@ -720,9 +725,11 @@ export class PlanBilanComponent implements OnInit {
     // #639 — le filtre « Enjeux/FCR » scope aussi l'onglet Indicateurs, sinon
     // ses graphiques (et leur export) restent sur le plan entier. Idem pour la
     // portée : sans elle, cet onglet ignorait « Annuel » et « Mi-parcours ».
-    this.realisationService.bilanIndicateurs(id, this.bilanFilters()).subscribe({
+    // #861 — un nouveau filtre annule la demande précédente (réponses dans
+    // le désordre) ; en échec, plus de graphiques des anciens filtres.
+    this.demandeIndicateurs.lancer(this.realisationService.bilanIndicateurs(id, this.bilanFilters()), {
       next: (data) => { this.bilanIndicateurs.set(data); this.isLoadingIndicateurs.set(false); },
-      error: () => this.isLoadingIndicateurs.set(false),
+      error: () => { this.bilanIndicateurs.set(null); this.isLoadingIndicateurs.set(false); },
     });
   }
 
@@ -732,7 +739,7 @@ export class PlanBilanComponent implements OnInit {
     // Les graphiques par année sont masqués en portée « Annuel » (une seule
     // année ne fait pas une série) : inutile de les recharger.
     if (this.scope() === 'annuel') return;
-    this.realisationService.bilanSeries(id, this.bilanFilters()).subscribe({
+    this.demandeSeries.lancer(this.realisationService.bilanSeries(id, this.bilanFilters()), {
       next: (data) => this.bilanSeries.set(data),
       error: () => this.bilanSeries.set(null),
     });
@@ -741,11 +748,14 @@ export class PlanBilanComponent implements OnInit {
   private reloadBilan(): void {
     const id = this.planId();
     if (!id) return;
-    this.realisationService.bilan(id, this.bilanFilters()).subscribe({
-      next: (data) => this.bilan.set(data),
-      // #860 — sinon les chiffres affichés restent ceux des filtres
-      // précédents, sans que rien ne le dise.
-      error: () => this.notify('plans.suivis.bilan.errors.loadFailed'),
+    this.demandeBilan.lancer(this.realisationService.bilan(id, this.bilanFilters()), {
+      next: (data) => { this.bilan.set(data); this.errorMessage.set(null); },
+      // #860, #861 — en échec, les totaux des filtres précédents ne restent
+      // pas affichés (ni imprimés) sous les nouveaux : la page dit l'échec.
+      error: () => {
+        this.bilan.set(null);
+        this.errorMessage.set(this.translate.instant('plans.suivis.bilan.errors.loadFailed'));
+      },
     });
   }
 

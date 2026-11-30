@@ -80,6 +80,7 @@ Une règle utilisée par plus d'un écran va dans `shared/utils/` (fonction pure
 | recherche dans une nomenclature (sans accents, multi-mots, précisions « Comprend : ») | `shared/utils/nomenclature-autocomplete.utils.ts` | — |
 | protocoles et habitats d'un suivi partagé entre fiche action et module Inventaires | `shared/utils/suivi-protocoles.utils.ts`, `suivi-habitats.utils.ts` | — |
 | état des filtres d'une page (`createFilterSet()`) | `shared/utils/filter-set.ts` | — |
+| seule la dernière demande compte (`DerniereDemande.lancer()` : un changement de filtre annule la requête précédente, une réponse en retard n'écrase plus la plus récente, #861) | `shared/utils/derniere-demande.ts` | — |
 | export CSV des tableaux affichés (`;`, BOM UTF-8, formules neutralisées) | `shared/utils/csv-export.ts` | — |
 | catalogue des exports d'un plan (page Exports et bouton « Générer ») | `features/plans/exports/plan-exports.catalog.ts` | actions `export-*` de `PlanGestionViewSet` |
 | refus d'une suppression qui emporterait du suivi (409 `porte_du_suivi`) | `ouvrirSiSuppressionRefusee()` (`shared/components/modals/suppression-refusee-dialog/`) | `apps/plans/suivi_porte.py` |
@@ -95,7 +96,9 @@ Une règle utilisée par plus d'un écran va dans `shared/utils/` (fonction pure
   - toute écriture traite son erreur (callback `error`, ou `catchError` dans la chaîne) : garde `shared/utils/ecritures-sans-erreur.spec.ts`, qui analyse le code ; une méthode qui intercepte elle-même ses erreurs s'y déclare (`NE_LEVENT_JAMAIS`) ;
   - le texte montré vient de `messageErreur(err, repli)` (`shared/utils/erreur-api.ts`) : motif de l'API, sinon message déjà mis en forme par un service (`AdminService.handleError`), sinon le repli traduit — jamais `error.message` d'une `HttpErrorResponse` (« Http failure response… ») ;
   - une recherche (`valueChanges` → `switchMap`) absorbe l'erreur **dans** le `switchMap` (`catchError(() => of([]))`) : sinon le flux s'arrête jusqu'au rechargement ;
+  - une liste rechargée à chaque filtre passe par `DerniereDemande` ; en échec, elle ne garde pas les données des filtres précédents (#861) ;
   - dans une page de contenu, l'échec d'une écriture se signale en message court ; `errorMessage` (panneau qui remplace la page) reste réservé au chargement.
+- **Cache des enjeux** (`EnjeuService.getPlanEnjeux()`) : clé = provenance (`referenceDistante()` de l'adresse, ou « local ») + numéro du plan — un plan distant n° 42 et le plan local n° 42 ne partagent pas leur cache (#861).
 - Le schéma de l'API fait foi pour la forme des réponses (`/api/docs/`, ou les JSON de `documentation/docs/api/`).
 
 ## 7. Traductions

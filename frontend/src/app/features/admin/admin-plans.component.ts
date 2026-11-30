@@ -27,6 +27,7 @@ import {
 import { createFilterSet } from '../../shared/utils/filter-set';
 import { SearchBarComponent } from '../../shared/components/search-bar/search-bar.component';
 import { StatusChipComponent } from '../../shared/components/status-chip/status-chip.component';
+import { DerniereDemande } from '../../shared/utils/derniere-demande';
 
 // Interface for linked site display
 interface DisplaySiteLie {
@@ -149,6 +150,7 @@ export class AdminPlansComponent implements OnInit, OnDestroy {
   readonly organismeOptions = computed<FilterOption<string>[]>(() =>
     this.organismes().map((o) => ({ value: String(o.id), label: o.nom })),
   );
+  private readonly demandeListe = new DerniereDemande();
   isLoading = signal(false);
 
   // Pagination state
@@ -231,11 +233,12 @@ export class AdminPlansComponent implements OnInit, OnDestroy {
       scope,
     };
 
-    this.adminService.getPlans({
+    // #861 — un nouveau filtre annule la demande précédente (réponses dans le désordre).
+    this.demandeListe.lancer(this.adminService.getPlans({
       ...commonFilters,
       page: this.currentPage(),
       page_size: this.pageSize,
-    }).subscribe({
+    }), {
       next: (response: any) => {
         const mapped = response.results.map((plan: any) => this.mapPlan(plan));
         this.plans.set(mapped);

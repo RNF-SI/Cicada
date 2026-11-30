@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { PlanBilanComponent } from './plan-bilan.component';
 import { AdminService } from '../../../core/services/admin.service';
 import {
@@ -271,6 +271,26 @@ describe('PlanBilanComponent — export des résultats (#639)', () => {
       );
     });
   });
+
+  it('#861 — un rechargement en échec n\'affiche pas les anciens totaux sous les nouveaux filtres', () => {
+    realisationService.bilan.mockReturnValue(throwError(() => ({ status: 500 })));
+    realisationService.bilanIndicateurs.mockReturnValue(throwError(() => ({ status: 500 })));
+    component.onEnjeuFilterChange([7]);
+    expect(component.bilan()).toBeNull();
+    expect(component.bilanIndicateurs()).toBeNull();
+    expect(component.errorMessage()).toBe('plans.suivis.bilan.errors.loadFailed');
+  });
+
+  it('#861 — réponses dans le désordre : les totaux affichés sont ceux du dernier filtre', () => {
+    const lente = new Subject<any>();
+    const rapide = new Subject<any>();
+    realisationService.bilan.mockReturnValueOnce(lente.asObservable()).mockReturnValueOnce(rapide.asObservable());
+    component.onEnjeuFilterChange([7]);
+    component.onEnjeuFilterChange([8]);
+    rapide.next({ ...bilan, marque: 'filtre 8' });
+    lente.next({ ...bilan, marque: 'filtre 7 (en retard)' });
+    expect((component.bilan() as any).marque).toBe('filtre 8');
+  });
 });
 
 /**
@@ -400,4 +420,5 @@ describe('PlanBilanComponent — #735 budget sans type de budget', () => {
     const html: string = readFileSync(join(__dirname, 'plan-bilan.component.html'), 'utf8');
     expect(html).toMatch(/@if \(b\.budget\.par_type !== false\) \{\s*<tr>\s*<td>\{\{ 'plans\.suivis\.bilan\.summary\.fonctionnement'/);
   });
+
 });

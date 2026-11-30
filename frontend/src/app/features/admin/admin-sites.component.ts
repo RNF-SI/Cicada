@@ -30,6 +30,7 @@ import {
   ExistingOrganismeData
 } from '../../shared/components/modals';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
+import { DerniereDemande } from '../../shared/utils/derniere-demande';
 
 interface DisplayOrganismeLie {
   id: number;
@@ -117,6 +118,7 @@ export class AdminSitesComponent implements OnInit, OnDestroy {
   readonly organismeOptions = computed<FilterOption<string>[]>(() =>
     this.organismes().map((o) => ({ value: String(o.id), label: o.nom })),
   );
+  private readonly demandeListe = new DerniereDemande();
   isLoading = signal(false);
 
   // Pagination state
@@ -175,13 +177,14 @@ export class AdminSitesComponent implements OnInit, OnDestroy {
 
   loadSites(): void {
     this.isLoading.set(true);
-    this.adminService.getSites({
+    // #861 — un nouveau filtre annule la demande précédente (réponses dans le désordre).
+    this.demandeListe.lancer(this.adminService.getSites({
       search: this.searchQuery || undefined,
       page: this.currentPage(),
       page_size: this.pageSize,
       type: this.filters.type()[0] || undefined,
       organisme: this.filters.organisme()[0] ? parseInt(this.filters.organisme()[0]) : undefined
-    }).subscribe({
+    }), {
       next: (response: any) => {
         const mapped = response.results.map((site: ApiSite) => this.mapSite(site));
         this.sites.set(mapped);

@@ -35,6 +35,7 @@ import {
 } from '../../shared/components/modals';
 import { ValidationService } from '../../core/services/validation.service';
 import { AccordionComponent } from '../../shared/components/accordion/accordion.component';
+import { DerniereDemande } from '../../shared/utils/derniere-demande';
 
 // Interface for display site
 interface DisplaySite {
@@ -192,6 +193,7 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
   readonly organismeOptions = computed<FilterOption<string>[]>(() =>
     this.organismes().map((o) => ({ value: String(o.id), label: o.nom })),
   );
+  private readonly demandeListe = new DerniereDemande();
   isLoading = signal(false);
 
   // Pagination state
@@ -272,7 +274,8 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
 
   loadUsers(): void {
     this.isLoading.set(true);
-    this.adminService.getUsers({
+    // #861 — un nouveau filtre annule la demande précédente (réponses dans le désordre).
+    this.demandeListe.lancer(this.adminService.getUsers({
       search: this.searchQuery || undefined,
       page: this.currentPage(),
       page_size: this.pageSize,
@@ -283,7 +286,7 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
         : this.filters.status()[0] === 'inactive'
           ? false
           : undefined
-    }).subscribe({
+    }), {
       next: (response: any) => {
         const mapped = response.results.map((user: any) => this.mapUser(user));
         this.users.set(mapped);

@@ -23,6 +23,7 @@ import {
 } from '../../../../core/models/planification-annuelle.model';
 import { PLANIFICATION_STATUT_TAG, TagAppearance } from '../../../../shared/utils/tag-icons';
 import { downloadBlob } from '../../../../shared/utils/chart-image-export';
+import { DerniereDemande } from '../../../../shared/utils/derniere-demande';
 
 /** Filtre du tableau : statut ajusté, actions à revoir, actions qui divergent. */
 export type FiltreAnnuel = 'tous' | 'planifiee' | 'reportee' | 'non_prevue' | 'a_revoir' | 'diverge';
@@ -81,6 +82,7 @@ function sansAccents(texte: string): string {
 })
 export class PlanPlanificationAnnuelleComponent implements OnInit {
   /** #803 — version du même rang qui porte désormais le suivi (renvoi). */
+  private readonly demandeTableau = new DerniereDemande();
   suiteSuivi = signal<SuiviPoursuiviDans | null>(null);
 
   private readonly route = inject(ActivatedRoute);
@@ -174,7 +176,8 @@ export class PlanPlanificationAnnuelleComponent implements OnInit {
     if (!planId) return;
     this.isLoading.set(true);
     this.errorMessage.set(null);
-    this.service.tableau(planId, annee).subscribe({
+    // #861 — changer d'année annule la demande précédente.
+    this.demandeTableau.lancer(this.service.tableau(planId, annee), {
       next: (tableau) => {
         this.tableau.set(tableau);
         this.isLoading.set(false);

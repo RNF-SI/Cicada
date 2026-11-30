@@ -25,6 +25,7 @@ import { criteresDepuisUrl, criteresVersUrl } from '../exploration-url';
 import { ExplorationFiltresComponent } from '../filtres/exploration-filtres.component';
 import { PorteeBanniereComponent } from '../portee-banniere/portee-banniere.component';
 import { ProvenanceTagComponent } from '../../../shared/components/provenance-tag/provenance-tag.component';
+import { DerniereDemande } from '../../../shared/utils/derniere-demande';
 
 /**
  * Résultats du mode « rechercher un plan de gestion ».
@@ -132,6 +133,7 @@ export class ExplorationPlansComponent {
   }
 
   private derniersCriteresCharges: ExplorationCriteres | null = null;
+  private readonly recherche = new DerniereDemande();
 
   private naviguer(criteres: ExplorationCriteres): void {
     this.router.navigate([], {
@@ -146,7 +148,9 @@ export class ExplorationPlansComponent {
     this.chargement.set(true);
     this.erreur.set(false);
 
-    this.exploration.chercherPlans(criteres).subscribe({
+    // #861 — un nouveau filtre annule la recherche précédente : une réponse
+    // en retard (hub lent) n'écrase plus la plus récente.
+    this.recherche.lancer(this.exploration.chercherPlans(criteres), {
       next: (reponse) => {
         this.resultats.set(reponse.results);
         this.total.set(reponse.pagination.count);

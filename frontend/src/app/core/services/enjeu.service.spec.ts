@@ -1,6 +1,7 @@
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 
+import { Router } from '@angular/router';
 import { EnjeuService } from './enjeu.service';
 import {
   Enjeu,
@@ -166,6 +167,27 @@ describe('EnjeuService', () => {
       req.flush(mockPlanEnjeuxResponse);
       tick();
       expect(service.currentPlanEnjeux()).toEqual(mockPlanEnjeuxResponse);
+    }));
+
+    it('#861 — plan local n° 10 puis plan distant n° 10 : chacun ses enjeux, pas le cache de l\'autre', fakeAsync(() => {
+      const router = TestBed.inject(Router);
+      const url = jest.spyOn(router, 'url', 'get').mockReturnValue('/plans/camargue/enjeux');
+      service.getPlanEnjeux(10).subscribe();
+      httpMock.expectOne('/api/plans/enjeux/by-plan/10/').flush(mockPlanEnjeuxResponse);
+      tick();
+
+      url.mockReturnValue('/plans/rnf:camargue/enjeux');
+      let recu: unknown;
+      service.getPlanEnjeux(10).subscribe(r => (recu = r));
+      const distant = { ...mockPlanEnjeuxResponse, enjeux: [] };
+      httpMock.expectOne('/api/plans/enjeux/by-plan/10/').flush(distant);
+      tick();
+      expect(recu).toEqual(distant);
+
+      url.mockReturnValue('/plans/camargue');
+      service.getPlanEnjeux(10).subscribe();
+      httpMock.expectOne('/api/plans/enjeux/by-plan/10/').flush(mockPlanEnjeuxResponse);
+      tick();
     }));
 
     it('should use cache for same plan_id', fakeAsync(() => {
