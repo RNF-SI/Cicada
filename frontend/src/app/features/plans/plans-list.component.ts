@@ -47,6 +47,7 @@ import {
 } from '../../shared/components/modals/archive-previous-plan-dialog/archive-previous-plan-dialog.component';
 import { PlanVersionChainItem } from '../../core/models/admin.model';
 import { planEndYear } from '../../shared/utils/plan-periode';
+import { toutesLesPages } from '../../shared/utils/toutes-les-pages';
 
 
 interface PlanWithAccess extends AdminPlan {
@@ -432,8 +433,8 @@ export class PlansListComponent implements OnInit {
 
     // Charger en parallèle : plans, sites de l'utilisateur, et demandes
     forkJoin({
-      plans: this.adminService.getPlans({ page_size: 1000 }),
-      sites: this.adminService.getSites({ page_size: 500 }).pipe(catchError(() => of({ results: [] }))),
+      plans: toutesLesPages((p) => this.adminService.getPlans(p), {}),
+      sites: toutesLesPages((p) => this.adminService.getSites(p), {}).pipe(catchError(() => of({ results: [] }))),
       requests: this.validationService.getMyRequests().pipe(catchError(() => of([])))
     }).subscribe({
       next: ({ plans, sites, requests }) => {

@@ -314,22 +314,40 @@ class SiteListSerializer(serializers.ModelSerializer):
             }
         return None
 
+    # #840 — en liste, organismes, utilisateurs et nombre de plans sont
+    # préchargés par la vue (`_prechargement_liste`) : plus de requête par site.
+    @staticmethod
+    def _liens_organismes(obj):
+        liens = getattr(obj, '_liens_organismes', None)
+        if liens is None:
+            liens = list(CorOgSite.objects.filter(id_site=obj)
+                         .select_related('uuid_og', 'uuid_og__id_type_organisme'))
+        return liens
+
+    @staticmethod
+    def _liens_utilisateurs(obj):
+        liens = getattr(obj, '_liens_utilisateurs', None)
+        if liens is None:
+            liens = list(CorRoleSite.objects.filter(id_site=obj).select_related('id_role'))
+        return liens
+
     def get_organismes_count(self, obj) -> int:
         """Nombre d'organismes gestionnaires."""
-        return CorOgSite.objects.filter(id_site=obj).count()
+        return len(self._liens_organismes(obj))
 
     def get_users_count(self, obj) -> int:
         """Nombre d'utilisateurs assignés."""
-        return CorRoleSite.objects.filter(id_site=obj).count()
+        return len(self._liens_utilisateurs(obj))
 
     def get_plans_count(self, obj) -> int:
         """Nombre de plans de gestion associés au site."""
-        return CorSitePg.objects.filter(site=obj).count()
+        nombre = getattr(obj, '_nb_plans', None)
+        return nombre if nombre is not None else CorSitePg.objects.filter(site=obj).count()
 
     @extend_schema_field(OrganismeSiteListeSchema(many=True))
     def get_organismes(self, obj):
         """Organismes gestionnaires du site."""
-        cor_orgs = CorOgSite.objects.filter(id_site=obj).select_related('uuid_og', 'uuid_og__id_type_organisme')
+        cor_orgs = self._liens_organismes(obj)
         return [{
             'id_organisme': cor.uuid_og.id_organisme,
             'nom_organisme': cor.uuid_og.nom_organisme,
@@ -340,7 +358,7 @@ class SiteListSerializer(serializers.ModelSerializer):
     @extend_schema_field(UtilisateurSiteListeSchema(many=True))
     def get_users(self, obj):
         """Utilisateurs assignés au site."""
-        cor_users = CorRoleSite.objects.filter(id_site=obj).select_related('id_role')
+        cor_users = self._liens_utilisateurs(obj)
         return [{
             'id_role': cor.id_role.id_role,
             'email': cor.id_role.email,
@@ -348,6 +366,23 @@ class SiteListSerializer(serializers.ModelSerializer):
             'prenom_role': cor.id_role.prenom_role,
             'referent': cor.referent
         } for cor in cor_users]
+
+    def _acces_par_plan(self, user):
+        """{id_site: référent ?} des sites liés aux plans dont l'utilisateur
+        est membre — une fois par liste."""
+        cache = self.context.setdefault('_acces_par_plan', {})
+        if user.pk not in cache:
+            from apps.plans.models import CorRolePlan, CorSitePg
+            referent_par_plan = {}
+            for plan_id, referent in CorRolePlan.objects.filter(id_role=user).values_list(
+                    'plan_de_gestion_id', 'referent'):
+                referent_par_plan[plan_id] = referent_par_plan.get(plan_id, False) or bool(referent)
+            acces = {}
+            for site_id, plan_id in CorSitePg.objects.filter(
+                    plan_de_gestion_id__in=list(referent_par_plan)).values_list('site_id', 'plan_de_gestion_id'):
+                acces[site_id] = acces.get(site_id, False) or referent_par_plan[plan_id]
+            cache[user.pk] = acces
+        return cache[user.pk]
 
     @extend_schema_field(AccesSiteListeSchema(allow_null=True))
     def get_current_user_access(self, obj):
@@ -360,9 +395,13 @@ class SiteListSerializer(serializers.ModelSerializer):
 
         is_super = user.is_superuser or user.role_level == 'super_admin'
 
+        liens_org = self._liens_organismes(obj)
+        org_user = user.id_organisme.uuid_organisme if user.id_organisme_id else None
+        du_meme_organisme = bool(org_user) and any(c.uuid_og_id == org_user for c in liens_org)
+
         # Relation directe utilisateur-site (prioritaire même pour super_admin)
         try:
-            cor_role_site = CorRoleSite.objects.get(id_role=user, id_site=obj)
+            cor_role_site = next(c for c in self._liens_utilisateurs(obj) if c.id_role_id == user.pk)
             is_referent = cor_role_site.referent and cor_role_site.referent_valid
             if is_referent:
                 return {
@@ -381,7 +420,7 @@ class SiteListSerializer(serializers.ModelSerializer):
                 'access_type': 'membre',
                 'role_label': 'Membre'
             }
-        except CorRoleSite.DoesNotExist:
+        except StopIteration:
             pass
 
         # Super admin ou rédacteur principal sans relation directe
@@ -389,20 +428,14 @@ class SiteListSerializer(serializers.ModelSerializer):
         if is_super or is_redacteur_principal:
             # Vérifier si le site appartient à l'organisme de l'utilisateur
             if user.id_organisme:
-                is_own_org_site = CorOgSite.objects.filter(
-                    id_site=obj,
-                    uuid_og=user.id_organisme
-                ).exists()
-                if is_own_org_site:
+                if du_meme_organisme:
                     return {
                         'has_access': True,
                         'access_type': 'admin_og',
                         'role_label': user.id_organisme.nom_organisme
                     }
             # Sinon afficher l'organisme gestionnaire principal
-            principal_org = CorOgSite.objects.filter(
-                id_site=obj, principal=True
-            ).select_related('uuid_og').first()
+            principal_org = next((c for c in liens_org if c.principal), None)
             org_label = principal_org.uuid_og.nom_organisme if principal_org else 'Tous les sites'
             access_type = 'super_admin' if is_super else 'redacteur_principal'
             return {
@@ -413,11 +446,7 @@ class SiteListSerializer(serializers.ModelSerializer):
 
         # Admin organisme gestionnaire du site
         if user.role_level == 'admin_og' and user.id_organisme:
-            is_org_gestionnaire = CorOgSite.objects.filter(
-                id_site=obj,
-                uuid_og=user.id_organisme
-            ).exists()
-            if is_org_gestionnaire:
+            if du_meme_organisme:
                 return {
                     'has_access': True,
                     'access_type': 'admin_og',
@@ -426,11 +455,7 @@ class SiteListSerializer(serializers.ModelSerializer):
 
         # Utilisateur via organisme (pas de relation directe)
         if user.id_organisme:
-            is_org_site = CorOgSite.objects.filter(
-                id_site=obj,
-                uuid_og=user.id_organisme
-            ).exists()
-            if is_org_site:
+            if du_meme_organisme:
                 return {
                     'has_access': True,
                     'access_type': 'organisme',
@@ -438,22 +463,17 @@ class SiteListSerializer(serializers.ModelSerializer):
                 }
 
         # Accès transitif via un plan dont l'utilisateur est membre/référent
-        from apps.plans.models import CorSitePg, CorRolePlan
-        plan_ids_with_site = CorSitePg.objects.filter(
-            site=obj
-        ).values_list('plan_de_gestion_id', flat=True)
-        if plan_ids_with_site:
-            user_plan_link = CorRolePlan.objects.filter(
-                id_role=user,
-                plan_de_gestion_id__in=plan_ids_with_site
-            ).first()
-            if user_plan_link:
-                role_label = 'Référent d\'un plan lié' if user_plan_link.referent else 'Membre d\'un plan lié'
-                return {
-                    'has_access': True,
-                    'access_type': 'plan',
-                    'role_label': role_label
-                }
+        # #840 — les sites atteints par les plans de l'utilisateur sont
+        # calculés une fois pour toute la liste (contexte du serializer).
+        acces_plans = self._acces_par_plan(user)
+        referent_du_plan = acces_plans.get(obj.pk)
+        if referent_du_plan is not None:
+            role_label = 'Référent d\'un plan lié' if referent_du_plan else 'Membre d\'un plan lié'
+            return {
+                'has_access': True,
+                'access_type': 'plan',
+                'role_label': role_label
+            }
 
         return None
 

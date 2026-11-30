@@ -66,6 +66,22 @@ class RoleViewSet(viewsets.ModelViewSet):
     ordering = ['-date_insert']
     
     def get_queryset(self):
+        queryset = self._queryset_selon_droits()
+        if getattr(self, 'action', None) == 'list':
+            # #840 — rattachements, sites (sans contour), plans référents et
+            # type d'organisme lus par utilisateur sinon.
+            from django.db.models import Prefetch
+            from apps.plans.models import PlanGestion
+            from .models import CorRoleSite
+            queryset = queryset.select_related('id_organisme__id_type_organisme').prefetch_related(
+                Prefetch('corrolesite_set', queryset=CorRoleSite.objects.select_related('id_site')
+                         .defer('id_site__geom', 'id_site__geom_pt')),
+                Prefetch('plans_referents', queryset=PlanGestion.objects.only(
+                    'id_pg', 'nom', 'statut', 'annee_debut', 'annee_fin')),
+            )
+        return queryset
+
+    def _queryset_selon_droits(self):
         """
         Filtrage des utilisateurs selon les permissions.
         """

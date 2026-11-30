@@ -23,6 +23,7 @@ import { serializeTaxonRefs } from '../../../utils/taxon-ref.utils';
 import {
   buildNomenclatureGroups, displayNomenclatureFn, getNomenclatureDepth, NomenclatureOption,
 } from '../../../utils/nomenclature-autocomplete.utils';
+import { toutesLesPages } from '../../../utils/toutes-les-pages';
 
 export interface ActualiserTypeDialogData {
   operationId: number;
@@ -197,7 +198,7 @@ export class ActualiserTypeDialogComponent implements OnInit {
   }
 
   private chargerSuivis(code: string): void {
-    this.inventaireService.getInventaires({ type_action_prefix: code, page_size: 200 }).subscribe({
+    toutesLesPages((p) => this.inventaireService.getInventaires(p), { type_action_prefix: code }).subscribe({
       next: res => this.suivisExistants.set((res.results || []).map(s => ({
         id_suivi_inventaire: s.id_suivi_inventaire, intitule: s.intitule,
       }))),

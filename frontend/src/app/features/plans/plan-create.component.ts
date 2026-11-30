@@ -46,6 +46,7 @@ import {
 } from '../../core/models/admin.model';
 import { OrganismeFormModalComponent } from '../../shared/components/modals/organisme-form-modal/organisme-form-modal.component';
 import { dateLocaleISO } from '../../shared/utils/dates.utils';
+import { toutesLesPages } from '../../shared/utils/toutes-les-pages';
 
 interface NomenclatureItem {
   id_nomenclature: number;
@@ -348,13 +349,13 @@ export class PlanCreateComponent implements OnInit {
     });
 
     // Load organismes for autocomplete
-    this.adminService.getOrganismes({ page: 1, page_size: 1000 }).subscribe({
+    toutesLesPages((p) => this.adminService.getOrganismes(p), {}).subscribe({
       next: (response) => this.availableOrganismes.set(response.results),
       error: () => this.availableOrganismes.set([])
     });
 
     // Load all accessible sites (backend filters by role, client filters by scope)
-    this.adminService.getSites({ page: 1, page_size: 1000 }).subscribe({
+    toutesLesPages((p) => this.adminService.getSites(p), {}).subscribe({
       next: (response) => {
         const sites = response.results.map(s => ({
           id: s.id_site,

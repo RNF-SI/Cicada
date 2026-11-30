@@ -80,6 +80,7 @@ Une règle utilisée par plus d'un écran va dans `shared/utils/` (fonction pure
 | recherche dans une nomenclature (sans accents, multi-mots, précisions « Comprend : ») | `shared/utils/nomenclature-autocomplete.utils.ts` | — |
 | protocoles et habitats d'un suivi partagé entre fiche action et module Inventaires | `shared/utils/suivi-protocoles.utils.ts`, `suivi-habitats.utils.ts` | — |
 | état des filtres d'une page (`createFilterSet()`) | `shared/utils/filter-set.ts` | — |
+| liste complète d'une API paginée (`toutesLesPages()` : première page, puis les suivantes en parallèle) — jamais une seule « grande page » de 200 à 1 000 éléments, qui tronquait en silence (#840) | `shared/utils/toutes-les-pages.ts` | — |
 | seule la dernière demande compte (`DerniereDemande.lancer()` : un changement de filtre annule la requête précédente, une réponse en retard n'écrase plus la plus récente, #861) | `shared/utils/derniere-demande.ts` | — |
 | export CSV des tableaux affichés (`;`, BOM UTF-8, formules neutralisées) | `shared/utils/csv-export.ts` | — |
 | catalogue des exports d'un plan (page Exports et bouton « Générer ») | `features/plans/exports/plan-exports.catalog.ts` | actions `export-*` de `PlanGestionViewSet` |

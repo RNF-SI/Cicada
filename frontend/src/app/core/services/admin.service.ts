@@ -213,10 +213,13 @@ export class AdminService {
    * Used for site-org link requests.
    * GET /api/users/sites/search_all/
    */
-  searchAllSites(params?: { search?: string; page_size?: number }): Observable<PaginatedResponse<AdminSite>> {
+  searchAllSites(params?: { search?: string; page?: number; page_size?: number }): Observable<PaginatedResponse<AdminSite>> {
     let httpParams = new HttpParams();
     if (params?.search) {
       httpParams = httpParams.set('search', params.search);
+    }
+    if (params?.page) {
+      httpParams = httpParams.set('page', params.page.toString());
     }
     if (params?.page_size) {
       httpParams = httpParams.set('page_size', params.page_size.toString());

@@ -31,6 +31,7 @@ import {
 } from '../../shared/components/modals';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { DerniereDemande } from '../../shared/utils/derniere-demande';
+import { toutesLesPages } from '../../shared/utils/toutes-les-pages';
 
 interface DisplayOrganismeLie {
   id: number;
@@ -163,7 +164,7 @@ export class AdminSitesComponent implements OnInit, OnDestroy {
     this.isLoading.set(true);
 
     // Load organismes for filter dropdown (all of them)
-    this.adminService.getOrganismes({ page_size: 1000 }).subscribe({
+    toutesLesPages((p) => this.adminService.getOrganismes(p), {}).subscribe({
       next: (response) => {
         this.organismes.set(response.results.map(org => ({
           id: org.id_organisme,

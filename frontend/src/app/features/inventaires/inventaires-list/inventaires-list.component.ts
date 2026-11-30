@@ -25,6 +25,7 @@ import { AdminService } from '../../../core/services/admin.service';
 import { SuiviInventaireList } from '../../../core/models/inventaire.model';
 import { anneeDe, dateLocaleISO } from '../../../shared/utils/dates.utils';
 import { downloadBlob } from '../../../shared/utils/chart-image-export';
+import { toutesLesPages } from '../../../shared/utils/toutes-les-pages';
 
 @Component({
   selector: 'app-inventaires-list',
@@ -125,7 +126,7 @@ export class InventairesListComponent implements OnInit {
   }
 
   loadSiteOptions(): void {
-    this.adminService.getSites({ page: 1, page_size: 500 }).subscribe({
+    toutesLesPages((p) => this.adminService.getSites(p), {}).subscribe({
       next: (response) => {
         this.siteOptions.set(
           response.results

@@ -36,6 +36,7 @@ import {
 import { ValidationService } from '../../core/services/validation.service';
 import { AccordionComponent } from '../../shared/components/accordion/accordion.component';
 import { DerniereDemande } from '../../shared/utils/derniere-demande';
+import { toutesLesPages } from '../../shared/utils/toutes-les-pages';
 
 // Interface for display site
 interface DisplaySite {
@@ -260,7 +261,7 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
     this.isLoading.set(true);
 
     // Load organismes for filter dropdown
-    this.adminService.getOrganismes({ page_size: 1000 }).subscribe({
+    toutesLesPages((p) => this.adminService.getOrganismes(p), {}).subscribe({
       next: (response) => {
         this.organismes.set(response.results.map(org => ({
           id: org.id_organisme,

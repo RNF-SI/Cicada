@@ -38,6 +38,7 @@ import { TagComponent } from '../../shared/components/tag/tag.component';
 import { LeafletMapComponent } from '../../shared/components/leaflet-map/leaflet-map.component';
 import { ViewScopeToggleComponent, ViewScope } from '../../shared/components/view-scope-toggle/view-scope-toggle.component';
 import { SiteTypeDisplayPipe } from '../../shared/pipes/site-type-display.pipe';
+import { toutesLesPages } from '../../shared/utils/toutes-les-pages';
 
 interface SiteUserRelation {
   id_role: number;
@@ -267,7 +268,7 @@ export class SitesListComponent implements OnInit {
     this.loading.set(true);
 
     forkJoin({
-      sites: this.adminService.getSites({ page_size: 1000 }),
+      sites: toutesLesPages((p) => this.adminService.getSites(p), {}),
       geojson: this.adminService.getSitesGeoJSON().pipe(catchError(() => of(null))),
       requests: this.validationService.getMyRequests().pipe(catchError(() => of([])))
     }).subscribe({

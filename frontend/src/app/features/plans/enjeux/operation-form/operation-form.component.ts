@@ -72,6 +72,7 @@ import { planEndYear } from '../../../../shared/utils/plan-periode';
 import { dateLocaleISO, dateDepuisISO } from '../../../../shared/utils/dates.utils';
 import { ouvrirSiSuppressionRefusee } from '../../../../shared/components/modals/suppression-refusee-dialog/suppression-refusee-dialog.component';
 import { messageErreur } from '../../../../shared/utils/erreur-api';
+import { toutesLesPages } from '../../../../shared/utils/toutes-les-pages';
 
 /** Option de type de métrique brute (nomenclature TYPE_METRIQUE). */
 type TypeMetriqueNomenclature = { id_nomenclature: number; mnemonique?: string; label: string };
@@ -3202,7 +3203,7 @@ export class OperationFormComponent implements OnInit, AvecSaisieNonEnregistree 
 
   /** Charge les inventaires existants filtrés par préfixe du type d'action CS */
   private loadInventairesByTypeAction(codePrefix: string): void {
-    this.inventaireService.getInventaires({ type_action_prefix: codePrefix, page_size: 200 }).subscribe({
+    toutesLesPages((p) => this.inventaireService.getInventaires(p), { type_action_prefix: codePrefix }).subscribe({
       next: (res) => {
         const items = (res.results || []).map((inv: any) => ({
           id_suivi_inventaire: inv.id_suivi_inventaire,

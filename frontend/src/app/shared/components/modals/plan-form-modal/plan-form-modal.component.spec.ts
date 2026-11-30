@@ -565,8 +565,10 @@ describe('PlanFormModalComponent', () => {
       fixture.detectChanges();
       tick();
 
+      // #840 — toutes les pages sont chargées (un site au-delà des 200
+      // premiers ne pouvait pas être choisi pour un plan).
       expect(getSitesMock).toHaveBeenCalledWith(expect.objectContaining({
-        page: 1, page_size: 200
+        page: 1, page_size: 500
       }));
     }));
 

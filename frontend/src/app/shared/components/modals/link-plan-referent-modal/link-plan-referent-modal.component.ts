@@ -15,6 +15,7 @@ import { AdminService } from '../../../../core/services/admin.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { AdminUser, RedacteurExterneDisponible, UtilisateurGestionnaireDisponible } from '../../../../core/models/admin.model';
 import { TagComponent } from '../../tag/tag.component';
+import { toutesLesPages } from '../../../utils/toutes-les-pages';
 
 // Interface for user linked to plan
 interface PlanUserInfo {
@@ -131,7 +132,7 @@ export class LinkPlanReferentModalComponent implements OnInit {
     const filterByOrg = !this.hasGlobalAccess() && this.isAdminOrganisme() && currentOrgId;
 
     // Load users - if admin_org, only load users from their organisme
-    const params = filterByOrg ? { organisme: currentOrgId, page_size: 500 } : { page_size: 500 };
+    const params = filterByOrg ? { organisme: currentOrgId } : {};
 
     // #737 — les rédacteurs externes (bureaux d'étude) n'appartiennent pas à
     // l'organisme gestionnaire : on les ajoute à la liste, quel que soit le rôle.
@@ -143,7 +144,7 @@ export class LinkPlanReferentModalComponent implements OnInit {
     const gestionnaires$ = this.adminService.getUtilisateursGestionnairesForPlan(this.data.plan.id_pg)
       .pipe(catchError(() => of([] as UtilisateurGestionnaireDisponible[])));
 
-    forkJoin([this.adminService.getUsers(params), redacteurs$, gestionnaires$]).subscribe({
+    forkJoin([toutesLesPages((p) => this.adminService.getUsers(p), params), redacteurs$, gestionnaires$]).subscribe({
       next: ([response, redacteurs, gestionnaires]) => {
         this.redacteursExternes.set(new Map(redacteurs.map(r => [r.id_role, r.nom_organisme])));
         const contextes = new Map<number, { organisme: string | null; role: string }>();

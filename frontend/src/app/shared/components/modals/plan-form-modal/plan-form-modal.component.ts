@@ -40,6 +40,7 @@ import {
   SitePlanSummary
 } from '../../../../core/models/admin.model';
 import { dateLocaleISO, dateDepuisISO } from '../../../utils/dates.utils';
+import { toutesLesPages } from '../../../../shared/utils/toutes-les-pages';
 
 export interface PlanFormModalData {
   plan?: AdminPlan; // If provided, edit mode
@@ -434,7 +435,7 @@ export class PlanFormModalComponent implements OnInit {
     });
 
     // Load all accessible sites (backend filters by role, client filters by scope)
-    this.adminService.getSites({ page: 1, page_size: 200 }).subscribe({
+    toutesLesPages((p) => this.adminService.getSites(p), {}).subscribe({
       next: (response) => {
         const sites = response.results.map(s => ({
           id: s.id_site,
@@ -451,7 +452,7 @@ export class PlanFormModalComponent implements OnInit {
     });
 
     // Load organismes (pour sélection rédacteurs)
-    this.adminService.getOrganismes({ page: 1, page_size: 1000 }).subscribe({
+    toutesLesPages((p) => this.adminService.getOrganismes(p), {}).subscribe({
       next: (response) => {
         this.availableOrganismes.set(
           response.results.map(o => ({ id_organisme: o.id_organisme, nom_organisme: o.nom_organisme }))

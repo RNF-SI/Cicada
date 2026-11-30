@@ -13,6 +13,7 @@ import { AdminService } from '../../../../core/services/admin.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ValidationService } from '../../../../core/services/validation.service';
 import { AdminPlan } from '../../../../core/models/admin.model';
+import { toutesLesPages } from '../../../../shared/utils/toutes-les-pages';
 
 export interface LinkPlanToSiteDialogData {
   siteId: number;
@@ -69,7 +70,7 @@ export class LinkPlanToSiteDialogComponent implements OnInit {
 
   private loadPlans(): void {
     this.isLoadingData.set(true);
-    this.adminService.getPlans({ page_size: 500, scope: 'mine' }).subscribe({
+    toutesLesPages((p) => this.adminService.getPlans(p), { scope: 'mine' }).subscribe({
       next: (response) => {
         this.allPlans.set(response.results);
         this.filterPlans('');

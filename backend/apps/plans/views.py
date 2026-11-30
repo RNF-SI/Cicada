@@ -27,7 +27,7 @@ from config.spectacular import (
     geojson_feature_collection_schema, geojson_feature_schema, reponse_docx, reponse_xlsx,
 )
 
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Prefetch, Q
 
 from .models import PlanGestion, CorSitePg, CorPgFichier, CorRolePlan
 from .serializers import (
@@ -351,12 +351,19 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         # Queryset léger pour la liste (pas de fichiers, évaluations, etc.)
         if getattr(self, 'action', None) == 'list':
             queryset = PlanGestion.objects.select_related(
-                'plan_parent', 'id_type_document'
+                'plan_parent', 'id_type_document', 'next_rang_plan',
             ).prefetch_related(
-                'sites__site', 'referents', 'membres__id_role'
+                # #840 — type de site et rang suivant lus par ligne sinon ; le
+                # contour des sites (MultiPolygon complet) n'est pas lu en liste.
+                Prefetch('sites', queryset=CorSitePg.objects.select_related(
+                    'site__id_type_site').defer('site__geom', 'site__geom_pt')),
+                'referents', 'membres__id_role'
             ).annotate(
                 children_count=Count('children', distinct=True),
                 enjeux_count=Count('enjeux', distinct=True),
+                # #840 — sinon `has_draft_child()` faisait une requête par plan.
+                _a_brouillon_enfant=Exists(PlanGestion.objects.filter(
+                    plan_parent=OuterRef('pk'), statut='draft')),
             )
         else:
             queryset = self.queryset

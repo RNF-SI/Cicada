@@ -16,6 +16,7 @@ import { ValidationService } from '../../../../core/services/validation.service'
 import { AdminSite } from '../../../../core/models/admin.model';
 import { SiteTypeDisplayPipe } from '../../../pipes/site-type-display.pipe';
 import { forkJoin } from 'rxjs';
+import { toutesLesPages } from '../../../../shared/utils/toutes-les-pages';
 
 // Interface for site linked to plan
 interface PlanSiteInfo {
@@ -138,7 +139,7 @@ export class LinkPlanSiteModalComponent implements OnInit {
       });
     } else {
       // Super admin: load all sites
-      this.adminService.getSites({ page_size: 500 }).subscribe({
+      toutesLesPages((p) => this.adminService.getSites(p), {}).subscribe({
         next: (response) => {
           this.allSites.set(response.results);
           this.initSiteAssignments();

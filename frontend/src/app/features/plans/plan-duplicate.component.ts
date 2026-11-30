@@ -24,6 +24,7 @@ import {
   DuplicatePlanDialogData,
   DuplicatePlanDialogResult,
 } from '../../shared/components/modals/duplicate-plan-dialog/duplicate-plan-dialog.component';
+import { toutesLesPages } from '../../shared/utils/toutes-les-pages';
 
 @Component({
   selector: 'app-plan-duplicate',
@@ -200,8 +201,8 @@ export class PlanDuplicateComponent implements OnInit {
   private loadData(): void {
     this.loading.set(true);
     forkJoin({
-      plans: this.adminService.getPlans({ page_size: 500 }),
-      sites: this.adminService.getSites({ page_size: 500 }).pipe(catchError(() => of({ results: [] }))),
+      plans: toutesLesPages((p) => this.adminService.getPlans(p), {}),
+      sites: toutesLesPages((p) => this.adminService.getSites(p), {}).pipe(catchError(() => of({ results: [] }))),
     }).subscribe({
       next: ({ plans, sites }) => {
         this.allPlans.set(plans.results);

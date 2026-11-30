@@ -14,6 +14,7 @@ import { AdminService } from '../../../../core/services/admin.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { AdminSite, AdminUser, UserSiteRelation } from '../../../../core/models/admin.model';
 import { SiteTypeDisplayPipe } from '../../../pipes/site-type-display.pipe';
+import { toutesLesPages } from '../../../../shared/utils/toutes-les-pages';
 
 // Interface for a site assignment in the modal
 interface SiteAssignment {
@@ -211,7 +212,7 @@ export class LinkUserSiteModalComponent implements OnInit {
 
     // Charger les utilisateurs - on charge tous puis on filtre cote client
     // car l'API ne supporte pas le filtre multi-organismes
-    this.adminService.getUsers({ page_size: 500 }).subscribe({
+    toutesLesPages((p) => this.adminService.getUsers(p), {}).subscribe({
       next: (response) => {
         // Filtrer pour ne garder que les utilisateurs des organismes du site
         let filteredUsers = response.results;

@@ -597,12 +597,31 @@ class SiteViewSet(viewsets.ModelViewSet):
 
         ids = user.accessible_site_ids()
         if ids is None:
-            return Site.objects.all().select_related('id_type_site')
+            queryset = Site.objects.all().select_related('id_type_site')
+        else:
+            queryset = (
+                Site.objects.filter(id_site__in=ids)
+                .distinct()
+                .select_related('id_type_site')
+            )
+        if self.action == 'list':
+            queryset = self._prechargement_liste(queryset)
+        return queryset
 
-        return (
-            Site.objects.filter(id_site__in=ids)
-            .distinct()
-            .select_related('id_type_site')
+    @staticmethod
+    def _prechargement_liste(queryset):
+        """#840 — La liste lisait 6 à 8 requêtes par site (comptages,
+        organismes, utilisateurs, accès) et le contour complet de chaque site,
+        dont seul le point sert. Tout est préchargé ; `SiteListSerializer` lit
+        ces attributs quand ils sont là."""
+        from django.db.models import Count, Prefetch
+        return queryset.defer('geom').annotate(
+            _nb_plans=Count('corsitepg', distinct=True),
+        ).prefetch_related(
+            Prefetch('corogsite_set', to_attr='_liens_organismes',
+                     queryset=CorOgSite.objects.select_related('uuid_og', 'uuid_og__id_type_organisme')),
+            Prefetch('corrolesite_set', to_attr='_liens_utilisateurs',
+                     queryset=CorRoleSite.objects.select_related('id_role')),
         )
     
     def get_object(self):
@@ -1239,9 +1258,12 @@ class SiteViewSet(viewsets.ModelViewSet):
                 Q(id_inpn__icontains=search)
             )
 
-        # Pagination
+        # Pagination — #840 : `count` est le total (et non le nombre renvoyé),
+        # `page` permet de lire la suite : plus de troncature silencieuse.
         page_size = entier_borne(request.query_params, 'page_size', 100, 1, 500)
-        sites = sites[:page_size]
+        page = entier_borne(request.query_params, 'page', 1, 1)
+        total = sites.count()
+        sites = sites[(page - 1) * page_size:page * page_size]
 
         # Pré-calculer les sites accessibles à l'utilisateur pour déterminer has_access
         # (inclut l'accès direct, via organisme et via plan)
@@ -1299,7 +1321,8 @@ class SiteViewSet(viewsets.ModelViewSet):
             })
 
         return Response({
-            'count': len(sites_data),
+            'count': total,
+            'pagination': {'count': total, 'total_pages': max(1, -(-total // page_size))},
             'results': sites_data
         })
 

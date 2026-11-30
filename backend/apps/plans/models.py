@@ -640,6 +640,11 @@ class PlanGestion(models.Model):
         `create-next-rang` pour refuser la création d'un nouveau brouillon si
         un autre est déjà en cours.
         """
+        # #840 — en liste, l'annotation `_a_brouillon_enfant` évite une
+        # requête par plan (voir PlanGestionViewSet.get_queryset).
+        annote = getattr(self, '_a_brouillon_enfant', None)
+        if annote is not None:
+            return annote
         return self.children.filter(statut='draft').exists()
 
     def can_have_new_draft_child(self):

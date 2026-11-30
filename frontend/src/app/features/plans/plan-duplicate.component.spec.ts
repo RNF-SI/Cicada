@@ -331,8 +331,9 @@ describe('PlanDuplicateComponent', () => {
 
     it('should call getPlans and getSites on init', () => {
       setup();
-      expect(mockAdminService.getPlans).toHaveBeenCalledWith({ page_size: 500 });
-      expect(mockAdminService.getSites).toHaveBeenCalledWith({ page_size: 500 });
+      // #840 — toutes les pages sont chargées (plus de troncature à 500).
+      expect(mockAdminService.getPlans).toHaveBeenCalledWith({ page: 1, page_size: 500 });
+      expect(mockAdminService.getSites).toHaveBeenCalledWith({ page: 1, page_size: 500 });
     });
 
     it('should set loading to false after data loads', () => {

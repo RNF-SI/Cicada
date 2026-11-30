@@ -31,6 +31,7 @@ import { AdminUser } from '../../../core/models/admin.model';
 import { ValidationRequestListItem } from '../../../core/models/notification.model';
 import { Module } from '../../../core/models/module.model';
 import { debounceTime, Subject, switchMap, of } from 'rxjs';
+import { toutesLesPages } from '../../../shared/utils/toutes-les-pages';
 
 interface UserWithModuleAccess {
   user: AdminUser;
@@ -849,7 +850,7 @@ export class AdminModulesComponent implements OnInit {
           return of([]);
         }
         this.searchingUsers.set(true);
-        return this.adminService.getUsers({ search: query, page_size: 20 });
+        return toutesLesPages((p) => this.adminService.getUsers(p), { search: query });
       })
     ).subscribe({
       next: (response: any) => {
@@ -900,7 +901,7 @@ export class AdminModulesComponent implements OnInit {
   }
 
   loadAllUsers(): void {
-    this.adminService.getUsers({ page_size: 1000 }).subscribe({
+    toutesLesPages((p) => this.adminService.getUsers(p), {}).subscribe({
       next: (response) => {
         this.allUsers.set(response.results);
       },

@@ -30,6 +30,7 @@ import { catchError } from 'rxjs/operators';
 import { AdminService } from '../../../../core/services/admin.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { AdminSite, AdminUser, SiteOrganisme } from '../../../../core/models/admin.model';
+import { toutesLesPages } from '../../../../shared/utils/toutes-les-pages';
 
 // Interface pour les utilisateurs assignes au site
 interface SiteUserAssignment {
@@ -179,7 +180,7 @@ export class ManageSiteUsersModalComponent implements OnInit {
     const orgIds = organismes.map(o => o.id_organisme);
 
     // On charge tous les utilisateurs puis on filtre
-    this.adminService.getUsers({ page_size: 500 }).pipe(
+    toutesLesPages((p) => this.adminService.getUsers(p), {}).pipe(
       catchError(() => of({ results: [] }))
     ).subscribe({
       next: (response) => {

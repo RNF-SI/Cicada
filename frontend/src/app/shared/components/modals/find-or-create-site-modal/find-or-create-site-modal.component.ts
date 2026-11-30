@@ -18,6 +18,7 @@ import { AuthService } from '../../../../core/services/auth.service';
 import { AdminSite } from '../../../../core/models/admin.model';
 import { SiteFormModalComponent, SiteFormModalData } from '../site-form-modal/site-form-modal.component';
 import { FormFieldComponent } from '../../form-field/form-field.component';
+import { toutesLesPages } from '../../../../shared/utils/toutes-les-pages';
 
 export interface FindOrCreateSiteModalData {
   // Données optionnelles
@@ -130,7 +131,7 @@ export class FindOrCreateSiteModalComponent {
     const userOrgId = currentUser?.organisme?.id_organisme;
 
     // Utiliser search_all pour avoir accès à tous les sites
-    this.adminService.searchAllSites({ page_size: 500 }).subscribe({
+    toutesLesPages((p) => this.adminService.searchAllSites(p), {}).subscribe({
       next: (response) => {
         // Enrichir les sites avec les informations d'accès
         const enrichedSites: SearchableSite[] = response.results.map(site => {
