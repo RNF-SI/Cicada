@@ -191,6 +191,8 @@ L'import a échoué au démarrage (ligne `WARN: import_… a échoué`). Corrige
 
 ### TaxRef : import échoue au téléchargement
 
+La page *Administration › Référentiels* le signale : « Ce référentiel n'est pas chargé ». Le téléchargement est abandonné après 10 s sans connexion ou 60 s sans données, et l'application démarre sans le référentiel ; il est retenté au démarrage suivant. Une archive interrompue n'est jamais réutilisée : elle est retéléchargée.
+
 Le serveur ne joint pas `geonature.fr` en HTTPS (pare-feu, proxy sortant). Vérifiez depuis le serveur :
 
 ```bash

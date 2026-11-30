@@ -89,6 +89,19 @@ def _etat_version(v: dict, en_service: str) -> dict:
             'sans_table': v['code'] != en_service and en_service not in v['tables']}
 
 
+def _charge(code) -> bool:
+    """#854 — TaxRef et HabRef sont chargés au démarrage, depuis Internet : un
+    téléchargement en échec laisse l'application sans eux (autocomplétion vide),
+    avec pour seule trace une ligne du journal du conteneur. La page le dit."""
+    if code == 'TAXREF':
+        from apps.taxonomy.models import Taxref
+        return Taxref.objects.exists()
+    if code == 'HABREF':
+        from apps.habitats.models import Habref
+        return Habref.objects.exists()
+    return True
+
+
 def etat() -> list[dict]:
     lignes = []
     courante = ra.version_courante()
@@ -104,6 +117,7 @@ def etat() -> list[dict]:
         code, libelle = moteur.version_en_service(ref)
         lignes.append({
             'code': ref.code, 'libelle': ref.libelle,
+            'charge': _charge(ref.code),
             'en_service': {'code': code, 'libelle': libelle},
             'versions': [_etat_version(v, code) for v in _versions_generiques(ref)],
             'passage': _progression(_passage_courant(ref.code)),

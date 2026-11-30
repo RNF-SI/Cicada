@@ -17,8 +17,6 @@ import io
 import logging
 import os
 import tempfile
-import urllib.request
-import zipfile
 
 from django.core.management.base import BaseCommand
 from django.db import connection, transaction
@@ -210,13 +208,10 @@ class Command(BaseCommand):
         zip_filename = f'HABREF_{version}.zip'
         zip_path = os.path.join(cache_dir, zip_filename)
 
-        if os.path.exists(zip_path):
-            self.stdout.write(f'  Fichier en cache : {zip_path}')
-            return zip_path
-
-        self.stdout.write(f'  Téléchargement de {url} ...')
+        # #854 — délai, nom provisoire, cache illisible retéléchargé.
+        from apps.core.telechargement import telecharger_archive
         try:
-            urllib.request.urlretrieve(url, zip_path)
+            telecharger_archive(url, zip_path, journal=self.stdout.write)
         except Exception as e:
             self.stderr.write(self.style.ERROR(
                 f'Erreur de téléchargement : {e}'
@@ -229,14 +224,9 @@ class Command(BaseCommand):
         """Décompresse le ZIP."""
         # Un dossier par version (#905) : sinon une nouvelle version relirait
         # l'archive décompressée de la précédente.
+        from apps.core.telechargement import extraire_archive
         extract_dir = os.path.join(cache_dir, os.path.splitext(os.path.basename(zip_path))[0])
-        if os.path.isdir(extract_dir) and os.listdir(extract_dir):
-            self.stdout.write(f'  Répertoire déjà décompressé : {extract_dir}')
-            return extract_dir
-
-        self.stdout.write(f'  Décompression de {zip_path} ...')
-        with zipfile.ZipFile(zip_path, 'r') as zf:
-            zf.extractall(extract_dir)
+        extraire_archive(zip_path, extract_dir, journal=self.stdout.write)
         self.stdout.write(self.style.SUCCESS('  Décompression terminée'))
         return extract_dir
 

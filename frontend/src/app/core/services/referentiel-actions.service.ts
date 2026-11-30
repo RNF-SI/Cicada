@@ -122,6 +122,8 @@ export interface EtatReferentiel {
   code: string;
   libelle: string;
   en_service: { code: string; libelle: string };
+  /** #854 — faux : TaxRef / HabRef non chargé (téléchargement en échec au démarrage). */
+  charge?: boolean;
   versions: VersionDisponible[];
   passage: {
     id: number; depuis: string; vers: string; vers_code: string; date: string;

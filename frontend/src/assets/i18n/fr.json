@@ -1686,7 +1686,8 @@
       "appliquerFait": "Passage appliqué. Les référents concernés ont été prévenus.",
       "annulerFait": "Passage annulé.",
       "erreur": "L'opération n'a pas abouti.",
-      "erreurChargement": "Les référentiels n'ont pas pu être chargés."
+      "erreurChargement": "Les référentiels n'ont pas pu être chargés.",
+      "nonCharge": "Ce référentiel n'est pas chargé : son téléchargement a échoué au démarrage (accès à Internet, serveur distant). Les recherches qui en dépendent restent vides. Consultez le journal du conteneur « web » ; il sera retenté au prochain redémarrage."
     },
     "nav": {
       "dashboard": "Tableau de bord",

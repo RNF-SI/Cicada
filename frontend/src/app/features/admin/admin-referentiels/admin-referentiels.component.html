@@ -25,6 +25,14 @@
           {{ 'admin.referentiels.enService' | translate }} <strong>{{ ref.en_service.libelle }}</strong>
           <span class="code">{{ ref.en_service.code }}</span>
         </p>
+        @if (ref.charge === false) {
+          <div class="info-block info-block-warning" role="alert" data-testid="referentiel-non-charge">
+            <div class="info-block-icon"></div>
+            <div class="info-block-content">
+              <p class="info-block-content-text">{{ 'admin.referentiels.nonCharge' | translate }}</p>
+            </div>
+          </div>
+        }
 
         @if (ref.passage; as p) {
           <div class="info-block passage">

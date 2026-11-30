@@ -47,6 +47,14 @@ describe('AdminReferentielsComponent (#777)', () => {
     fixture.detectChanges();
   });
 
+  it('#854 — un référentiel non chargé est signalé', () => {
+    expect(fixture.nativeElement.querySelector('[data-testid="referentiel-non-charge"]')).toBeNull();
+    service.etatAdmin.mockReturnValue(of({ referentiels: [{ ...ETAT[0], code: 'TAXREF', charge: false }] }));
+    component.ngOnInit();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="referentiel-non-charge"]')).not.toBeNull();
+  });
+
   it('appliquer n\'est possible qu\'après la simulation, puis demande confirmation', () => {
     const bouton = () => fixture.nativeElement.querySelector('[data-testid="referentiel-appliquer"]');
     expect(bouton().disabled).toBe(true);
