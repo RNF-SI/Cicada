@@ -30,6 +30,8 @@ Toutes les règles sont dans `ValidationService` (`apps/notifications/services.p
 | `module_access` | utilisateur connecté | super admins (repli) | accès au module ([06](06-modules.md)) |
 | `invite_org_to_site`, `invite_user_to_site` | — | — | **obsolètes** : l'invitation est devenue directe, types gardés pour l'historique |
 
+**Justification** : exigée par l'API pour `site_access` et `site_org_link` (`request_access`, `request_org_link` : 400 `{"justification": …}` si vide ou blanche, #908), et par la fenêtre de demande dès qu'un site est en jeu (`justificationRequise`) ; facultative pour `plan_access` seul.
+
 Un **super admin** qui demande une promotion ou une rétrogradation l'applique directement (`apply_admin_role_change()`, #655) : il est le validateur final, la trace reste une demande déjà approuvée. De même, il accorde ou révoque un accès module sans demande (`grant_module_access`, `revoke_module_access`).
 
 ### Auto-approbation
@@ -61,7 +63,7 @@ Il n'a aucun plan par défaut : il trouve le plan par `GET /api/plans/plans/rech
 
 ### Qui voit quelles demandes
 
-`get_pending_requests_for_user()` et `get_all_requests_for_user()` : le super admin voit tout ; les autres, les demandes en attente qu'ils peuvent valider, celles qu'ils ont traitées et, pour un admin OG, celles qui visent son organisme (`requested_organisme`). Chacun voit les siennes (`my-requests`). Le demandeur annule la sienne tant qu'elle est en attente (`cancel`).
+`get_pending_requests_for_user()` et `get_all_requests_for_user()` (validateurs calculés une fois par groupe de demandes de même type et de même cible, `validateurs_par_demande()` ; un nouveau critère d'un `_get_*_validators` s'ajoute à `CHAMPS_DES_VALIDATEURS`, #908) : le super admin voit tout ; les autres, les demandes en attente qu'ils peuvent valider, celles qu'ils ont traitées et, pour un admin OG, celles qui visent son organisme (`requested_organisme`). Chacun voit les siennes (`my-requests`). Le demandeur annule la sienne tant qu'elle est en attente (`cancel`).
 
 ## Où dans le code
 

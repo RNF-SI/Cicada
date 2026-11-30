@@ -95,6 +95,20 @@ def _peut_rattacher_le_site(user, site):
     return user.can_manage_site(site)
 
 
+def _justification_exigee(request):
+    """#908 — la justification d'une demande d'accès à un site ou de lien
+    site–organisme est exigée par l'API, pas seulement par l'écran. Renvoie le
+    texte nettoyé, ou None s'il est vide."""
+    texte = request.data.get('justification')
+    texte = texte.strip() if isinstance(texte, str) else ''
+    return texte or None
+
+
+def _refus_sans_justification():
+    return Response({'justification': ['Ce champ est obligatoire.']},
+                    status=status.HTTP_400_BAD_REQUEST)
+
+
 @extend_schema_view(**{a: extend_schema(parameters=[PARAM_ID_ORGANISME]) for a in _ORGANISME_DETAIL_ACTIONS})
 class OrganismeViewSet(viewsets.ModelViewSet):
     """
@@ -1330,7 +1344,7 @@ class SiteViewSet(viewsets.ModelViewSet):
         Demande l'acces a un site.
         POST /api/users/sites/{slug}/request_access/
         Body: {
-            "justification": "...",  (optionnel)
+            "justification": "...",  (obligatoire, #908)
             "request_as_referent": true/false  (optionnel, defaut: false)
         }
         """
@@ -1366,7 +1380,9 @@ class SiteViewSet(viewsets.ModelViewSet):
             )
 
         # Recuperer les parametres
-        justification = request.data.get('justification', '')
+        justification = _justification_exigee(request)
+        if justification is None:
+            return _refus_sans_justification()
         request_as_referent = request.data.get('request_as_referent', False)
 
         # Creer la demande de validation
@@ -1475,7 +1491,7 @@ class SiteViewSet(viewsets.ModelViewSet):
         Demande de lier un site d'un autre organisme a son propre organisme.
         POST /api/users/sites/{slug}/request_org_link/
         Body: {
-            "justification": "..."  (optionnel)
+            "justification": "..."  (obligatoire, #908)
         }
         """
         from apps.notifications.models import ValidationRequest
@@ -1519,7 +1535,9 @@ class SiteViewSet(viewsets.ModelViewSet):
             )
 
         # Recuperer la justification
-        justification = request.data.get('justification', '')
+        justification = _justification_exigee(request)
+        if justification is None:
+            return _refus_sans_justification()
 
         # Creer la demande de validation
         validation_request = ValidationRequest.objects.create(

@@ -291,31 +291,6 @@ describe('ProfileComponent', () => {
     });
   });
 
-  describe('getDaysUntilDeletion', () => {
-    it('should return number of days until deletion', async () => {
-      await setupTestBed(mockUserWithDeletion);
-      const days = component.getDaysUntilDeletion();
-      // Should be around 30 days since deletion_requested_at is today
-      expect(days).toBeGreaterThan(0);
-      expect(days).toBeLessThanOrEqual(30);
-    });
-
-    it('should return 0 when no deletion requested', async () => {
-      await setupTestBed(mockUser);
-      expect(component.getDaysUntilDeletion()).toBe(0);
-    });
-
-    it('should never return negative days', async () => {
-      // Create a user with deletion requested 31 days ago
-      const oldDeletionUser: User = {
-        ...mockUser,
-        deletion_requested_at: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000).toISOString()
-      };
-      await setupTestBed(oldDeletionUser);
-      expect(component.getDaysUntilDeletion()).toBe(0);
-    });
-  });
-
   // ==================== DELETE ACCOUNT DIALOG ====================
 
   describe('openDeleteAccountDialog', () => {

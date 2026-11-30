@@ -99,8 +99,19 @@ describe('AccessRequestDialogComponent', () => {
       expect(component.isSelectionMode).toBe(false);
     });
 
-    it('should be able to submit with target slug', () => {
+    it('should be able to submit with target slug and a justification', () => {
+      component.justification = 'Je travaille sur ce site';
       expect(component.canSubmit).toBe(true);
+    });
+
+    it('#908 — ne s\'envoie pas sans justification (vide ou blanche)', () => {
+      expect(component.justificationRequise).toBe(true);
+      for (const vide of ['', '   ']) {
+        component.justification = vide;
+        expect(component.canSubmit).toBe(false);
+        component.submit();
+      }
+      expect(requestSiteAccessMock).not.toHaveBeenCalled();
     });
 
     it('should initialize with empty justification', () => {
@@ -108,10 +119,13 @@ describe('AccessRequestDialogComponent', () => {
     });
 
     it('should call requestSiteAccess on submit', fakeAsync(() => {
+      component.justification = '  Je travaille sur ce site  ';
       component.submit();
       tick();
 
-      expect(requestSiteAccessMock).toHaveBeenCalledWith('site-camargue', undefined);
+      // Justification envoyée sans les blancs autour
+      expect(requestSiteAccessMock).toHaveBeenCalledWith(
+        'site-camargue', { justification: 'Je travaille sur ce site' });
     }));
 
     it('should include justification when provided', fakeAsync(() => {
@@ -127,6 +141,7 @@ describe('AccessRequestDialogComponent', () => {
     }));
 
     it('should close dialog with true on success', fakeAsync(() => {
+      component.justification = 'Je travaille sur ce site';
       component.submit();
       tick();
 
@@ -134,6 +149,7 @@ describe('AccessRequestDialogComponent', () => {
     }));
 
     it('should show success snackbar', fakeAsync(() => {
+      component.justification = 'Je travaille sur ce site';
       component.submit();
       tick();
 
@@ -143,6 +159,7 @@ describe('AccessRequestDialogComponent', () => {
     it('should set submitting state during request', fakeAsync(() => {
       expect(component.submitting).toBe(false);
 
+      component.justification = 'Je travaille sur ce site';
       component.submit();
       expect(component.submitting).toBe(true);
 
@@ -206,17 +223,20 @@ describe('AccessRequestDialogComponent', () => {
 
     it('should be able to submit after selection', () => {
       component.selectedSiteSlug = 'site-2';
+      component.justification = 'Je travaille sur ce site';
 
       expect(component.canSubmit).toBe(true);
     });
 
     it('should use selected slug for request', fakeAsync(() => {
       component.selectedSiteSlug = 'site-2';
+      component.justification = 'Je travaille sur ce site';
 
       component.submit();
       tick();
 
-      expect(requestSiteAccessMock).toHaveBeenCalledWith('site-2', undefined);
+      expect(requestSiteAccessMock).toHaveBeenCalledWith(
+        'site-2', { justification: 'Je travaille sur ce site' });
     }));
 
     it('should not submit when no site selected', () => {
@@ -237,6 +257,7 @@ describe('AccessRequestDialogComponent', () => {
         targetSlug: 'site-test',
         targetName: 'Test Site'
       });
+      component.justification = 'Je travaille sur ce site';
     });
 
     it('should handle generic error', fakeAsync(() => {
@@ -306,33 +327,42 @@ describe('AccessRequestDialogComponent', () => {
   // ==================== EDGE CASES ====================
 
   describe('Edge Cases', () => {
-    it('should handle empty justification as undefined', async () => {
+    it('#908 — un lien site–organisme exige aussi la justification', async () => {
       await setupTestBed({
         type: 'site',
         targetSlug: 'site-test',
-        targetName: 'Test'
+        targetName: 'Test',
+        siteMode: 'organisme'
       });
 
-      component.justification = '';
-
-      component.submit();
-
-      expect(requestSiteAccessMock).toHaveBeenCalledWith('site-test', undefined);
+      expect(component.justificationRequise).toBe(true);
+      component.justification = '   ';
+      expect(component.canSubmit).toBe(false);
+      component.justification = 'Co-gestion';
+      expect(component.canSubmit).toBe(true);
     });
 
-    it('should handle whitespace-only justification', async () => {
+    it('#908 — une demande plan + site exige la justification', async () => {
       await setupTestBed({
-        type: 'site',
-        targetSlug: 'site-test',
-        targetName: 'Test'
+        type: 'plan',
+        targetId: 42,
+        targetName: 'Plan',
+        hasAccessViaSite: false,
+        sitesNeedingAccess: mockSelectableSites
       });
+      component.selectedSiteSlug = 'site-1';
 
-      component.justification = '   ';
+      expect(component.isCombinedPlanMode).toBe(true);
+      expect(component.canSubmit).toBe(false);
+      component.justification = 'Rédaction du plan';
+      expect(component.canSubmit).toBe(true);
+    });
 
-      component.submit();
+    it('#908 — une demande de plan seul garde la justification facultative', async () => {
+      await setupTestBed({ type: 'plan', targetId: 42, targetName: 'Plan' });
 
-      // Whitespace-only is truthy, so it passes the check
-      expect(requestSiteAccessMock).toHaveBeenCalledWith('site-test', { justification: '   ' });
+      expect(component.justificationRequise).toBe(false);
+      expect(component.canSubmit).toBe(true);
     });
 
     it('should not submit when canSubmit is false', async () => {

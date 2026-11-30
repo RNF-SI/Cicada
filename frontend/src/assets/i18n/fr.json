@@ -4246,6 +4246,7 @@
       "siteAccessNote": "Vous n'êtes lié à aucun site de ce plan. Une demande de lien au site sera également envoyée.",
       "siteOrgNote": "Votre organisme sera rattaché à ce site (tous les membres de votre organisme y auront accès).",
       "justificationLabel": "Justification (optionnel)",
+      "justificationLabelRequired": "Justification",
       "justificationPlaceholder": "Expliquez pourquoi vous avez besoin d'accès...",
       "justificationHint": "Cette information sera transmise aux administrateurs",
       "submit": "Envoyer la demande",

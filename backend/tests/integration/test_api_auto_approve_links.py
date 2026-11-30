@@ -25,6 +25,10 @@ from tests.factories.users import (
 )
 from tests.factories.plans import PlanGestionFactory
 
+# #908 — la justification est exigée par l'API pour l'accès à un site et le
+# lien site–organisme.
+JUSTIFICATION = {'justification': 'Gestion du site'}
+
 
 @pytest.fixture
 def api_client():
@@ -51,7 +55,7 @@ class TestSiteAccessAutoApprove:
         site = SiteFactory()
 
         api_client.force_authenticate(user=admin)
-        response = api_client.post(self.URL.format(slug=site.slug))
+        response = api_client.post(self.URL.format(slug=site.slug), JUSTIFICATION, format="json")
 
         assert response.status_code == status.HTTP_201_CREATED
         assert response.data['auto_approved'] is True
@@ -65,7 +69,7 @@ class TestSiteAccessAutoApprove:
         site = SiteFactory()
 
         api_client.force_authenticate(user=rp)
-        response = api_client.post(self.URL.format(slug=site.slug))
+        response = api_client.post(self.URL.format(slug=site.slug), JUSTIFICATION, format="json")
 
         assert response.status_code == status.HTTP_201_CREATED
         assert response.data['auto_approved'] is True
@@ -77,7 +81,7 @@ class TestSiteAccessAutoApprove:
         admin = AdminOrganismeFactory(id_organisme=organisme)
 
         api_client.force_authenticate(user=admin)
-        response = api_client.post(self.URL.format(slug=site.slug))
+        response = api_client.post(self.URL.format(slug=site.slug), JUSTIFICATION, format="json")
 
         assert response.status_code == status.HTTP_201_CREATED
         assert response.data['auto_approved'] is True
@@ -88,7 +92,7 @@ class TestSiteAccessAutoApprove:
         admin = AdminOrganismeFactory(id_organisme=admin_org)
 
         api_client.force_authenticate(user=admin)
-        response = api_client.post(self.URL.format(slug=other_site.slug))
+        response = api_client.post(self.URL.format(slug=other_site.slug), JUSTIFICATION, format="json")
 
         assert response.status_code == status.HTTP_201_CREATED
         assert response.data['auto_approved'] is False
@@ -100,7 +104,7 @@ class TestSiteAccessAutoApprove:
         site = SiteFactory()
 
         api_client.force_authenticate(user=user)
-        response = api_client.post(self.URL.format(slug=site.slug))
+        response = api_client.post(self.URL.format(slug=site.slug), JUSTIFICATION, format="json")
 
         assert response.status_code == status.HTTP_201_CREATED
         assert response.data['auto_approved'] is False
@@ -124,7 +128,7 @@ class TestReferentValidationAutoApprove:
         CorRoleSiteFactory(id_role=admin, id_site=site, referent=False)
 
         api_client.force_authenticate(user=admin)
-        response = api_client.post(self.URL.format(slug=site.slug))
+        response = api_client.post(self.URL.format(slug=site.slug), JUSTIFICATION, format="json")
 
         assert response.status_code == status.HTTP_201_CREATED
         assert response.data['auto_approved'] is True
@@ -138,7 +142,7 @@ class TestReferentValidationAutoApprove:
         CorRoleSiteFactory(id_role=user, id_site=site, referent=False)
 
         api_client.force_authenticate(user=user)
-        response = api_client.post(self.URL.format(slug=site.slug))
+        response = api_client.post(self.URL.format(slug=site.slug), JUSTIFICATION, format="json")
 
         assert response.status_code == status.HTTP_201_CREATED
         assert response.data['auto_approved'] is False
@@ -159,7 +163,7 @@ class TestSiteOrgLinkAutoApprove:
         site = SiteFactory()
 
         api_client.force_authenticate(user=admin)
-        response = api_client.post(self.URL.format(slug=site.slug))
+        response = api_client.post(self.URL.format(slug=site.slug), JUSTIFICATION, format="json")
 
         assert response.status_code == status.HTTP_201_CREATED
         assert response.data['auto_approved'] is True
@@ -171,7 +175,7 @@ class TestSiteOrgLinkAutoApprove:
         site = SiteFactory()
 
         api_client.force_authenticate(user=admin)
-        response = api_client.post(self.URL.format(slug=site.slug))
+        response = api_client.post(self.URL.format(slug=site.slug), JUSTIFICATION, format="json")
 
         assert response.status_code == status.HTTP_201_CREATED
         assert response.data['auto_approved'] is True
@@ -182,7 +186,7 @@ class TestSiteOrgLinkAutoApprove:
         site = SiteFactory()
 
         api_client.force_authenticate(user=user)
-        response = api_client.post(self.URL.format(slug=site.slug))
+        response = api_client.post(self.URL.format(slug=site.slug), JUSTIFICATION, format="json")
 
         assert response.status_code == status.HTTP_201_CREATED
         assert response.data['auto_approved'] is False

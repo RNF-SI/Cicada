@@ -325,20 +325,11 @@ class Role(AbstractUser):
         version = SiteConfiguration.get_instance().cgu_version
         return self.cgu_acceptees_le is None or self.cgu_acceptees_le < version
 
-    def request_deletion(self):
-        """
-        Demande la suppression du compte (RGPD).
-        Enregistre la date de demande et desactive le compte.
-        """
-        from django.utils import timezone
-        self.deletion_requested_at = timezone.now()
-        self.active = False
-        self.save(update_fields=['deletion_requested_at', 'active'])
-
     def anonymize(self):
         """
         Anonymise les donnees personnelles du compte (RGPD).
-        Appele apres le delai de grace de 30 jours.
+        Appelé par le super administrateur qui traite la demande (#908 : plus
+        d'anonymisation automatique après un délai).
         """
         from django.utils import timezone
         import uuid
@@ -401,22 +392,6 @@ class Role(AbstractUser):
                 message=Replace(F('message'), Value(texte), Value(neutre)))
             Notification.objects.filter(title__contains=texte).update(
                 title=Replace(F('title'), Value(texte), Value(neutre)))
-
-    def can_be_anonymized(self):
-        """
-        Verifie si le compte peut etre anonymise.
-        Le delai de grace est de 30 jours apres la demande.
-        """
-        from django.utils import timezone
-        from datetime import timedelta
-
-        if not self.deletion_requested_at:
-            return False
-        if self.is_anonymized:
-            return False
-
-        grace_period = timedelta(days=30)
-        return timezone.now() >= self.deletion_requested_at + grace_period
 
     class Meta:
         db_table = '"utilisateurs"."t_roles"'

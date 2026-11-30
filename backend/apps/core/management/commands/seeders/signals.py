@@ -20,7 +20,7 @@ def _get_signal_registry() -> List[Tuple[Any, Callable, Any]]:
     # Import des modeles et handlers de signaux (lazy)
     from apps.users.models import Role, BibOrganismes, CorRoleSite, Site
     from apps.notifications.models import ValidationRequest
-    from apps.plans.models import PlanGestion
+    from apps.plans.models import CorRolePlan, PlanGestion
     from apps.notifications import signals as notif_signals
     from apps.users import signals as user_signals
     from apps.core import activity_signals
@@ -33,6 +33,7 @@ def _get_signal_registry() -> List[Tuple[Any, Callable, Any]]:
         # #446 — check_site_orphaned_on_user_removal retiré (doublon) ; la
         # détection est faite par users.signals.check_site_orphaned_after_user_removed.
         (post_delete, notif_signals.notify_user_removed_from_site, CorRoleSite),
+        (post_delete, notif_signals.notify_user_removed_from_plan, CorRolePlan),
         (pre_save, notif_signals.track_user_deactivation, Role),
         (post_save, notif_signals.notify_user_deactivation, Role),
         (post_save, notif_signals.notify_new_validation_request, ValidationRequest),

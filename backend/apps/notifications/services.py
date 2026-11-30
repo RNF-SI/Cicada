@@ -805,6 +805,23 @@ class NotificationService:
         # On ne cree donc pas de doublon ici.
 
     @staticmethod
+    def notify_user_reactivated(user):
+        """#908 — prévient la personne que son compte est de nouveau actif.
+
+        Par e-mail aussi : tant qu'elle se croit désactivée, elle ne se connecte
+        pas pour lire ses notifications.
+        """
+        NotificationService.create_notification(
+            recipient=user,
+            notification_type='account_activated',
+            title="Votre compte a été réactivé",
+            message="Votre compte a été réactivé par un administrateur : "
+                    "vous pouvez de nouveau vous connecter.",
+            priority='high',
+            send_email=True,
+        )
+
+    @staticmethod
     def notify_user_deactivated(user, deactivated_by, reason=None):
         """Prévient la personne que son compte est désactivé (#897).
 
@@ -1308,6 +1325,63 @@ class ValidationService:
         validators = ValidationService.get_validators_for_request(validation_request)
         return user in validators
 
+    # #908 — champs dont dépendent les validateurs de chaque type (lus par
+    # `get_validators_for_request` et ses `_get_*_validators`). Deux demandes de
+    # même type et de mêmes valeurs ont les mêmes validateurs : ils ne se
+    # calculent qu'une fois. Un type absent d'ici se calcule demande par demande.
+    # Toute dépendance nouvelle d'un `_get_*_validators` s'ajoute ici (garde-fou :
+    # test_comptes_validations_908.py, même résultat que le calcul unitaire).
+    CHAMPS_DES_VALIDATEURS = {
+        'user_registration': ('requested_organisme_id',),
+        'site_access': ('target_site_id',),
+        'referent_validation': ('target_site_id',),
+        'plan_access': ('target_plan_id',),
+        'admin_deactivation': (),
+        'admin_promotion': (),
+        'admin_demotion': (),
+        'organisme_creation': (),
+        'site_creation': ('requester_id',),
+        'site_org_link': ('requested_organisme_id',),
+        'site_org_unlink': ('requested_organisme_id',),
+        'invite_org_to_site': ('requested_organisme_id',),
+        'invite_user_to_site': ('target_user_id',),
+        'plan_site_link': ('target_plan_id', 'target_site_id', 'requester_id'),
+    }
+
+    @staticmethod
+    def validateurs_par_demande(demandes):
+        """#908 — validateurs de plusieurs demandes : {id de la demande: set de Role}.
+
+        Même résultat que `get_validators_for_request` appelé pour chacune, sans
+        recalculer les demandes qui partagent type et cible.
+        """
+        cache = {}
+        resultat = {}
+        for demande in demandes:
+            champs = ValidationService.CHAMPS_DES_VALIDATEURS.get(demande.request_type)
+            cle = ((demande.request_type,) + tuple(getattr(demande, c) for c in champs)
+                   if champs is not None else ('demande', demande.pk))
+            if cle not in cache:
+                cache[cle] = ValidationService.get_validators_for_request(demande)
+            resultat[demande.id] = cache[cle]
+        return resultat
+
+    @staticmethod
+    def _demandes_validables_par(user, demandes):
+        """Ids des demandes de `demandes` que `user` peut valider (règles de
+        `can_validate_request`, validateurs calculés une fois par groupe)."""
+        validateurs = ValidationService.validateurs_par_demande(demandes)
+        return [d.id for d in demandes
+                if not (d.requester_id and d.requester_id == user.pk)
+                and user in validateurs[d.id]]
+
+    @staticmethod
+    def _demandes_en_attente():
+        from .models import ValidationRequest
+        return list(ValidationRequest.objects.filter(status='pending').select_related(
+            'requester__id_organisme', 'target_site', 'target_plan', 'target_user',
+            'requested_organisme'))
+
     @staticmethod
     def get_pending_requests_for_user(user):
         """
@@ -1326,11 +1400,9 @@ class ValidationService:
         if user.is_super_admin():
             return pending
 
-        # Filtrer selon le role
-        result_ids = []
-        for request in pending:
-            if ValidationService.can_validate_request(user, request):
-                result_ids.append(request.id)
+        # Filtrer selon le role (#908 : validateurs calculés une fois par groupe)
+        result_ids = ValidationService._demandes_validables_par(
+            user, ValidationService._demandes_en_attente())
 
         return ValidationRequest.objects.filter(id__in=result_ids)
 
@@ -1370,10 +1442,8 @@ class ValidationService:
             result_ids.update(org_requests.values_list('id', flat=True))
 
         # 3. Demandes en attente que l'utilisateur peut encore valider
-        pending = ValidationRequest.objects.filter(status='pending')
-        for request in pending:
-            if ValidationService.can_validate_request(user, request):
-                result_ids.add(request.id)
+        result_ids.update(ValidationService._demandes_validables_par(
+            user, ValidationService._demandes_en_attente()))
 
         return ValidationRequest.objects.filter(id__in=result_ids)
 

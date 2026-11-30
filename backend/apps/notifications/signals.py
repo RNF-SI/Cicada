@@ -84,6 +84,38 @@ def notify_user_removed_from_site(sender, instance, **kwargs):
         logger.warning(f"Could not notify user removal from site: {e}")
 
 
+@receiver(post_delete, sender='plans.CorRolePlan')
+def notify_user_removed_from_plan(sender, instance, **kwargs):
+    """#908 — prévient la personne retirée d'un plan (`user_removed_plan`).
+
+    Rien quand la ligne part avec le plan ou le compte supprimé : la
+    notification pointerait vers un plan qui n'existe plus.
+    """
+    from django.db.models import QuerySet
+
+    from apps.plans.models import PlanGestion
+    from apps.users.models import Role
+    from .services import NotificationService
+
+    origin = kwargs.get('origin')
+    origin_model = origin.model if isinstance(origin, QuerySet) else type(origin)
+    if origin_model in (PlanGestion, Role):
+        return
+
+    try:
+        plan = instance.plan_de_gestion
+        NotificationService.create_notification(
+            recipient=instance.id_role,
+            notification_type='user_removed_plan',
+            title=f"Vous avez été retiré du plan {plan.nom}",
+            message=f"Vous n'êtes plus membre du plan de gestion {plan.nom}.",
+            priority='medium',
+            related_plan=plan,
+        )
+    except Exception as e:  # noqa: BLE001 — une notification ne bloque pas le retrait
+        logger.warning(f"Could not notify user removal from plan: {e}")
+
+
 @receiver(pre_save, sender='users.Role')
 def track_user_deactivation(sender, instance, **kwargs):
     """
@@ -103,11 +135,14 @@ def track_user_deactivation(sender, instance, **kwargs):
             instance._was_active = old_instance.active
         else:
             instance._was_deactivated = False
+        # #908 — et la réactivation, pour prévenir la personne.
+        instance._was_reactivated = not old_instance.active and instance.active
 
         # Detecter le changement d'organisme
         instance._old_organisme = old_instance.id_organisme
     except sender.DoesNotExist:
         instance._was_deactivated = False
+        instance._was_reactivated = False
         instance._old_organisme = None
 
 
@@ -130,6 +165,13 @@ def notify_user_deactivation(sender, instance, created, **kwargs):
                 reason=instance.deactivation_reason
             )
             logger.info(f"User {instance} was deactivated by {instance.deactivated_by}")
+
+    if getattr(instance, '_was_reactivated', False):
+        from .services import NotificationService
+
+        # #908 — `account_activated` était déclaré mais jamais envoyé.
+        instance._was_reactivated = False  # un second save() ne renotifie pas
+        NotificationService.notify_user_reactivated(user=instance)
 
 
 @receiver(post_save, sender='users.Role')

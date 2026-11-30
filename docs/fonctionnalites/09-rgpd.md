@@ -43,9 +43,9 @@ Le compte n'est pas supprimé : il reste référent ou membre de ses plans et si
 - **OpenID Connect** : un compte anonymisé ou désactivé est refusé au retour du fournisseur.
 - `GET /api/users/users/auth_provider/` renvoie le mode de connexion en service (`local` ou `geonature`), lu par `reglages.actuels()` : la page RGPD affiche en mode `geonature` le rappel « copie locale » ci-dessus, et les trois réponses restent offertes. L'ancienne branche `AUTH_PROVIDER=keycloak` (page en lecture seule, gestes refusés) est retirée (#890) : cette valeur n'a jamais été un mode, le démarrage la signale (`authentication.W001`).
 
-### Restes de l'ancien traitement automatique
+### Pas de traitement automatique
 
-`Role.request_deletion()` (qui désactive) et `Role.can_be_anonymized()` (délai de grâce de 30 jours) datent d'un traitement automatique abandonné : les vues ne les appellent pas, et la tâche `process_deletion_requests` n'est plus planifiée. Le profil affiche encore un compte à rebours de 30 jours (`getDaysUntilDeletion()`) que le texte actuel n'utilise pas.
+La demande se traite à la main par le super admin (désactiver, anonymiser ou rejeter). L'ancien traitement automatique (désactivation à la demande, anonymisation après 30 jours par la tâche `process_deletion_requests`, compte à rebours du profil) est retiré (#908) : aucune anonymisation ne part sans geste du super admin.
 
 ## Où dans le code
 
@@ -60,7 +60,6 @@ Le compte n'est pas supprimé : il reste référent ou membre de ses plans et si
 ## Tests
 
 - `backend/tests/integration/test_api_users.py` : `TestUsersRGPDDeletion`, `TestUsersRGPDModelMethods`, `TestUsersRGPDNotifications`, `TestUsersRGPDAdminEndpoints` (`pytest tests/integration/test_api_users.py -k RGPD`)
-- `backend/tests/apps/notifications/test_tasks.py` (`process_deletion_requests`)
 - `frontend/src/app/shared/components/modals/delete-account-modal/delete-account-modal.component.spec.ts`
 
 ## Page d'aide liée

@@ -138,9 +138,12 @@ export interface AccessRequestDialogData {
       }
 
       <mat-form-field appearance="outline" class="full-width">
-        <mat-label>{{ 'accessRequest.dialog.justificationLabel' | translate }}</mat-label>
+        <mat-label>{{ (justificationRequise
+          ? 'accessRequest.dialog.justificationLabelRequired'
+          : 'accessRequest.dialog.justificationLabel') | translate }}</mat-label>
         <textarea
           matInput
+          [required]="justificationRequise"
           [(ngModel)]="justification"
           [placeholder]="'accessRequest.dialog.justificationPlaceholder' | translate"
           rows="4"
@@ -322,8 +325,24 @@ export class AccessRequestDialogComponent {
     return this.data.type === 'site' && this.data.siteMode === 'organisme';
   }
 
+  /**
+   * #908 — justification exigée dès qu'une demande d'accès à un site ou de
+   * lien site–organisme part (le serveur la refuse sinon) ; facultative pour
+   * une demande de plan seul.
+   */
+  get justificationRequise(): boolean {
+    return this.data.type === 'site' || this.isCombinedPlanMode;
+  }
+
   /** Verifie si le formulaire peut etre soumis */
   get canSubmit(): boolean {
+    if (this.justificationRequise && !this.justification.trim()) {
+      return false;
+    }
+    return this.cibleChoisie;
+  }
+
+  private get cibleChoisie(): boolean {
     if (this.isSelectionMode) {
       return this.selectedSiteSlug !== null;
     }
@@ -349,7 +368,8 @@ export class AccessRequestDialogComponent {
 
     this.submitting = true;
 
-    const requestData = this.justification ? { justification: this.justification } : undefined;
+    const justification = this.justification.trim();
+    const requestData = justification ? { justification } : undefined;
 
     if (this.data.type === 'plan') {
       const planRequestData = {

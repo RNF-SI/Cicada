@@ -21,6 +21,8 @@ Pour demander l'accès à un plan de gestion existant, descendez jusqu'à la rub
 - « **Demander le lien et l'accès** » sinon : la demande porte sur le site et sur le plan ;
 - « **Redemander** » après un refus.
 
+Dans la fenêtre qui s'ouvre, la « **Justification** » est obligatoire dès que la demande porte sur un site (accès à un site, rattachement de votre organisme à un site, « Demander le lien et l'accès ») : le bouton « **Envoyer la demande** » reste grisé tant qu'elle est vide. Pour l'accès au plan seul, elle reste facultative.
+
 Cette rubrique n'apparaît pas pour les administrateurs, qui accèdent déjà aux plans de leur périmètre. Le rédacteur externe dispose à sa place de la rubrique « Trouver un plan à rédiger ».
 
 La demande est transmise aux référents du plan et aux administrateurs de son organisme ; vous la suivez dans « Mes demandes » ([§ 3.3.4](en-tete.md#334-mes-demandes-daccès)). Pour un plan d'une autre structure, passez par l'exploration des données ([§ 3.8](exploration.md)).

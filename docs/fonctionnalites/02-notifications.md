@@ -58,7 +58,7 @@ Les seeders coupent ces signaux (`signals_disabled()`, voir [13. Données de tes
 | Passage de référentiel (#751) | référents des plans concernés, à défaut admin OG | `referentiel_actions` puis `referentiel_actions_suivi` (medium) | au choix du passage |
 | Demande RGPD et sa suite | voir [09. RGPD](09-rgpd.md) | `system_alert` (medium), `account_deactivated` (high) | selon priorité |
 
-`plans_orphaned_summary` n'est plus émis (audits hebdomadaires supprimés) ; `user_removed_plan` et `account_activated` existent dans la liste des types mais aucun code ne les émet (seul le jeu d'essai les crée).
+`plans_orphaned_summary` n'est plus émis (audits hebdomadaires supprimés). Depuis #908 : `account_activated` (high, donc e-mail) prévient la personne dont le compte est réactivé (`notify_user_deactivation`, `NotificationService.notify_user_reactivated()`) ; `user_removed_plan` (medium) prévient la personne retirée d'un plan (`notify_user_removed_from_plan`, `post_delete` de `CorRolePlan`), sauf quand la ligne part avec le plan ou le compte supprimé.
 
 ### Doublons
 

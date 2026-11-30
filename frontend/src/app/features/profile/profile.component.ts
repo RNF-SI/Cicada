@@ -150,24 +150,6 @@ export class ProfileComponent {
   }
 
   /**
-   * Calcule le nombre de jours restants avant anonymisation.
-   */
-  getDaysUntilDeletion(): number {
-    const user = this.currentUser();
-    if (!user?.deletion_requested_at) return 0;
-
-    const requestDate = new Date(user.deletion_requested_at);
-    const deletionDate = new Date(requestDate);
-    deletionDate.setDate(deletionDate.getDate() + 30);
-
-    const now = new Date();
-    const diffTime = deletionDate.getTime() - now.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-    return Math.max(0, diffDays);
-  }
-
-  /**
    * Ouvre le dialogue de confirmation de suppression de compte.
    */
   openDeleteAccountDialog(): void {

@@ -1001,17 +1001,6 @@ class TestSetIdentifiant:
 class TestUsersRGPDModelMethods:
     """Tests for RGPD model methods on User."""
 
-    def test_request_deletion_method(self):
-        """Test Role.request_deletion() method - still deactivates (for backward compat)."""
-        user = RoleFactory(active=True)
-
-        # The model method still deactivates (used internally)
-        # The API endpoint now keeps account active
-        user.request_deletion()
-
-        assert user.active is False  # Model method still deactivates
-        assert user.deletion_requested_at is not None
-
     def test_anonymize_method(self):
         """Test Role.anonymize() method."""
         from django.utils import timezone
@@ -1032,43 +1021,6 @@ class TestUsersRGPDModelMethods:
         assert '@deleted.local' in user.email
         assert user.nom_role == 'Utilisateur'
         assert user.prenom_role == 'Anonymise'
-
-    def test_can_be_anonymized_no_request(self):
-        """Test can_be_anonymized returns False when no deletion requested."""
-        user = RoleFactory(active=True)
-        assert user.can_be_anonymized() is False
-
-    def test_can_be_anonymized_already_anonymized(self):
-        """Test can_be_anonymized returns False when already anonymized."""
-        from django.utils import timezone
-        user = RoleFactory(
-            is_anonymized=True,
-            email='anonymized_123@deleted.local'
-        )
-        user.deletion_requested_at = timezone.now()
-        user.save()
-
-        assert user.can_be_anonymized() is False
-
-    def test_can_be_anonymized_within_grace_period(self):
-        """Test can_be_anonymized returns False within 30-day grace period."""
-        from django.utils import timezone
-        user = RoleFactory(active=False)
-        user.deletion_requested_at = timezone.now()
-        user.save()
-
-        assert user.can_be_anonymized() is False
-
-    def test_can_be_anonymized_after_grace_period(self):
-        """Test can_be_anonymized returns True after 30-day grace period."""
-        from django.utils import timezone
-        from datetime import timedelta
-
-        user = RoleFactory(active=False)
-        user.deletion_requested_at = timezone.now() - timedelta(days=31)
-        user.save()
-
-        assert user.can_be_anonymized() is True
 
 
 @pytest.mark.django_db

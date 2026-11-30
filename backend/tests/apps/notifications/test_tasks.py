@@ -15,7 +15,6 @@ from apps.notifications.tasks import (
     send_registration_rejected_email,
     cleanup_old_notifications,
     cleanup_expired_pending_users,
-    process_deletion_requests
 )
 from apps.notifications.models import Notification, ValidationRequest, PendingUser
 from apps.users.models import Role, Site, CorRoleSite, BibOrganismes
@@ -308,68 +307,6 @@ class TestCleanupExpiredPendingUsers:
         assert recent_request.status == 'pending'
         assert PendingUser.objects.filter(email='recent@test.com').exists()
 
-
-@pytest.mark.django_db
-@pytest.mark.unit
-class TestProcessDeletionRequests:
-    """Tests for process_deletion_requests task (RGPD)."""
-
-    @patch.object(Role, 'can_be_anonymized', return_value=True)
-    @patch.object(Role, 'anonymize')
-    def test_process_deletion_requests_anonymizes_eligible(self, mock_anonymize, mock_can_anonymize):
-        """Test task anonymizes eligible users."""
-        user = RoleFactory()
-        user.deletion_requested_at = timezone.now() - timedelta(days=31)
-        user.is_anonymized = False
-        user.save()
-
-        process_deletion_requests()
-
-        mock_anonymize.assert_called_once()
-
-    @patch.object(Role, 'can_be_anonymized', return_value=False)
-    @patch.object(Role, 'anonymize')
-    def test_process_deletion_requests_skips_ineligible(self, mock_anonymize, mock_can_anonymize):
-        """Test task skips users not eligible for anonymization."""
-        user = RoleFactory()
-        user.deletion_requested_at = timezone.now() - timedelta(days=31)
-        user.is_anonymized = False
-        user.save()
-
-        process_deletion_requests()
-
-        mock_anonymize.assert_not_called()
-
-    def test_process_deletion_requests_skips_already_anonymized(self):
-        """Test task skips already anonymized users."""
-        user = RoleFactory()
-        user.deletion_requested_at = timezone.now() - timedelta(days=31)
-        user.is_anonymized = True
-        user.save()
-
-        # Should not raise and should not process
-        process_deletion_requests()
-
-    @patch.object(Role, 'can_be_anonymized', return_value=True)
-    @patch.object(Role, 'anonymize')
-    @patch('apps.notifications.services.NotificationService')
-    def test_process_deletion_requests_notifies_super_admins(self, mock_service, mock_anonymize, mock_can_anonymize):
-        """Test task notifies super admins after anonymization."""
-        super_admin = SuperAdminFactory()
-
-        user = RoleFactory()
-        user.deletion_requested_at = timezone.now() - timedelta(days=31)
-        user.is_anonymized = False
-        user.save()
-
-        process_deletion_requests()
-
-        mock_service.create_notification.assert_called()
-
-
-# =============================================================================
-# EMAIL TEMPLATE RENDERING TESTS
-# =============================================================================
 
 @pytest.mark.django_db
 @pytest.mark.unit

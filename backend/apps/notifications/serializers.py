@@ -692,10 +692,10 @@ class SiteAccessRequestSerializer(serializers.Serializer):
     """Serializer pour demander l'acces a un site."""
 
     justification = serializers.CharField(
-        required=False,
-        allow_blank=True,
+        required=True,
+        allow_blank=False,
         max_length=2000,
-        help_text=_("Motif de la demande")
+        help_text=_("Motif de la demande (obligatoire, #908)")
     )
 
 
