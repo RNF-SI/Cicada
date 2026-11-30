@@ -10,7 +10,16 @@ référentiels servis.
 import pytest
 from django.db.utils import IntegrityError
 
-from apps.index.models import ContenuIndexe, PlanIndexe
+from django.contrib.postgres.search import SearchQuery
+
+from apps.index.models import SEARCH_CONFIG, ContenuIndexe, PlanIndexe
+
+
+def _mot(mot):
+    # Configuration explicite, comme le code (`filters.py`) : sans elle, la
+    # requête prend la configuration par défaut de la base (française en
+    # développement, anglaise sur l'image PostGIS de la CI).
+    return SearchQuery(mot, config=SEARCH_CONFIG)
 
 
 class TestSante:
@@ -86,7 +95,7 @@ class TestVecteursDeRecherche:
     def test_le_vecteur_ignore_les_accents(self, plan):
         """« foret » doit trouver « Forêt » — c'est tout l'objet de la config."""
         self._document(plan)
-        trouve = ContenuIndexe.objects.filter(search_titre='foret')
+        trouve = ContenuIndexe.objects.filter(search_titre=_mot('foret'))
         assert trouve.count() == 1
 
     def test_les_rattachements_sont_dans_le_mode_titres(self, plan):
@@ -96,13 +105,13 @@ class TestVecteursDeRecherche:
         du texte de contexte.
         """
         self._document(plan, rattachements='Alnus glutinosa')
-        assert ContenuIndexe.objects.filter(search_titre='glutinosa').count() == 1
+        assert ContenuIndexe.objects.filter(search_titre=_mot('glutinosa')).count() == 1
 
     def test_le_contexte_n_est_que_dans_le_mode_elargi(self, plan):
         """La frontière entre les deux modes : ce que l'objet porte / ce que ses parents disent."""
         self._document(plan, contexte='Objectif de restauration hydraulique')
-        assert ContenuIndexe.objects.filter(search_titre='hydraulique').count() == 0
-        assert ContenuIndexe.objects.filter(search_full='hydraulique').count() == 1
+        assert ContenuIndexe.objects.filter(search_titre=_mot('hydraulique')).count() == 0
+        assert ContenuIndexe.objects.filter(search_full=_mot('hydraulique')).count() == 1
 
 
 class TestReferentiels:
