@@ -50,6 +50,39 @@ def delete_orphaned_facteur_influence(sender, instance, **kwargs):
     FacteurInfluence.objects.filter(pk=facteur_id).delete()
 
 
+def oo_orphelin(oo_id) -> bool:
+    """#832 — Un OO sans pression ni enjeu direct (FCR) n'est plus rattaché à
+    aucun plan."""
+    from .models_enjeux import CorOoPression, ObjectifOperationnel
+
+    return (ObjectifOperationnel.objects.filter(pk=oo_id, id_enjeu__isnull=True).exists()
+            and not CorOoPression.objects.filter(id_oo_id=oo_id).exists())
+
+
+@receiver(post_delete, sender='plans.CorOoPression')
+def delete_orphaned_objectif_operationnel(sender, instance, **kwargs):
+    """#832 — Supprime l'OO qui n'est plus rattaché à aucune pression ni enjeu.
+
+    L'OO tient à ses pressions par une table de liaison : supprimer une
+    pression, un facteur, un enjeu ou un plan n'effaçait que les liaisons et
+    laissait l'OO et tout son sous-arbre (RA, indicateurs, actions…) sans
+    rattachement. Même mécanique que les facteurs ci-dessus. La garde du suivi
+    (#829, `suivi_porte`) compte ces OO dans ce qu'une suppression emporte.
+    """
+    from django.db.models import QuerySet
+
+    from .models_enjeux import ObjectifOperationnel
+
+    origin = kwargs.get('origin')
+    origin_model = origin.model if isinstance(origin, QuerySet) else type(origin)
+    if origin_model is ObjectifOperationnel:
+        return  # l'OO lui-même part : ses liaisons avec lui
+    if instance.id_oo_id is None or not oo_orphelin(instance.id_oo_id):
+        return
+    logger.debug("Suppression de l'OO orphelin %s (plus aucune pression)", instance.id_oo_id)
+    ObjectifOperationnel.objects.filter(pk=instance.id_oo_id).delete()
+
+
 @receiver(post_save, sender='plans.CorRolePlan')
 def rattacher_organisme_du_redacteur_membre(sender, instance, created, **kwargs):
     """#714 — un rédacteur externe rattaché au plan rend son organisme rédacteur."""

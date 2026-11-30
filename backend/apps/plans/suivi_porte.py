@@ -37,24 +37,64 @@ class SuppressionBloqueeParLeSuivi(APIException):
     default_code = CODE
 
 
+def _orphelins_par_signal(lignes):
+    """#832 — Ce que les signaux de nettoyage (`signals.py`) supprimeraient en
+    plus de la cascade : facteurs d'influence dont toutes les liaisons à un
+    enjeu partent, OO dont toutes les pressions partent (sans enjeu direct). Le
+    ``Collector`` ne suit que les clés étrangères : sans ce relevé, la garde
+    ne verrait pas le suivi du sous-arbre de ces objets."""
+    from .models_enjeux import CorFacteurEnjeu, CorOoPression, FacteurInfluence, ObjectifOperationnel
+
+    nouveaux = []
+    liaisons = {l.pk for l in lignes.get(CorFacteurEnjeu, [])}
+    if liaisons:
+        deja = {f.pk for f in lignes.get(FacteurInfluence, [])}
+        ids = set(CorFacteurEnjeu.objects.filter(pk__in=liaisons)
+                  .values_list('id_facteur_influence_id', flat=True)) - deja
+        restants = set(CorFacteurEnjeu.objects.filter(id_facteur_influence_id__in=ids)
+                       .exclude(pk__in=liaisons).values_list('id_facteur_influence_id', flat=True))
+        nouveaux.extend(FacteurInfluence.objects.filter(pk__in=ids - restants))
+    liaisons = {l.pk for l in lignes.get(CorOoPression, [])}
+    if liaisons:
+        deja = {o.pk for o in lignes.get(ObjectifOperationnel, [])}
+        ids = set(CorOoPression.objects.filter(pk__in=liaisons).values_list('id_oo_id', flat=True)) - deja
+        restants = set(CorOoPression.objects.filter(id_oo_id__in=ids)
+                       .exclude(pk__in=liaisons).values_list('id_oo_id', flat=True))
+        nouveaux.extend(ObjectifOperationnel.objects.filter(pk__in=ids - restants, id_enjeu__isnull=True))
+    return nouveaux
+
+
 def _lignes_emportees(*lots):
-    """{modèle: [objets]} que la suppression de ces lots effacerait. Un lot est
-    une liste (ou un queryset) d'objets d'un même modèle."""
+    """{modèle: [objets]} que la suppression de ces lots effacerait, signaux de
+    nettoyage compris (#832). Un lot est une liste (ou un queryset) d'objets
+    d'un même modèle."""
     lots = [lot for lot in (list(lot) for lot in lots) if lot]
     if not lots:
         return {}
     collector = Collector(using=router.db_for_write(type(lots[0][0])))
+
+    def lignes_collectees():
+        lignes = defaultdict(list)
+        for modele, objets in collector.data.items():
+            lignes[modele].extend(objets)
+        for queryset in collector.fast_deletes:
+            lignes[queryset.model].extend(queryset)
+        return lignes
+
     try:
         for lot in lots:
             collector.collect(lot)
+        # Point fixe : un facteur orphelin emporte des pressions, donc des
+        # liaisons d'OO, qui peuvent rendre des OO orphelins à leur tour.
+        while True:
+            lignes = lignes_collectees()
+            orphelins = _orphelins_par_signal(lignes)
+            if not orphelins:
+                return lignes
+            for modele in {type(o) for o in orphelins}:
+                collector.collect([o for o in orphelins if type(o) is modele])
     except (ProtectedError, RestrictedError):
         return {}  # la suppression sera refusée de toute façon
-    lignes = defaultdict(list)
-    for modele, objets in collector.data.items():
-        lignes[modele].extend(objets)
-    for queryset in collector.fast_deletes:
-        lignes[queryset.model].extend(queryset)
-    return lignes
 
 
 def actions_detachees(lignes):

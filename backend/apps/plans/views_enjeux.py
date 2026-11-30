@@ -1518,13 +1518,16 @@ class ObjectifOperationnelViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplo
             return blocked
 
         with transaction.atomic():
-            oo.pressions.remove(pression_id)
-            if not oo.pressions.exists() and not oo.id_enjeu_id:
-                # #829 — l'OO va être supprimé : refusé s'il emporte du suivi
-                # (l'exception annule aussi le retrait du lien) ; #885 — les
-                # actions sans suivi qu'il laisserait orphelines partent avec lui.
+            derniere = (not oo.id_enjeu_id
+                        and not oo.pressions.exclude(pk=pression_id).exists())
+            if derniere:
+                # #829 — l'OO va être supprimé : refusé s'il emporte du suivi,
+                # contrôlé AVANT le retrait du lien, qui le supprime (signal,
+                # #832) ; #885 — les actions sans suivi qu'il laisserait
+                # orphelines partent avec lui.
                 supprimer_sans_orphelines(oo)
                 return Response(status=status.HTTP_204_NO_CONTENT)
+            oo.pressions.remove(pression_id)
 
         oo.id_utilisateur_maj = request.user
         oo.save(update_fields=['id_utilisateur_maj', 'date_maj'])

@@ -93,3 +93,8 @@ plans.0153_suivi_version_rattrapage : RunPython au retour vide
 # le retrait de la colonne, et son retour (`rendre_id_fcen`) les y remet.
 plans.0155_retire_id_docgestion_fcen : RemoveField plangestion.id_docgestion_fcen
 core.0022_retire_enable_docgestion_fcen : RemoveField siteconfiguration.enable_docgestion_fcen
+# #832 — suppression des objectifs opérationnels orphelins (sans pression ni
+# enjeu, rattachés à aucun plan, invisibles partout) et des actions qu'ils
+# laissaient détachées sans réalisation. Rien d'affiché n'est perdu ; le
+# retour ne peut pas recréer ce qui a été supprimé.
+plans.0159_oo_orphelins : RunPython au retour vide

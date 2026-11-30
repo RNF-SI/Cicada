@@ -144,3 +144,37 @@ def test_une_erreur_d_integrite_non_prevue_repond_409():
     assert 'correlation_id' in reponse.data
     # Le texte de la base (noms de tables, valeurs) ne sort pas.
     assert 't_plan_gestion' not in str(reponse.data)
+
+
+def test_supprimer_un_plan_ne_laisse_aucune_ligne_de_son_arborescence():
+    """#832 — les objectifs opérationnels tiennent à leurs pressions par une
+    table de liaison : sans nettoyage, ils restaient en base (avec RA,
+    indicateurs, métriques) une fois le plan supprimé."""
+    from apps.plans.models_enjeux import (
+        CorOoPression, Enjeu, FacteurInfluence, ObjectifOperationnel, Pression, ResultatAttendu,
+    )
+    from apps.plans.models_indicateurs import Indicateur, Metrique
+    from tests.factories.enjeux import (
+        EnjeuFactory, FacteurInfluenceFactory, IndicateurFactory, MetriqueFactory,
+        ObjectifOperationnelFactory, PressionFactory, ResultatAttenduFactory,
+    )
+
+    pc = construire_plan_complet()
+    enjeu = EnjeuFactory(id_pg=pc.plan)
+    pression = PressionFactory(id_facteur_influence=FacteurInfluenceFactory(id_enjeu=enjeu))
+    oo = ObjectifOperationnelFactory()
+    CorOoPression.objects.create(id_oo=oo, id_pression=pression)
+    ra = ResultatAttenduFactory(id_oo=oo)
+    metrique = MetriqueFactory(id_indicateur=IndicateurFactory(id_ne=None, id_resultat_attendu=ra))
+    enjeux = list(Enjeu.objects.filter(id_pg=pc.plan).values_list('pk', flat=True))
+
+    reponse = _client(pc.admin).delete(f'/api/plans/plans/{pc.plan.pk}/')
+    assert reponse.status_code in (200, 204), reponse.content[:300]
+
+    assert not Enjeu.objects.filter(pk__in=enjeux).exists()
+    assert not FacteurInfluence.objects.filter(pk=pression.id_facteur_influence_id).exists()
+    assert not Pression.objects.filter(pk=pression.pk).exists()
+    assert not ObjectifOperationnel.objects.filter(pk=oo.pk).exists()
+    assert not ResultatAttendu.objects.filter(pk=ra.pk).exists()
+    assert not Indicateur.objects.filter(pk=metrique.id_indicateur_id).exists()
+    assert not Metrique.objects.filter(pk=metrique.pk).exists()
