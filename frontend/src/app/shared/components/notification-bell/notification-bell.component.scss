@@ -85,18 +85,6 @@
     color: $primary-color;
   }
 
-  .mark-all-btn {
-    font-size: $font-size-small;
-    color: $primary-color;
-    background: none;
-    border: none;
-    cursor: pointer;
-    text-decoration: underline;
-
-    &:hover {
-      color: darken($primary-color, 10%);
-    }
-  }
 }
 
 // Liste des notifications

@@ -10,6 +10,10 @@ from .models import PlanGestion, CorPgFichier
 from apps.core.models import Nomenclature
 
 
+class CharInFilter(filters.BaseInFilter, filters.CharFilter):
+    """Liste de valeurs séparées par des virgules (`?champ__in=a,b`)."""
+
+
 class PlanGestionFilter(filters.FilterSet):
     """
     Filtres pour les Plans de Gestion.
@@ -17,6 +21,9 @@ class PlanGestionFilter(filters.FilterSet):
 
     # Filtres de base
     statut = filters.ChoiceFilter(choices=PlanGestion.STATUT_CHOICES)
+    # #898 — plusieurs statuts (`?statut__in=valide,modifie`) : « Validé » de
+    # l'administration couvre aussi les versions « Modifié ».
+    statut__in = CharInFilter(field_name='statut', lookup_expr='in')
     gestion_partagee = filters.BooleanFilter()
     ct88 = filters.BooleanFilter()
     risque_incendie = filters.BooleanFilter()

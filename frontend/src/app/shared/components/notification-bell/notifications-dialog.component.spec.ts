@@ -282,26 +282,14 @@ describe('NotificationsDialogComponent', () => {
 
   // ==================== MARK ALL AS READ ====================
 
-  describe('Mark All As Read', () => {
-    beforeEach(fakeAsync(() => {
+  // #898 — l'ouverture de la cloche marque déjà tout comme lu : le bouton
+  // « Tout marquer comme lu » n'apparaissait presque jamais, il est retiré.
+  describe('Tout marquer comme lu (#898)', () => {
+    it('n\'est plus proposé dans la fenêtre', fakeAsync(() => {
       fixture.detectChanges();
       tick();
-      markAllAsReadMock.mockClear();
-    }));
-
-    it('should call service to mark all as read', fakeAsync(() => {
-      component.markAllAsRead();
-      tick();
-
-      expect(markAllAsReadMock).toHaveBeenCalled();
-    }));
-
-    it('should update all notifications in list', fakeAsync(() => {
-      component.markAllAsRead();
-      tick();
-
-      const allRead = component.notifications().every(n => n.read);
-      expect(allRead).toBe(true);
+      expect(fixture.nativeElement.querySelector('.mark-all-btn')).toBeNull();
+      expect((component as unknown as Record<string, unknown>)['markAllAsRead']).toBeUndefined();
     }));
   });
 

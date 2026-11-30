@@ -18,7 +18,7 @@ D'autres personnes accèdent au plan sans y être déclarées : les utilisateurs
 ## 4.14.1. Ouvrir la fenêtre « Gérer les utilisateurs du plan »
 
 - dans la vue d'ensemble du plan, section « Utilisateurs », cliquez sur l'icône crayon « **Gérer les utilisateurs** », quel que soit le statut du plan ;
-- ou, dans l'espace Administration, page « Plans de gestion » ([§ 5.8](../admin-organisme/plans.md)), cliquez sur l'icône « **Gérer les référents** » de la ligne du plan. Elle ouvre la même fenêtre.
+- ou, dans l'espace Administration, page « Plans de gestion » ([§ 5.8](../admin-organisme/plans.md)), cliquez sur l'icône « **Gérer les utilisateurs du plan** » de la ligne du plan. Elle ouvre la même fenêtre.
 
 Ces deux accès sont réservés aux référents du plan et à ses gestionnaires (administrateurs d'un organisme gestionnaire, rédacteur général, super administrateur).
 

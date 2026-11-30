@@ -170,7 +170,9 @@ export class AdminPlansComponent implements OnInit, OnDestroy {
     par_statut: {},
   });
   totalPlans = computed(() => this.statsSignal().total);
-  plansValides = computed(() => this.statsSignal().par_statut['valide'] || 0);
+  // #898 — « Modifié » est une version validée : comptée avec les validés.
+  plansValides = computed(() =>
+    (this.statsSignal().par_statut['valide'] || 0) + (this.statsSignal().par_statut['modifie'] || 0));
   plansBrouillon = computed(() => this.statsSignal().par_statut['draft'] || 0);
   plansArchives = computed(() => this.statsSignal().par_statut['archive'] || 0);
 
@@ -218,9 +220,13 @@ export class AdminPlansComponent implements OnInit, OnDestroy {
         : undefined);
 
     const scope = !this.isSuperAdmin() && !this.isAdminOrganisme() ? 'mine' as const : undefined;
+    // #898 — le filtre « Validé » couvre aussi les versions « Modifié ».
+    const statutChoisi = this.filters.statut()[0] as PlanStatut | undefined;
     const commonFilters = {
       search: this.searchQuery || undefined,
-      statut: (this.filters.statut()[0] as PlanStatut) || undefined,
+      statuts: statutChoisi === 'valide'
+        ? ['valide', 'modifie'] as PlanStatut[]
+        : statutChoisi ? [statutChoisi] : undefined,
       organisme: organismeFilter,
       scope,
     };
@@ -333,7 +339,9 @@ export class AdminPlansComponent implements OnInit, OnDestroy {
 
     dialogRef.afterClosed().subscribe(result => {
       if (result?.success && result?.changed) {
-        this.snackBar.open(this.translate.instant('admin.plans.messages.sitesUpdated'), this.translate.instant('common.actions.close'), { duration: 3000 });
+        // #898 — la fenêtre dit elle-même si une demande de validation est partie.
+        const message = result.message || this.translate.instant('admin.plans.messages.sitesUpdated');
+        this.snackBar.open(message, this.translate.instant('common.actions.close'), { duration: result.hasPending ? 6000 : 3000 });
         this.loadPlans();
       }
     });

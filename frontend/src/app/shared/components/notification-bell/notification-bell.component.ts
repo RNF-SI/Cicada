@@ -96,13 +96,6 @@ export class NotificationBellComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Marque toutes les notifications comme lues.
-   */
-  markAllAsRead(): void {
-    this.notificationService.markAllAsRead().subscribe();
-  }
-
-  /**
    * Appele quand le menu des notifications s'ouvre.
    * Marque automatiquement toutes les notifications comme lues.
    */

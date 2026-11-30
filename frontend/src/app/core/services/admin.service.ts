@@ -496,6 +496,8 @@ export class AdminService {
     page?: number;
     page_size?: number;
     statut?: PlanStatut;
+    /** #898 — plusieurs statuts à la fois (`statut__in`). */
+    statuts?: PlanStatut[];
     organisme?: number;
     site?: number;
     scope?: 'mine';
@@ -509,6 +511,9 @@ export class AdminService {
     }
     if (params?.page_size) {
       httpParams = httpParams.set('page_size', params.page_size.toString());
+    }
+    if (params?.statuts?.length) {
+      httpParams = httpParams.set('statut__in', params.statuts.join(','));
     }
     if (params?.statut) {
       httpParams = httpParams.set('statut', params.statut);
@@ -534,6 +539,8 @@ export class AdminService {
   getPlanStats(params?: {
     search?: string;
     statut?: PlanStatut;
+    /** #898 — plusieurs statuts à la fois (`statut__in`). */
+    statuts?: PlanStatut[];
     organisme?: number;
     site?: number;
     scope?: 'mine';
@@ -541,6 +548,7 @@ export class AdminService {
     let httpParams = new HttpParams();
     if (params?.search) httpParams = httpParams.set('search', params.search);
     if (params?.statut) httpParams = httpParams.set('statut', params.statut);
+    if (params?.statuts?.length) httpParams = httpParams.set('statut__in', params.statuts.join(','));
     if (params?.organisme) httpParams = httpParams.set('organisme', params.organisme.toString());
     if (params?.site) httpParams = httpParams.set('site_id', params.site.toString());
     if (params?.scope) httpParams = httpParams.set('scope', params.scope);

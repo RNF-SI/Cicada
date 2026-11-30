@@ -255,13 +255,13 @@ describe('NotificationBellComponent', () => {
 
   // ==================== MARK ALL AS READ ====================
 
-  describe('Mark All As Read', () => {
-    it('should call service to mark all as read', () => {
+  // #898 — l'ouverture de la cloche marque déjà tout comme lu : le bouton
+  // « Tout marquer comme lu » n'apparaissait presque jamais, il est retiré.
+  describe('Tout marquer comme lu (#898)', () => {
+    it('n\'est plus proposé dans le menu', () => {
       fixture.detectChanges();
-
-      component.markAllAsRead();
-
-      expect(markAllAsReadMock).toHaveBeenCalled();
+      expect(fixture.nativeElement.querySelector('.mark-all-btn')).toBeNull();
+      expect((component as unknown as Record<string, unknown>)['markAllAsRead']).toBeUndefined();
     });
   });
 

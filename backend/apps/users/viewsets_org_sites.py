@@ -76,7 +76,7 @@ def _suppression_du_site_refusee(user, site):
         return None
     if CorSitePg.objects.filter(
             site=site, plan_de_gestion__statut__in=PlanGestion.VALIDATED_STATUSES | {'archive'}).exists():
-        return ("Ce site porte des plans validés ou archivés : il ne peut pas être supprimé. "
+        return ("Ce site porte des plans validés, modifiés ou terminés : il ne peut pas être supprimé. "
                 "Désactivez-le, ou demandez à un super administrateur.")
     autres = CorOgSite.objects.filter(id_site=site).exclude(uuid_og=user.id_organisme_id)
     if autres.exists():

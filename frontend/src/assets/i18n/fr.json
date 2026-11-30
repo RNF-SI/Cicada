@@ -503,7 +503,7 @@
       "actions": {
         "view": "Voir le plan",
         "manageSites": "Gérer les sites",
-        "manageReferents": "Gérer les référents",
+        "manageUsers": "Gérer les utilisateurs du plan",
         "delete": "Supprimer le plan"
       },
       "empty": {
@@ -1445,7 +1445,7 @@
         "found": "La version {{version}} est disponible.",
         "upToDate": "Aucune nouvelle version : l'application est à jour.",
         "failed": "Le serveur de suivi n'a pas pu être interrogé. Détail sur le serveur : /var/log/cicada-maint/heartbeat.log",
-        "noHost": "Le serveur n'a pas pris la demande en charge. Ce bouton nécessite le paquet CICADA 0.1.57 ou plus récent.",
+        "noHost": "Le serveur n'a pas pris la demande en charge : ce bouton nécessite une installation par le paquet CICADA, avec son service de vérification (cicada-heartbeat) actif.",
         "error": "Impossible de lancer la vérification"
       },
       "progress": {
@@ -2294,7 +2294,7 @@
       "newBlankPlan": "À partir d'une base vierge",
       "newBlankPlanDesc": "Créer un nouveau plan de gestion depuis le début",
       "duplicatePlan": "Sur la base d'un PG existant",
-      "duplicatePlanDesc": "Dupliquer un plan déjà existant comme modèle",
+      "duplicatePlanDesc": "Créer une nouvelle version d'un plan existant, qui lui restera rattachée",
       "oldVersions": "Voir les anciennes versions",
       "hideOldVersions": "Masquer les anciennes versions",
       "multisites": "multisites",
@@ -3589,11 +3589,11 @@
           "enjeux": "Enjeux et FCR",
           "enjeuxDescription": "Copie les enjeux, FCR et leurs données associées (taxons, habitats, géologie)",
           "subElements": "Sous-éléments (hiérarchie complète)",
-          "subElementsDescription": "Copie les facteurs d influence, pressions, objectifs, indicateurs et métriques"
+          "subElementsDescription": "Copie les facteurs d'influence, pressions, objectifs, indicateurs et métriques, ainsi que les actions (programmation, financements, RH), les postes et les suivis"
         },
         "hints": {
           "versionChain": "Le nouveau plan rejoindra le cycle de vie de ce plan de départ et y restera rattaché : par défaut sa version sera incrémentée de 1 (même rang).",
-          "excludedData": "Les mesures et opérations ne sont pas copiées.",
+          "excludedData": "Les mesures des indicateurs et les réalisations des actions (suivi) ne sont jamais copiées.",
           "newStatus": "Le nouveau plan sera en statut Brouillon.",
           "subElementsDisabled": "Activez \"Enjeux et FCR\" pour copier les sous-éléments."
         },
@@ -5305,7 +5305,7 @@
       "recurringHint": "Les mois cochés ci-dessous seront appliqués à toutes les années sélectionnées.",
       "estSuiviExistantLabel": "Inventaire ou suivi déjà saisi dans le module Mes inventaires et suivis ?",
       "intituleSuiviLabel": "Intitulé de l'inventaire ou suivi",
-      "aucunSuiviDisponible": "Aucun suivi disponible - module à venir",
+      "aucunSuiviDisponible": "Aucun inventaire ou suivi saisi pour l'instant : répondez « Non » pour le décrire ici.",
       "protocoleTitle": "Protocoles",
       "protocolesMultiplesHint": "Les protocoles de ce suivi se modifient depuis sa fiche, dans le module Inventaires.",
       "descriptionProtocole": "Description du protocole",
@@ -5499,7 +5499,7 @@
       "updateSuccess": "Indicateur mis à jour avec succès",
       "deleteSuccess": "Indicateur supprimé avec succès",
       "deleteError": "La suppression de l'indicateur a échoué.",
-      "deleteConfirm": "Êtes-vous sûr de vouloir supprimer cet indicateur ? Ses métriques et mesures seront également supprimées.",
+      "deleteConfirm": "Êtes-vous sûr de vouloir supprimer cet indicateur et ses métriques ? Si des mesures ont déjà été saisies, la suppression sera refusée.",
       "duplicate": {
         "action": "Dupliquer cet indicateur",
         "title": "Dupliquer un indicateur",

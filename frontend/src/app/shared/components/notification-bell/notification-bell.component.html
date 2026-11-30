@@ -27,11 +27,6 @@
 <mat-menu #notificationMenu="matMenu" class="notification-menu" panelClass="notification-menu-panel">
   <div class="notification-header">
     <span class="notification-title">Notifications</span>
-    @if (hasUnread()) {
-      <button class="mark-all-btn" (click)="markAllAsRead(); $event.stopPropagation()">
-        Tout marquer comme lu
-      </button>
-    }
   </div>
 
   <mat-divider></mat-divider>

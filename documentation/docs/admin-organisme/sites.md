@@ -49,7 +49,7 @@ Le bouton « **Supprimer** » (icône corbeille) s'affiche pour les administrate
 
 CICADA refuse la suppression dans deux cas (seul le super administrateur peut alors supprimer le site) :
 
-- le site porte un plan validé, modifié ou terminé : « Ce site porte des plans validés ou archivés : il ne peut pas être supprimé. » ;
+- le site porte un plan validé, modifié ou terminé : « Ce site porte des plans validés, modifiés ou terminés : il ne peut pas être supprimé. » ;
 - le site est aussi géré par un autre organisme : « Ce site est aussi géré par un autre organisme : il ne peut pas être supprimé d'ici. ».
 
 !!! warning "La suppression d'un site est définitive"

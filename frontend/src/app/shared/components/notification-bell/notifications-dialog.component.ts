@@ -28,12 +28,6 @@ import { NotificationListItem } from '../../../core/models/notification.model';
       <div class="dialog-header">
         <h2>Mes notifications</h2>
         <div class="header-actions">
-          @if (unreadCount() > 0) {
-            <button class="mark-all-btn" (click)="markAllAsRead()">
-              <i class="fi fi-rr-check-double"></i>
-              Tout marquer lu
-            </button>
-          }
           <button class="close-btn" (click)="close()">
             <i class="fi fi-rr-cross"></i>
           </button>
@@ -139,29 +133,6 @@ import { NotificationListItem } from '../../../core/models/notification.model';
         display: flex;
         align-items: center;
         gap: 8px;
-      }
-
-      .mark-all-btn {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        padding: 6px 12px;
-        border: 1px solid #025359;
-        border-radius: 20px;
-        background: transparent;
-        color: #025359;
-        font-size: 12px;
-        cursor: pointer;
-        transition: all 0.2s;
-
-        &:hover {
-          background: #025359;
-          color: white;
-        }
-
-        i {
-          font-size: 12px;
-        }
       }
 
       .close-btn {
@@ -545,16 +516,6 @@ export class NotificationsDialogComponent implements OnInit {
       next: () => {
         this.notifications.update(list =>
           list.map(n => n.id === notification.id ? { ...n, read: true } : n)
-        );
-      }
-    });
-  }
-
-  markAllAsRead(): void {
-    this.notificationService.markAllAsRead().subscribe({
-      next: () => {
-        this.notifications.update(list =>
-          list.map(n => ({ ...n, read: true }))
         );
       }
     });

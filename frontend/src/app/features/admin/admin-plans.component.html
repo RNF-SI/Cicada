@@ -4,7 +4,7 @@
     <div class="header-left">
       <h1>{{ 'admin.plans.title' | translate }}</h1>
       <p class="subtitle">
-        @if (isSuperAdmin()) {
+        @if (hasGlobalAccess()) {
           {{ 'admin.plans.subtitle.superAdmin' | translate }}
         } @else if (isAdminOrganisme()) {
           {{ 'admin.plans.subtitle.orgAdmin' | translate }}
@@ -240,7 +240,7 @@
                   <button class="btn-icon" [title]="'admin.plans.actions.manageSites' | translate" (click)="managePlanSites(plan)">
                     <i class="fi fi-rr-marker"></i>
                   </button>
-                  <button class="btn-icon" [title]="'admin.plans.actions.manageReferents' | translate" (click)="managePlanReferents(plan)">
+                  <button class="btn-icon" [title]="'admin.plans.actions.manageUsers' | translate" (click)="managePlanReferents(plan)">
                     <i class="fi fi-rr-user"></i>
                   </button>
                   <button class="btn-icon danger" [title]="'admin.plans.actions.delete' | translate" (click)="deletePlan(plan)">
