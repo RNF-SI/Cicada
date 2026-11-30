@@ -460,6 +460,12 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'authentication.purger_jetons_expires',
         'schedule': crontab(hour=3, minute=40),
     },
+    # #842 — Imports en masse de sites bloqués (worker arrêté) : passés en
+    # échec, avec ce qui a été fait.
+    'balayer-imports-bloques': {
+        'task': 'users.balayer_imports_bloques',
+        'schedule': crontab(minute=40),
+    },
     # #833 — Fichiers de documents qu'aucune ligne ne désigne (dépôt annulé,
     # fichiers antérieurs) : ramassés chaque nuit, avant la sauvegarde (00:45).
     'ramasser-fichiers-orphelins': {

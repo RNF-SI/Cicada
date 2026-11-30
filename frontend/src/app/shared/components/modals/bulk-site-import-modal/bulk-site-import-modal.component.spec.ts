@@ -342,4 +342,18 @@ describe('BulkSiteImportModalComponent', () => {
       expect(component.referentLabel(site)).toBe('-');
     });
   });
+
+  it('#842 — un import en arrière-plan en échec affiche son motif et cesse d\'interroger', fakeAsync(() => {
+    adminServiceMock.bulkImportStatus.mockReturnValue(of({
+      status: 'failed', created_sites: 0, failed_sites: 0, validation_pending_sites: 0,
+      result_data: { error: 'Import interrompu : 4 site(s) traité(s).' },
+    }));
+    component.importing.set(true);
+    (component as any).pollJobStatus(7);
+    tick(2000);
+    expect(component.importing()).toBe(false);
+    expect(component.importDetails()[0].error).toBe('Import interrompu : 4 site(s) traité(s).');
+    tick(4000);
+    expect(adminServiceMock.bulkImportStatus).toHaveBeenCalledTimes(1);
+  }));
 });

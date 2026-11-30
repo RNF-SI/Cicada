@@ -1,6 +1,7 @@
 """
 ViewSets pour les API Organismes et Sites avec permissions et filtrage.
 """
+import logging
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter,
@@ -17,6 +18,7 @@ from urllib.parse import quote
 from django.db.models import Q
 from django.db import transaction
 from django.http import HttpResponse
+from django.utils import timezone
 from django.shortcuts import get_object_or_404
 
 from .export_sites import build_sites_geojson
@@ -52,6 +54,8 @@ PARAM_ID_ORGANISME = OpenApiParameter(
     description="Identifiant de l'organisme (id_organisme)",
 )
 from apps.core.parametres import entier_borne
+
+logger = logging.getLogger(__name__)
 _ORGANISME_DETAIL_ACTIONS = [
     'retrieve', 'update', 'partial_update', 'destroy', 'assign_site', 'bulk_assign_sites', 'sites',
 ]
@@ -1960,7 +1964,17 @@ class SiteViewSet(viewsets.ModelViewSet):
             )
 
             from .tasks import bulk_import_sites_task
-            bulk_import_sites_task.delay(job.id)
+            try:
+                bulk_import_sites_task.delay(job.id)
+            except Exception:  # noqa: BLE001 — #842 : file Celery (Redis) indisponible
+                logger.exception("Import en masse %s : mise en file impossible", job.id)
+                job.status = 'failed'
+                job.result_data = {'error': "Le traitement en arrière-plan est indisponible : "
+                                            "l'import n'a pas été lancé. Réessayez plus tard."}
+                job.completed_at = timezone.now()
+                job.save(update_fields=['status', 'result_data', 'completed_at'])
+                return Response({'error': job.result_data['error'], 'job_id': job.id},
+                                status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
             return Response({
                 'async': True,

@@ -95,6 +95,13 @@ TARGET_FIELDS = [
 _MULTI_VALUE_SEPARATORS = re.compile(r"[;|\n]+")
 
 
+def _texte(mapped, champ):
+    """#842 — Valeur texte d'un champ mappé. Un GeoJSON peut porter un nombre
+    (`"id_inpn": 12345`) : `.strip()` sur un entier levait une erreur 500."""
+    valeur = mapped.get(champ)
+    return '' if valeur is None else str(valeur).strip()
+
+
 def _normalize_key(value):
     """Clé de comparaison : minuscules, sans accent, espaces normalisés."""
     text = unicodedata.normalize('NFKD', str(value).strip().lower())
@@ -292,6 +299,17 @@ class RelationResolver:
 class BulkSiteImportService:
     """Service pour parser, valider et importer des sites en masse."""
 
+    # #842 — Plafond de lignes par fichier : au-delà, la validation (doublons,
+    # noms proches) dépassait le délai du serveur dans la requête.
+    LIGNES_MAX = 2000
+
+    @classmethod
+    def _verifier_plafond(cls, nombre):
+        if nombre > cls.LIGNES_MAX:
+            raise ValueError(
+                f"Le fichier compte {nombre} lignes : au plus {cls.LIGNES_MAX} par import. "
+                "Découpez-le en plusieurs fichiers.")
+
     # Géométries nues : refusées en import en masse (aucune propriété de site
     # comme le nom) mais détectées pour un message d'erreur explicite (#439).
     _BARE_GEOMETRY_TYPES = (
@@ -340,6 +358,7 @@ class BulkSiteImportService:
         features = data.get('features', [])
         if not features:
             raise ValueError("Le fichier ne contient aucune entité (feature) à importer.")
+        BulkSiteImportService._verifier_plafond(len(features))
 
         result = []
         for i, feature in enumerate(features):
@@ -374,6 +393,7 @@ class BulkSiteImportService:
 
         if not rows:
             raise ValueError("Le fichier CSV est vide.")
+        BulkSiteImportService._verifier_plafond(len(rows))
 
         result = []
         for i, row in enumerate(rows):
@@ -439,7 +459,7 @@ class BulkSiteImportService:
         resolver = RelationResolver(sites, user)
         # Collect all id_inpn in DB for duplicate check
         all_inpn_in_batch = [
-            s['mapped_data'].get('id_inpn', '').strip()
+            _texte(s['mapped_data'], 'id_inpn')
             for s in sites
             if s['mapped_data'].get('id_inpn')
         ]
@@ -450,19 +470,17 @@ class BulkSiteImportService:
 
         # Collect all nom_site in DB for exact name duplicate check
         all_names_in_batch = [
-            s['mapped_data'].get('nom_site', '').strip()
+            _texte(s['mapped_data'], 'nom_site')
             for s in sites
             if s['mapped_data'].get('nom_site')
         ]
         existing_name_sites = {}
-        if all_names_in_batch:
-            name_q = Q()
-            for name in all_names_in_batch:
-                if name:
-                    name_q |= Q(nom_site__iexact=name)
-            if name_q:
-                for site in Site.objects.filter(name_q, active=True).values('nom_site', 'id_site'):
-                    existing_name_sites[site['nom_site'].lower()] = site
+        noms_minuscules = {n.lower() for n in all_names_in_batch if n}
+        if noms_minuscules:
+            # #842 — une requête `IN` plutôt qu'un `OR` d'`iexact` par ligne.
+            for site in (Site.objects.annotate(_nom=Lower('nom_site'))
+                         .filter(_nom__in=noms_minuscules, active=True).values('nom_site', 'id_site')):
+                existing_name_sites[site['nom_site'].lower()] = site
 
         # Collect similar names in DB (word-based + icontains)
         similar_name_sites = {}
@@ -479,25 +497,29 @@ class BulkSiteImportService:
                 batch_name_words[name.lower()] = words
                 all_search_words.update(words)
 
-            # Build DB query: icontains for full names + significant words
-            search_q = Q()
-            for name in names_to_check:
-                search_q |= Q(nom_site__icontains=name)
-            for word in sorted(w for w in all_search_words if len(w) >= 5)[:50]:
-                search_q |= Q(nom_site__icontains=word)
-
-            # Exclude exact name matches
-            exclude_q = Q()
-            for name in all_names_in_batch:
-                if name:
-                    exclude_q |= Q(nom_site__iexact=name)
-
-            db_candidates = list(
-                Site.objects.filter(search_q, active=True)
-                .exclude(exclude_q)
-                .values('id_site', 'nom_site')
-                .distinct()[:200]
-            )
+            # Build DB query: icontains for full names + significant words.
+            # #842 — par lots de noms : une seule requête à des milliers de
+            # `OR` dépassait le délai du serveur.
+            mots = [w for w in sorted(all_search_words) if len(w) >= 5][:50]
+            vus = set()
+            db_candidates = []
+            lots = [names_to_check[i:i + 200] for i in range(0, len(names_to_check), 200)] or [[]]
+            for k, lot in enumerate(lots):
+                search_q = Q()
+                for name in lot:
+                    search_q |= Q(nom_site__icontains=name)
+                if k == 0:
+                    for word in mots:
+                        search_q |= Q(nom_site__icontains=word)
+                if not search_q:
+                    continue
+                for cand in (Site.objects.annotate(_nom=Lower('nom_site'))
+                             .filter(search_q, active=True)
+                             .exclude(_nom__in=noms_minuscules)
+                             .values('id_site', 'nom_site').distinct()[:200]):
+                    if cand['id_site'] not in vus:
+                        vus.add(cand['id_site'])
+                        db_candidates.append(cand)
 
             # Match candidates to each batch name
             for name_lower, words in batch_name_words.items():
@@ -520,7 +542,7 @@ class BulkSiteImportService:
         # Pre-compute significant words for intra-batch comparison
         batch_site_words = {}
         for site_data in sites:
-            nom = (site_data['mapped_data'].get('nom_site') or '').strip()
+            nom = _texte(site_data['mapped_data'], 'nom_site')
             if nom and len(nom) >= 3:
                 batch_site_words[site_data['row_index']] = {
                     'name': nom,
@@ -555,7 +577,7 @@ class BulkSiteImportService:
             mapped = site_data['mapped_data']
 
             # Validate nom_site
-            nom_site = (mapped.get('nom_site') or '').strip()
+            nom_site = _texte(mapped, 'nom_site')
             if not nom_site:
                 errors.append("Le nom du site est obligatoire.")
             elif len(nom_site) < 3:
@@ -587,7 +609,7 @@ class BulkSiteImportService:
                     )
 
             # Validate id_inpn uniqueness
-            id_inpn = (mapped.get('id_inpn') or '').strip()
+            id_inpn = _texte(mapped, 'id_inpn')
             if id_inpn:
                 # Check DB duplicate
                 if id_inpn in existing_inpn_sites:
@@ -700,7 +722,7 @@ class BulkSiteImportService:
         return sites
 
     @staticmethod
-    def import_sites(sites, user, selected_indices=None):
+    def import_sites(sites, user, selected_indices=None, progression=None):
         """
         Importe les sites validés.
         - Super admin: sites actifs + CorRoleSite(referent) + CorOgSite(principal)
@@ -714,6 +736,9 @@ class BulkSiteImportService:
         Les valeurs sont re-résolues ici et jamais reprises telles quelles du
         client : la réponse de validation transite par le navigateur.
 
+        ``progression(traites)`` (#842) est appelé tous les 25 sites : la tâche
+        Celery y écrit l'avancement du job.
+
         Returns dict with {created, failed, validation_pending, details}.
         """
         if selected_indices is not None:
@@ -726,9 +751,11 @@ class BulkSiteImportService:
         validation_pending = 0
         details = []
 
-        for site_data in sites:
+        for rang, site_data in enumerate(sites):
+            if progression and rang and rang % 25 == 0:
+                progression(rang)
             mapped = site_data['mapped_data']
-            nom_site = (mapped.get('nom_site') or '').strip()
+            nom_site = _texte(mapped, 'nom_site')
 
             try:
                 with transaction.atomic():
@@ -742,7 +769,7 @@ class BulkSiteImportService:
                     if id_local:
                         site_kwargs['id_local'] = str(id_local).strip()
 
-                    id_inpn = (mapped.get('id_inpn') or '').strip()
+                    id_inpn = _texte(mapped, 'id_inpn')
                     if id_inpn:
                         site_kwargs['id_inpn'] = id_inpn
 

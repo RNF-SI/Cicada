@@ -388,7 +388,12 @@ export class BulkSiteImportModalComponent {
 
             if (status.status === 'completed' || status.status === 'failed') {
               this.importing.set(false);
-              this.importDetails.set(status.result_data?.details || []);
+              // #842 — un import interrompu (worker arrêté, file indisponible)
+              // dit pourquoi et ce qui a été fait, au lieu d'une liste vide.
+              const motif = status.status === 'failed' ? status.result_data?.error : null;
+              this.importDetails.set(status.result_data?.details?.length || !motif
+                ? (status.result_data?.details || [])
+                : [{ row_index: -1, nom_site: '', status: 'failed', error: motif }]);
               this.importResult.set({
                 async: true,
                 job_id: jobId,

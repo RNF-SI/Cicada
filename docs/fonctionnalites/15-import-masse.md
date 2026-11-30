@@ -57,6 +57,12 @@ Le serveur propose une correspondance d'après le nom des colonnes (`FIELD_MAPPI
 - Organismes et référents sont **résolus de nouveau** à l'import, jamais repris de la réponse de validation, qui transite par le navigateur.
 - La géométrie passe par `normalize_to_multipolygon()` (réparation, contrôle WGS 84).
 - Au-delà de **50 sites** sélectionnés, l'import part en tâche Celery (`bulk_import_sites_task`) et l'API rend un `job_id` (202) ; l'écran interroge `bulk_import_status` toutes les 2 secondes jusqu'à `completed` ou `failed`. L'avancement est tenu dans `BulkImportJob`.
+- **Robustesse (#842)** :
+  - au plus `BulkSiteImportService.LIGNES_MAX` (2 000) lignes par fichier, refus explicite au-delà ; doublons de noms cherchés par une requête `IN` et des lots de 200 noms ;
+  - les valeurs mappées se lisent par `_texte()` : un nombre JSON (`"id_inpn": 12345`) ne fait plus d'erreur 500 ;
+  - la tâche prend le job par une écriture conditionnelle (`pending` → `processing`) : rejouée, elle ne refait rien ; pas de relance globale (elle recréait les sites déjà créés) ; avancement écrit tous les 25 sites ;
+  - `.delay()` en échec (Redis indisponible) → job en échec, réponse 503 ;
+  - `users.balayer_imports_bloques` (chaque heure, à h 40) passe en échec un job en attente ou en cours depuis plus de 2 h, avec ce qui a été fait.
 
 ## Où dans le code
 
@@ -64,7 +70,7 @@ Le serveur propose une correspondance d'après le nom des colonnes (`FIELD_MAPPI
 |---------|------|
 | `backend/apps/users/services_bulk_import.py` | Lecture des fichiers, correspondance, validation (`validate_batch()`), import (`import_sites()`), `RelationResolver` |
 | `backend/apps/users/viewsets_org_sites.py` | Actions `bulk_import_validate`, `bulk_import_execute`, `bulk_import_status` du ViewSet des sites |
-| `backend/apps/users/tasks.py` | `bulk_import_sites_task` |
+| `backend/apps/users/tasks.py` | `bulk_import_sites_task`, `balayer_imports_bloques` |
 | `backend/apps/users/models.py` | `BulkImportJob` |
 | `frontend/src/app/shared/components/modals/bulk-site-import-modal/` | Fenêtre en quatre étapes, ouverte depuis `features/sites/sites-list.component.ts` |
 | `frontend/src/app/core/services/admin.service.ts`, `core/models/admin.model.ts` | Appels (`bulkImportValidate`, `bulkImportExecute`, `bulkImportStatus`) et interfaces `BulkImport*` |

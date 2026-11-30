@@ -260,6 +260,7 @@ Le service `celery-beat` programme ces tâches, que le worker Celery exécute. L
 |---|---|---|
 | Battement | toutes les 5 min | note son passage dans `/var/log/cicada/battement-taches` : preuve que beat et le worker tournent ([§ 5](#5-superviser-une-instance)) |
 | Ménage des fichiers de documents | chaque jour à 0 h 15, avant la sauvegarde | supprime de `media/plans/` et `media/enjeux/` les fichiers qu'aucun document ne désigne plus et datant de plus d'un jour (dépôt interrompu, fichiers de documents supprimés avant la version qui les efface). Un document supprimé à l'écran efface son fichier aussitôt |
+| Imports de sites bloqués | chaque heure, à h 40 | passe en échec un import en masse de sites en attente ou en cours depuis plus de 2 h (serveur redémarré pendant l'import), avec le nombre de sites traités |
 | Purge des journaux d'erreurs | chaque jour à 3 h 00 | supprime de la page « Logs d'erreurs » les erreurs acquittées de plus de 30 jours et les autres de plus de 90 jours |
 | Purge des jetons expirés | chaque jour à 3 h 40 | retire de la liste de révocation les jetons de session déjà expirés |
 | Purge des notifications | chaque jour à 4 h 00 | supprime les notifications lues de plus de 90 jours |
