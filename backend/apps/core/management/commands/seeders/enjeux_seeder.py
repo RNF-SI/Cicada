@@ -6663,10 +6663,15 @@ class EnjeuxSeeder(BaseSeeder):
             )
             if len(oos) < 2:
                 continue
-            porteur, cible = oos[0], oos[1]
-            ra = ResultatAttendu.objects.filter(id_oo=porteur).first()
+            # Porteur = le premier objectif qui porte un résultat attendu (le
+            # premier du plan n'en a pas toujours : le partage n'était alors
+            # jamais créé) ; cible = un autre objectif du même plan.
+            ra = (ResultatAttendu.objects.filter(id_oo__in=oos)
+                  .order_by('id_oo_id', 'pk').first())
             if ra is None:
                 continue
+            porteur = ra.id_oo
+            cible = next(o for o in oos if o.pk != porteur.pk)
             if CorRaOo.objects.filter(id_ra=ra, id_oo=cible).exists():
                 self.log_item('déjà', f'Résultat attendu partagé « {ra.libelle} » (#585)')
                 return

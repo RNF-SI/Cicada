@@ -73,6 +73,7 @@ Mot de passe commun : **`Test123!`** (`DEFAULT_PASSWORD`, `users_seeder.py`).
 | Six évaluations mi-parcours (Camargue 2005 et 2025, Vercors-Écrins 2026, Lac de Remoray 2022 en avis CSRPN, Vercors 2020 en comité, Aiguilles Rouges 2023 `modifie` + `is_mi_parcours`) | Toutes les variantes de #276 |
 | *Plan complémentaire 2024-2034 - Littoral et zones humides*, *Lac de Remoray phase 2* | Plans sans membre direct, pour la demande d'accès : simple (Camargue + Scandola, validé) et combinée site + plan (Remoray, brouillon) |
 | *Lacs et zones humides continentales* (brouillon), FCR *Intégration dans les politiques territoriales* | Un OO relié à la pression du FCR, l'autre (*Siéger à la commission locale de l'eau du SAGE*) à aucune → alerte de « Stratégie opérationnelle » (#731) |
+| *Lacs et zones humides continentales* (brouillon), éléments partagés (#585) | Un facteur partagé entre deux enjeux, un résultat attendu entre deux objectifs (porteur : le premier objectif qui en porte un), un indicateur d'état entre deux niveaux d'exigence, un indicateur de pression entre deux résultats. Supprimer le porteur : l'enfant partagé reste sous son autre parent (#832) |
 | Suivi autonome *Suivi des prairies humides* (`enjeux`) | Suivi sans plan, CS5, habitat EUNIS E3.4, deux protocoles : suivi partagé entre Inventaires et fiche action (#715) |
 
 #### Plans « Ventilation — … » (`ventilation_plans`, #720, #735, #763)
@@ -116,7 +117,7 @@ Sur les sept plans de `PLANS_REALISTES` (Camargue, Aiguilles Rouges, Vercors-Éc
 
 #### Demandes, notifications et journaux
 
-`validation_requests` couvre chaque type de demande (accès site / plan, lien plan-site, organisme-site, référent, module…), dont une **demande d'accès en saisie** (`request_as_referent`) du rédacteur externe. `notifications` et `activity_logs` couvrent les notifications récentes (`plan_csrpn_transition`, `user_first_login`, `referentiel_actions`…) et le journal de l'instance (`entity_type='instance'`). `error_logs` alimente *Administration › Logs d'erreur*.
+`validation_requests` couvre chaque type de demande (accès site / plan, lien plan-site, organisme-site, référent, module…), dont une **demande d'accès en saisie** (`request_as_referent`) du rédacteur externe. La demande de **création de site** en attente de `user.cen@test.fr` porte son site inactif *Tourbière du Mont Bar* (sans organisme ni référent, comme après « Créer un site ») : son créateur le voit dans ses demandes de création et peut le modifier (#440, #594). Comptes **désactivés** à réactiver : `ancien.rnf@test.fr`, `ancien.cen@test.fr`, `stagiaire.dreal@test.fr` (#908). `notifications` et `activity_logs` couvrent les notifications récentes (`plan_csrpn_transition`, `user_first_login`, `referentiel_actions`…) et le journal de l'instance (`entity_type='instance'`). `error_logs` alimente *Administration › Logs d'erreur*.
 
 #### Rédacteur externe (#718)
 

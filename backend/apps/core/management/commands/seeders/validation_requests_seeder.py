@@ -214,10 +214,13 @@ class ValidationRequestsSeeder(BaseSeeder):
                 'validated_at': now - timedelta(days=10),
             },
 
-            # CRÉATION DE SITE
+            # CRÉATION DE SITE — en attente, avec son site inactif : user.cen
+            # le voit dans « Mes demandes de création » et peut le modifier
+            # (#440, #594) ; un validateur l'approuve ou le refuse.
             {
                 'request_type': 'site_creation',
                 'requester': user_cen,
+                'target_site': self._site_en_attente(user_cen),
                 'status': 'pending',
                 'justification': 'Je souhaite créer un nouveau site pour la Tourbière du Mont Bar dans le Puy-de-Dôme.',
             },
@@ -375,6 +378,36 @@ class ValidationRequestsSeeder(BaseSeeder):
                 'justification': 'Lier le site du Vercors au plan Aiguilles Rouges pour étude comparative.',
             },
         ]
+
+    SITE_EN_ATTENTE = 'Tourbière du Mont Bar'
+
+    def _site_en_attente(self, demandeur: Role) -> Site:
+        """Site créé par une demande de création en attente : inactif, sans
+        organisme ni référent, comme le laisse ``SiteViewSet.create`` tant que la
+        demande n'est pas traitée. Une demande seedée avant ce site (sans
+        ``target_site``) y est rattachée, pour ne pas la dédoubler."""
+        from apps.core.models import Nomenclature
+        from django.contrib.gis.geos import MultiPolygon, Point, Polygon
+
+        lon, lat, d = 2.795, 45.568, 0.01
+        contour = MultiPolygon(Polygon([(lon - d, lat - d), (lon + d, lat - d), (lon + d, lat + d),
+                                        (lon - d, lat + d), (lon - d, lat - d)], srid=4326), srid=4326)
+        site, _ = Site.objects.update_or_create(
+            nom_site=self.SITE_EN_ATTENTE,
+            defaults={
+                'active': False,
+                'id_type_site': Nomenclature.objects.filter(mnemonique='ENS').first(),
+                'marin': False,
+                'outre_mer': False,
+                'geom': contour,
+                'geom_pt': Point(lon, lat, srid=4326),
+            },
+        )
+        ValidationRequest.objects.filter(
+            request_type='site_creation', requester=demandeur, status='pending',
+            target_site__isnull=True,
+        ).update(target_site=site)
+        return site
 
     def seed(self) -> List[ValidationRequest]:
         """
