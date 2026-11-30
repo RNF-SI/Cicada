@@ -1976,6 +1976,64 @@ describe('EnjeuxListComponent', () => {
       });
     });
 
+    // #574 — création d'un indicateur avec ses métriques : un refus du serveur
+    // ne perd plus la saisie, le formulaire passe en modification de
+    // l'indicateur créé. Même règle pour la modification sous un RA.
+    describe('#574 — métriques refusées à la création et sous un résultat attendu', () => {
+      function metriqueNommee(nom: string) {
+        const met = component.createEmptyMetrique();
+        met.nom_metrique = nom;
+        met.type_metrique = 1;
+        return met;
+      }
+      beforeEach(() => jest.spyOn(component, 'getMetriqueTypeMnemonique').mockReturnValue('NUMERIQUE'));
+
+      it('création sous un niveau d\'exigence : passe en modification de l\'indicateur créé', () => {
+        mockEnjeuService.createMetrique
+          .mockReturnValueOnce(of({ id_metrique: 950 }))
+          .mockReturnValueOnce(throwError(() => ({ status: 400, error: { scores: ['Seuils incohérents.'] } })));
+        component.startAddIndicateur(mockNe.id_ne);
+        component.newIndicateurNom = 'Indicateur neuf';
+        const acceptee = metriqueNommee('Acceptée');
+        const refusee = metriqueNommee('Refusée');
+        component.indicateurFormMetriques = [acceptee, refusee];
+
+        component.saveIndicateur(mockNe);
+
+        expect(component.editingIndicateurId()).toBe(802);
+        expect(component.editIndicateurNom).toBe('Indicateur neuf');
+        expect(component.editIndicateurMetriques.map(m => m.nom_metrique)).toEqual(['Acceptée', 'Refusée']);
+        expect(acceptee.id_metrique).toBe(950);
+        expect(refusee._erreur).toBe('Seuils incohérents.');
+        expect(component.isSavingIndicateur()).toBe(false);
+      });
+
+      it('création sous un résultat attendu : passe en modification de l\'indicateur créé', () => {
+        mockEnjeuService.createMetrique.mockReturnValue(throwError(() => ({ status: 400, error: { detail: 'Refus.' } })));
+        component.newOoIndicateurNom = 'Indicateur RA';
+        component.ooIndicateurFormMetriques = [metriqueNommee('Refusée')];
+
+        component.saveIndicateurForRa({ id_ra: 1101 } as any);
+
+        expect(component.editingOoIndicateurId()).toBe(802);
+        expect(component.editOoIndicateurMetriques[0].nom_metrique).toBe('Refusée');
+        expect(component.editOoIndicateurMetriques[0]._erreur).toBe('Refus.');
+        expect(component.isSavingOoIndicateur()).toBe(false);
+      });
+
+      it('modification sous un résultat attendu : un refus garde le formulaire ouvert', () => {
+        mockEnjeuService.updateMetrique.mockReturnValue(throwError(() => ({ status: 400, error: { detail: 'Refus.' } })));
+        component.startEditOoIndicateur(mockIndicateur as any);
+        component.editOoIndicateurMetriques[0].nom_metrique = 'Renommée';
+
+        component.saveEditOoIndicateur(mockIndicateur as any);
+
+        expect(component.editingOoIndicateurId()).toBe(801);
+        expect(component.editOoIndicateurMetriques[0].nom_metrique).toBe('Renommée');
+        expect(component.editOoIndicateurMetriques[0]._erreur).toBe('Refus.');
+      });
+    });
+
     it('should not save edit indicateur with empty nom', () => {
       component.startEditIndicateur(mockIndicateur);
       component.editIndicateurNom = '   ';

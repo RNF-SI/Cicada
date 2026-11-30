@@ -91,6 +91,16 @@ import { PlanGenerateMenuComponent } from '../../exports/plan-generate-menu/plan
 import { ouvrirSiSuppressionRefusee } from '../../../../shared/components/modals/suppression-refusee-dialog/suppression-refusee-dialog.component';
 import { messageErreurApi } from '../../../../shared/utils/erreur-api';
 
+/** #497/#574 — résultat de l'enregistrement des métriques d'un indicateur. */
+interface BilanMetriques {
+  /** Métriques refusées par le serveur (`_erreur` posé, dépliées). */
+  echecs: MetriqueFormData[];
+  /** Suppressions passées : à retirer de la liste affichée. */
+  supprimees: Set<MetriqueFormData>;
+  /** Erreur d'une suppression refusée (métrique qui porte du suivi, #829). */
+  refusSuppression?: unknown;
+}
+
 @Component({
   selector: 'app-enjeux-list',
   standalone: true,
@@ -3423,35 +3433,30 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
           return;
         }
 
-        // Create all metriques in parallel
-        const metriqueRequests = validMetriques.map(met =>
-          this.enjeuService.createMetrique(this.buildMetriquePayload(indicateurId, met))
-        );
-
-        forkJoin(metriqueRequests).subscribe({
-          next: () => {
+        // #574 — si le serveur refuse une métrique, l'indicateur existe déjà :
+        // le formulaire passe en modification de cet indicateur, avec la saisie
+        // et le message du refus, au lieu de se fermer et de la perdre.
+        this.enregistrerMetriques(indicateurId, validMetriques).subscribe((bilan) => {
+          this.addingIndicateurForNe.set(null);
+          this.indicateurFormMetriques = [];
+          this.isSavingIndicateur.set(false);
+          if (bilan.echecs.length === 0) {
             this.snackBar.open(
               this.translate.instant('enjeux.indicateurs.createSuccess'),
               this.translate.instant('common.actions.close'),
               { duration: 3000 }
             );
-            this.addingIndicateurForNe.set(null);
-            this.indicateurFormMetriques = [];
-            this.isSavingIndicateur.set(false);
             this.loadPlanData(true);
-          },
-          error: () => {
-            // Partial success: indicateur created but some metriques failed
-            this.snackBar.open(
-              this.translate.instant('enjeux.metriques.partialError'),
-              this.translate.instant('common.actions.close'),
-              { duration: 5000 }
-            );
-            this.addingIndicateurForNe.set(null);
-            this.indicateurFormMetriques = [];
-            this.isSavingIndicateur.set(false);
-            this.loadPlanData(true);
+            return;
           }
+          this.editingIndicateurId.set(indicateurId);
+          this.editIndicateurNom = payload.nom_indicateur;
+          this.editIndicateurType = payload.type_indicateur ?? null;
+          this.editIndicateurStandardise = payload.est_standardise;
+          this.editIndicateurDescription = payload.description ?? '';
+          this.editIndicateurMetriques = validMetriques.filter(m => !bilan.supprimees.has(m));
+          this.loadPlanData(true);
+          this.signalerMetriquesRefusees(bilan);
         });
       },
       error: () => {
@@ -4267,6 +4272,68 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     }
   }
 
+  /**
+   * #497/#574 — Enregistre les métriques d'un indicateur : suppression, mise à
+   * jour ou création selon leur état. Chaque requête rend son résultat (succès
+   * ou refus) au lieu d'interrompre les autres. Une métrique créée reçoit son
+   * identifiant : un nouvel essai la met à jour, sans doublon. Une métrique
+   * refusée porte le message du serveur (`_erreur`) et se déplie ; une
+   * suppression refusée la remet dans la liste.
+   */
+  private enregistrerMetriques(idIndicateur: number, metriques: MetriqueFormData[]): Observable<BilanMetriques> {
+    type Resultat = { met: MetriqueFormData; ok: boolean; suppression: boolean; err?: unknown };
+    const suivre = (met: MetriqueFormData, appel: Observable<any>, suppression = false) =>
+      appel.pipe(
+        map((res: any): Resultat => {
+          if (!suppression && !met.id_metrique && res?.id_metrique) met.id_metrique = res.id_metrique;
+          return { met, ok: true, suppression };
+        }),
+        catchError((err: unknown) => of<Resultat>({ met, ok: false, suppression, err })),
+      );
+
+    const ops: Observable<Resultat>[] = [];
+    for (const met of metriques) {
+      if (met._deleted && met.id_metrique) {
+        ops.push(suivre(met, this.enjeuService.deleteMetrique(met.id_metrique), true));
+      } else if (!met._deleted && (met.nom_metrique.trim() || this.getMetriqueTypeMnemonique(met.type_metrique) === 'INDETERMINE')) {
+        // #574/#339 — les métriques « Indéterminé » sont conservées même sans intitulé.
+        const payload = this.buildMetriquePayload(idIndicateur, met);
+        ops.push(suivre(met, met.id_metrique
+          ? this.enjeuService.updateMetrique(met.id_metrique, payload)
+          : this.enjeuService.createMetrique(payload)));
+      }
+    }
+    if (ops.length === 0) return of({ echecs: [], supprimees: new Set<MetriqueFormData>() });
+
+    return forkJoin(ops).pipe(map((resultats): BilanMetriques => {
+      const echecs: MetriqueFormData[] = [];
+      let refusSuppression: unknown;
+      for (const r of resultats) {
+        r.met._erreur = undefined;
+        if (r.ok) continue;
+        r.met._erreur = messageErreurApi(r.err) ?? this.translate.instant('enjeux.metriques.partialError');
+        r.met._expanded = true;
+        if (r.suppression) {
+          r.met._deleted = false;  // la suppression n'a pas eu lieu
+          refusSuppression ??= r.err;
+        }
+        echecs.push(r.met);
+      }
+      const supprimees = new Set(resultats.filter(r => r.ok && r.suppression).map(r => r.met));
+      return { echecs, supprimees, refusSuppression };
+    }));
+  }
+
+  /** #497/#574 — Prévient d'un refus : fenêtre de #829 pour une suppression, sinon message. */
+  private signalerMetriquesRefusees(bilan: BilanMetriques): void {
+    if (bilan.refusSuppression !== undefined && ouvrirSiSuppressionRefusee(this.dialog, bilan.refusSuppression)) return;
+    this.snackBar.open(
+      this.translate.instant('enjeux.metriques.refusees', { message: bilan.echecs[0]?._erreur ?? '' }),
+      this.translate.instant('common.actions.close'),
+      { duration: 8000 }
+    );
+  }
+
   saveEditIndicateur(ind: any): void {
     if (!this.editIndicateurNom.trim()) return;
     // #574 — une métrique ajoutée pendant l'édition doit elle aussi porter un type.
@@ -4285,76 +4352,23 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: () => {
-        // #497 — chaque métrique rend son résultat (succès ou refus) au lieu
-        // d'interrompre les autres : un refus du serveur (grille de scores…)
-        // garde le formulaire ouvert avec la saisie et le message, au lieu de
-        // le fermer et de réafficher l'ancienne version. Une métrique créée
-        // garde son identifiant : un nouvel essai la met à jour, sans doublon.
-        type Resultat = { met: MetriqueFormData; ok: boolean; suppression?: boolean; err?: unknown };
-        const metriqueOps: Observable<Resultat>[] = [];
-        const suivre = (met: MetriqueFormData, appel: Observable<any>, suppression = false) =>
-          appel.pipe(
-            map((res: any): Resultat => {
-              if (!suppression && !met.id_metrique && res?.id_metrique) met.id_metrique = res.id_metrique;
-              return { met, ok: true, suppression };
-            }),
-            catchError((err: unknown) => of<Resultat>({ met, ok: false, suppression, err })),
-          );
-
-        for (const met of this.editIndicateurMetriques) {
-          if (met._deleted && met.id_metrique) {
-            metriqueOps.push(suivre(met, this.enjeuService.deleteMetrique(met.id_metrique), true));
-          } else if (!met._deleted && (met.nom_metrique.trim() || this.getMetriqueTypeMnemonique(met.type_metrique) === 'INDETERMINE')) {
-            // #574/#339 — les métriques « Indéterminé » sont conservées même sans
-            // intitulé (elles étaient auparavant écartées silencieusement).
-            const payload = this.buildMetriquePayload(ind.id_indicateur, met);
-            metriqueOps.push(suivre(met, met.id_metrique
-              ? this.enjeuService.updateMetrique(met.id_metrique, payload)
-              : this.enjeuService.createMetrique(payload)));
-          }
-        }
-
-        const terminer = () => {
-          this.snackBar.open(
-            this.translate.instant('enjeux.indicateurs.updateSuccess'),
-            this.translate.instant('common.actions.close'),
-            { duration: 3000 }
-          );
-          this.editingIndicateurId.set(null);
-          this.editIndicateurMetriques = [];
-          this.isSavingIndicateur.set(false);
-          this.loadPlanData(true);
-        };
-
-        if (metriqueOps.length === 0) {
-          terminer();
-          return;
-        }
-
-        forkJoin(metriqueOps).subscribe((resultats) => {
-          const echecs = resultats.filter(r => !r.ok);
-          for (const r of resultats) r.met._erreur = undefined;
-          if (echecs.length === 0) {
-            terminer();
+        // #497 — un refus du serveur garde le formulaire ouvert, avec la saisie.
+        this.enregistrerMetriques(ind.id_indicateur, this.editIndicateurMetriques).subscribe((bilan) => {
+          if (bilan.echecs.length === 0) {
+            this.snackBar.open(
+              this.translate.instant('enjeux.indicateurs.updateSuccess'),
+              this.translate.instant('common.actions.close'),
+              { duration: 3000 }
+            );
+            this.editingIndicateurId.set(null);
+            this.editIndicateurMetriques = [];
+            this.isSavingIndicateur.set(false);
+            this.loadPlanData(true);
             return;
           }
-          // Les suppressions passées quittent la liste ; les métriques refusées
-          // restent, dépliées, avec le message du serveur.
-          const supprimees = new Set(resultats.filter(r => r.ok && r.suppression).map(r => r.met));
-          this.editIndicateurMetriques = this.editIndicateurMetriques.filter(m => !supprimees.has(m));
-          for (const r of echecs) {
-            r.met._erreur = messageErreurApi(r.err) ?? this.translate.instant('enjeux.metriques.partialError');
-            if (r.suppression) r.met._deleted = false;  // la suppression n'a pas eu lieu
-            r.met._expanded = true;
-          }
+          this.editIndicateurMetriques = this.editIndicateurMetriques.filter(m => !bilan.supprimees.has(m));
           this.isSavingIndicateur.set(false);
-          const refusSuppression = echecs.find(r => r.suppression);
-          if (refusSuppression && ouvrirSiSuppressionRefusee(this.dialog, refusSuppression.err)) return;
-          this.snackBar.open(
-            this.translate.instant('enjeux.metriques.refusees', { message: echecs[0].met._erreur }),
-            this.translate.instant('common.actions.close'),
-            { duration: 8000 }
-          );
+          this.signalerMetriquesRefusees(bilan);
         });
       },
       error: () => {
@@ -5872,45 +5886,33 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         const metriquesToCreate = this.ooIndicateurFormMetriques.filter(m =>
           m.nom_metrique.trim() || this.getMetriqueTypeMnemonique(m.type_metrique) === 'INDETERMINE'
         );
-        if (metriquesToCreate.length > 0) {
-          const metriqueRequests: Observable<any>[] = metriquesToCreate.map(m =>
-            this.enjeuService.createMetrique(this.buildMetriquePayload(indicateur.id_indicateur, m))
-          );
-
-          forkJoin(metriqueRequests).subscribe({
-            next: () => {
-              this.isSavingOoIndicateur.set(false);
-              this.snackBar.open(
-                this.translate.instant('enjeux.indicateurs.createSuccess'),
-                this.translate.instant('common.actions.close'),
-                { duration: 3000 }
-              );
-              this.cancelAddIndicateurForRa();
-              this.loadPlanData(true);
-            },
-            error: () => {
-              // Indicateur créé mais au moins une métrique a échoué : prévenir
-              // l'utilisateur (auparavant : échec silencieux).
-              this.isSavingOoIndicateur.set(false);
-              this.snackBar.open(
-                this.translate.instant('enjeux.metriques.partialError'),
-                this.translate.instant('common.actions.close'),
-                { duration: 5000 }
-              );
-              this.cancelAddIndicateurForRa();
-              this.loadPlanData(true);
-            }
-          });
-        } else {
+        // #574 — même règle que sous un niveau d'exigence : un refus fait
+        // passer le formulaire en modification de l'indicateur créé.
+        const saisie = {
+          nom: this.newOoIndicateurNom.trim(), type: this.newOoIndicateurType,
+          standardise: this.newOoIndicateurStandardise, description: this.newOoIndicateurDescription.trim(),
+        };
+        this.enregistrerMetriques(indicateur.id_indicateur, metriquesToCreate).subscribe((bilan) => {
           this.isSavingOoIndicateur.set(false);
-          this.snackBar.open(
-            this.translate.instant('enjeux.indicateurs.createSuccess'),
-            this.translate.instant('common.actions.close'),
-            { duration: 3000 }
-          );
           this.cancelAddIndicateurForRa();
+          if (bilan.echecs.length === 0) {
+            this.snackBar.open(
+              this.translate.instant('enjeux.indicateurs.createSuccess'),
+              this.translate.instant('common.actions.close'),
+              { duration: 3000 }
+            );
+            this.loadPlanData(true);
+            return;
+          }
+          this.editingOoIndicateurId.set(indicateur.id_indicateur);
+          this.editOoIndicateurNom = saisie.nom;
+          this.editOoIndicateurType = saisie.type;
+          this.editOoIndicateurStandardise = saisie.standardise;
+          this.editOoIndicateurDescription = saisie.description;
+          this.editOoIndicateurMetriques = metriquesToCreate.filter(m => !bilan.supprimees.has(m));
           this.loadPlanData(true);
-        }
+          this.signalerMetriquesRefusees(bilan);
+        });
       },
       error: () => {
         this.isSavingOoIndicateur.set(false);
@@ -5981,35 +5983,9 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: () => {
-        const metriqueOps: Observable<any>[] = [];
-
-        for (const met of this.editOoIndicateurMetriques) {
-          if (met._deleted && met.id_metrique) {
-            metriqueOps.push(this.enjeuService.deleteMetrique(met.id_metrique));
-          } else if (!met._deleted && met.nom_metrique.trim()) {
-            if (met.id_metrique) {
-              metriqueOps.push(this.enjeuService.updateMetrique(met.id_metrique, this.buildMetriquePayload(ind.id_indicateur, met)));
-            } else {
-              metriqueOps.push(this.enjeuService.createMetrique(this.buildMetriquePayload(ind.id_indicateur, met)));
-            }
-          }
-        }
-
-        if (metriqueOps.length === 0) {
-          this.snackBar.open(
-            this.translate.instant('enjeux.indicateurs.updateSuccess'),
-            this.translate.instant('common.actions.close'),
-            { duration: 3000 }
-          );
-          this.editingOoIndicateurId.set(null);
-          this.editOoIndicateurMetriques = [];
-          this.isSavingOoIndicateur.set(false);
-          this.loadPlanData(true);
-          return;
-        }
-
-        forkJoin(metriqueOps).subscribe({
-          next: () => {
+        // #574 — un refus du serveur garde le formulaire ouvert, avec la saisie.
+        this.enregistrerMetriques(ind.id_indicateur, this.editOoIndicateurMetriques).subscribe((bilan) => {
+          if (bilan.echecs.length === 0) {
             this.snackBar.open(
               this.translate.instant('enjeux.indicateurs.updateSuccess'),
               this.translate.instant('common.actions.close'),
@@ -6019,18 +5995,11 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
             this.editOoIndicateurMetriques = [];
             this.isSavingOoIndicateur.set(false);
             this.loadPlanData(true);
-          },
-          error: (err) => {
-            if (!ouvrirSiSuppressionRefusee(this.dialog, err)) this.snackBar.open(
-              this.translate.instant('enjeux.metriques.partialError'),
-              this.translate.instant('common.actions.close'),
-              { duration: 5000 }
-            );
-            this.editingOoIndicateurId.set(null);
-            this.editOoIndicateurMetriques = [];
-            this.isSavingOoIndicateur.set(false);
-            this.loadPlanData(true);
+            return;
           }
+          this.editOoIndicateurMetriques = this.editOoIndicateurMetriques.filter(m => !bilan.supprimees.has(m));
+          this.isSavingOoIndicateur.set(false);
+          this.signalerMetriquesRefusees(bilan);
         });
       },
       error: () => {
