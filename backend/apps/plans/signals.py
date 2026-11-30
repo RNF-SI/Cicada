@@ -79,8 +79,14 @@ def delete_orphaned_objectif_operationnel(sender, instance, **kwargs):
         return  # l'OO lui-même part : ses liaisons avec lui
     if instance.id_oo_id is None or not oo_orphelin(instance.id_oo_id):
         return
-    logger.debug("Suppression de l'OO orphelin %s (plus aucune pression)", instance.id_oo_id)
-    ObjectifOperationnel.objects.filter(pk=instance.id_oo_id).delete()
+    from .suivi_porte import reattacher_partages
+
+    oo = ObjectifOperationnel.objects.filter(pk=instance.id_oo_id).first()
+    if oo is None:
+        return
+    logger.debug("Suppression de l'OO orphelin %s (plus aucune pression)", oo.pk)
+    reattacher_partages(oo)  # un RA partagé reste sous son autre objectif
+    oo.delete()
 
 
 @receiver(post_save, sender='plans.CorRolePlan')

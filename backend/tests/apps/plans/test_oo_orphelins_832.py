@@ -104,3 +104,61 @@ def test_la_migration_nettoie_les_objectifs_orphelins_existants():
     assert not ObjectifOperationnel.objects.filter(pk=orphelin.pk).exists()
     assert not ResultatAttendu.objects.filter(pk=ra.pk).exists()
     assert ObjectifOperationnel.objects.filter(pk=rattache.pk).exists()
+
+
+class TestEnfantsPartages:
+    """#832 — un enfant partagé (#585) entre plusieurs parents survit à la
+    suppression de son parent porteur : il change de porteur au lieu de
+    partir avec lui."""
+
+    def test_un_resultat_partage_survit_a_son_objectif_porteur(self):
+        from apps.plans.models_enjeux import CorRaOo
+        _enjeu, facteur, pression, oo1, ra = _arbre()
+        oo2 = ObjectifOperationnelFactory()
+        CorOoPression.objects.create(id_oo=oo2, id_pression=PressionFactory(id_facteur_influence=facteur))
+        CorRaOo.objects.create(id_ra=ra, id_oo=oo2, ordre=1)
+
+        reponse = _client().delete(f'/api/plans/objectifs-operationnels/{oo1.pk}/')
+
+        assert reponse.status_code == 204, reponse.content[:300]
+        ra.refresh_from_db()
+        assert ra.id_oo_id == oo2.pk
+
+    def test_un_resultat_partage_survit_quand_la_pression_rend_son_porteur_orphelin(self):
+        from apps.plans.models_enjeux import CorRaOo
+        _enjeu, facteur, pression, oo1, ra = _arbre()
+        oo2 = ObjectifOperationnelFactory()
+        CorOoPression.objects.create(id_oo=oo2, id_pression=PressionFactory(id_facteur_influence=facteur))
+        CorRaOo.objects.create(id_ra=ra, id_oo=oo2, ordre=1)
+
+        reponse = _client().delete(f'/api/plans/pressions/{pression.pk}/')
+
+        assert reponse.status_code == 204, reponse.content[:300]
+        assert not ObjectifOperationnel.objects.filter(pk=oo1.pk).exists()
+        ra.refresh_from_db()
+        assert ra.id_oo_id == oo2.pk
+
+    def test_un_indicateur_partage_survit_a_son_resultat_porteur(self):
+        from apps.plans.models_indicateurs import CorIndicateurRa, Indicateur
+        _enjeu, _facteur, _pression, oo, ra1 = _arbre()
+        ra2 = ResultatAttenduFactory(id_oo=oo)
+        indicateur = Indicateur.objects.get(id_resultat_attendu=ra1)
+        CorIndicateurRa.objects.create(id_indicateur=indicateur, id_resultat_attendu=ra2, ordre=1)
+
+        reponse = _client().delete(f'/api/plans/resultats-attendus/{ra1.pk}/')
+
+        assert reponse.status_code == 204, reponse.content[:300]
+        indicateur.refresh_from_db()
+        assert indicateur.id_resultat_attendu_id == ra2.pk
+
+    def test_un_objectif_de_fcr_aussi_rattache_par_pression_survit_a_son_enjeu(self):
+        enjeu_fcr = EnjeuFactory(id_pg=PlanGestionFactory(statut='draft'))
+        _enjeu, _facteur, _pression, oo, _ra = _arbre()
+        oo.id_enjeu = enjeu_fcr
+        oo.save(update_fields=['id_enjeu'])
+
+        reponse = _client().delete(f'/api/plans/enjeux/{enjeu_fcr.pk}/')
+
+        assert reponse.status_code == 204, reponse.content[:300]
+        oo.refresh_from_db()
+        assert oo.id_enjeu_id is None

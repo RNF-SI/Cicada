@@ -290,14 +290,81 @@ def refuser_remplacement_si_suivi(plan, lots):
     })
 
 
+def reattacher_partages(instance):
+    """#832 — Avant de supprimer ``instance`` : un enfant **partagé** (#585)
+    dont le parent porteur partirait, mais qui reste lié à un autre parent qui
+    survit, change de porteur au lieu de partir avec lui.
+
+    - un résultat attendu dont l'OO porteur part, lié (``CorRaOo``) à un OO qui reste ;
+    - un indicateur dont le NE ou le RA porteur part, lié à un NE ou un RA qui reste ;
+    - un OO de FCR (``id_enjeu``) dont l'enjeu part, encore rattaché par des
+      pressions qui restent : il perd son enjeu direct, pas son existence.
+
+    Le ``Collector`` de Django arrête la liste de ce qu'il supprime avant tout
+    signal : le rattachement doit précéder l'appel à ``delete()``. Rend le nombre
+    d'enfants rattachés ailleurs."""
+    from .models_enjeux import (
+        CorOoPression, CorRaOo, Enjeu, NiveauExigence, ObjectifOperationnel, Pression,
+        ResultatAttendu,
+    )
+    from .models_indicateurs import CorIndicateurNe, CorIndicateurRa, Indicateur
+
+    total = 0
+    for _ in range(10):  # chaque rattachement peut en sauver d'autres
+        lignes = _lignes_emportees([instance])
+        ids = {modele: {o.pk for o in lignes.get(modele, [])}
+               for modele in (Enjeu, Pression, ObjectifOperationnel, ResultatAttendu,
+                              NiveauExigence, Indicateur)}
+        faits = 0
+        for ra in ResultatAttendu.objects.filter(pk__in=ids[ResultatAttendu],
+                                                 id_oo__in=ids[ObjectifOperationnel]):
+            autre = (CorRaOo.objects.filter(id_ra=ra).exclude(id_oo__in=ids[ObjectifOperationnel])
+                     .order_by('ordre', 'pk').first())
+            if autre:
+                ResultatAttendu.objects.filter(pk=ra.pk).update(id_oo=autre.id_oo_id)
+                faits += 1
+        for ind in Indicateur.objects.filter(pk__in=ids[Indicateur]):
+            porteur_part = (ind.id_ne_id in ids[NiveauExigence]
+                            or ind.id_resultat_attendu_id in ids[ResultatAttendu])
+            if not porteur_part:
+                continue
+            ne = (CorIndicateurNe.objects.filter(id_indicateur=ind)
+                  .exclude(id_ne__in=ids[NiveauExigence]).order_by('ordre', 'pk').first())
+            ra = (CorIndicateurRa.objects.filter(id_indicateur=ind)
+                  .exclude(id_resultat_attendu__in=ids[ResultatAttendu]).order_by('ordre', 'pk').first())
+            if ne:
+                Indicateur.objects.filter(pk=ind.pk).update(id_ne=ne.id_ne_id, id_resultat_attendu=None)
+                faits += 1
+            elif ra:
+                Indicateur.objects.filter(pk=ind.pk).update(
+                    id_resultat_attendu=ra.id_resultat_attendu_id, id_ne=None)
+                faits += 1
+        for oo in ObjectifOperationnel.objects.filter(pk__in=ids[ObjectifOperationnel],
+                                                      id_enjeu__in=ids[Enjeu]):
+            if (CorOoPression.objects.filter(id_oo=oo)
+                    .exclude(id_pression__in=ids[Pression]).exists()):
+                ObjectifOperationnel.objects.filter(pk=oo.pk).update(id_enjeu=None)
+                faits += 1
+        if not faits:
+            return total
+        total += faits
+    return total
+
+
 def supprimer_sans_orphelines(instance, supprimer=None):
     """Supprime ``instance`` après le contrôle de :func:`refuser_si_suivi`, avec
     les actions sans suivi qu'elle laisserait sans rattachement (#885) : comme
-    le reste de son contenu, elles partent avec elle."""
-    detachees = refuser_si_suivi(instance) or []
-    (supprimer or instance.delete)()
-    for op in detachees:
-        op.delete()
+    le reste de son contenu, elles partent avec elle. Les enfants partagés qui
+    restent liés ailleurs changent d'abord de porteur (#832) ; un refus annule
+    ce rattachement."""
+    from django.db import transaction
+
+    with transaction.atomic():
+        reattacher_partages(instance)
+        detachees = refuser_si_suivi(instance) or []
+        (supprimer or instance.delete)()
+        for op in detachees:
+            op.delete()
 
 
 class SuppressionSansPerteDeSuiviMixin:
