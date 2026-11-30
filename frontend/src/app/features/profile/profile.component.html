@@ -152,6 +152,65 @@
           </mat-card>
         }
 
+        <!-- #902 — Mot de passe (connexion locale seulement) -->
+        @if (motDePasseModifiable()) {
+        <mat-card class="profile-card password-card">
+          <mat-card-header>
+            <mat-card-title>
+              <i class="fi fi-rr-lock card-title-icon"></i>
+              {{ 'profile.password.title' | translate }}
+            </mat-card-title>
+          </mat-card-header>
+          <mat-card-content>
+            <p class="password-description">{{ 'profile.password.description' | translate }}</p>
+            @if (!editionMotDePasse()) {
+              <button mat-stroked-button type="button" (click)="ouvrirMotDePasse()">
+                <i class="fi fi-rr-key"></i>
+                {{ 'profile.password.change' | translate }}
+              </button>
+            } @else {
+              <form class="password-form" (ngSubmit)="enregistrerMotDePasse()">
+                <app-form-field [label]="'profile.password.current' | translate" [required]="true"
+                                [error]="erreursMotDePasse().old_password">
+                  <input name="ancien" type="password" autocomplete="current-password" [(ngModel)]="motDePasse.ancien">
+                </app-form-field>
+
+                <app-form-field [label]="'profile.password.new' | translate" [required]="true"
+                                [helpText]="'profile.password.hint' | translate"
+                                [error]="erreursMotDePasse().password">
+                  <input name="nouveau" type="password" autocomplete="new-password" [(ngModel)]="motDePasse.nouveau">
+                </app-form-field>
+
+                <app-form-field [label]="'profile.password.confirm' | translate" [required]="true"
+                                [error]="erreursMotDePasse().password_confirm">
+                  <input name="confirmation" type="password" autocomplete="new-password" [(ngModel)]="motDePasse.confirmation">
+                </app-form-field>
+
+                @if (erreursMotDePasse().global; as e) {
+                  <div class="info-block info-block-error">
+                    <span class="info-block-icon"></span>
+                    <div class="info-block-content"><p class="info-block-content-text">{{ e }}</p></div>
+                  </div>
+                }
+
+                <div class="password-actions">
+                  <button mat-flat-button color="primary" type="submit"
+                          [disabled]="enregistrementMotDePasse() || !motDePasse.ancien || !motDePasse.nouveau || !motDePasse.confirmation">
+                    @if (enregistrementMotDePasse()) {
+                      <i class="fi fi-rr-spinner spinning"></i>
+                    }
+                    {{ 'common.actions.save' | translate }}
+                  </button>
+                  <button mat-button type="button" (click)="fermerMotDePasse()" [disabled]="enregistrementMotDePasse()">
+                    {{ 'common.actions.cancel' | translate }}
+                  </button>
+                </div>
+              </form>
+            }
+          </mat-card-content>
+        </mat-card>
+        }
+
         <!-- Carte RGPD - Gestion du compte (non disponible pour les super admins) -->
         @if (user.niveau_role !== 'super_admin') {
         <mat-card class="profile-card rgpd-card">

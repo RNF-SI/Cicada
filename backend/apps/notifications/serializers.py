@@ -582,8 +582,13 @@ class PublicRegistrationSerializer(serializers.Serializer):
             })
         from django.contrib.auth.password_validation import validate_password
         from django.core.exceptions import ValidationError as DjangoValidationError
+        from apps.users.models import Role
+        # #902 — compte provisoire (rien n'est enregistré) : la ressemblance avec
+        # l'identifiant, le nom ou l'e-mail saisis est contrôlée.
+        provisoire = Role(email=data.get('email'), identifiant=data.get('identifiant'),
+                          nom_role=data.get('nom_role'), prenom_role=data.get('prenom_role'))
         try:
-            validate_password(data['password'])
+            validate_password(data['password'], provisoire)
         except DjangoValidationError as exc:
             raise serializers.ValidationError({'password': list(exc.messages)})
 

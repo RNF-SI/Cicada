@@ -18,6 +18,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AuthService } from '../../core/services/auth.service';
 import { DeleteAccountModalComponent, DeleteAccountModalData, DeleteAccountModalResult } from '../../shared/components/modals';
 import { TagComponent } from '../../shared/components/tag/tag.component';
+import { FormFieldComponent } from '../../shared/components/form-field/form-field.component';
 import { TagAppearance, NEUTRAL_TAG, getUserRoleTag } from '../../shared/utils/tag-icons';
 
 @Component({
@@ -32,6 +33,7 @@ import { TagAppearance, NEUTRAL_TAG, getUserRoleTag } from '../../shared/utils/t
     MatInputModule,
     MatProgressSpinnerModule,
     TagComponent,
+    FormFieldComponent,
     TranslateModule
 ],
   templateUrl: './profile.component.html',
@@ -56,6 +58,62 @@ export class ProfileComponent {
   readonly identifiantInput = signal('');
   readonly identifiantError = signal<string | null>(null);
   readonly isSavingIdentifiant = signal(false);
+
+  // #902 — changer son mot de passe (connexion locale seulement)
+  readonly motDePasseModifiable = signal(false);
+  readonly editionMotDePasse = signal(false);
+  readonly enregistrementMotDePasse = signal(false);
+  readonly erreursMotDePasse = signal<{ old_password?: string; password?: string; password_confirm?: string; global?: string }>({});
+  motDePasse = { ancien: '', nouveau: '', confirmation: '' };
+
+  constructor() {
+    this.authService.peutChangerSonMotDePasse().subscribe(ok => this.motDePasseModifiable.set(ok));
+  }
+
+  ouvrirMotDePasse(): void {
+    this.motDePasse = { ancien: '', nouveau: '', confirmation: '' };
+    this.erreursMotDePasse.set({});
+    this.editionMotDePasse.set(true);
+  }
+
+  fermerMotDePasse(): void {
+    this.motDePasse = { ancien: '', nouveau: '', confirmation: '' };
+    this.erreursMotDePasse.set({});
+    this.editionMotDePasse.set(false);
+  }
+
+  enregistrerMotDePasse(): void {
+    const { ancien, nouveau, confirmation } = this.motDePasse;
+    if (nouveau !== confirmation) {
+      this.erreursMotDePasse.set({ password_confirm: this.translate.instant('profile.password.mismatch') });
+      return;
+    }
+    this.erreursMotDePasse.set({});
+    this.enregistrementMotDePasse.set(true);
+    this.authService.changerSonMotDePasse(ancien, nouveau, confirmation).subscribe({
+      next: () => {
+        this.enregistrementMotDePasse.set(false);
+        this.fermerMotDePasse();
+        this.snackBar.open(this.translate.instant('profile.password.success'),
+          this.translate.instant('common.actions.close'), { duration: 5000 });
+      },
+      error: (err: { error?: Record<string, string[] | string> }) => {
+        this.enregistrementMotDePasse.set(false);
+        const corps = err?.error ?? {};
+        const premier = (v: string[] | string | undefined) => Array.isArray(v) ? v.join(' ') : v;
+        const erreurs = {
+          old_password: premier(corps['old_password']),
+          password: premier(corps['password']),
+          password_confirm: premier(corps['password_confirm']),
+          global: premier(corps['detail']),
+        };
+        if (!erreurs.old_password && !erreurs.password && !erreurs.password_confirm && !erreurs.global) {
+          erreurs.global = this.translate.instant('profile.password.error');
+        }
+        this.erreursMotDePasse.set(erreurs);
+      },
+    });
+  }
 
   /**
    * Retourne le nom complet de l'utilisateur.

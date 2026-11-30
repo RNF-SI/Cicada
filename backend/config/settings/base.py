@@ -351,7 +351,10 @@ IMPERSONATION_ECRITURE = os.environ.get('IMPERSONATION_ECRITURE', 'False').lower
 
 # Mots de passe des comptes locaux (mode `local`, super administrateur local).
 AUTH_PASSWORD_VALIDATORS = [
-    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
+    # #902 — champs du compte CICADA (par défaut : username, first_name,
+    # last_name, email — seul email existe sur Role).
+    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+     'OPTIONS': {'user_attributes': ('email', 'identifiant', 'nom_role', 'prenom_role')}},
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
      'OPTIONS': {'min_length': 10}},
     {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},

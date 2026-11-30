@@ -225,10 +225,7 @@ class RoleCreateSerializer(serializers.ModelSerializer):
     """
     Serializer pour la création d'utilisateurs.
     """
-    password = serializers.CharField(
-        write_only=True,
-        validators=[validate_password]
-    )
+    password = serializers.CharField(write_only=True)
     password_confirm = serializers.CharField(write_only=True)
     email = serializers.EmailField(
         validators=[UniqueValidator(queryset=Role.objects.all())]
@@ -281,6 +278,15 @@ class RoleCreateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({
                 'password_confirm': _('Les mots de passe ne correspondent pas.')
             })
+        # #902 — validateurs avec un compte provisoire (rien n'est enregistré) :
+        # la ressemblance avec l'identifiant, le nom ou l'e-mail est contrôlée.
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        provisoire = Role(email=attrs.get('email'), identifiant=attrs.get('identifiant'),
+                          nom_role=attrs.get('nom_role'), prenom_role=attrs.get('prenom_role'))
+        try:
+            validate_password(attrs.get('password') or '', provisoire)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({'password': list(exc.messages)})
 
         # Validation métier : Admin organisme doit avoir un organisme
         if attrs.get('role_level') == 'admin_og' and not attrs.get('id_organisme'):
@@ -435,10 +441,7 @@ class RolePasswordChangeSerializer(serializers.Serializer):
     """
     Serializer pour changer le mot de passe d'un utilisateur.
     """
-    password = serializers.CharField(
-        write_only=True,
-        validators=[validate_password]
-    )
+    password = serializers.CharField(write_only=True)
     password_confirm = serializers.CharField(write_only=True)
     old_password = serializers.CharField(write_only=True, required=False, allow_blank=True)
 
@@ -457,6 +460,13 @@ class RolePasswordChangeSerializer(serializers.Serializer):
             raise serializers.ValidationError({
                 'password_confirm': _('Les mots de passe ne correspondent pas.')
             })
+        # #902 — validateurs avec le compte : un mot de passe trop proche de
+        # l'identifiant, du nom ou de l'e-mail est refusé.
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        try:
+            validate_password(attrs['password'], user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({'password': list(exc.messages)})
         return attrs
     
     def save(self, **kwargs):

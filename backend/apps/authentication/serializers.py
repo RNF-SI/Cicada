@@ -172,15 +172,8 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
         help_text=_("Nouveau mot de passe (minimum 10 caractères)"),
     )
 
-    def validate_new_password(self, value):
-        """Applique les validateurs de mot de passe Django (si configurés)."""
-        from django.contrib.auth.password_validation import validate_password
-        from django.core.exceptions import ValidationError as DjangoValidationError
-        try:
-            validate_password(value)
-        except DjangoValidationError as exc:
-            raise serializers.ValidationError(list(exc.messages))
-        return value
+    # Les validateurs de mot de passe s'appliquent dans la vue, une fois le
+    # compte retrouvé par le lien : la ressemblance avec le compte en dépend (#902).
 
 
 # ---------------------------------------------------------------------------

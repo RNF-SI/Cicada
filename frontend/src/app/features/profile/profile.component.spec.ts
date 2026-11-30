@@ -81,6 +81,10 @@ describe('ProfileComponent', () => {
     deletion_requested_at: new Date().toISOString()
   };
 
+  let peutChangerMock: jest.Mock;
+  let changerMock: jest.Mock;
+  let motDePasseModifiable = true;
+
   const setupTestBed = async (user: User | null = mockUser) => {
     currentUserSignal = signal<User | null>(user);
     requestAccountDeletionMock = jest.fn().mockReturnValue(of({ success: true }));
@@ -89,11 +93,15 @@ describe('ProfileComponent', () => {
     dialogOpenMock = jest.fn();
     snackBarOpenMock = jest.fn();
 
+    peutChangerMock = jest.fn().mockReturnValue(of(motDePasseModifiable));
+    changerMock = jest.fn().mockReturnValue(of(undefined));
     const authServiceMock = {
       currentUser: currentUserSignal.asReadonly(),
       requestAccountDeletion: requestAccountDeletionMock,
       cancelAccountDeletion: cancelAccountDeletionMock,
-      logout: logoutMock
+      logout: logoutMock,
+      peutChangerSonMotDePasse: peutChangerMock,
+      changerSonMotDePasse: changerMock,
     };
 
     await TestBed.configureTestingModule({
@@ -526,6 +534,61 @@ describe('ProfileComponent', () => {
       currentUserSignal.set(mockSuperAdmin);
 
       expect(component.getRoleLevelLabel()).toBe('Super Administrateur');
+    });
+  });
+
+  // ==================== #902 — CHANGER SON MOT DE PASSE ====================
+  describe('#902 — changer son mot de passe depuis le profil', () => {
+    afterEach(() => { motDePasseModifiable = true; });
+
+    it('propose la carte « Mot de passe » quand la connexion locale est active', async () => {
+      await setupTestBed();
+      expect(fixture.nativeElement.querySelector('.password-card')).not.toBeNull();
+    });
+
+    it('ne la propose pas quand on se connecte par un compte externe', async () => {
+      motDePasseModifiable = false;
+      await setupTestBed();
+      expect(fixture.nativeElement.querySelector('.password-card')).toBeNull();
+    });
+
+    it('envoie l\'ancien et le nouveau mot de passe, puis vide le formulaire', async () => {
+      await setupTestBed();
+      component.ouvrirMotDePasse();
+      component.motDePasse.ancien = 'Ancien-2026';
+      component.motDePasse.nouveau = 'Tournesol-Lagune-48';
+      component.motDePasse.confirmation = 'Tournesol-Lagune-48';
+      component.enregistrerMotDePasse();
+      expect(changerMock).toHaveBeenCalledWith('Ancien-2026', 'Tournesol-Lagune-48', 'Tournesol-Lagune-48');
+      expect(snackBarOpenMock).toHaveBeenCalled();
+      expect(component.editionMotDePasse()).toBe(false);
+      expect(component.motDePasse.ancien).toBe('');
+    });
+
+    it('n\'envoie rien si la confirmation diffère', async () => {
+      await setupTestBed();
+      component.ouvrirMotDePasse();
+      component.motDePasse.ancien = 'Ancien-2026';
+      component.motDePasse.nouveau = 'Tournesol-Lagune-48';
+      component.motDePasse.confirmation = 'Autre-chose-48';
+      component.enregistrerMotDePasse();
+      expect(changerMock).not.toHaveBeenCalled();
+      expect(component.erreursMotDePasse().password_confirm).toBeTruthy();
+    });
+
+    it('affiche les erreurs du serveur sous chaque champ', async () => {
+      await setupTestBed();
+      changerMock.mockReturnValue(throwError(() => ({
+        status: 400, error: { old_password: ['Mot de passe actuel incorrect.'], password: ['Trop proche de votre nom.'] },
+      })));
+      component.ouvrirMotDePasse();
+      component.motDePasse.ancien = 'faux';
+      component.motDePasse.nouveau = 'Lespinasse2026';
+      component.motDePasse.confirmation = 'Lespinasse2026';
+      component.enregistrerMotDePasse();
+      expect(component.erreursMotDePasse().old_password).toBe('Mot de passe actuel incorrect.');
+      expect(component.erreursMotDePasse().password).toBe('Trop proche de votre nom.');
+      expect(component.editionMotDePasse()).toBe(true);
     });
   });
 });

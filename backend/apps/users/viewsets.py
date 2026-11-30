@@ -250,9 +250,13 @@ class RoleViewSet(viewsets.ModelViewSet):
         
         if serializer.is_valid():
             serializer.save()
-            return Response({
-                'message': 'Mot de passe modifié avec succès'
-            }, status=status.HTTP_200_OK)
+            corps = {'message': 'Mot de passe modifié avec succès'}
+            if user.pk == request.user.pk:
+                # #902 — changer son mot de passe ferme toutes les sessions
+                # (CHECK_REVOKE_TOKEN) : de nouveaux jetons gardent celle-ci ouverte.
+                from apps.authentication.serializers import reponse_connexion
+                corps.update(reponse_connexion(user))
+            return Response(corps, status=status.HTTP_200_OK)
         
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
     
@@ -936,4 +940,7 @@ class RoleViewSet(viewsets.ModelViewSet):
         GET /api/users/users/auth_provider/
         """
         from apps.authentication import reglages
-        return Response({'provider': reglages.actuels().mode})
+        from apps.authentication.providers import connexion_locale_active
+        # #902 — le profil n'offre de changer son mot de passe que s'il sert ici.
+        return Response({'provider': reglages.actuels().mode,
+                         'mot_de_passe_modifiable': connexion_locale_active()})

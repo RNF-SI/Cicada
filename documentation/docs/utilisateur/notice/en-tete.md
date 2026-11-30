@@ -24,12 +24,21 @@ La page « **Mon profil** » (Figure 7) regroupe :
 
 - **Vos informations personnelles** : nom, e-mail, rôle, identifiant, date d'inscription (« Membre depuis ») et dernière connexion. Si vous n'avez pas encore d'identifiant, le bouton « **Définir un identifiant** » permet d'en choisir un, puis « **Enregistrer** » : vous pourrez ensuite vous connecter avec cet identifiant en plus de votre e-mail ([§ 3.1](se-connecter.md)).
 - **Votre organisme** (« Mon organisme ») : nom et coordonnées.
+- **Votre mot de passe** (« Mot de passe ») : voir ci-dessous. La carte n'apparaît que si vous vous connectez avec un mot de passe CICADA, pas avec le compte d'une autre plateforme.
 - **La gestion de votre compte** (« Gestion de mon compte ») : la demande de suppression de votre compte, conformément au RGPD.
 
 <figure markdown="span" class="figure--medium">
 ![Page « Mon profil »](../../assets/figures/fig07.webp){ loading=lazy }
 <figcaption>Figure 7 : Page « Mon profil »</figcaption>
 </figure>
+
+**Changer votre mot de passe :**
+
+1. Dans la carte « Mot de passe », cliquez sur « **Changer mon mot de passe** » ;
+2. Saisissez votre « Mot de passe actuel », puis le « Nouveau mot de passe » deux fois ;
+3. Cliquez sur « **Enregistrer** ».
+
+Le nouveau mot de passe suit les mêmes règles qu'à la réinitialisation ([§ 3.1.4](se-connecter.md#314-mot-de-passe-oublié)). Un message sous le champ concerné signale un mot de passe actuel incorrect ou un nouveau mot de passe refusé. Vous restez connecté sur cet ordinateur ; vos autres sessions ouvertes sont fermées.
 
 **Demander la suppression de votre compte :**
 

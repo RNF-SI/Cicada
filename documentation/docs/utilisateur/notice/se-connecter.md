@@ -53,12 +53,12 @@ Sous le formulaire de connexion, cliquez sur « **Mot de passe oublié ?** » :
 2. Ouvrez l'e-mail « Réinitialisation de votre mot de passe CICADA » et cliquez sur « Réinitialiser mon mot de passe ». S'il n'arrive pas, regardez dans vos courriers indésirables. **Le lien est valable une heure et ne sert qu'une fois** ;
 3. Sur la page « Nouveau mot de passe », saisissez votre nouveau mot de passe deux fois, puis cliquez sur « **Réinitialiser le mot de passe** ». La page de connexion s'ouvre ensuite.
 
-Le mot de passe doit compter **au moins 10 caractères**. Un mot de passe trop courant ou fait uniquement de chiffres est refusé, avec un message qui le dit.
+Le mot de passe doit compter **au moins 10 caractères**. Un mot de passe trop courant, fait uniquement de chiffres ou trop proche de votre nom, prénom, identifiant ou adresse e-mail est refusé, avec un message qui le dit.
 
 Si le lien est expiré ou a déjà servi, un message l'indique : cliquez sur « **Demander un nouveau lien** » et recommencez.
 
 !!! tip "Comment changer mon mot de passe ?"
-    CICADA n'a pas de page de changement de mot de passe : passez par « Mot de passe oublié ? ». Choisir un nouveau mot de passe ferme vos sessions ouvertes sur d'autres ordinateurs.
+    Une fois connecté, depuis « **Mon profil** », carte « Mot de passe » ([§ 3.3.1](en-tete.md#331-mon-profil)). Si vous l'avez oublié, passez par « Mot de passe oublié ? ». Dans les deux cas, vos sessions ouvertes sur d'autres ordinateurs sont fermées.
 
 ## 3.1.5. Se connecter avec le compte de votre structure
 

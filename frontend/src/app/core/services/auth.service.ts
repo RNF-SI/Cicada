@@ -657,11 +657,38 @@ export class AuthService {
     );
   }
 
+  // ==================== MOT DE PASSE (#902) ====================
+
+  /** Le mot de passe CICADA se change-t-il ici (connexion locale active) ? */
+  peutChangerSonMotDePasse(): Observable<boolean> {
+    return this.http.get<{ mot_de_passe_modifiable?: boolean }>('/api/users/users/auth_provider/').pipe(
+      map(r => r.mot_de_passe_modifiable === true),
+      catchError(() => of(false)),
+    );
+  }
+
+  /**
+   * Change son propre mot de passe (l'ancien est exigé). Le serveur ferme les
+   * autres sessions et renvoie de nouveaux jetons pour celle-ci. Les erreurs
+   * (champ par champ) remontent telles quelles.
+   */
+  changerSonMotDePasse(ancien: string, nouveau: string, confirmation: string): Observable<void> {
+    const id = this.currentUserSignal()?.id;
+    return this.http.post<{ access?: string; refresh?: string }>(`/api/users/users/${id}/change_password/`, {
+      old_password: ancien, password: nouveau, password_confirm: confirmation,
+    }).pipe(
+      tap(r => {
+        if (r.access && r.refresh) this.storeTokens({ access: r.access, refresh: r.refresh });
+      }),
+      map(() => undefined),
+    );
+  }
+
   // ==================== RGPD - ACCOUNT DELETION ====================
 
   /**
-   * Request account deletion (RGPD).
-   * The account will be deactivated immediately and anonymized after 30 days.
+   * Demande de suppression du compte (RGPD) : le compte reste actif, la demande
+   * est traitée à la main par un super administrateur (#908).
    */
   requestAccountDeletion(): Observable<{ status: string; message: string }> {
     return this.http.post<{ status: string; message: string }>('/api/users/users/request_deletion/', {}).pipe(

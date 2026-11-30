@@ -405,3 +405,34 @@ $white: #fff;
     grid-column: 1;
   }
 }
+
+// #902 — changer son mot de passe
+.password-card {
+  grid-column: 1 / -1;
+
+  mat-card-title {
+    display: flex;
+    align-items: center;
+    font-size: 16px;
+    font-weight: 600;
+  }
+}
+
+.password-description {
+  color: $gray;
+  font-size: $font-size-small;
+  margin: 0 0 16px 0;
+  line-height: 1.5;
+}
+
+.password-form {
+  display: flex;
+  flex-direction: column;
+  max-width: 420px;
+
+  .password-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+}

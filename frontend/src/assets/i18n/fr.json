@@ -4060,6 +4060,18 @@
         "deletionCancelled": "Votre demande de suppression a été annulée.",
         "error": "Une erreur est survenue. Veuillez réessayer."
       }
+    },
+    "password": {
+      "title": "Mot de passe",
+      "description": "Changez le mot de passe de votre compte CICADA. Vos autres sessions ouvertes seront fermées ; celle-ci reste ouverte.",
+      "change": "Changer mon mot de passe",
+      "current": "Mot de passe actuel",
+      "new": "Nouveau mot de passe",
+      "confirm": "Confirmer le nouveau mot de passe",
+      "hint": "Au moins 10 caractères, pas uniquement des chiffres, ni trop proche de votre nom, identifiant ou adresse e-mail.",
+      "mismatch": "Les deux mots de passe ne correspondent pas.",
+      "success": "Mot de passe modifié. Vos autres sessions ont été fermées.",
+      "error": "Le mot de passe n'a pas pu être modifié."
     }
   },
   "myRequests": {

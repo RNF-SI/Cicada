@@ -434,6 +434,15 @@ class PasswordResetConfirmView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        # #902 — validateurs avec le compte (ressemblance avec l'identifiant,
+        # le nom, l'e-mail), après vérification du lien.
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        try:
+            validate_password(new_password, user)
+        except DjangoValidationError as exc:
+            return Response({'new_password': list(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+
         user.set_password(new_password)
         user.save(update_fields=['password'])
         # Le message du verrou invite à réinitialiser : cela doit débloquer.
