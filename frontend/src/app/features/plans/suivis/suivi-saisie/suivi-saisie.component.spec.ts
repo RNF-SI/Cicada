@@ -1877,3 +1877,35 @@ describe('SuiviSaisieComponent — changer d\'année avec une saisie modifiée (
     expect(c.aDesModificationsNonEnregistrees()).toBe(true);
   });
 });
+
+describe('SuiviSaisieComponent — saisie en plusieurs requêtes (#859)', () => {
+  const { throwError: echec } = jest.requireActual('rxjs');
+
+  it('les réglages proposés ne sont vidés qu\'une fois enregistrés', () => {
+    const c: any = comp();
+    c.operation = signal<any>({ id_operation: 1 });
+    c.reglagesProposes = signal<any>({ declinaison_par_poste_realise: true });
+    c.enjeuService = { setSuiviReglages: jest.fn().mockReturnValue(echec(() => ({ status: 500 }))) };
+    c.persisterReglagesProposes().subscribe({ error: () => undefined });
+    expect(c.reglagesProposes()).toEqual({ declinaison_par_poste_realise: true });
+
+    c.enjeuService.setSuiviReglages.mockReturnValue(of({}));
+    c.persisterReglagesProposes().subscribe();
+    expect(c.reglagesProposes()).toBeNull();
+  });
+
+  it('un chargement de mesures en échec : message, et la section reste utilisable', () => {
+    const c: any = comp();
+    c.mesuresByMetrique = new Map();
+    c.responseMetriques = () => [{ id_metrique: 1 }, { id_metrique: 2 }];
+    c.hydrateIndicateursArray = jest.fn();
+    c.snack = { open: jest.fn() };
+    c.translate = { instant: (k: string) => k };
+    c.enjeuService = {
+      getMesuresByMetrique: jest.fn((id: number) => (id === 1 ? of([{ id_mesure: 9 }]) : echec(() => ({ status: 500 })))),
+    };
+    c.loadMesuresForMetriques({} as any);
+    expect(c.hydrateIndicateursArray).toHaveBeenCalledTimes(1);
+    expect(c.snack.open).toHaveBeenCalledWith('plans.suivis.saisie.errors.mesuresLoadFailed', expect.anything(), expect.anything());
+  });
+});

@@ -25,6 +25,8 @@ Pour une année, `RealisationOperationAnnee` porte :
 - l'**emprise réalisée** (GeoJSON), comparée à l'emprise prévue sur la carte de la fiche de suivi ;
 - les **montants par financeur** de l'année (`RealisationFinanceur`, voir [17. Actions › Financeurs](17-actions.md#financeurs-790)).
 
+**Enregistrement en plusieurs requêtes (#859).** La saisie enchaîne l'année, les organismes puis les mesures des indicateurs de réponse (datées au 31/12 de l'année). Une mesure est **unique par métrique et par date** (contrainte `mesure_unique_metrique_date`, migration `plans.0161` qui a fusionné les doublons) et `POST /api/plans/mesures/` est idempotent : une mesure existant à cette date est mise à jour (200). Après un échec partiel, l'écran donne le motif et relit les mesures du serveur ; le second essai ne crée aucun doublon. Plusieurs mesures à des dates différentes d'une même année restent possibles. Les réglages proposés (#761) ne sont oubliés qu'une fois enregistrés.
+
 Un niveau de réalisation **global** sur la période se calcule (`Operation.compute_niveau_realisation_global()`, sur les années planifiées après ajustement) ou se fixe à la main.
 
 ### Réglages du suivi

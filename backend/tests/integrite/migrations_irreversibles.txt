@@ -103,3 +103,7 @@ plans.0159_oo_orphelins : RunPython au retour vide
 # (« Élément retiré »). Rien de saisi n'est perdu ; le retour ne rouvre pas
 # les lignes closes.
 plans.0160_referentiels_lignes_orphelines : RunPython au retour vide
+# #859 — mesures en double à la même date (même métrique) : seule la plus
+# récemment modifiée, celle que la saisie affichait, est gardée. Le retour ne
+# recrée pas les doublons supprimés.
+plans.0161_mesure_unique_metrique_date : RunPython au retour vide

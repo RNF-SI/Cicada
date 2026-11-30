@@ -3420,7 +3420,9 @@
           "niveauRequired": "Le niveau de réalisation est obligatoire pour enregistrer le suivi.",
           "posteRequired": "Le temps réalisé est décliné par type de poste : indiquez le poste de chaque ligne de temps de travail.",
           "saveFailed": "Erreur lors de l'enregistrement.",
-          "clearFailed": "Erreur lors de l'effacement de la saisie."
+          "clearFailed": "Erreur lors de l'effacement de la saisie.",
+          "mesuresLoadFailed": "Les valeurs déjà saisies des indicateurs de réponse n'ont pas pu être chargées. Rechargez la page avant de les modifier.",
+          "saveIncomplet": "Enregistrement incomplet : {{motif}} Ce qui a été enregistré est conservé ; vérifiez la saisie, puis enregistrez de nouveau."
         },
         "niveau": {
           "realisee": "Réalisée",

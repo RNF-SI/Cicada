@@ -848,6 +848,13 @@ class Mesure(models.Model):
 
     class Meta:
         db_table = '"general"."t_mesures"'
+        # #859 — une seule mesure par métrique et par date : la saisie du suivi
+        # (datée au 31/12 de l'année) rejouée après un échec partiel mettait
+        # des mesures en double. Plusieurs dates dans l'année restent possibles.
+        constraints = [
+            models.UniqueConstraint(fields=['id_metrique', 'date_mesure'],
+                                    name='mesure_unique_metrique_date'),
+        ]
         db_table_comment = "Mesures des métriques"
         verbose_name = _("Mesure")
         verbose_name_plural = _("Mesures")

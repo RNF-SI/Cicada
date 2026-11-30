@@ -8,8 +8,10 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.filters import SearchFilter, OrderingFilter
+from drf_spectacular.utils import extend_schema
 
-from django.db import transaction
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.db.models import Max
 
 from .models_indicateurs import (
@@ -762,6 +764,45 @@ class MesureViewSet(viewsets.ModelViewSet):
         # des suivis (#740), jamais par le rédacteur externe (#700).
         from .access import scope_suivi_by_plan
         return scope_suivi_by_plan(self.queryset, self.request.user, self._PG_PATHS, lecture=True)
+
+    def _mesure_existante(self, data):
+        metrique, jour = data.get('id_metrique'), data.get('date_mesure')
+        if not metrique or not jour:
+            return None
+        try:
+            return Mesure.objects.filter(id_metrique_id=metrique, date_mesure=jour).first()
+        except (TypeError, ValueError, ValidationError):
+            return None
+
+    @extend_schema(
+        summary="Créer (ou mettre à jour) la mesure d'une métrique à une date",
+        description=(
+            "Idempotent sur (métrique, date de mesure) : si la métrique a déjà une "
+            "mesure à cette date, elle est mise à jour et la réponse est 200 ; sinon "
+            "la mesure est créée (201). Une saisie rejouée après un échec partiel ne "
+            "crée donc pas de doublon (#859)."
+        ),
+        request=MesureCreateSerializer,
+        responses={201: MesureCreateSerializer, 200: MesureCreateSerializer},
+    )
+    def create(self, request, *args, **kwargs):
+        """#859 — Idempotent sur (métrique, date) : une mesure qui existe déjà à
+        cette date est mise à jour (200) au lieu d'être dupliquée. La saisie
+        du suivi, rejouée après un échec partiel, ne recrée plus ses mesures."""
+        existante = self._mesure_existante(request.data)
+        if existante is None:
+            try:
+                with transaction.atomic():
+                    return super().create(request, *args, **kwargs)
+            except IntegrityError:
+                existante = self._mesure_existante(request.data)  # créée entre-temps
+                if existante is None:
+                    raise
+        self.check_object_permissions(request, existante)
+        serializer = self.get_serializer(existante, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        self.perform_update(serializer)
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
     def perform_create(self, serializer):
         serializer.save(id_utilisateur_ajout=self.request.user)

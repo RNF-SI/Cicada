@@ -29,7 +29,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { Observable, forkJoin, of, switchMap } from 'rxjs';
+import { Observable, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
 import { HeaderComponent } from '../../../../shared/components/header/header.component';
 import { PlanSidebarComponent } from '../../shared/plan-sidebar/plan-sidebar.component';
@@ -63,6 +63,7 @@ import {
 import { downloadBlob } from '../../../../shared/utils/chart-image-export';
 import { CheckboxComponent } from '../../../../shared/components/checkbox/checkbox.component';
 import { anneeDe } from '../../../../shared/utils/dates.utils';
+import { messageErreur } from '../../../../shared/utils/erreur-api';
 
 interface Niveau {
   id_nomenclature: number;
@@ -491,8 +492,11 @@ export class SuiviSaisieComponent implements OnInit, AvecSaisieNonEnregistree {
     const proposes = this.reglagesProposes();
     const op = this.operation();
     if (!proposes || !op) return of(null);
-    this.reglagesProposes.set(null);
-    return this.enjeuService.setSuiviReglages(op.id_operation, proposes);
+    // #859 — vidés seulement une fois enregistrés : si l'appel échoue, le
+    // second essai les enregistre encore (ils l'étaient avant l'appel).
+    return this.enjeuService.setSuiviReglages(op.id_operation, proposes).pipe(
+      tap(() => this.reglagesProposes.set(null)),
+    );
   }
 
   /** Enregistre un réglage du suivi (valable pour toutes les années de l'action). */
@@ -1237,13 +1241,28 @@ export class SuiviSaisieComponent implements OnInit, AvecSaisieNonEnregistree {
       this.hydrateIndicateursArray();
       return;
     }
+    // #859 — `finalize` (et non `complete`, jamais appelé après une erreur) :
+    // un chargement en échec ne laisse plus la section vide sans message.
     let remaining = metriques.length;
+    let echec = false;
     for (const m of metriques) {
-      this.enjeuService.getMesuresByMetrique(m.id_metrique).subscribe({
+      this.enjeuService.getMesuresByMetrique(m.id_metrique).pipe(
+        finalize(() => {
+          if (--remaining > 0) return;
+          this.hydrateIndicateursArray();
+          if (echec) {
+            this.snack.open(
+              this.translate.instant('plans.suivis.saisie.errors.mesuresLoadFailed'),
+              this.translate.instant('common.actions.close'),
+              { duration: 8000 },
+            );
+          }
+        }),
+      ).subscribe({
         next: (list) => this.mesuresByMetrique.set(m.id_metrique, list),
-        error: () => this.mesuresByMetrique.set(m.id_metrique, []),
-        complete: () => {
-          if (--remaining === 0) this.hydrateIndicateursArray();
+        error: () => {
+          echec = true;
+          this.mesuresByMetrique.set(m.id_metrique, []);
         },
       });
     }
@@ -2254,13 +2273,21 @@ export class SuiviSaisieComponent implements OnInit, AvecSaisieNonEnregistree {
         // « Enregistrer et quitter » : retour à la liste de suivi des actions.
         if (quit) this.goBack();
       },
-      error: () => {
+      // #859 — une partie a pu être écrite (année, organismes, une partie des
+      // mesures) : le motif du serveur, puis l'état du serveur relu pour
+      // reprendre les identifiants des mesures créées. Le second essai met à
+      // jour au lieu de recréer (création idempotente côté API).
+      error: (err: unknown) => {
         this.isSaving.set(false);
         this.snack.open(
-          this.translate.instant('plans.suivis.saisie.errors.saveFailed'),
+          this.translate.instant('plans.suivis.saisie.errors.saveIncomplet', {
+            motif: messageErreur(err, this.translate.instant('plans.suivis.saisie.errors.saveFailed')),
+          }),
           this.translate.instant('common.actions.close'),
-          { duration: 4000 },
+          { duration: 10000 },
         );
+        const op = this.operation();
+        if (op) this.loadMesuresForMetriques(op);
       },
     });
   }

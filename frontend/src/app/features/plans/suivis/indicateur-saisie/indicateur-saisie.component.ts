@@ -35,6 +35,7 @@ import { Indicateur, Metrique, Mesure, MesureCreatePayload } from '../../../../c
 import { formatScoreRange, isMetriqueIndetermine, computeMetriqueScore, computeCombinedScore, formatBlockFormula, matchingGridLevels } from '../metrique-seuils.util';
 import { planEndYear } from '../../../../shared/utils/plan-periode';
 import { anneeDe } from '../../../../shared/utils/dates.utils';
+import { messageErreur } from '../../../../shared/utils/erreur-api';
 
 // #510 — un seul mode d'édition cohérent (les anciens 'edit-auto'/'edit-override'
 // sont fusionnés : auto par défaut, forçage manuel optionnel via une case).
@@ -549,6 +550,21 @@ export class IndicateurSaisieComponent implements OnInit {
   }
 
   /** Charge le score résolu (auto + override) + les Mesures existantes. */
+  /**
+   * #859 — Après un échec partiel : relit les mesures du serveur (celles
+   * créées avant l'échec y sont) sans toucher au formulaire, pour que le
+   * second essai les mette à jour au lieu de les recréer.
+   */
+  private relireMesures(): void {
+    this.fetchAllMesures().subscribe({
+      next: (mesures) => {
+        this.mesuresByMetrique.clear();
+        for (const [metId, ms] of mesures) this.mesuresByMetrique.set(metId, ms);
+      },
+      error: () => undefined, // la création idempotente (API) évite tout doublon
+    });
+  }
+
   private loadResolvedAndMesures(): void {
     const indId = this.indicateurId();
     const year = this.selectedYear();
@@ -844,13 +860,16 @@ export class IndicateurSaisieComponent implements OnInit {
         this.loadResolvedAndMesures();
         this.mode.set('recap');
       },
-      error: () => {
+      // #859 — une partie a pu être écrite : le motif, et l'état du serveur
+      // relu (identifiants des mesures créées) ; le formulaire reste ouvert.
+      error: (err: unknown) => {
         this.isSaving.set(false);
         this.snack.open(
-          this.translate.instant('plans.suivis.indicateur.errors.saveFailed'),
+          messageErreur(err, this.translate.instant('plans.suivis.indicateur.errors.saveFailed')),
           this.translate.instant('common.actions.close'),
-          { duration: 4000 },
+          { duration: 8000 },
         );
+        this.relireMesures();
       },
     });
   }
