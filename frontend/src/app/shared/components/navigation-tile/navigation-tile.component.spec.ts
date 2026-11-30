@@ -1,3 +1,5 @@
+import { existsSync } from 'fs';
+import { join } from 'path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { NavigationTileComponent, TileColor } from './navigation-tile.component';
@@ -14,6 +16,19 @@ describe('NavigationTileComponent', () => {
     fixture = TestBed.createComponent(NavigationTileComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  // #893 — toute couleur acceptée par la tuile a son fond et son coin : sans
+  // l'image, la tuile s'afficherait sans fond.
+  describe('images de chaque couleur', () => {
+    const couleurs: TileColor[] = ['primary', 'salmon', 'terra-cotta', 'yellow', 'pale-green'];
+    const src = join(__dirname, '../../../..');
+
+    it.each(couleurs)('%s a son fond et son coin', (couleur) => {
+      component.color = couleur;
+      expect(existsSync(join(src, component.getBackgroundImagePath()))).toBe(true);
+      expect(existsSync(join(src, component.getCornerShapePath()))).toBe(true);
+    });
   });
 
   describe('initialization', () => {

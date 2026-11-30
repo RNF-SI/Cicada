@@ -13,7 +13,9 @@ passage_types_action` applique un passage, et il commence par une simulation.
 Règles :
 
 - correspondance **sûre** ou **probable** → l'action (ou le suivi) prend le
-  nouveau type ; la catégorie suit le préfixe du nouveau code (CS.1.1 → CS) ;
+  nouveau type, et avec lui la catégorie de ce type (préfixe du code :
+  CS.1.1 → CS) ; la catégorie d'action réserve (CT88) est hors référentiel et
+  reste celle de l'action (#788) ;
 - correspondance **à arbitrer** (ou code absent de la table) → **cohabitation**
   (#776) : l'objet garde son ancien type et sa catégorie, devient « à
   actualiser », et le référent choisit parmi les équivalents proposés (ou

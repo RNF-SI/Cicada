@@ -257,19 +257,6 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # User model personnalisé
 AUTH_USER_MODEL = 'users.Role'
 
-# REST Framework
-REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': [
-        # #771 — JWT + « dernière activité » de l'utilisateur.
-        'apps.authentication.activite.JWTAuthentificationActivite',
-    ],
-    'DEFAULT_PERMISSION_CLASSES': [
-        'rest_framework.permissions.IsAuthenticated',
-    ],
-    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
-    'PAGE_SIZE': 20,
-}
-
 # JWT Configuration
 from datetime import timedelta
 
