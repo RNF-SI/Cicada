@@ -980,4 +980,40 @@ describe('SitesListComponent', () => {
       expect(available.length).toBe(0);
     });
   });
+
+  // ==================== #594 — site en attente, demande traitée entre-temps ====================
+  describe('#594 — « Modifier » un site dont la demande n\'est plus en attente', () => {
+    const demande = { ...mockValidationRequest, request_type: 'site_creation', target_site_id: 1 } as ValidationRequestListItem;
+
+    it('un 404 donne un message clair, recharge la liste et n\'ouvre pas la fenêtre', fakeAsync(() => {
+      const admin = TestBed.inject(AdminService) as unknown as Record<string, jest.Mock>;
+      admin['getSite'] = jest.fn().mockReturnValue(throwError(() => ({ status: 404 })));
+      fixture.detectChanges();
+      tick();
+      const recharger = jest.spyOn(component, 'loadData');
+      const ouvrir = jest.spyOn(component as any, 'openSiteEditModal');
+      tick();
+
+      component.editPendingSite(demande);
+      tick();
+
+      expect(ouvrir).not.toHaveBeenCalled();
+      expect(recharger).toHaveBeenCalled();
+      expect(snackBarOpenMock.mock.calls.at(-1)?.[0]).toBe('sites.pendingCreations.plusEnAttente');
+    }));
+
+    it('une autre erreur garde le repli sur les données de la liste', fakeAsync(() => {
+      const admin = TestBed.inject(AdminService) as unknown as Record<string, jest.Mock>;
+      admin['getSite'] = jest.fn().mockReturnValue(throwError(() => ({ status: 0 })));
+      fixture.detectChanges();
+      tick();
+      const ouvrir = jest.spyOn(component as any, 'openSiteEditModal').mockImplementation(() => undefined);
+      tick();
+
+      component.editPendingSite(demande);
+      tick();
+
+      expect(ouvrir).toHaveBeenCalled();
+    }));
+  });
 });

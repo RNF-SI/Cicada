@@ -21,6 +21,8 @@ Dans un premier temps il est nécessaire de vérifier si le site que vous souhai
 
 Les demandes d'accès et de rattachement sont soumises à validation, comme la création d'un site quand elle doit être validée : vous les suivez dans la page « Mes demandes » ([§ 3.3.4](en-tete.md#334-mes-demandes-daccès)). Une fois le site accessible, vous pouvez créer un plan de gestion sur ce site ([§ 4.1](../../referent/creer-plan.md)).
 
+Tant que sa création attend la validation, le site figure sur la page « Mes sites », dans la section « **Sites en attente de validation** » : vous pouvez le compléter ou le corriger (« **Modifier** »), ou « **Annuler la demande** ». Si la demande a été traitée ou annulée entre-temps (page restée ouverte), CICADA l'indique au moment de modifier le site et met la liste à jour.
+
 <div class="figure-row" markdown>
 <figure markdown="span">
 ![Demande d'accès à un site](../../assets/figures/fig17.webp){ loading=lazy }

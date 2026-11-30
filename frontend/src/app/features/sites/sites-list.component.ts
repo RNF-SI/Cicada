@@ -569,9 +569,23 @@ export class SitesListComponent implements OnInit {
     // #440 — l'objet de la liste est allégé (pas de géométrie ni de tous les
     // champs). On récupère le détail complet pour pré-remplir le formulaire
     // (type, géométrie/carte, etc.) ; repli sur l'objet liste en cas d'échec.
+    // #594 — un 404 veut dire que la demande a été traitée ou annulée depuis
+    // l'affichage (page restée ouverte) : on le dit et on recharge, au lieu
+    // d'ouvrir une fenêtre dont l'enregistrement échouerait en 404.
     this.adminService.getSite(site.slug).pipe(
-      catchError(() => of(site as unknown as AdminSite))
-    ).subscribe((fullSite) => this.openSiteEditModal(fullSite));
+      catchError((err: { status?: number }) => of(err?.status === 404 ? null : site as unknown as AdminSite))
+    ).subscribe((fullSite) => {
+      if (fullSite) {
+        this.openSiteEditModal(fullSite);
+        return;
+      }
+      this.snackBar.open(
+        this.translate.instant('sites.pendingCreations.plusEnAttente'),
+        this.translate.instant('common.actions.close'),
+        { duration: 6000 }
+      );
+      this.loadData();
+    });
   }
 
   /**

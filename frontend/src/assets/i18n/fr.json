@@ -4222,7 +4222,8 @@
       "awaitingValidation": "En attente de validation",
       "editTooltip": "Compléter ou corriger ce site avant sa validation",
       "cancel": "Annuler la demande",
-      "cancelTooltip": "Annuler la demande de création de ce site (supprime le site en attente)"
+      "cancelTooltip": "Annuler la demande de création de ce site (supprime le site en attente)",
+      "plusEnAttente": "Ce site n'est plus en attente de validation : sa demande a été traitée ou annulée. La liste est mise à jour."
     },
     "editSite": {
       "success": "Le site a été mis à jour avec succès."
