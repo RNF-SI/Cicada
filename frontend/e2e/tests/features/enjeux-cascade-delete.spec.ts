@@ -183,10 +183,11 @@ test.describe('Cascade Delete - OLT', () => {
 // PRESSION CASCADE — Deletes OO -> RA
 // =========================================================================
 test.describe('Cascade Delete - Pression', () => {
-  test('deleting pression unlinks OO but does not cascade-delete it', async ({ superAdminPage }) => {
-    // Pression ↔ OO est une M2M (via CorOoPression). Supprimer la pression
-    // ne supprime pas l'OO (qui peut être lié à d'autres pressions). L'OO et
-    // ses RA restent donc présents après suppression de la pression.
+  test('deleting the only pression of an OO deletes the OO and its RA (#832)', async ({ superAdminPage }) => {
+    // Pression ↔ OO est une M2M (CorOoPression). Un OO qui n'a plus ni
+    // pression ni enjeu direct (FCR) n'est rattaché à aucun plan : il part
+    // avec sa dernière pression, sous-arbre compris (#832) — avant, il restait
+    // en base, orphelin.
     const plan = await findPlan(superAdminPage, 'Camargue');
     const enjeu = await createEnjeu(superAdminPage, plan.id_pg, `E2E Cascade Pression ${Date.now()}`);
     const facteur = await createFacteur(superAdminPage, enjeu.id_enjeu, 'E2E FI for Pression cascade');
@@ -194,24 +195,36 @@ test.describe('Cascade Delete - Pression', () => {
     const oo = await createOo(superAdminPage, pression.id_pression, 'E2E OO Child');
     const ra = await createRa(superAdminPage, oo.id_oo, 'E2E RA Grandchild');
 
-    // Verify chain exists
-    expect(await entityExists(superAdminPage, `plans/objectifs-operationnels/${oo.id_oo}/`)).toBeTruthy();
-    expect(await entityExists(superAdminPage, `plans/resultats-attendus/${ra.id_ra}/`)).toBeTruthy();
-
-    // Delete pression
     const { status } = await apiDelete(superAdminPage, `plans/pressions/${pression.id_pression}/`);
     expect(status).toBe(204);
 
-    // OO and RA still exist (M2M unlink, not cascade)
+    expect(await entityExists(superAdminPage, `plans/objectifs-operationnels/${oo.id_oo}/`)).toBeFalsy();
+    expect(await entityExists(superAdminPage, `plans/resultats-attendus/${ra.id_ra}/`)).toBeFalsy();
+    // Le facteur reste
+    expect(await entityExists(superAdminPage, `plans/facteurs-influence/${facteur.id_facteur_influence}/`)).toBeTruthy();
+
+    await apiDelete(superAdminPage, `plans/enjeux/${enjeu.id_enjeu}/`);
+  });
+
+  test('deleting one pression of an OO linked to another keeps the OO', async ({ superAdminPage }) => {
+    const plan = await findPlan(superAdminPage, 'Camargue');
+    const enjeu = await createEnjeu(superAdminPage, plan.id_pg, `E2E Cascade Pression partagee ${Date.now()}`);
+    const facteur = await createFacteur(superAdminPage, enjeu.id_enjeu, 'E2E FI for shared OO');
+    const pressionA = await createPression(superAdminPage, facteur.id_facteur_influence, 'E2E Pression A');
+    const pressionB = await createPression(superAdminPage, facteur.id_facteur_influence, 'E2E Pression B');
+    const oo = await createOo(superAdminPage, pressionA.id_pression, 'E2E OO partagé');
+    const ra = await createRa(superAdminPage, oo.id_oo, 'E2E RA partagé');
+    const lien = await apiPost(superAdminPage, `plans/objectifs-operationnels/${oo.id_oo}/link/`, {
+      pression_id: pressionB.id_pression,
+    });
+    expect(lien.ok).toBeTruthy();
+
+    const { status } = await apiDelete(superAdminPage, `plans/pressions/${pressionA.id_pression}/`);
+    expect(status).toBe(204);
+
     expect(await entityExists(superAdminPage, `plans/objectifs-operationnels/${oo.id_oo}/`)).toBeTruthy();
     expect(await entityExists(superAdminPage, `plans/resultats-attendus/${ra.id_ra}/`)).toBeTruthy();
 
-    // Facteur should still exist
-    expect(await entityExists(superAdminPage, `plans/facteurs-influence/${facteur.id_facteur_influence}/`)).toBeTruthy();
-
-    // Cleanup
-    await apiDelete(superAdminPage, `plans/resultats-attendus/${ra.id_ra}/`);
-    await apiDelete(superAdminPage, `plans/objectifs-operationnels/${oo.id_oo}/`);
     await apiDelete(superAdminPage, `plans/enjeux/${enjeu.id_enjeu}/`);
   });
 });
