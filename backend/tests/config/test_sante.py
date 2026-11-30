@@ -5,6 +5,8 @@ contrôle de santé Docker du conteneur `web`, et le faire échouer sur une
 coupure de Redis rendrait `web` « malade » (retour arrière d'une mise à jour).
 `/api/health/ready/` interroge, lui, la base et Redis, avec des délais courts.
 """
+from unittest import mock
+
 import pytest
 from rest_framework.test import APIClient
 
@@ -12,7 +14,9 @@ pytestmark = pytest.mark.django_db
 
 
 def test_ouvert_sans_connexion_et_tout_va_bien():
-    reponse = APIClient().get('/api/health/ready/')
+    # Redis simulé : la CI n'en lance pas pour les tests serveur.
+    with mock.patch('redis.Redis.ping', return_value=True):
+        reponse = APIClient().get('/api/health/ready/')
     assert reponse.status_code == 200, reponse.content
     assert reponse.json() == {'status': 'ok', 'base': 'ok', 'redis': 'ok'}
 

@@ -44,7 +44,6 @@ def _get_signal_registry() -> List[Tuple[Any, Callable, Any]]:
         # =============================================
         (pre_delete, user_signals.notify_users_before_organisme_delete, BibOrganismes),
         (pre_delete, user_signals.notify_users_before_site_delete, Site),
-        (post_save, user_signals.handle_user_deactivation, Role),
         (post_save, user_signals.check_organisme_admin_after_role_change, Role),
         (post_delete, user_signals.check_organisme_admin_after_role_delete, Role),
         (post_delete, user_signals.check_site_orphaned_after_user_removed, CorRoleSite),
