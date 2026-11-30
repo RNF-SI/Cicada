@@ -129,7 +129,7 @@ Les fournisseurs d'identité (Keycloak, Entra ID…) ne se règlent qu'à l'écr
 | `LOG_LEVEL` | niveau des journaux de l'application (`DEBUG`, `INFO`, `WARNING`, `ERROR`) | `INFO` | [Sécurité et supervision](securite-supervision.md) |
 | `CICADA_DB_STATEMENT_TIMEOUT_MS` | durée maximale d'une requête SQL du serveur web, en millisecondes | `90000` | — |
 | `TAXREF_IMPORT_OPTS` | options de l'import de TaxRef au démarrage. `--lite` : TaxRef allégé, pour une instance de démonstration | vide (TaxRef complet) | [Référentiels](referentiels.md) |
-| `EXPORT_MAP_TILE_URL` | serveur de tuiles du fond de carte des exports (fiches action, fiches de suivi), modèle `…/{z}/{x}/{y}.png`. Remplacez-le par le serveur de votre structure pour que la zone cartographiée ne parte pas vers OpenStreetMap | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | — |
+| `EXPORT_MAP_TILE_URL` | serveur de tuiles du fond de carte des exports (fiches action, fiches de suivi), modèle `…/{z}/{x}/{y}.png`. Remplacez-le par le serveur de votre structure pour que la zone cartographiée ne parte pas vers OpenStreetMap. **Laissé vide** (`EXPORT_MAP_TILE_URL=`), le fond de carte est coupé : cartes sur fond uni, aucun appel sortant | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | — |
 | `EXPORT_MAP_ATTRIBUTION` | mention de la source du fond de carte, imprimée sur la carte | `© OpenStreetMap` | — |
 
 ### Fédération et hub
@@ -171,7 +171,7 @@ Ces valeurs ne se règlent pas dans le `.env` d'une instance installée par le p
 | Journaux | fichiers JSON dans `/var/log/cicada/` ; le niveau se règle par `LOG_LEVEL` | `LOG_SQL`, `LOG_DIR` |
 
 !!! note "Les exports appellent un serveur de tuiles externe"
-    Pour dessiner la carte d'une fiche action ou d'une fiche de suivi, le **serveur** CICADA télécharge les tuiles qui couvrent l'emprise auprès de `tile.openstreetmap.org` : ce service reçoit donc la zone cartographiée. Pour l'éviter, renseignez `EXPORT_MAP_TILE_URL` avec le serveur de tuiles de votre structure ([Application](#application)). Sans accès à Internet depuis le serveur, la carte est dessinée sur un fond uni et l'export se fait quand même.
+    Pour dessiner la carte d'une fiche action ou d'une fiche de suivi, le **serveur** CICADA télécharge les tuiles qui couvrent l'emprise auprès de `tile.openstreetmap.org` : ce service reçoit donc la zone cartographiée. Pour l'éviter, renseignez `EXPORT_MAP_TILE_URL` avec le serveur de tuiles de votre structure ([Application](#application)). Sans accès à Internet depuis le serveur, la carte est dessinée sur un fond uni et l'export se fait quand même : après trois tuiles sans réponse, le fond de carte est abandonné pendant cinq minutes, pour que l'export ne paie pas le délai de chaque tuile. Pour le couper durablement, laissez `EXPORT_MAP_TILE_URL` vide.
 
 L'installateur écrit aussi `EMAIL_BACKEND` et `INSTANCE_TOKEN` dans le `.env` : ces lignes sont sans effet (l'identité de l'instance auprès du serveur de suivi est `/etc/cicada/instance_token`). Sur une instance installée avant ce changement, les lignes `REDIS_HOST`, `REDIS_PORT` et `DJANGO_PORT` restent dans le `.env`, sans effet : elles peuvent y rester.
 

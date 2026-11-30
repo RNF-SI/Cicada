@@ -32,6 +32,7 @@ ventilation par organisme).
 from __future__ import annotations
 
 import io
+import logging
 import math
 from collections import defaultdict
 from decimal import Decimal
@@ -277,6 +278,8 @@ def _paren(text, group_open, group_close) -> str:
 
 _MAP_W, _MAP_H = 520, 360        # taille de la vignette (px)
 _MAP_ROWS = 14                   # lignes Excel fusionnées pour former la case
+logger = logging.getLogger(__name__)
+
 _MAP_PAD = 4                     # marge entre la vignette et le bord de la case
 _TILE_SIZE = 256
 _TILE_ZOOM_MAX = 16
@@ -284,7 +287,24 @@ _TILE_ZOOM_MIN = 3
 _TILE_PAD = 0.14                 # marge autour de l'emprise (fraction de l'image)
 _TILE_TIMEOUT = 4                # secondes, par tuile
 _TILE_MAX = 24                   # garde-fou : nombre de tuiles téléchargées
-_TILE_CACHE: dict[str, bytes | None] = {}
+# Tuiles téléchargées (bytes) ; un échec est noté avec son heure (#850) et
+# n'est retenu que DUREE_ECHEC secondes, pas pour la vie du processus.
+_TILE_CACHE: dict[str, bytes | float] = {}
+DUREE_ECHEC = 60
+# #850 — Coupe-circuit : après ECHECS_AVANT_COUPURE échecs consécutifs
+# (serveur de tuiles muet, pare-feu qui jette les paquets), le fond de carte est
+# abandonné COUPURE secondes, pour tout le processus : un export de dizaines de
+# fiches ne paie plus le délai de chaque tuile. Les emprises restent dessinées.
+ECHECS_AVANT_COUPURE = 3
+COUPURE = 300
+_echecs_consecutifs = 0
+_coupe_jusqua = 0.0
+
+
+def reinitialiser_fond_de_carte():
+    global _echecs_consecutifs, _coupe_jusqua
+    _echecs_consecutifs, _coupe_jusqua = 0, 0.0
+    _TILE_CACHE.clear()
 
 
 def _tile_url_template() -> str:
@@ -305,8 +325,17 @@ def _tile_attribution() -> str:
 def _fetch_tile(url):
     """Télécharge une tuile (bytes) ou None. Mémoïsé : les actions d'un même
     plan partagent le plus souvent la même emprise (site)."""
-    if url in _TILE_CACHE:
-        return _TILE_CACHE[url]
+    import time
+
+    global _echecs_consecutifs, _coupe_jusqua
+    maintenant = time.monotonic()
+    connu = _TILE_CACHE.get(url)
+    if isinstance(connu, bytes):
+        return connu
+    if isinstance(connu, float) and maintenant - connu < DUREE_ECHEC:
+        return None
+    if maintenant < _coupe_jusqua:
+        return None
     data = None
     try:
         import requests
@@ -321,7 +350,17 @@ def _fetch_tile(url):
         data = None
     if len(_TILE_CACHE) > 512:   # borne mémoire sur un export volumineux
         _TILE_CACHE.clear()
-    _TILE_CACHE[url] = data
+    if data:
+        _echecs_consecutifs = 0
+        _TILE_CACHE[url] = data
+    else:
+        _echecs_consecutifs += 1
+        _TILE_CACHE[url] = maintenant
+        if _echecs_consecutifs >= ECHECS_AVANT_COUPURE:
+            _coupe_jusqua = maintenant + COUPURE
+            _echecs_consecutifs = 0
+            logger.warning("Fond de carte des exports : serveur de tuiles injoignable, "
+                           "abandonné %s s (les emprises restent dessinées)", COUPURE)
     return data
 
 

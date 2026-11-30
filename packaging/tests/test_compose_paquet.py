@@ -241,6 +241,11 @@ REGLABLES = {
 }
 
 
+# Réglages dont la valeur vide a un sens (#850 : fond de carte coupé) : ils
+# prennent leur défaut seulement s'ils sont absents du .env.
+VIDE_ADMIS = {'EXPORT_MAP_TILE_URL'}
+
+
 def _env_du_paquet(service):
     services = yaml.safe_load(COMPOSE_PAQUET.read_text())['services']
     return {ligne.split('=', 1)[0]: ligne.split('=', 1)[1] for ligne in services[service]['environment']}
@@ -252,7 +257,9 @@ def test_un_reglage_du_env_atteint_les_conteneurs_qui_le_lisent(variable):
     for service in services:
         env = _env_du_paquet(service)
         assert variable in env, f"{variable} n'est pas transmis à {service}"
-        assert env[variable] == f'${{{variable}:-{defaut}}}', (service, env[variable])
+        # #850 — vide = fond de carte coupé : seule l'absence prend le défaut.
+        forme = '-' if variable in VIDE_ADMIS else ':-'
+        assert env[variable] == f'${{{variable}{forme}{defaut}}}', (service, env[variable])
 
 
 def test_l_installateur_n_ecrit_plus_de_lignes_mortes():

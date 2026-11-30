@@ -71,7 +71,7 @@ services:
       - CICADA_DB_STATEMENT_TIMEOUT_MS=${CICADA_DB_STATEMENT_TIMEOUT_MS:-90000}
       - GEONATURE_AUTH_TIMEOUT=${GEONATURE_AUTH_TIMEOUT:-10}
       - USERSHUB_DB_SCHEMA=${USERSHUB_DB_SCHEMA:-utilisateurs}
-      - EXPORT_MAP_TILE_URL=${EXPORT_MAP_TILE_URL:-https://tile.openstreetmap.org/{z}/{x}/{y}.png}
+      - EXPORT_MAP_TILE_URL=${EXPORT_MAP_TILE_URL-https://tile.openstreetmap.org/{z}/{x}/{y}.png}
       - EXPORT_MAP_ATTRIBUTION=${EXPORT_MAP_ATTRIBUTION:-© OpenStreetMap}
       # Proxys devant Django, pour lire l'adresse du client dans
       # X-Forwarded-For (limite des essais de connexion) : 2 = Apache / Nginx
@@ -209,7 +209,7 @@ services:
       # e-mails), fond de carte des exports faits en tâche de fond ---
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - EMAIL_TIMEOUT=${EMAIL_TIMEOUT:-15}
-      - EXPORT_MAP_TILE_URL=${EXPORT_MAP_TILE_URL:-https://tile.openstreetmap.org/{z}/{x}/{y}.png}
+      - EXPORT_MAP_TILE_URL=${EXPORT_MAP_TILE_URL-https://tile.openstreetmap.org/{z}/{x}/{y}.png}
       - EXPORT_MAP_ATTRIBUTION=${EXPORT_MAP_ATTRIBUTION:-© OpenStreetMap}
       # --- Exploration federee (#636) ---
       # Vides par defaut : sans elles, l'instance ne publie rien et sert son

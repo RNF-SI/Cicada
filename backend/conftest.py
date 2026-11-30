@@ -74,10 +74,13 @@ def coupe_circuit_du_hub_ferme():
     """#849 — Le relais vers le hub garde, par processus, la trace d'un échec
     récent (coupe-circuit) : sans cette remise à zéro, l'échec simulé d'un test
     couperait les appels des suivants."""
+    from apps.plans import services_export_fiche_action as fiche
     from apps.search import relay
     relay.reinitialiser_coupe_circuit()
+    fiche.reinitialiser_fond_de_carte()  # #850 — idem pour les tuiles des exports
     yield
     relay.reinitialiser_coupe_circuit()
+    fiche.reinitialiser_fond_de_carte()
 
 
 @pytest.fixture(autouse=True)
