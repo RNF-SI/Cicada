@@ -746,3 +746,62 @@ class AdhesionHubAdminTest(TestCase):
         self.assertContains(fiche, 'name="email_confirmation"')
         self.assertContains(fiche, 'name="motif_refus"')
         self.assertNotContains(fiche, 'name="contact_email"')
+
+
+class EtatDesServicesTest(TestCase):
+    """#886 — Le heartbeat remonte l'état des tâches de fond et des
+    sauvegardes ; un passage en alerte prévient l'équipe RNF par e-mail."""
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        self.instance = nouvelle_instance(version='0.1.80', structure_name='CEN Test')
+
+    def envoyer(self, etat):
+        return self.client.post('/api/instances/heartbeat/', {'version': '0.1.80', 'etat': etat},
+                                format='json', HTTP_X_INSTANCE_TOKEN=self.instance.jeton)
+
+    SAIN = {'services': {'web': 'healthy', 'celery-worker': 'healthy', 'celery-beat': 'healthy'},
+            'taches': {'battement_minutes': 3, 'alerte': None},
+            'sauvegarde': {'alerte': None, 'derniere_reussie': '2026-11-30T00:50:00+01:00'}}
+
+    def test_etat_sain_stocke_sans_alerte(self):
+        from django.core import mail
+        self.assertEqual(self.envoyer(self.SAIN).status_code, 200)
+        self.instance.refresh_from_db()
+        self.assertEqual(self.instance.etat['services']['web'], 'healthy')
+        self.assertEqual(self.instance.alertes, [])
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_worker_arrete_alerte_et_e_mail_une_seule_fois(self):
+        from django.core import mail
+        panne = {**self.SAIN, 'services': {**self.SAIN['services'], 'celery-worker': 'exited'},
+                 'taches': {'battement_minutes': 42, 'alerte': 'worker'}}
+        self.envoyer(panne)
+        self.instance.refresh_from_db()
+        self.assertIn('taches:worker', self.instance.alertes)
+        self.assertIn('service:celery-worker', self.instance.alertes)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('CEN Test', mail.outbox[0].subject + mail.outbox[0].body)
+        self.envoyer(panne)                       # toujours en panne : pas de second e-mail
+        self.assertEqual(len(mail.outbox), 1)
+        self.envoyer(self.SAIN)                   # rétabli
+        self.instance.refresh_from_db()
+        self.assertEqual(self.instance.alertes, [])
+
+    def test_beat_arrete_et_sauvegarde_en_echec(self):
+        from django.core import mail
+        etat = {**self.SAIN, 'taches': {'battement_minutes': 30, 'alerte': 'beat'},
+                'sauvegarde': {'alerte': 'echec', 'erreur': 'disque plein'}}
+        self.envoyer(etat)
+        self.instance.refresh_from_db()
+        self.assertEqual(sorted(self.instance.alertes), ['sauvegarde:echec', 'taches:beat'])
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_ancien_heartbeat_sans_etat_reste_accepte(self):
+        response = self.client.post('/api/instances/heartbeat/', {'version': '0.1.70'}, format='json',
+                                    HTTP_X_INSTANCE_TOKEN=self.instance.jeton)
+        self.assertEqual(response.status_code, 200)
+
+    def test_etat_illisible_ignore(self):
+        self.assertEqual(self.envoyer('pas un objet').status_code, 200)

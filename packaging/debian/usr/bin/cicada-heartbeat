@@ -23,6 +23,12 @@ CHECK_TRIGGER_FILE = "/var/lib/cicada/updates/check_trigger.json"
 # Journal root, hors de /var/log/cicada (monté dans les conteneurs) : voir
 # cicada_maintenance.JOURNAUX_ROOT.
 LOG_FILE = "/var/log/cicada-maint/heartbeat.log"
+# #886 — sources de l'état remonté : battement des tâches de fond (écrit
+# toutes les 5 min par le worker, #844) et sauvegardes (#845).
+BATTEMENT_FILE = "/var/log/cicada/battement-taches"
+BACKUPS_FILE = "/var/lib/cicada/updates/backups.json"
+SEUIL_BATTEMENT_MINUTES = 15
+SAUVEGARDE_ALERTE_HEURES = 48
 
 def get_tracking_api_url():
     """URL de l'API de suivi : variable d'environnement TRACKING_API_URL
@@ -87,10 +93,91 @@ def register(tracking_url, token, version):
     logger.info("Instance enregistrée auprès de l'API de suivi")
 
 
+def sante_conteneurs():
+    """{service: healthy | unhealthy | running | exited…} des conteneurs de
+    l'instance (`docker ps`), ou None si Docker ne répond pas."""
+    import subprocess
+    try:
+        sortie = subprocess.run(
+            ['docker', 'ps', '-a', '--filter', 'name=cicada_prod_',
+             '--format', '{{.Label "com.docker.compose.service"}}|{{.State}}|{{.Status}}'],
+            capture_output=True, text=True, timeout=20, check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    services = {}
+    for ligne in sortie.splitlines():
+        nom, _, reste = ligne.partition('|')
+        etat, _, statut = reste.partition('|')
+        if not nom:
+            continue
+        if etat != 'running':
+            services[nom] = etat or 'inconnu'
+        elif '(unhealthy)' in statut:
+            services[nom] = 'unhealthy'
+        elif '(healthy)' in statut:
+            services[nom] = 'healthy'
+        else:
+            services[nom] = 'running'
+    return services
+
+
+def etat_taches(services, maintenant=None):
+    """Âge du dernier battement et alerte « worker » / « beat » (#844)."""
+    maintenant = maintenant or datetime.now().timestamp()
+    try:
+        minutes = int((maintenant - Path(BATTEMENT_FILE).stat().st_mtime) // 60)
+    except OSError:
+        return {'battement_minutes': None, 'alerte': None}  # jamais battu : démarrage
+    alerte = None
+    if minutes >= SEUIL_BATTEMENT_MINUTES:
+        worker = (services or {}).get('celery-worker')
+        alerte = 'beat' if worker in ('healthy', 'running') else 'worker'
+    return {'battement_minutes': minutes, 'alerte': alerte}
+
+
+def etat_sauvegarde(maintenant=None):
+    """Même règle que la page d'administration (#845) : dernière tentative en
+    échec, ou plus de 48 h sans sauvegarde réussie."""
+    try:
+        data = json.loads(lire_echange(Path(BACKUPS_FILE)))
+    except (OSError, ValueError):
+        return {'alerte': None}
+    tentative = data.get('derniere_tentative') or {}
+    derniere = (data.get('derniere') or {}).get('date')
+    if tentative.get('ok') is False:
+        return {'alerte': 'echec', 'erreur': tentative.get('erreur'), 'derniere_reussie': derniere}
+    try:
+        quand = datetime.fromisoformat(derniere).timestamp() if derniere else None
+    except ValueError:
+        quand = None
+    if quand is not None:
+        heures = ((maintenant or datetime.now().timestamp()) - quand) / 3600
+        if heures >= SAUVEGARDE_ALERTE_HEURES:
+            return {'alerte': 'ancienne', 'heures': int(heures), 'derniere_reussie': derniere}
+    return {'alerte': None, 'derniere_reussie': derniere}
+
+
+def etat_instance():
+    """#886 — État remonté à l'API de suivi : l'équipe RNF voit une instance
+    dont les tâches de fond ou les sauvegardes sont arrêtées sans qu'un super
+    admin ait ouvert la page d'administration. Jamais d'exception."""
+    try:
+        services = sante_conteneurs()
+        return {'services': services, 'taches': etat_taches(services),
+                'sauvegarde': etat_sauvegarde()}
+    except Exception as e:  # noqa: BLE001 — le heartbeat part quand même
+        logger.error(f"État des services illisible : {e}")
+        return None
+
+
 def post_heartbeat(tracking_url, token, version):
+    corps = {'version': version}
+    etat = etat_instance()
+    if etat is not None:
+        corps['etat'] = etat
     return requests.post(
         f"{tracking_url}/instances/heartbeat/",
-        json={'version': version},
+        json=corps,
         headers={'X-Instance-Token': token},
         timeout=10,
     )

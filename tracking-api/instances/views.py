@@ -126,7 +126,18 @@ def heartbeat(request):
     instance.last_heartbeat = timezone.now()
     instance.version = request.data.get('version', instance.version)
     instance.ip_address = get_client_ip(request)
+    # #886 — état des services (heartbeat récent ; un ancien n'en envoie pas).
+    etat = request.data.get('etat')
+    nouvelles = []
+    if isinstance(etat, dict):
+        from .supervision import alertes_de
+        alertes = alertes_de(etat)
+        nouvelles = [a for a in alertes if a not in (instance.alertes or [])]
+        instance.etat, instance.etat_date, instance.alertes = etat, instance.last_heartbeat, alertes
     instance.save()
+    if nouvelles:
+        from .supervision import prevenir_equipe
+        prevenir_equipe(instance, nouvelles)
 
     update_available = is_update_available(instance.version)
 

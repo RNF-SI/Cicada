@@ -21,15 +21,20 @@ class InstanceAdmin(admin.ModelAdmin):
     la vérification d'une structure passe par le code de confirmation de
     l'adhésion au hub.
     """
-    list_display = ('id_short', 'version', 'last_heartbeat', 'is_active',
+    list_display = ('id_short', 'version', 'last_heartbeat', 'alertes_en_cours', 'is_active',
                     'structure_name', 'rgpd_consent', 'ip_address')
     list_filter = ('is_active', 'version', 'rgpd_consent', 'last_heartbeat')
     search_fields = ('id', 'admin_email', 'structure_name')
-    readonly_fields = ('id', 'first_seen', 'created_at', 'updated_at')
+    readonly_fields = ('id', 'first_seen', 'created_at', 'updated_at', 'etat', 'etat_date', 'alertes')
 
     @admin.display(description='Identifiant')
     def id_short(self, obj):
         return obj.id_court + '…'
+
+    @admin.display(description='Alertes (#886)')
+    def alertes_en_cours(self, obj):
+        from .supervision import libelle
+        return ' ; '.join(libelle(a) for a in obj.alertes or []) or '—'
 
 
 @admin.register(Heartbeat)

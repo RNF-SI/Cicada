@@ -60,6 +60,13 @@ DEFAULT_FROM_EMAIL=noreply@cicada.reserves-naturelles.org
 
 À chaque release, mettre `LATEST_VERSION` à jour puis redémarrer le service.
 
+#### Supervision des instances (#886)
+
+Chaque heartbeat (quotidien) joint l'état technique de l'instance : santé de ses conteneurs, tâches de fond
+(worker ou beat arrêtés depuis plus de 15 min), sauvegarde en échec ou plus de 48 h sans réussite. L'admin Django
+l'affiche dans **Instances** (colonne « Alertes ») ; quand une instance **passe** en alerte, un e-mail part à
+`RNF_CONTACT_EMAIL` (une fois par alerte, pas à chaque heartbeat).
+
 #### Adhésions au hub (`HUB_URL`, `HUB_ADMIN_TOKEN`)
 
 Une structure demande l'adhésion à l'exploration nationale depuis son instance (Administration > Paramètres >

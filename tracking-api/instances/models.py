@@ -35,6 +35,12 @@ class Instance(models.Model):
     rgpd_withdrawal_date = models.DateTimeField(null=True, blank=True)
 
     # Métadonnées
+    # #886 — état des services remonté par le heartbeat (santé des conteneurs,
+    # tâches de fond, sauvegardes) et alertes qui en découlent.
+    etat = models.JSONField("état des services", null=True, blank=True)
+    etat_date = models.DateTimeField("état reçu le", null=True, blank=True)
+    alertes = models.JSONField("alertes en cours", default=list, blank=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -206,7 +206,7 @@ Ils ne se relisent nulle part : le hub n'en garde que l'empreinte. Pour en obten
 | `GET /api/health/ready/` | `https://cicada.example.org/api/health/ready/`, sans connexion | `200` et `{"status": "ok", "base": "ok", "redis": "ok"}` quand la base et Redis répondent ; `503` et `"degrade"`, avec `"erreur"` en face de ce qui ne répond pas, sinon. C'est celui-ci qu'interroge un outil de supervision. |
 | Contrôles de santé Docker | `cicada_compose ps` ou `sudo cicada-update status` | chaque service (base Docker, Redis, application, frontend, worker et beat Celery, Traefik s'il est installé) passe à `unhealthy` quand il ne répond plus |
 | Page *Administration › Mise à jour* | interface, super administrateur | dernière mise à jour, dernière sauvegarde, et alertes ci-dessous |
-| Heartbeat | serveur de suivi | chaque jour vers 3 h, l'instance annonce sa version au serveur de suivi, qui répond si une mise à jour existe |
+| Heartbeat | serveur de suivi | chaque jour vers 3 h, l'instance annonce sa version au serveur de suivi, qui répond si une mise à jour existe. Elle y joint l'état technique de ses services : santé de chaque conteneur, tâches de fond arrêtées (worker ou beat), sauvegarde en échec ou plus de 48 h sans réussite. L'équipe RNF est prévenue par e-mail quand une instance passe en alerte |
 
 Le contrôle de santé du worker Celery vérifie qu'il répond au ping ; celui de beat, qu'il a programmé une tâche dans les 15 dernières minutes.
 

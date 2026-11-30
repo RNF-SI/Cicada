@@ -19,6 +19,7 @@ Les données suivantes sont collectées automatiquement pour le suivi technique 
 - **Version de l'application** : Version installée de CICADA
 - **Adresse IP** : Adresse IP publique de l'instance
 - **Heartbeat** : Date et heure du dernier signal de vie
+- **État technique des services** : santé de chaque conteneur de l'instance, âge du dernier battement des tâches de fond, résultat de la dernière sauvegarde (aucune donnée de l'application, aucune donnée personnelle)
 - **Statut** : Indique si l'instance est active ou non
 
 Ces données sont **anonymes** et ne permettent pas d'identifier directement une personne physique. Elles sont collectées dans le cadre de l'intérêt légitime du responsable du traitement pour :
