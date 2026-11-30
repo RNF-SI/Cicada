@@ -23,7 +23,7 @@ import { SearchBarComponent } from '../../../shared/components/search-bar/search
 import { InventaireService } from '../../../core/services/inventaire.service';
 import { AdminService } from '../../../core/services/admin.service';
 import { SuiviInventaireList } from '../../../core/models/inventaire.model';
-import { anneeDe } from '../../../shared/utils/dates.utils';
+import { anneeDe, dateLocaleISO } from '../../../shared/utils/dates.utils';
 import { downloadBlob } from '../../../shared/utils/chart-image-export';
 
 @Component({
@@ -152,7 +152,8 @@ export class InventairesListComponent implements OnInit {
     this.generation.set(true);
     this.inventaireService.exporterInventaires(this.filtresAffiches()).subscribe({
       next: (blob) => {
-        const jour = new Date().toISOString().slice(0, 10);
+        // Date locale (#862) : toISOString() donnerait la veille juste après minuit.
+        const jour = dateLocaleISO(new Date());
         downloadBlob(`inventaires-suivis-${jour}.xlsx`, blob);
         this.generation.set(false);
       },
