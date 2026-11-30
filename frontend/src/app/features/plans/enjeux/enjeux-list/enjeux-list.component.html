@@ -1034,6 +1034,15 @@
                                                     </div>
                                                   </div>
 
+                                                  <!-- #497 — refus du serveur pour cette métrique -->
+                                                  @if (met._erreur) {
+                                                    <div class="info-block info-block-error metrique-erreur" role="alert">
+                                                      <span class="info-block-icon"></span>
+                                                      <div class="info-block-content">
+                                                        <p class="info-block-content-text">{{ met._erreur }}</p>
+                                                      </div>
+                                                    </div>
+                                                  }
                                                   <!-- Form complet : visible uniquement quand le toggle « Modifier » est activé -->
                                                   @if (met._expanded) {
                                                     <app-metrique-form

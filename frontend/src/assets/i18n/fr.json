@@ -5740,7 +5740,8 @@
       "boundInf": "min",
       "boundSup": "max",
       "toggleOpenParen": "Ouvrir une parenthèse avant ce bloc",
-      "toggleCloseParen": "Fermer une parenthèse après ce bloc"
+      "toggleCloseParen": "Fermer une parenthèse après ce bloc",
+      "refusees": "Des métriques n'ont pas été enregistrées : corrigez-les puis enregistrez à nouveau. {{message}}"
     },
     "mesures": {
       "label": "Mesure",

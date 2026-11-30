@@ -1925,6 +1925,57 @@ describe('EnjeuxListComponent', () => {
       }));
     });
 
+    // #497 — « la modification d'une métrique enregistre l'ancienne version ».
+    describe('#497 — modification d\'une métrique', () => {
+      it('une modification simple part avec les nouvelles valeurs (non reproduit)', () => {
+        component.startEditIndicateur(mockIndicateur, 901);
+        const met = component.editIndicateurMetriques[0];
+        met.nom_metrique = 'Métrique renommée';
+        met.unite = 'couples';
+        component.saveEditIndicateur(mockIndicateur);
+        expect(mockEnjeuService.updateMetrique).toHaveBeenCalledWith(901, expect.objectContaining({
+          nom_metrique: 'Métrique renommée', unite: 'couples',
+        }));
+      });
+
+      it('un refus du serveur garde le formulaire ouvert, la saisie et son message', () => {
+        mockEnjeuService.updateMetrique.mockReturnValue(throwError(() => ({
+          status: 400, error: { scores: ['Les seuils du niveau 2 se chevauchent.'] },
+        })));
+        const snack = jest.spyOn((component as any).snackBar, 'open');
+        component.startEditIndicateur(mockIndicateur, 901);
+        component.editIndicateurMetriques[0].nom_metrique = 'Métrique renommée';
+
+        component.saveEditIndicateur(mockIndicateur);
+
+        expect(component.editingIndicateurId()).toBe(801);
+        expect(component.editIndicateurMetriques[0].nom_metrique).toBe('Métrique renommée');
+        expect(component.editIndicateurMetriques[0]._erreur).toContain('Les seuils du niveau 2 se chevauchent.');
+        expect(component.isSavingIndicateur()).toBe(false);
+        // Sans traductions chargées, le spec reçoit la clé ; le message est porté par la métrique.
+        expect(snack.mock.calls.at(-1)?.[0]).toBe('enjeux.metriques.refusees');
+      });
+
+      it('après un refus partiel, une métrique déjà créée n\'est pas recréée au nouvel essai', () => {
+        mockEnjeuService.updateMetrique.mockReturnValue(throwError(() => ({ status: 400, error: { detail: 'Refus' } })));
+        component.startEditIndicateur(mockIndicateur, 901);
+        component.addMetriqueToEdit();
+        const nouvelle = component.editIndicateurMetriques[1];
+        nouvelle.nom_metrique = 'Nouvelle';
+        jest.spyOn(component, 'getMetriqueTypeMnemonique').mockReturnValue('NUMERIQUE');
+        nouvelle.type_metrique = 1;
+
+        component.saveEditIndicateur(mockIndicateur);
+        expect(mockEnjeuService.createMetrique).toHaveBeenCalledTimes(1);
+        expect(nouvelle.id_metrique).toBe(902);
+
+        mockEnjeuService.updateMetrique.mockReturnValue(of({ id_metrique: 901 }));
+        component.saveEditIndicateur(mockIndicateur);
+        expect(mockEnjeuService.createMetrique).toHaveBeenCalledTimes(1);
+        expect(component.editingIndicateurId()).toBeNull();
+      });
+    });
+
     it('should not save edit indicateur with empty nom', () => {
       component.startEditIndicateur(mockIndicateur);
       component.editIndicateurNom = '   ';

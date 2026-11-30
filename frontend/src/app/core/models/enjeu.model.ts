@@ -1124,6 +1124,8 @@ export interface MetriqueFormData {
   // nouvellement ajoutée s'ouvre dépliée.
   _expanded?: boolean;
   _deleted?: boolean;  // marked for deletion
+  /** #497 — refus du serveur à l'enregistrement de cette métrique (affiché sous elle). */
+  _erreur?: string;
 }
 
 /**

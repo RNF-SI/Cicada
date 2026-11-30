@@ -17,6 +17,8 @@ Vous pouvez désactiver les niveaux inutiles (« Non utilisé »).
 
 **Métriques à plusieurs blocs.** Avec une grille « Intervalle numérique », le bouton « Ajouter un bloc » permet de combiner plusieurs mesures (ex. hauteur ET densité). Chaque bloc a son intitulé, son unité et sa grille ; les blocs sont reliés par ET (on retient le moins bon score) ou OU (on retient le meilleur), avec des parenthèses si besoin.
 
+**Une métrique refusée à l'enregistrement.** Si CICADA refuse une métrique (une grille de scores incohérente, par exemple), la fenêtre de modification de l'indicateur reste ouverte : votre saisie est conservée, la métrique refusée se déplie avec le message qui explique le refus. Corrigez-la puis cliquez à nouveau sur « **Enregistrer** » ; les métriques déjà enregistrées ne sont pas créées une seconde fois.
+
 **Suivre et supprimer.** Les mesures de chaque métrique se saisissent au suivi, une fois le plan validé ([§ 4.9.1](suivi.md#491-le-tableau-de-bord-et-le-suivi-des-indicateurs-état-et-pression)). Un indicateur ou une métrique qui porte déjà des mesures ou des scores ne peut pas être supprimé tant que ce suivi n'est pas effacé : voir [§ 4.5.1](enjeux.md#451-supprimer-un-élément-qui-porte-du-suivi). Pour copier un indicateur ailleurs dans le plan, utilisez « Dupliquer cet indicateur » ([§ 4.6](lier-copier.md)) : ses métriques sont copiées, ses mesures restent sur l'indicateur d'origine.
 
 <figure markdown="span">
