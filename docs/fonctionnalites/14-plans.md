@@ -155,6 +155,10 @@ Un plan repassé en brouillon redevient modifiable alors qu'il porte le suivi. `
 - À l'écran : `ouvrirSiSuppressionRefusee(dialog, err)` (`shared/components/modals/suppression-refusee-dialog/`).
 - La suppression du plan lui-même n'y passe pas : elle relève du verrou brouillon et de `rendre_suivi()`.
 
+### Fichiers des documents (#833)
+
+`apps/plans/fichiers_documents.py` est seul à toucher aux fichiers de `CorPgFichier` / `CorEnjeuFichier` : chemin relatif à `MEDIA_ROOT` ou absolu (anciennes lignes, jeu d'essai) résolu par `chemin_absolu()`. La duplication « avec les fichiers » copie par le stockage (`copier()`, nom unique : deux homonymes restent distincts). Supprimer un document, un enjeu ou un plan supprime ses fichiers **après le commit** (signal `post_delete`, `supprimer_apres_commit()`), sauf un fichier encore désigné par une autre ligne ou hors de `MEDIA_ROOT`. La tâche nocturne `plans.ramasser_fichiers_orphelins` (0 h 15, avant la sauvegarde) supprime les fichiers sans ligne de plus d'un jour : dépôt ou copie d'une transaction annulée, fichiers antérieurs. Les tests écrivent leurs médias dans un dossier temporaire (`medias_de_test`, `conftest.py`).
+
 ## Lecture
 
 Le détail des droits est dans [23. Rôles et droits](23-droits.md). Côté plan :

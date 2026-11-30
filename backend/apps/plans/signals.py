@@ -198,3 +198,13 @@ def _connecter_referents():
 
 
 _connecter_referents()
+
+
+@receiver(post_delete, sender='plans.CorPgFichier')
+@receiver(post_delete, sender='plans.CorEnjeuFichier')
+def supprimer_fichier_du_document(sender, instance, **kwargs):
+    """#833 — Supprimer un document (ou l'enjeu, le plan qui le porte) supprime
+    son fichier, une fois la transaction validée : jamais si elle est annulée,
+    ni s'il est encore désigné par une autre ligne (`fichiers_documents`)."""
+    from .fichiers_documents import supprimer_apres_commit
+    supprimer_apres_commit(instance.chemin_fichier)

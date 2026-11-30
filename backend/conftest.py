@@ -47,6 +47,18 @@ def bump_nomenclature_sequences(django_db_setup, django_db_blocker):
                     pass
 
 
+@pytest.fixture(scope='session', autouse=True)
+def medias_de_test(tmp_path_factory):
+    """#833 — Les tests écrivent leurs fichiers dans un dossier temporaire, pas
+    dans le ``media/`` de l'instance de développement (mêmes réglages) : la
+    suppression d'un document supprime son fichier, et les chemins relatifs
+    des tests (``plans/<id>/…``) recouvrent ceux de la base de développement.
+    """
+    from django.test.utils import override_settings
+    with override_settings(MEDIA_ROOT=str(tmp_path_factory.mktemp('media'))):
+        yield
+
+
 @pytest.fixture(autouse=True)
 def clear_cache():
     """Clear Django cache before each test to ensure test isolation."""

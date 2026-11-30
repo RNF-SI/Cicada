@@ -3,8 +3,6 @@ Service de duplication de Plans de Gestion.
 """
 import copy
 import logging
-import os
-import shutil
 import uuid
 
 from django.db import transaction
@@ -215,6 +213,7 @@ class PlanDuplicationService:
     @staticmethod
     def _copy_fichiers(source_plan_id, new_plan, user):
         """Copy file metadata and physical files."""
+        from .fichiers_documents import copier
         from .models import CorPgFichier
 
         for fichier in CorPgFichier.objects.filter(
@@ -236,24 +235,12 @@ class PlanDuplicationService:
                 id_utilisateur_upload=user,
             )
 
-            # Copy physical file if it exists
-            if old_path and os.path.exists(old_path):
-                new_dir = f"/app/media/plans/{new_plan.id_pg}"
-                os.makedirs(new_dir, exist_ok=True)
-                # Nom sur disque tiré du nom affiché, sans aucun composant de
-                # chemin : « ../../… » dans nom_fichier écrivait hors du dossier.
-                from django.utils.text import get_valid_filename
-                nom_disque = get_valid_filename(os.path.basename(
-                    (fichier.nom_fichier or '').replace('\\', '/'))) or f'document-{fichier.pk}'
-                new_path = os.path.join(new_dir, nom_disque)
-                if os.path.realpath(new_path).startswith(os.path.realpath(new_dir) + os.sep):
-                    shutil.copy2(old_path, new_path)
-                else:
-                    new_path = ''
-                new_fichier.chemin_fichier = new_path
-            else:
-                new_fichier.chemin_fichier = ''
-
+            # #833 — source résolue comme au téléchargement (relative à
+            # MEDIA_ROOT ou absolue), copie par le stockage : nom unique, deux
+            # homonymes restent distincts. Une copie d'une transaction annulée
+            # est ramassée par la tâche des orphelins.
+            new_fichier.chemin_fichier = copier(
+                old_path, f"plans/{new_plan.id_pg}", fichier.nom_fichier or f'document-{fichier.pk}')
             new_fichier.save()
 
     @staticmethod

@@ -3454,12 +3454,12 @@ class CorPgFichierViewSet(viewsets.ModelViewSet):
 
         # Résoudre le chemin absolu du fichier
         from django.conf import settings
-        chemin = fichier.chemin_fichier or ''
-        if not os.path.isabs(chemin):
-            chemin = os.path.join(settings.MEDIA_ROOT, chemin)
+        from .fichiers_documents import chemin_absolu
+        chemin = chemin_absolu(fichier.chemin_fichier or '')
 
-        # Vérifier que le fichier existe
-        if not chemin or not os.path.exists(chemin):
+        # Vérifier que le fichier existe (#833 : un chemin vide désignait
+        # MEDIA_ROOT lui-même, un dossier → 500)
+        if not chemin or not os.path.isfile(chemin):
             return HttpResponse(
                 b'Fichier non disponible sur le serveur',
                 content_type='text/plain',

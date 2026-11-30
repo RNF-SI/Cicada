@@ -460,6 +460,12 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'authentication.purger_jetons_expires',
         'schedule': crontab(hour=3, minute=40),
     },
+    # #833 — Fichiers de documents qu'aucune ligne ne désigne (dépôt annulé,
+    # fichiers antérieurs) : ramassés chaque nuit, avant la sauvegarde (00:45).
+    'ramasser-fichiers-orphelins': {
+        'task': 'plans.ramasser_fichiers_orphelins',
+        'schedule': crontab(hour=0, minute=15),
+    },
     # Nettoyage des anciens logs d'erreur - tous les jours a 3h du matin
     'cleanup-old-error-logs': {
         'task': 'core.cleanup_old_error_logs',
