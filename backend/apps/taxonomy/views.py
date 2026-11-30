@@ -203,6 +203,25 @@ class TaxrefViewSet(viewsets.ReadOnlyModelViewSet):
 
         return Response(TaxrefListSerializer(qs, many=True).data)
 
+    @staticmethod
+    def _candidats(raw, nombre=3):
+        """Noms approchants (trigrammes), à confirmer par l'utilisateur. Dans
+        un point de sauvegarde : un échec (extension absente) ne doit pas
+        laisser la transaction de la requête dans l'erreur."""
+        from django.db import DatabaseError, connection, transaction
+        try:
+            with transaction.atomic(), connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT cd_nom, nom_valide, nom_vern
+                    FROM taxonomie.vm_taxref_list_forautocomplete
+                    WHERE unaccent(search_name) ILIKE unaccent(%s)
+                    ORDER BY similarity(unaccent(search_name), unaccent(%s)) DESC
+                    LIMIT %s
+                """, [f'%{raw}%', raw, nombre])
+                return [{'cd_nom': r[0], 'nom_valide': r[1], 'nom_vern': r[2]} for r in cursor.fetchall()]
+        except DatabaseError:
+            return []
+
     @action(detail=False, methods=['post'], url_path='validate-bulk')
     def validate_bulk(self, request):
         """
@@ -258,57 +277,38 @@ class TaxrefViewSet(viewsets.ReadOnlyModelViewSet):
                 elif code not in found_map:
                     not_found.append({'input': raw, 'candidates': []})
 
-        # 2) Recherche par nom (texte) : nom scientifique puis nom vernaculaire
+        # 2) Recherche par nom (texte) — #843 : correspondances EXACTES
+        # (insensibles à la casse) en une seule requête pour toute la liste,
+        # par ordre de préférence des colonnes. Un nom sans correspondance
+        # exacte n'est jamais « trouvé » : les noms approchants sont proposés
+        # en candidats (une approximation rendue comme trouvée rattachait un
+        # mauvais taxon — « Rosa » ramenait le premier taxon contenant « rosa »).
+        colonnes = ('lb_nom', 'nom_complet', 'nom_valide', 'nom_vern')
+        cles = {raw.lower() for raw in text_items}
+        exacts = {}
+        if cles:
+            from django.db.models.functions import Lower
+            filtre = Q()
+            for col in colonnes:
+                filtre |= Q(**{f'_{col}__in': cles})
+            lignes = (Taxref.objects.annotate(**{f'_{col}': Lower(col) for col in colonnes})
+                      .filter(filtre).order_by('cd_nom')
+                      .values('cd_nom', 'nom_complet', 'nom_valide', 'nom_vern',
+                              'regne', 'group2_inpn', 'id_rang', *(f'_{c}' for c in colonnes)))
+            for ligne in lignes:
+                for rang, col in enumerate(colonnes):
+                    cle = ligne[f'_{col}']
+                    if cle in cles and (cle not in exacts or rang < exacts[cle][0]):
+                        exacts[cle] = (rang, {k: v for k, v in ligne.items() if not k.startswith('_')})
+
         for raw in text_items:
-            # Recherche exacte d'abord (insensible à la casse)
-            match = Taxref.objects.filter(
-                Q(lb_nom__iexact=raw)
-                | Q(nom_complet__iexact=raw)
-                | Q(nom_valide__iexact=raw)
-                | Q(nom_vern__iexact=raw)
-            ).values(
-                'cd_nom', 'nom_complet', 'nom_valide', 'nom_vern',
-                'regne', 'group2_inpn', 'id_rang',
-            ).first()
-
-            if not match:
-                # Recherche floue (ILIKE) – prend le meilleur résultat
-                match = Taxref.objects.filter(
-                    Q(lb_nom__icontains=raw)
-                    | Q(nom_complet__icontains=raw)
-                    | Q(nom_valide__icontains=raw)
-                    | Q(nom_vern__icontains=raw)
-                ).values(
-                    'cd_nom', 'nom_complet', 'nom_valide', 'nom_vern',
-                    'regne', 'group2_inpn', 'id_rang',
-                ).first()
-
+            match = exacts.get(raw.lower(), (None, None))[1]
             if match and match['cd_nom'] not in already_found_cd_noms:
                 entry = dict(match)
                 entry['input'] = raw
                 found.append(entry)
                 already_found_cd_noms.add(match['cd_nom'])
             elif not match:
-                # Proposer des candidats proches (trigrammes)
-                candidates = []
-                try:
-                    from django.db import connection
-                    with connection.cursor() as cursor:
-                        cursor.execute("""
-                            SELECT cd_nom, nom_valide, nom_vern
-                            FROM taxonomie.vm_taxref_list_forautocomplete
-                            WHERE unaccent(search_name) ILIKE unaccent(%s)
-                            ORDER BY similarity(unaccent(search_name), unaccent(%s)) DESC
-                            LIMIT 3
-                        """, [f'%{raw}%', raw])
-                        for row in cursor.fetchall():
-                            candidates.append({
-                                'cd_nom': row[0],
-                                'nom_valide': row[1],
-                                'nom_vern': row[2],
-                            })
-                except Exception:
-                    pass
-                not_found.append({'input': raw, 'candidates': candidates})
+                not_found.append({'input': raw, 'candidates': self._candidats(raw)})
 
         return Response({'found': found, 'not_found': not_found})
