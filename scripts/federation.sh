@@ -352,11 +352,27 @@ cmd_mode() {
            "API $cible" 300
 }
 
+# #888 — jeton de lecture d'une instance (défaut : rnf, à défaut la première).
+# .env.hub porte un jeton par instance : HUB_READ_TOKENS=rnf:…,cen:… ; on rend
+# la partie après « instance: ». Rien (chaîne vide) si la variable manque.
+jeton_lecture_hub() {
+  local voulue="${1:-rnf}" liste entree jeton=""
+  liste=$(sed -n 's/^HUB_READ_TOKENS=//p' .env.hub 2>/dev/null | head -n 1 | tr -d "\"' ")
+  for entree in ${liste//,/ }; do
+    case "$entree" in *:*) ;; *) continue ;; esac
+    [ -z "$jeton" ] && jeton="${entree#*:}"
+    if [ "${entree%%:*}" = "$voulue" ]; then jeton="${entree#*:}"; break; fi
+  done
+  printf '%s' "$jeton"
+}
+
 cmd_check() {
   titre "Scénario de bout en bout"
   local jeton
-  jeton=$(grep '^HUB_READ_TOKEN=' .env.hub | cut -d= -f2-)
-  if [ -z "$jeton" ]; then erreur "HUB_READ_TOKEN absent de .env.hub"; exit 1; fi
+  jeton=$(jeton_lecture_hub rnf)
+  if [ -z "$jeton" ]; then
+    erreur "HUB_READ_TOKENS absent de .env.hub (attendu : HUB_READ_TOKENS=rnf:…,cen:…)"; exit 1
+  fi
 
   local corps
   corps=$(curl -s -H "X-Hub-Token: $jeton" "$URL_HUB/api/exploration/contenus/") || {

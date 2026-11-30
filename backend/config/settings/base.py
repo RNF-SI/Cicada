@@ -111,7 +111,8 @@ CICADA_HUB_HTTP_AUTORISE = os.environ.get('CICADA_HUB_HTTP_AUTORISE', 'false').l
 #: Jeton de dépôt, propre à cette instance (côté hub : `HUB_FEDERATION_TOKENS`).
 CICADA_HUB_PUSH_TOKEN = os.environ.get('CICADA_HUB_PUSH_TOKEN', '')
 
-#: Jeton de lecture, partagé (côté hub : `HUB_READ_TOKEN`).
+#: Jeton de lecture **propre à l'instance** (côté hub : son entrée dans
+#: `HUB_READ_TOKENS=instance:jeton,…`, #888).
 CICADA_HUB_READ_TOKEN = os.environ.get('CICADA_HUB_READ_TOKEN', '')
 
 #: D'où l'exploration tire ses résultats : `local` (l'index de cette base) ou
