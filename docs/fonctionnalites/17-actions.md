@@ -91,7 +91,7 @@ Postes (`Poste`) propres au plan : organisme, coût jour, fonctions, type de pos
 
 Montants **facultatifs**.
 
-- `Financeur` : propre au plan, nom + catégorie (`CATEGORIE_FINANCE`) **ou** catégorie libre propre au plan. Même nom + même catégorie = un seul financeur (`Financeur.pour()`).
+- `Financeur` : propre au plan, nom + catégorie (`CATEGORIE_FINANCE`) **ou** catégorie libre propre au plan. Même nom + même catégorie = un seul financeur (`Financeur.pour()`), casse comprise, garanti en base par `financeur_unique_plan_nom_categorie` (#838 ; doublons existants renommés « … (2) » par la migration `plans.0162`).
 - **Prévu** : `FinanceOperation.id_financeur` + `montant`, **global** sur l'action. `libelle` / `id_categorie` restent une copie du financeur, lue par l'exploration et les exports.
 - **Réalisé** : `RealisationFinanceur`, montant **annuel** au suivi ; un financeur non prévu est accepté. Envoyé dans l'upsert du suivi (`financeurs`), qui remplace toute la liste de l'année.
 - **Bilan par financeur** : `apps/plans/financeurs.py` (`bilan_financeurs()`), source unique pour l'API (`financeurs_bilan` du détail de l'action) et les exports. Le budget comparé est celui des exports (`budget_prevu()` → `build_action_finance()`). Alerte `ecart_budget` si la somme diffère du budget prévu, jamais bloquante.

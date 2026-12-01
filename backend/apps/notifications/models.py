@@ -354,6 +354,18 @@ class ValidationRequest(models.Model):
             models.Index(fields=['requester', 'status']),
             models.Index(fields=['status', '-created_at']),
         ]
+        # #838 — une seule demande en attente par (demandeur, type, cible) :
+        # deux envois simultanés ne font plus deux demandes identiques.
+        constraints = [
+            models.UniqueConstraint(
+                fields=['requester', 'request_type', 'target_site', 'target_plan', 'target_user',
+                        'target_module', 'requested_organisme'],
+                # Une inscription n'a pas de demandeur (compte en attente) :
+                # hors contrainte, sinon deux inscrits d'un même organisme
+                # entreraient en collision.
+                condition=models.Q(status='pending', requester__isnull=False), nulls_distinct=False,
+                name='demande_en_attente_unique'),
+        ]
 
     def __str__(self):
         requester_str = str(self.requester) if self.requester else 'Inscription'

@@ -31,6 +31,20 @@ class PlanDuplicationService:
     """
 
     @staticmethod
+    def verrouiller_parent(source_plan):
+        """#838 — Un seul brouillon enfant par plan : le contrôle se fait sous
+        verrou du plan parent, dans la transaction de création. Deux demandes
+        simultanées (double clic) se succèdent ; la seconde voit le brouillon
+        de la première et est refusée (au lieu d'un 500 sur l'unicité du nom)."""
+        from rest_framework.exceptions import ValidationError
+        from .models import PlanGestion
+
+        PlanGestion.objects.select_for_update().filter(pk=source_plan.pk).exists()
+        if PlanGestion.objects.filter(plan_parent=source_plan, statut='draft').exists():
+            raise ValidationError({'error': "Un brouillon est déjà en cours sur ce plan. Validez ou "
+                                            "supprimez le brouillon existant avant d'en créer un nouveau."})
+
+    @staticmethod
     @transaction.atomic
     def duplicate_plan(
         source_plan,
@@ -68,6 +82,8 @@ class PlanDuplicationService:
             Indicateur, Metrique,
             CorIndicateurGeologie,
         )
+
+        PlanDuplicationService.verrouiller_parent(source_plan)
 
         # If sub_elements requested without enjeux, ignore
         if copy_sub_elements and not copy_enjeux:
@@ -275,6 +291,8 @@ class PlanDuplicationService:
         copié, et `has_draft_child()` refusait ensuite tout nouvel essai.
         """
         from .models import CorRolePlan, CorSitePg
+
+        PlanDuplicationService.verrouiller_parent(source_plan)
 
         new_plan = PlanDuplicationService.build_version_plan(source_plan, user, **overrides)
         # #837 — une seule entrée d'historique, qui dit d'où vient la version

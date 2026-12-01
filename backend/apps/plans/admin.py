@@ -145,16 +145,24 @@ def dupliquer_plan(modeladmin, request, queryset):
         )
         return
 
+    from rest_framework.exceptions import ValidationError
+
     count = 0
     for plan in queryset:
-        PlanDuplicationService.duplicate_plan(
-            source_plan=plan,
-            user=request.user,
-            copy_sites=True,
-            copy_referents=True,
-            copy_fichiers=False,
-            copy_enjeux=False,
-        )
+        try:
+            PlanDuplicationService.duplicate_plan(
+                source_plan=plan,
+                user=request.user,
+                copy_sites=True,
+                copy_referents=True,
+                copy_fichiers=False,
+                copy_enjeux=False,
+            )
+        except ValidationError:
+            # #838 — un seul brouillon enfant par plan.
+            modeladmin.message_user(
+                request, f"« {plan.nom} » a déjà un brouillon en cours : non dupliqué.", level='warning')
+            continue
         count += 1
 
     modeladmin.message_user(

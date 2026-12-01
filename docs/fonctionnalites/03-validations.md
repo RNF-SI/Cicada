@@ -63,7 +63,7 @@ Il n'a aucun plan par défaut : il trouve le plan par `GET /api/plans/plans/rech
 
 ### Qui voit quelles demandes
 
-`get_pending_requests_for_user()` et `get_all_requests_for_user()` (validateurs calculés une fois par groupe de demandes de même type et de même cible, `validateurs_par_demande()` ; un nouveau critère d'un `_get_*_validators` s'ajoute à `CHAMPS_DES_VALIDATEURS`, #908) : le super admin voit tout ; les autres, les demandes en attente qu'ils peuvent valider, celles qu'ils ont traitées et, pour un admin OG, celles qui visent son organisme (`requested_organisme`). Chacun voit les siennes (`my-requests`). Le demandeur annule la sienne tant qu'elle est en attente (`cancel`).
+`get_pending_requests_for_user()` et `get_all_requests_for_user()` (validateurs calculés une fois par groupe de demandes de même type et de même cible, `validateurs_par_demande()` ; un nouveau critère d'un `_get_*_validators` s'ajoute à `CHAMPS_DES_VALIDATEURS`, #908) : le super admin voit tout ; les autres, les demandes en attente qu'ils peuvent valider, celles qu'ils ont traitées et, pour un admin OG, celles qui visent son organisme (`requested_organisme`). Chacun voit les siennes (`my-requests`). Le demandeur annule la sienne tant qu'elle est en attente (`cancel`, sous le même verrou qu'`approve` / `reject`, #838). Une seule demande **en attente** par (demandeur, type, cibles) : contrainte `demande_en_attente_unique` (409 si deux envois simultanés).
 
 ## Où dans le code
 

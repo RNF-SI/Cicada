@@ -734,12 +734,18 @@ class Planification:
 
     @transaction.atomic
     def reporter(self, op_id, annee, annee_report, user, partiel=False):
-        """Applique le report (aperçu recalculé) ; l'année d'origine est marquée revue."""
-        apercu = self.apercu_report(op_id, annee, annee_report, partiel=partiel)
-        operation = self.operations[op_id]
+        """Applique le report (aperçu recalculé) ; l'année d'origine est marquée revue.
+
+        #838 — La planification est relue sous verrou de l'action, dans la
+        transaction : une saisie de l'année faite entre-temps n'est pas écrasée
+        par un report calculé sur l'état d'avant (`ecrire()` prend le même verrou)."""
+        from .models_operations import Operation
+        frais = Planification(self.plan, [Operation.objects.select_for_update().get(pk=op_id)])
+        apercu = frais.apercu_report(op_id, annee, annee_report, partiel=partiel)
+        operation = frais.operations[op_id]
         for a, contenu in apercu['contenus'].items():
             ecrire(operation, a, contenu, user, revue=(a == annee),
-                   ajustement=self.ajustement(op_id, a))
+                   ajustement=frais.ajustement(op_id, a))
         return apercu
 
 
@@ -756,6 +762,8 @@ def ecrire(operation, annee, contenu, user, revue=True, ajustement=None):
     """Enregistre ``contenu`` comme ajustement de l'année (lignes filles
     remplacées). ``revue`` : l'action est marquée revue pour l'année ; sinon la
     revue existante tombe (le contenu a changé sans que l'année soit revue)."""
+    # #838 — un seul écrivain à la fois par action (report, saisie de l'année).
+    type(operation).objects.select_for_update().filter(pk=operation.pk).exists()
     if ajustement is None:
         ajustement = AjustementAnnuel.objects.filter(id_operation=operation, annee=annee).first()
     if ajustement is None:

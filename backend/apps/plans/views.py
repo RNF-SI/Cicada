@@ -2462,6 +2462,17 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         from django.db import transaction
         from .suivi_version import transferer_suivi
         with transaction.atomic():
+            if set_mi_parcours_flag:
+                # #838 — un seul mi-parcours par chaîne : contrôle refait sous
+                # verrou de la tête de chaîne (deux validations simultanées).
+                racine = plan
+                while racine.plan_parent_id:
+                    racine = racine.plan_parent
+                PlanGestion.objects.select_for_update().filter(pk=racine.pk).exists()
+                if plan.chain_has_mi_parcours():
+                    return Response(
+                        {'error': "Une évaluation mi-parcours existe déjà dans la chaîne du plan."},
+                        status=status.HTTP_400_BAD_REQUEST)
             plan.save(update_fields=update_fields)
             # #803 — Un seul suivi par rang : à la validation d'une nouvelle
             # version, le suivi des versions antérieures du même rang y passe.

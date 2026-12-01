@@ -177,11 +177,15 @@ class TestUniqueName:
 
     def test_second_copy_increments(self, source_plan, user):
         # Create first copy
-        PlanDuplicationService.duplicate_plan(
+        premiere = PlanDuplicationService.duplicate_plan(
             source_plan=source_plan, user=user,
             copy_sites=False, copy_referents=False,
             copy_fichiers=False, copy_enjeux=False,
         )
+        # #838 — un seul brouillon enfant par plan : la première copie est
+        # validée avant la seconde (sinon refus, ce que vérifie
+        # test_regles_en_base_838).
+        type(premiere).objects.filter(pk=premiere.pk).update(statut='valide')
         # Create second copy
         new_plan = PlanDuplicationService.duplicate_plan(
             source_plan=source_plan, user=user,

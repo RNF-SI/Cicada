@@ -902,6 +902,11 @@ class CorRedacteurPlan(models.Model):
         verbose_name = _("Organisme rédacteur - Plan")
         verbose_name_plural = _("Organismes rédacteurs - Plans")
         unique_together = ['plan_de_gestion', 'uuid_og']
+        # #838 — un seul rédacteur principal par plan.
+        constraints = [
+            models.UniqueConstraint(fields=['plan_de_gestion'], condition=models.Q(principal=True),
+                                    name='redacteur_principal_unique'),
+        ]
 
     def __str__(self):
         return f"{self.uuid_og.nom_organisme} - {self.plan_de_gestion.nom}"

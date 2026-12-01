@@ -589,6 +589,14 @@ class ValidationRequestViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_403_FORBIDDEN
             )
 
+        # #838 — même verrou qu'`approve` / `reject` : relue sous verrou, une
+        # demande approuvée entre-temps n'est pas marquée « annulée » (et, pour
+        # une création de site, le site tout juste validé n'est pas supprimé).
+        with transaction.atomic():
+            validation_request = ValidationRequest.objects.select_for_update().get(pk=validation_request.pk)
+            return self._annuler(validation_request)
+
+    def _annuler(self, validation_request):
         # Verifier que la demande est en attente
         if not validation_request.is_pending():
             return Response(

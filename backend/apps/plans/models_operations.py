@@ -5,6 +5,7 @@ Hiérarchie : Métrique → Opération(s) (FK simple, une opération = une métr
 import uuid
 
 from django.contrib.gis.db import models
+from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _
 
 
@@ -1418,6 +1419,13 @@ class Financeur(models.Model):
         verbose_name = _("Financeur")
         verbose_name_plural = _("Financeurs")
         ordering = ['nom', 'id_financeur']
+        # #838 — un financeur par (plan, nom, catégorie), casse comprise, comme
+        # `pour()` : deux créations simultanées ne font plus de doublon.
+        constraints = [
+            models.UniqueConstraint(
+                models.F('id_pg'), Lower('nom'), models.F('id_categorie'), Lower('categorie_libre'),
+                name='financeur_unique_plan_nom_categorie', nulls_distinct=False),
+        ]
 
     def __str__(self):
         return self.nom

@@ -71,7 +71,7 @@ Les boutons du cycle de vie sont dans la barre d'actions de la page du plan, aff
 - **Rang** = un plan de gestion distinct (1er, 2e…). **Version** = itération d'un même plan au sein d'un rang. La version est un entier qui **repart à 1 à chaque rang** : `get_next_version()` = max des versions du même rang + 1 ; `get_first_version_for_next_rang()` = `'1'` (#279).
 - `id_type_document` (nomenclature) : `PLAN_INITIAL`, `EVAL_MI_PARCOURS`, `PLAN_REVISE`.
 - `version_chain` (détail du plan, `get_version_chain()`) : toute la chaîne depuis la racine, triée par rang puis version.
-- **Un seul brouillon enfant par plan** (`has_draft_child()`), et seulement sur un plan déjà validé (`can_have_new_draft_child()`, exposé en `can_create_modification`). Ces deux règles s'appliquent aux gestes ci-dessous ; le rattachement manuel à la création (`plan_parent_id`) ne les vérifie pas.
+- **Un seul brouillon enfant par plan** (`has_draft_child()`), et seulement sur un plan déjà validé (`can_have_new_draft_child()`, exposé en `can_create_modification`). Ces deux règles s'appliquent aux gestes ci-dessous ; le rattachement manuel à la création (`plan_parent_id`) ne les vérifie pas. Le contrôle du brouillon enfant est refait **sous verrou du plan parent** dans la transaction de création (`PlanDuplicationService.verrouiller_parent()`, #838) ; celui du mi-parcours unique, sous verrou de la tête de chaîne (`change_status`). Un seul organisme rédacteur principal par plan : contrainte `redacteur_principal_unique`.
 
 ### Créer une version
 

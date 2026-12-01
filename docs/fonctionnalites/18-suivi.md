@@ -57,6 +57,7 @@ Toutes dans `apps/plans/planification_annuelle.py` (`Planification`, `convertir(
 - **Report total** : l'année passe « reportée », toute la suite est décalée d'autant, ajustée ou non. Ce qui tombe après `annee_fin_effective` est abandonné, et l'aperçu le dit.
 - Une année qui a du **réalisé saisi** (niveau autre que « Reporté ») ne bouge ni ne reçoit (`annee_fixee()`).
 - **Report partiel** : l'année cible reçoit en plus le reste à faire (prévu − réalisé). Rien d'autre ne bouge.
+- **Concurrence (#838)** : le report relit la planification sous verrou de l'action ; `ecrire()` prend le même verrou — un report et une saisie simultanés se succèdent au lieu de s'écraser.
 - **Réalisation en avance** : l'année est simplement planifiée.
 - **Revue** : enregistrer (`PUT`) marque l'action revue, même sans changement. Une année modifiée par un décalage perd sa revue.
 - **Réglages propres à l'année** (retour 13/11) : déclinaison par type de coût, par poste, coût salarial calculé ou saisi (`null` = ceux de l'action). Les déclinaisons de la fiche action s'imposent : l'année peut en ajouter, pas en retirer (400). Changer un réglage réécrit la saisie à total constant (`convertir()`, `POST …/reglages/`). Passer « par poste » retire le temps saisi sans poste ; un report partiel le garde « à répartir ». Lecture : `reglages_annee()` / `action_reglee()` (`services_export_finance.py`), `reglesDeLAnnee()` côté écran.
