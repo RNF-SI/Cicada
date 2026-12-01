@@ -22,6 +22,8 @@ volontairement rudimentaire est signalé comme tel.
 | **CEN** | instance CICADA, base indépendante | http://localhost:8081 | http://localhost:8001 | `cen` |
 | **Hub** | back d'exploration, **sans interface** | — | http://localhost:8002 | `hub` |
 
+Le port 8001 de l'API CEN est aussi celui de la documentation de l'instance principale (`docs`, `mkdocs serve`) : `federation.sh up` l'arrête le temps du banc (`docker compose up -d docs` pour la relancer), et la seconde instance ne lance pas la sienne.
+
 Le hub n'est **pas** une instance CICADA. C'est un projet distinct
 ([`hub/`](../../hub/README.md)) qui ne connaît aucun modèle métier : ni
 `PlanGestion`, ni `Enjeu`, ni `Operation`. Il ne stocke que deux tables — les

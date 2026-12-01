@@ -201,6 +201,10 @@ cmd_up() {
 
   if [ "$cible" = all ] || [ "$cible" = cen ]; then
     titre "Instance CEN"
+    # Le banc donne le port 8001 à l'API CEN, celui de la documentation de
+    # l'instance principale (`docs`, mkdocs serve) : elle est arrêtée le temps
+    # du banc (« docker compose up -d docs » pour la relancer ensuite).
+    "${RNF[@]}" stop docs >/dev/null 2>&1 || true
     "${CEN[@]}" up -d db redis
     reparer_migration cicada_cen_db CEN
     "${CEN[@]}" up -d

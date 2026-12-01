@@ -35,6 +35,11 @@ services:
     container_name: ${INSTANCE_PREFIX}_celery_beat
   mailpit:
     container_name: ${INSTANCE_PREFIX}_mailpit
+  # Le serveur de documentation (`cicada_docs`, nom figé) sert le dépôt, pas
+  # une instance : la seconde instance ne le relance pas (sinon conflit de nom
+  # avec celui de l'instance principale et `federation.sh up` échoue).
+  docs:
+    profiles: [instance-principale-seulement]
 
 networks:
   cicada_network:
