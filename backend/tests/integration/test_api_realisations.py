@@ -359,6 +359,11 @@ class TestRealisationUpsertEndpoint:
         }
         response = api_client.post('/api/plans/realisations/upsert/', payload, format='json')
         assert response.status_code == status.HTTP_200_OK
+        # #868 — le montant est relu en base, pas seulement le code HTTP.
+        from decimal import Decimal
+        from apps.plans.models_operations import RealisationOperationAnnee
+        realisation = RealisationOperationAnnee.objects.get(id_operation_annee=realisation_test_data['op_annee'])
+        assert realisation.budget_realise == Decimal('1100.00')
 
 
 # =============================================================================

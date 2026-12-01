@@ -840,6 +840,9 @@ class TestOperationUpdateEndpoint:
             'libelle': 'Opération Mise à Jour Ref'
         })
         assert response.status_code == status.HTTP_200_OK
+        # #868 — la valeur est relue en base, pas seulement le code HTTP.
+        operation_test_data['op1'].refresh_from_db()
+        assert operation_test_data['op1'].libelle == 'Opération Mise à Jour Ref'
 
     def test_update_priorite(self, api_client, operation_test_data):
         """Test updating priority field."""

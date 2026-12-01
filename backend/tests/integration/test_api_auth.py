@@ -416,10 +416,10 @@ class TestLogout:
             'refresh': refresh_token
         }, format='json')
 
-        # Without token_blacklist app, logout returns 400, with it returns 200
-        assert response.status_code in [status.HTTP_200_OK, status.HTTP_400_BAD_REQUEST]
+        # #868 — token_blacklist est installée : la déconnexion réussit.
+        assert response.status_code == status.HTTP_200_OK
 
-    @pytest.mark.skip(reason="Requires rest_framework_simplejwt.token_blacklist app")
+    # #868 — réactivé : token_blacklist est installée, le motif du saut était périmé.
     def test_logout_invalidates_refresh_token(self, api_client, user_with_password):
         """Test refresh token is invalidated after logout."""
         # Login

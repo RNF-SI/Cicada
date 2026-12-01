@@ -441,6 +441,9 @@ class TestEnjeuUpdateEndpoint:
             'libelle': 'Enjeu Mis à Jour Ref'
         })
         assert response.status_code == status.HTTP_200_OK
+        # #868 — la valeur est relue en base, pas seulement le code HTTP.
+        enjeu_test_data['enjeu1'].refresh_from_db()
+        assert enjeu_test_data['enjeu1'].libelle == 'Enjeu Mis à Jour Ref'
 
     def test_non_referent_denied(self, api_client, enjeu_test_data):
         """Test non-referent cannot update."""
