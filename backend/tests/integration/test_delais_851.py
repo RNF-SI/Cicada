@@ -16,9 +16,17 @@ def test_broker_injoignable_la_mise_en_file_echoue_en_moins_de_5_s(monkeypatch):
                      if nom.startswith('CELERY_')})
     app.conf.update(broker_url='redis://10.255.255.1:6379/0',  # adresse qui ne répond pas (paquets perdus)
                     task_always_eager=False)
+
+    @app.task(name='essai.851')
+    def tache():
+        pass
+
+    # `.delay()` comme les vues, et non `send_task` : celui-ci ignore
+    # `task_ignore_result` et ouvre le backend de résultats (vingt relances
+    # quand il est injoignable — ce qu'une vue ne fait jamais).
     debut = time.monotonic()
     with pytest.raises(Exception):
-        app.send_task('essai.inexistante')
+        tache.delay()
     assert time.monotonic() - debut < 5
 
 
