@@ -2206,3 +2206,165 @@ describe('OperationFormComponent — saisie non enregistrée (#855)', () => {
     expect(c.aDesModificationsNonEnregistrees()).toBe(false);
   });
 });
+
+// ===========================================================================
+// #867 — Aller-retour de la fiche action : populateForm(action) → buildPayload()
+// ===========================================================================
+
+describe('OperationFormComponent — populateForm puis buildPayload rend l\'action (#867)', () => {
+  /** Composant prêt à recevoir une action : montage des helpers ci-dessus,
+   *  plus ce que lit `populateForm`. Années 2028 et 2029, organisme 100. */
+  function makeComp(): OperationFormComponent {
+    const comp = createComponentInstance();
+    (comp as any).fb = new FormBuilder();
+    (comp as any).initForm();
+    (comp as any).translate = { instant: (k: string) => k };
+    (comp as any).selectedTypeAction = signal<any>(null);
+    (comp as any).isCSAction = computed(() => false);
+    (comp as any).estSuiviExistant = signal(false);
+    (comp as any).suiviProtocoles = signal<any[]>([]);
+    (comp as any).categorieActionReserveCtrl = new FormControl(null);
+    (comp as any).currentIndicateurId = () => null;
+    (comp as any).prelinkedIndicateurId = signal(null);
+    (comp as any).financeursBilan = signal(null);
+    (comp as any).libelleDisplay = signal('');
+    (comp as any).AUTRE_CATEGORIE_FINANCE = -1;
+    comp.taxonItems = [];
+    comp.habitatItems = [];
+    (comp as any).finances = [];
+    (comp as any).pendingEmprise = signal(undefined);
+    (comp as any).existingOperation = signal(null);
+    (comp as any).postes = signal([{ id_poste: 5, nom_local: 'Garde', cout_jour: '200.00' }]);
+    (comp as any).availableOrganismes = signal([{ id_organisme: 100, nom_organisme: 'Org A' }]);
+    comp.years = [2028, 2029];
+    comp.operationAnnees = [
+      { annee: 2028, periodicite: false, budget: null, etp: null, periodicite_mensuelle: {} },
+      { annee: 2029, periodicite: false, budget: null, etp: null, periodicite_mensuelle: {} },
+    ];
+    return comp;
+  }
+
+  const rh = (jours: string, poste: number | null = null, organisme: number | null = null) =>
+    ({ id_poste: poste, id_organisme: organisme, jours, finance: true, categorie_depense: 'fonctionnement' });
+  const org = (champs: Record<string, string | null>) => ({ id_organisme: 100, ...champs });
+  const annee = (an: number, champs: Record<string, unknown>) => ({
+    annee: an, periodicite: true, periodicite_mensuelle: { '4': true }, budget: null, etp: null,
+    organismes: [], rh_lignes: [], ...champs,
+  });
+
+  /** Action relue de l'API (décimaux en chaînes, #581). */
+  function action(mode: string, reglages: Record<string, unknown>, annees: any[]): any {
+    return {
+      id_operation: 1, libelle: 'Fauche tardive', code_operation: 'PR-01', description: 'Fauche après le 15 juillet',
+      annee_min: 2028, annee_max: 2029, frequence_nombre: 1, frequence_unite: null,
+      operateurs: 'Garde', partenaires: 'Éleveur', metrique_ids: [9], site_ids: [1],
+      ventilation_mode: mode, programmation_globale: false, emprise_suit_sites: true,
+      types_action_complementaires: [], operation_annees: annees,
+      finances: [{ libelle: 'Agence de l’eau', id_categorie: 3, montant: '600.00', financeur_categorie_libre: '' }],
+      ...reglages,
+    };
+  }
+
+  const nombre = (v: unknown) => (v == null || v === '' ? null : Number(v));
+
+  /** Les champs saisis de chaque année reviennent à l'identique dans la charge utile. */
+  function attendreLesAnnees(payload: any, op: any, champsAnnee: string[], champsOrganisme: string[]) {
+    for (const lue of op.operation_annees) {
+      const envoyee = payload.operation_annees.find((a: any) => a.annee === lue.annee);
+      expect(envoyee).toBeDefined();
+      expect(envoyee.periodicite).toBe(true);
+      for (const champ of champsAnnee) {
+        expect([lue.annee, champ, nombre(envoyee[champ])]).toEqual([lue.annee, champ, nombre(lue[champ])]);
+      }
+      for (const o of lue.organismes) {
+        const e = envoyee.organismes.find((x: any) => x.id_organisme === o.id_organisme);
+        for (const champ of champsOrganisme) {
+          expect([lue.annee, champ, nombre(e?.[champ])]).toEqual([lue.annee, champ, nombre(o[champ])]);
+        }
+      }
+      const jours = (l: any[]) => l.filter(x => nombre(x.jours))
+        .map(x => [x.id_poste ?? null, x.id_organisme ?? null, nombre(x.jours)]).sort();
+      expect(jours(envoyee.rh_lignes)).toEqual(jours(lue.rh_lignes));
+    }
+  }
+
+  function allerRetour(op: any) {
+    const c = makeComp();
+    (c as any).populateForm(op);
+    const payload = (c as any).buildPayload();
+    expect(payload).toMatchObject({
+      libelle: op.libelle, code_operation: op.code_operation, description: op.description,
+      annee_min: 2028, annee_max: 2029, operateurs: 'Garde', partenaires: 'Éleveur',
+      metrique_ids: [9], ventilation_mode: op.ventilation_mode,
+      declinaison_par_type_cout: op.declinaison_par_type_cout !== false,
+      declinaison_par_poste: !!op.declinaison_par_poste,
+      programmation_globale: false,
+    });
+    expect(payload.finances).toEqual([
+      expect.objectContaining({ libelle: 'Agence de l’eau', id_categorie: 3, montant: '600.00' })]);
+    return payload;
+  }
+
+  it('aucune ventilation, enveloppe annuelle : budget et temps total', () => {
+    const op = action('none', { declinaison_par_type_cout: false, declinaison_par_poste: false }, [
+      annee(2028, { budget: '1000.00', rh_lignes: [rh('5.00')] }),
+      annee(2029, { budget: '2500.50', rh_lignes: [rh('8.00')] }),
+    ]);
+    attendreLesAnnees(allerRetour(op), op, ['budget'], []);
+  });
+
+  it('par type de budget : fonctionnement et investissement', () => {
+    const op = action('by_type', { declinaison_par_type_cout: false, declinaison_par_poste: false }, [
+      annee(2028, { budget_fonctionnement: '1200.00', budget_investissement: '300.00', rh_lignes: [rh('4.00')] }),
+      annee(2029, { budget_fonctionnement: '800.00', budget_investissement: null, rh_lignes: [rh('2.00')] }),
+    ]);
+    attendreLesAnnees(allerRetour(op), op, ['budget_fonctionnement', 'budget_investissement'], []);
+  });
+
+  it('par organisme : enveloppe et temps de chaque organisme', () => {
+    const op = action('by_org', { declinaison_par_type_cout: false, declinaison_par_poste: false }, [
+      annee(2028, { organismes: [org({ budget_fonctionnement: '4000.00' })], rh_lignes: [rh('6.00', null, 100)] }),
+      annee(2029, { organismes: [org({ budget_fonctionnement: '1500.00' })], rh_lignes: [rh('3.00', null, 100)] }),
+    ]);
+    attendreLesAnnees(allerRetour(op), op, [], ['budget_fonctionnement']);
+  });
+
+  it('par organisme et type de budget', () => {
+    const op = action('by_org_type', { declinaison_par_type_cout: false, declinaison_par_poste: false }, [
+      annee(2028, { organismes: [org({ budget_fonctionnement: '4000.00', budget_investissement: '1000.00' })],
+                    rh_lignes: [rh('6.00', null, 100)] }),
+      annee(2029, { organismes: [org({ budget_fonctionnement: '2000.00', budget_investissement: null })],
+                    rh_lignes: [rh('3.00', null, 100)] }),
+    ]);
+    attendreLesAnnees(allerRetour(op), op, [], ['budget_fonctionnement', 'budget_investissement']);
+  });
+
+  it('par type de budget et type de poste, coûts détaillés, coût salarial saisi', () => {
+    const op = action('by_type_poste', {
+      declinaison_par_type_cout: true, declinaison_par_poste: true, cout_salarial_auto: false,
+    }, [
+      annee(2028, { cout_salarial: '2400.00', cout_stage: '500.00', cout_prestataire: '1000.00',
+                    autre_cout: '150.00', cout_prestataire_invest: '3000.00', rh_lignes: [rh('12.00', 5)] }),
+      annee(2029, { cout_salarial: '1200.00', cout_stage: null, cout_prestataire: null,
+                    autre_cout: null, cout_prestataire_invest: null, rh_lignes: [rh('6.00', 5)] }),
+    ]);
+    const payload = allerRetour(op);
+    expect(payload.cout_salarial_auto).toBe(false);
+    attendreLesAnnees(payload, op,
+      ['cout_salarial', 'cout_stage', 'cout_prestataire', 'autre_cout', 'cout_prestataire_invest'], []);
+  });
+
+  it('par organisme, type de budget et type de poste, coûts détaillés, salaire calculé', () => {
+    const op = action('by_org_type_poste', {
+      declinaison_par_type_cout: true, declinaison_par_poste: true, cout_salarial_auto: true,
+    }, [
+      annee(2028, { organismes: [org({ cout_stage: '4000.00', cout_prestataire: '700.00', autre_cout_invest: '250.00' })],
+                    rh_lignes: [rh('12.00', 5)] }),
+      annee(2029, { organismes: [org({ cout_stage: '2000.00', cout_prestataire: null, autre_cout_invest: null })],
+                    rh_lignes: [rh('10.00', 5)] }),
+    ]);
+    const payload = allerRetour(op);
+    expect(payload.cout_salarial_auto).toBe(true);
+    attendreLesAnnees(payload, op, [], ['cout_stage', 'cout_prestataire', 'autre_cout_invest']);
+  });
+});

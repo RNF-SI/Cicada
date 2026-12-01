@@ -1106,6 +1106,15 @@ def _mesure_to_score(mesure, metrique) -> int | None:
     return combine_block_scores(tokens)
 
 
+def arrondi_score(moyenne: float) -> int:
+    """#867 — Niveau 1-5 d'une moyenne de scores : arrondi à l'entier le plus
+    proche, x,5 vers le haut, comme l'écran (`Math.round`). `round()` de Python
+    arrondit au pair (2,5 → 2) : le score pré-rempli différait alors d'un point
+    de celui affiché."""
+    import math
+    return max(1, min(5, math.floor(moyenne + 0.5)))
+
+
 def _compute_indicator_auto_score(indicateur: Indicateur, annee: int):
     """
     Calcule le score auto d'un indicateur pour une année donnée :
@@ -1150,8 +1159,7 @@ def _compute_indicator_auto_score(indicateur: Indicateur, annee: int):
             weight_total += weight
     if not has_any or weight_total == 0:
         return {'score': None, 'has_data': False, 'per_metrique': per_met}
-    score_avg = round(weighted_sum / weight_total)
-    score_avg = max(1, min(5, score_avg))
+    score_avg = arrondi_score(weighted_sum / weight_total)
     return {'score': score_avg, 'has_data': True, 'per_metrique': per_met}
 
 

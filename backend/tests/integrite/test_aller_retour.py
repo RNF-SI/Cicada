@@ -7,6 +7,8 @@ rien changer » de l'interface ; il effaçait tout le suivi d'une action
 
 Une écriture refusée (400) ne perd rien non plus : seul compte l'inventaire.
 """
+from decimal import Decimal
+
 import pytest
 
 from tests.integrite.socle import construire_plan_complet, ecarts, inventaire
@@ -39,6 +41,16 @@ RESSOURCES = {
     'poste': lambda pc: f'/api/plans/postes/{pc.poste.pk}/',
     'financeur': lambda pc: f'/api/plans/financeurs/{pc.financeur.pk}/',
     'suivi-inventaire': lambda pc: f'/api/inventaires/suivis/{pc.suivi.pk}/',
+    # #867 — le reste de l'arborescence, le site et la saisie du suivi.
+    'OLT': lambda pc: f'/api/plans/objectifs-long-terme/{pc.olt.pk}/',
+    'NE': lambda pc: f'/api/plans/niveaux-exigence/{pc.ne.pk}/',
+    'facteur': lambda pc: f'/api/plans/facteurs-influence/{pc.facteur.pk}/',
+    'pression': lambda pc: f'/api/plans/pressions/{pc.pression.pk}/',
+    'OO': lambda pc: f'/api/plans/objectifs-operationnels/{pc.oo.pk}/',
+    'RA': lambda pc: f'/api/plans/resultats-attendus/{pc.ra.pk}/',
+    'responsabilité': lambda pc: f'/api/plans/responsabilites/{pc.responsabilite.pk}/',
+    'site': lambda pc: f'/api/users/sites/{pc.site.slug}/',
+    'saisie du suivi': lambda pc: f'/api/plans/realisations/{pc.realisation.pk}/',
 }
 
 
@@ -62,3 +74,23 @@ def test_enregistrer_l_action_garde_son_suivi(api_client, pc):
     assert RealisationOperationAnnee.objects.filter(
         id_operation_annee__id_operation=pc.action).count() == suivis
     assert not differences, differences
+
+
+def test_enregistrer_l_ajustement_annuel_sans_rien_changer(api_client):
+    """#867 — L'écran relit l'année puis renvoie son contenu (`effectif`).
+    Seule la revue de l'année change : c'est le geste « marquer revue »."""
+    from apps.plans.models_planification import AjustementAnnuel
+    pc = construire_plan_complet(statut='valide')
+    api_client.force_authenticate(user=pc.admin)
+    url = f'/api/plans/planification-annuelle/operation/{pc.action.pk}/{pc.annee + 1}/'
+    lu = api_client.get(url)
+    assert lu.status_code == 200, lu.content[:300]
+    avant = inventaire()
+    envoi = api_client.put(url, lu.json()['effectif'], format='json')
+    assert envoi.status_code == 200, envoi.content[:500]
+    differences = [d for d in ecarts(avant, inventaire()) if not d.startswith('plans.AjustementAnnuel :')]
+    assert not differences, differences
+    ajustement = AjustementAnnuel.objects.get(id_operation=pc.action, annee=pc.annee + 1)
+    assert ajustement.date_revue is not None
+    assert (ajustement.budget, ajustement.commentaire) == (Decimal('11000.00'), 'Coûts réévalués')
+    assert ajustement.periodicite_mensuelle == {'4': True, '5': True}

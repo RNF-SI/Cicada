@@ -1,8 +1,9 @@
 """Socle du filet « perte de données » : un plan complet et son inventaire.
 
 ``construire_plan_complet()`` crée un plan qui contient **un exemplaire de chaque
-donnée saisie** : programmation annuelle et globale ventilée par organisme et
-par poste, suivi saisi sur deux années (organismes, temps, financeurs,
+donnée saisie** : arborescence (enjeu, OLT, NE, facteur, pression, OO, RA,
+indicateur, métrique), responsabilité du site, programmation annuelle et
+globale ventilée par organisme et par poste, suivi saisi sur deux années (organismes, temps, financeurs,
 commentaires), planification annuelle ajustée (#794), financeurs, mesures,
 suivi-inventaire et protocoles, document.
 
@@ -28,9 +29,10 @@ from apps.plans.models_planification import (
     AjustementAnnuel, AjustementAnnuelFinanceur, AjustementAnnuelOrganisme, AjustementAnnuelRH,
 )
 from tests.factories.enjeux import (
-    EnjeuFactory, IndicateurFactory, MesureFactory, MetriqueFactory, NiveauExigenceFactory,
-    NomenclatureNiveauRealisationFactory, ObjectifLongTermeFactory, OperationFactory,
-    ProtocoleFactory, SuiviInventaireFactory,
+    EnjeuFactory, FacteurInfluenceFactory, IndicateurFactory, MesureFactory, MetriqueFactory,
+    NiveauExigenceFactory, NomenclatureNiveauRealisationFactory, ObjectifLongTermeFactory,
+    ObjectifOperationnelFactory, OperationFactory, PressionFactory, ProtocoleFactory,
+    ResultatAttenduFactory, SuiviInventaireFactory,
 )
 from tests.factories.plans import CorPgFichierFactory, PlanGestionFactory
 from tests.factories.users import OrganismeFactory, RoleFactory, SiteFactory, SuperAdminFactory
@@ -80,8 +82,19 @@ def inventaire():
         gestionnaire = modele._base_manager
         lignes = gestionnaire.values_list(*champs) if champs else gestionnaire.values_list('pk')
         photo[modele._meta.label] = Counter(
-            tuple(str(v) for v in ligne) for ligne in lignes)
+            tuple(_texte(v) for v in ligne) for ligne in lignes)
     return photo
+
+
+def _texte(valeur):
+    """Valeur comparable. Une géométrie est écrite à 9 décimales (≈ 0,1 mm) :
+    relue par l'API, une coordonnée calculée en flottants (43.538999999999994)
+    revient arrondie au dernier chiffre (43.539) — un nanomètre, pas une perte
+    (#867). Un déplacement réel reste vu."""
+    from django.contrib.gis.geos import GEOSGeometry, WKTWriter
+    if isinstance(valeur, GEOSGeometry):
+        return f'SRID={valeur.srid};' + WKTWriter(precision=9, trim=True).write(valeur).decode()
+    return str(valeur)
 
 
 def ecarts(avant, apres):
@@ -106,6 +119,35 @@ def _metrique(plan):
     return MetriqueFactory(id_indicateur=IndicateurFactory(id_ne=ne))
 
 
+def _arbre(metrique, site):
+    """#867 — Le reste de l'arborescence : facteur, pression, objectif
+    opérationnel et son résultat attendu, responsabilité du site."""
+    from apps.core.models import TypeNomenclature
+    from apps.plans.models_enjeux import CorOoPression, Responsabilite
+    from tests.factories.core import NomenclatureFactory
+
+    ne = metrique.id_indicateur.id_ne
+    enjeu = ne.id_olt.id_enjeu
+    facteur = FacteurInfluenceFactory(id_enjeu=enjeu, libelle='Assèchement')
+    pression = PressionFactory(id_facteur_influence=facteur, libelle='Drainage agricole')
+    oo = ObjectifOperationnelFactory(libelle='Restaurer le fonctionnement hydraulique')
+    CorOoPression.objects.create(id_oo=oo, id_pression=pression)
+    ra = ResultatAttenduFactory(id_oo=oo, libelle='Niveau d’eau maintenu au printemps')
+
+    def nomenclature(mnemonique):
+        type_, _ = TypeNomenclature.objects.get_or_create(
+            mnemonique=mnemonique, defaults={'label': mnemonique})
+        return NomenclatureFactory(id_type=type_)
+
+    responsabilite = Responsabilite.objects.create(
+        id_site=site, description='Tourbière haute active',
+        id_type_responsabilite=nomenclature('TYPE_RESPONSABILITE'),
+        id_niveau_responsabilite=nomenclature('NIVEAU_RESPONSABILITE'),
+        id_utilisateur_ajout=RoleFactory())
+    return {'enjeu': enjeu, 'olt': ne.id_olt, 'ne': ne, 'facteur': facteur, 'pression': pression,
+            'oo': oo, 'ra': ra, 'responsabilite': responsabilite}
+
+
 def construire_plan_complet(statut='draft'):
     """Un plan avec un exemplaire de chaque donnée saisie (voir le module)."""
     annee = date.today().year
@@ -117,11 +159,17 @@ def construire_plan_complet(statut='draft'):
         statut=statut, sites=[site], referents=[referent],
         annee_debut=annee - 2, annee_fin=annee + 3)
     metrique = _metrique(plan)
+    arbre = _arbre(metrique, site)
     MesureFactory(id_metrique=metrique, valeur='112', date_mesure=date(annee - 1, 6, 1))
     MesureFactory(id_metrique=metrique, valeur='116', date_mesure=date(annee, 6, 1))
     poste = Poste.objects.create(
         id_pg=plan, id_organisme=org_a, nom_local='Garde technicien', nombre=1,
         cout_jour=Decimal('250.00'))
+    # #867 — un poste porte au moins une fonction : sans elle, son
+    # aller-retour finissait en 400 et n'exerçait pas l'écriture.
+    from apps.plans.models_operations import Fonction, PosteFonction
+    PosteFonction.objects.create(
+        id_poste=poste, id_fonction=Fonction.objects.create(id_pg=plan, libelle='Garde technicien'))
     financeur = Financeur.objects.create(id_pg=plan, nom='Agence de l’eau')
     termine = NomenclatureNiveauRealisationFactory(mnemonique='TERMINE')
 
@@ -186,7 +234,9 @@ def construire_plan_complet(statut='draft'):
     document = CorPgFichierFactory(plan_de_gestion=plan)
     return SimpleNamespace(
         plan=plan, site=site, referent=referent, org_a=org_a, org_b=org_b, poste=poste,
-        financeur=financeur, metrique=metrique, suivi=suivi, action=action,
+        financeur=financeur, metrique=metrique, suivi=suivi, action=action, **arbre,
+        realisation=RealisationOperationAnnee.objects.get(
+            id_operation_annee__id_operation=action, id_operation_annee__annee=annee),
         action_globale=action_globale, ajustement=ajustement, document=document,
         admin=SuperAdminFactory(),
         annee=annee)

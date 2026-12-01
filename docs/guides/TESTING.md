@@ -34,14 +34,16 @@ Ces tests repèrent une régression **sans connaître le bug d'avance**. Un nouv
 
 | Fichier | Ce qu'il vérifie |
 |---|---|
-| `integrite/socle.py` | `construire_plan_complet()` : un plan avec un exemplaire de chaque donnée saisie ; `inventaire()` / `ecarts()` : photographie de toutes les lignes métier |
-| `integrite/test_aller_retour.py` | `GET` puis `PATCH` / `PUT` du même corps, pour chaque ressource du plan : rien ne se perd |
+| `integrite/socle.py` | `construire_plan_complet()` : un plan avec un exemplaire de chaque donnée saisie (arborescence complète, responsabilité du site, poste avec sa fonction…) ; `inventaire()` / `ecarts()` : photographie de toutes les lignes métier. Une géométrie s'y compare à 9 décimales (≈ 0,1 mm) : relue par l'API, une coordonnée calculée en flottants revient arrondie au dernier chiffre, sans rien perdre |
+| `integrite/test_aller_retour.py` | `GET` puis `PATCH` / `PUT` du même corps, pour chaque ressource du plan (arborescence, site, saisie du suivi, ajustement annuel compris) : rien ne se perd |
+| `integrite/test_aller_retour_ventilations_867.py` | le même aller-retour sur chaque action des plans seedés « Ventilation — … » en brouillon : les six modes de ventilation, coûts détaillés ou non, coût salarial saisi ou calculé, programmation globale |
 | `integrite/test_garde_fous.py` | une année ou un organisme qui porte un suivi ne quitte pas la programmation ; pas d'enregistrement à moitié fait ; `seed_testdata` refusé en production |
 | `integrite/test_canari.py` | aucune donnée sensible (budget, temps, financeurs, mesures, personnes) ne sort vers l'exploration d'un autre organisme, la fiche publique ni le hub |
 | `integrite/test_droits_ecriture.py`, `test_comptes.py` | matrices « qui peut écrire où » et règles des comptes et sessions |
 | `integrite/test_suppressions.py`, `test_suppression_suivi.py` | suppressions refusées (409) quand elles emporteraient du suivi ou des données protégées |
 | `integrite/test_cascades.py` + `cascades_relues.txt` | toute suppression en cascade a été relue |
 | `integrite/test_migrations.py` + `migrations_irreversibles.txt` | toute migration sans retour a été relue |
+| `integrite/test_migration_0153_historique_867.py`, `test_migrations_montants_867.py` | les migrations de données qui ont déplacé du suivi ou réécrit des montants (0134, 0137, 0140, 0145, 0153) exécutées **dans leur état historique** : base ramenée juste avant, données créées par les modèles de cet état, migration appliquée, résultat relu (outils : `integrite/historique.py`) |
 | `integrite/test_structure.py` | aucun modèle sans sa migration (`makemigrations --check`) ; le schéma OpenAPI committé est celui du code (sinon : `scripts/export-openapi.sh`). Ce second contrôle a besoin du dossier `documentation/` : il tourne en CI et se saute dans le conteneur de développement, où seul `backend/` est monté |
 | `apps/core/test_seed_coherence_ventilation.py` | le jeu d'essai respecte les règles actuelles de programmation |
 
@@ -50,6 +52,7 @@ Ces tests repèrent une régression **sans connaître le bug d'avance**. Un nouv
 - une ressource modifiable → l'ajouter à `RESSOURCES` de `test_aller_retour.py` ;
 - une clé sensible → l'ajouter à `CLES_SENSIBLES` (le canari la voit sinon sortir) ;
 - une cascade ou une migration irréversible → la relire et l'ajouter à sa liste ;
+- une migration `RunPython` qui touche au suivi ou aux montants → un test dans son état historique, avec `integrite/historique.py` (`migrer()`, `revenir_au_dernier_etat()`), marqué `django_db(transaction=True, serialized_rollback=True)`. En rollback sérialisé, le `flush` des tests (`backend/conftest.py`) vide aussi les tables qualifiées par leur schéma, puis recharge les données des migrations : un test transactionnel ordinaire, lui, laisse ses lignes dans ces tables ;
 - une liste imbriquée dans un serializer d'écriture → un `PUT` qui l'omet ne doit pas la vider (`SansValeurParDefautEnMiseAJourMixin`, `apps/core/serializer_mixins.py`), et l'écriture reste en `@transaction.atomic`.
 
 La programmation d'une action se met à jour **en place** (`OperationCreateSerializer._maj_operation_annees`) : ne jamais « supprimer puis recréer » les `OperationAnnee`, le suivi partirait en cascade.

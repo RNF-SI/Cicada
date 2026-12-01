@@ -1372,7 +1372,8 @@ class RealisationOperationAnneeViewSet(viewsets.ModelViewSet):
                 if score > 0:
                     ind_scores.append(score)
             if ind_scores:
-                avg = round(sum(ind_scores) / len(ind_scores))
+                from .views_indicateurs import arrondi_score
+                avg = arrondi_score(sum(ind_scores) / len(ind_scores))  # #867 — x,5 vers le haut
                 score_dist[avg] += 1
                 evalues += 1
                 for eid in ind_enjeux:

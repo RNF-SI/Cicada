@@ -41,6 +41,7 @@ Un enjeu porte aussi ses taxons (TaxRef), habitats (HabRef), objets géologiques
 
 - Une métrique a un **format** (valeur simple ou grille, nomenclature `FORMAT_METRIQUE`), une unité, un sens de variation et un état de référence.
 - Sa **grille de scores** (`MetriqueScoreBlock`) range une valeur dans l'un des niveaux « Très mauvais » à « Très bon ». Les règles de la grille sont centralisées dans `apps/plans/grille_metrique.py` (`erreurs_grille()`), utilisées par le serializer et l'import.
+- Le **score automatique d'un indicateur** pour une année (`auto-score/`, qui pré-remplit la saisie annuelle) est la moyenne des scores de ses métriques pondérée par `ponderation` (1 par défaut). Pour chaque métrique, il retient la mesure la plus récente de l'année, sinon la plus récente toutes années. Une métrique sans score n'entre pas dans la moyenne. Le niveau s'obtient par `arrondi_score()` (`views_indicateurs.py`) : arrondi au plus proche, x,5 vers le haut, borné à 1-5, comme l'écran (`Math.round`). La répartition des indicateurs du Bilan utilise le même arrondi (#867).
 - Les indicateurs de **réponse** se rattachent aux actions et se saisissent dans leur fiche ; ils ne comptent pas dans le Bilan des indicateurs.
 
 ### Codes affichés

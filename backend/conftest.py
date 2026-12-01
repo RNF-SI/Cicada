@@ -17,6 +17,51 @@ pytest_plugins = ['tests.factories']
 # Execute Celery tasks synchronously during tests (no broker required)
 # This ensures email tasks are executed immediately and can be verified
 
+# Les tests transactionnels (`django_db(transaction=True)`) vident la base à
+# la fin par `flush` : sans CASCADE, la table des groupes de comptes
+# (`t_roles_groups` → `auth_group`) bloque le TRUNCATE. Avec
+# `serialized_rollback=True`, les tables qualifiées sont vidées aussi.
+from django.core.management.commands.flush import Command as _FlushCommand  # noqa: E402
+
+_flush_d_origine = _FlushCommand.handle
+
+
+def _flush_en_cascade(self, *args, **options):
+    options['allow_cascade'] = True
+    resultat = _flush_d_origine(self, *args, **options)
+    if options.get('inhibit_post_migrate'):
+        # Rollback sérialisé (`serialized_rollback=True`, #867).
+        _vider_tables_qualifiees(options.get('database') or 'default')
+    return resultat
+
+
+def _vider_tables_qualifiees(alias):
+    """`flush` ne voit que les tables au nom nu du `search_path` : celles de
+    CICADA, qualifiées par leur schéma (`"utilisateurs"."t_roles"`), gardaient
+    les données du test. Elles sont vidées, puis les données des migrations
+    sont rechargées aussitôt — le test suivant, transactionnel ou non, repart
+    de la base de début de session."""
+    from django.apps import apps
+    from django.db import connections
+    connection = connections[alias]
+    tables = sorted({m._meta.db_table for m in apps.get_models(include_auto_created=True)
+                     if '.' in m._meta.db_table and m._meta.managed})
+    with connection.cursor() as cur:
+        existantes = []
+        for table in tables:
+            cur.execute('SELECT to_regclass(%s)', [table])
+            if cur.fetchone()[0] is not None:
+                existantes.append(table)
+        if existantes:
+            cur.execute(f"TRUNCATE {', '.join(existantes)} CASCADE")
+    contenu = getattr(connection, '_test_serialized_contents', None)
+    if contenu:
+        connection.creation.deserialize_db_from_string(contenu)
+
+
+_FlushCommand.handle = _flush_en_cascade
+
+
 @pytest.fixture(scope='session', autouse=True)
 def celery_eager_mode():
     """Configure Celery to run tasks synchronously during tests."""

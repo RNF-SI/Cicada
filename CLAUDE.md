@@ -115,6 +115,7 @@ packaging/check-installer.sh             # paquet Debian (VM : packaging/TESTING
 - `seed_testdata` **refuse les réglages de production** (`--instance-de-production` pour une instance de démonstration).
 - **Filet `backend/tests/integrite/`**, à compléter quand on ajoute :
   - un modèle de données saisies → `construire_plan_complet()` (`socle.py`) ;
+  - une migration `RunPython` qui touche au suivi ou aux montants → un test dans son état historique (`historique.py`, voir TESTING.md) ;
   - une ressource modifiable → `RESSOURCES` de `test_aller_retour.py` ;
   - une clé sensible → `CLES_SENSIBLES` (sinon le canari la voit sortir vers l'exploration ou le hub) ;
   - une suppression en cascade → la relire, l'ajouter à `cascades_relues.txt` ; une migration sans retour → `migrations_irreversibles.txt`.
