@@ -40,6 +40,7 @@ from .validation_requests_seeder import ValidationRequestsSeeder
 from .notifications_seeder import NotificationsSeeder
 from .error_logs_seeder import ErrorLogsSeeder
 from .activity_logs_seeder import ActivityLogsSeeder
+from .referentiels_seeder import ReferentielsSeeder
 
 
 # Liste ordonnee des seeders par dependances (tri topologique)
@@ -68,6 +69,8 @@ SEEDER_CLASSES: List[Type[BaseSeeder]] = [
     # (#794) et appariements (#770) sur les plans réalistes.
     PlansCompletsSeeder,     # deps: realisations, rh, minimal_plans
     PendingUsersSeeder,  # deps: organismes
+    # #835 — passage TaxRef de recette : taxons « à actualiser ».
+    ReferentielsSeeder,  # deps: enjeux
 
     # Phase 3: Seeders complexes
     ValidationRequestsSeeder,  # deps: users, sites, plans, organismes
@@ -182,4 +185,5 @@ __all__ = [
     'NotificationsSeeder',
     'ErrorLogsSeeder',
     'ActivityLogsSeeder',
+    'ReferentielsSeeder',
 ]

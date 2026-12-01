@@ -115,6 +115,10 @@ Sur les sept plans de `PLANS_REALISTES` (Camargue, Aiguilles Rouges, Vercors-Éc
 | Planification ajustée de l'année N (#794) | Camargue : revue identique, revue à −15 %, non prévue, report total (dernière année abandonnée), à revoir ; Aiguilles Rouges : report partiel ; Vercors-Écrins : report total (`SCENARIOS_PLANIFICATION`) |
 | Appariements (#770) | Référentiel propre de RNF et du CEN AURA vers Gestref, proposé à l'import des actions |
 
+#### Référentiels à actualiser (`referentiels`, #835)
+
+Aucune version de TaxRef n'est livrée : ce seeder pose un passage TaxRef **déjà appliqué** vers une version de recette (`TAXREF_V18_RECETTE`, qui devient la version en service de l'instance de test). Il laisse deux taxons « à actualiser » dans le brouillon *Lacs et zones humides continentales* : *Pandion haliaetus* (deux propositions) et *Drosera rotundifolia* (une). Rien n'est remappé. Cas recettés : bandeau et page « Référentiels à actualiser », actualisation, enjeu réenregistré sans perdre l'élément (#835), taxon retiré qui sort du bandeau.
+
 #### Demandes, notifications et journaux
 
 `validation_requests` couvre chaque type de demande (accès site / plan, lien plan-site, organisme-site, référent, module…), dont une **demande d'accès en saisie** (`request_as_referent`) du rédacteur externe. La demande de **création de site** en attente de `user.cen@test.fr` porte son site inactif *Tourbière du Mont Bar* (sans organisme ni référent, comme après « Créer un site ») : son créateur le voit dans ses demandes de création et peut le modifier (#440, #594). Comptes **désactivés** à réactiver : `ancien.rnf@test.fr`, `ancien.cen@test.fr`, `stagiaire.dreal@test.fr` (#908). `notifications` et `activity_logs` couvrent les notifications récentes (`plan_csrpn_transition`, `user_first_login`, `referentiel_actions`…) et le journal de l'instance (`entity_type='instance'`). `error_logs` alimente *Administration › Logs d'erreur*.
