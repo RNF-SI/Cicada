@@ -7,6 +7,7 @@
  */
 import { test, expect } from '../../fixtures/auth.fixture';
 import { findPlan, apiGet } from '../../helpers/plan.helper';
+import { jeuDEssai, jeuDEssaiManquant } from '../../helpers/jeu-d-essai';
 
 test.describe('Bilan page', () => {
   test('renders hero, tabs and scope selector', async ({ referentPage }) => {
@@ -28,7 +29,7 @@ test.describe('Bilan page', () => {
 
     const { data } = await apiGet(referentPage, `plans/realisations/bilan/${plan.id_pg}/`);
     if (data.taux_realisation.total === 0) {
-      test.skip(true, 'No realisations seeded for Camargue plan');
+      jeuDEssaiManquant('No realisations seeded for Camargue plan');
     }
 
     await referentPage.goto(`/plans/${plan.slug}/bilan`);
@@ -46,10 +47,10 @@ test.describe('Bilan page', () => {
     const plan = await findPlan(referentPage, 'Camargue');
     const { data } = await apiGet(referentPage, `plans/realisations/bilan/${plan.id_pg}/`);
     if (data.taux_realisation.total === 0) {
-      test.skip(true, 'No realisations seeded');
+      jeuDEssaiManquant('No realisations seeded');
     }
     if (data.by_categorie_action.length === 0 && data.by_enjeu.length === 0) {
-      test.skip(true, 'No category/enjeu data');
+      jeuDEssaiManquant('No category/enjeu data');
     }
 
     await referentPage.goto(`/plans/${plan.slug}/bilan`);
@@ -64,7 +65,7 @@ test.describe('Bilan page', () => {
     const plan = await findPlan(referentPage, 'Camargue');
     const { data } = await apiGet(referentPage, `plans/realisations/bilan-indicateurs/${plan.id_pg}/`);
     if (!data || data.total_indicateurs === 0) {
-      test.skip(true, 'No indicateurs seeded');
+      jeuDEssaiManquant('No indicateurs seeded');
     }
 
     await referentPage.goto(`/plans/${plan.slug}/bilan`);
@@ -110,7 +111,7 @@ test.describe('Bilan page', () => {
 
     await expect(referentPage.locator('.year-pill.active')).toBeVisible();
     if ((await referentPage.locator('.year-pill').count()) < 2) {
-      test.skip(true, 'Plan spans a single year');
+      jeuDEssaiManquant('Plan spans a single year');
     }
     // Une année autre que celle déjà active : re-cliquer l'année courante ne
     // relance volontairement aucune requête.
@@ -126,11 +127,16 @@ test.describe('Bilan page', () => {
   });
 
   test('indicateurs tab shows the evolution line chart when a time-series exists', async ({ referentPage }) => {
-    const plan = await findPlan(referentPage, 'Camargue');
+    // #871 — les mesures sur plusieurs années sont sur le plan validé de
+    // Camargue, pas sur son brouillon d'évaluation (que retient findPlan) :
+    // ce test se sautait sans rien vérifier.
+    const { data: liste } = await apiGet(referentPage, 'plans/plans/', { search: 'Plan de gestion 2020-2030 - Camargue' });
+    const plan = (liste.results ?? liste).find((p: any) => p.statut === 'valide');
+    jeuDEssai(plan, 'plan validé « Plan de gestion 2020-2030 - Camargue »');
     const { data } = await apiGet(referentPage, `plans/realisations/bilan-series/${plan.id_pg}/`);
     const hasEvolution = data && (data.indicateurs_evolution?.mean ?? []).some((v: number | null) => v !== null);
     if (!hasEvolution) {
-      test.skip(true, 'No indicator time-series seeded');
+      jeuDEssaiManquant('No indicator time-series seeded');
     }
 
     await referentPage.goto(`/plans/${plan.slug}/bilan`);

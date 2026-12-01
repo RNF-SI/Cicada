@@ -1,4 +1,4 @@
-import { type Page, type Locator } from '@playwright/test';
+import { expect, type Page, type Locator } from '@playwright/test';
 
 export class EnjeuxPage {
   readonly page: Page;
@@ -179,7 +179,7 @@ export class EnjeuxPage {
     const isExpanded = await accordion.locator('.accordion.expanded').isVisible().catch(() => false);
     if (!isExpanded) {
       await header.click();
-      await this.page.waitForTimeout(300);
+      await expect(accordion.locator('.accordion.expanded')).toBeVisible();
     }
   }
 
@@ -192,7 +192,7 @@ export class EnjeuxPage {
     const isExpanded = await accordion.locator('.accordion.expanded').isVisible().catch(() => false);
     if (isExpanded) {
       await header.click();
-      await this.page.waitForTimeout(300);
+      await expect(accordion.locator('.accordion.expanded')).toBeHidden();
     }
   }
 
@@ -201,7 +201,7 @@ export class EnjeuxPage {
    */
   async clickAddButton() {
     await this.addButton.click();
-    await this.page.waitForTimeout(200);
+    await expect(this.page.locator('.mat-mdc-menu-panel')).toBeVisible();
   }
 
   /**
@@ -251,7 +251,7 @@ export class EnjeuxPage {
     const isExpanded = await facteur.locator('.facteur-card-body').isVisible().catch(() => false);
     if (!isExpanded) {
       await facteur.locator('.facteur-card-header').click();
-      await this.page.waitForTimeout(300);
+      await expect(facteur.locator('.facteur-card-body')).toBeVisible();
     }
   }
 
@@ -260,7 +260,7 @@ export class EnjeuxPage {
    */
   async clickAddFacteur() {
     await this.addFacteurButton.click();
-    await this.page.waitForTimeout(300);
+    await expect(this.facteurInlineForm).toBeVisible();
   }
 
   /**
@@ -276,7 +276,7 @@ export class EnjeuxPage {
     }
     await form.locator('.inline-form-actions button[mat-flat-button]').click();
     // Wait for the new card to appear instead of a fixed timeout
-    await this.facteurCards.nth(countBefore).waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
+    await this.facteurCards.nth(countBefore).waitFor({ state: 'visible', timeout: 10000 });
   }
 
   /**
@@ -285,7 +285,7 @@ export class EnjeuxPage {
   async clickEditFacteur(index: number) {
     const facteur = this.facteurCards.nth(index);
     await facteur.locator('.facteur-card-actions button .fi-rr-pencil').first().locator('..').click();
-    await this.page.waitForTimeout(300);
+    await expect(facteur.locator('.inline-form, .edit-inline-form').first()).toBeVisible();
   }
 
   /**
@@ -299,7 +299,7 @@ export class EnjeuxPage {
       await form.locator('textarea').fill(description);
     }
     await form.locator('button[mat-flat-button]').click();
-    await this.page.waitForTimeout(500);
+    await expect(form).toBeHidden({ timeout: 10000 });
   }
 
   /**
@@ -308,7 +308,7 @@ export class EnjeuxPage {
   async deleteFacteur(index: number) {
     const facteur = this.facteurCards.nth(index);
     await facteur.locator('.facteur-card-actions button:has(i.fi-rr-trash)').click();
-    await this.page.waitForTimeout(300);
+    await expect(this.confirmButton).toBeVisible();
   }
 
   /**
@@ -317,7 +317,7 @@ export class EnjeuxPage {
   async clickAddPression(facteurIndex: number) {
     const facteur = this.facteurCards.nth(facteurIndex);
     await facteur.locator('.add-item-btn').click();
-    await this.page.waitForTimeout(300);
+    await expect(this.page.locator('.inline-form').filter({ has: this.page.locator('.pression-bullet') })).toBeVisible();
   }
 
   /**
@@ -335,7 +335,7 @@ export class EnjeuxPage {
     }
     await form.locator('.inline-form-actions button[mat-flat-button]').click();
     // Wait for the new pression card to appear
-    await facteur.locator('.pression-card').nth(countBefore).waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
+    await facteur.locator('.pression-card').nth(countBefore).waitFor({ state: 'visible', timeout: 10000 });
   }
 
   /**
@@ -345,7 +345,7 @@ export class EnjeuxPage {
     const facteur = this.facteurCards.nth(facteurIndex);
     const pression = facteur.locator('.pression-card').nth(pressionIndex);
     await pression.locator('.pression-card-actions button .fi-rr-pencil').first().locator('..').click();
-    await this.page.waitForTimeout(300);
+    await expect(pression.locator('.inline-form, .edit-inline-form').first()).toBeVisible();
   }
 
   /**
@@ -360,7 +360,7 @@ export class EnjeuxPage {
       await form.locator('textarea').fill(description);
     }
     await form.locator('button[mat-flat-button]').click();
-    await this.page.waitForTimeout(500);
+    await expect(form).toBeHidden({ timeout: 10000 });
   }
 
   /**
@@ -379,7 +379,7 @@ export class EnjeuxPage {
       : tab === 'olt' ? this.tabOlt
       : this.tabOperations;
     await tabLocator.click();
-    await this.page.waitForTimeout(300);
+    await expect(tabLocator).toHaveClass(/\bactive\b/);
   }
 
   /**
@@ -388,8 +388,7 @@ export class EnjeuxPage {
   async confirmDelete() {
     await this.confirmButton.click();
     // Wait for the dialog to close
-    await this.confirmButton.waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {});
-    await this.page.waitForTimeout(300);
+    await this.confirmButton.waitFor({ state: 'hidden', timeout: 10000 });
   }
 
   /**
@@ -397,7 +396,7 @@ export class EnjeuxPage {
    */
   async cancelDelete() {
     await this.cancelButton.click();
-    await this.page.waitForTimeout(300);
+    await expect(this.cancelButton).toBeHidden();
   }
 
   /**

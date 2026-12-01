@@ -1,6 +1,7 @@
 import { test, expect } from '../../fixtures/auth.fixture';
 import { ApiHelper } from '../../helpers/api.helper';
 import { AdminValidationsPage } from '../../pages/admin-validations.page';
+import { jeuDEssai, jeuDEssaiManquant } from '../../helpers/jeu-d-essai';
 
 /**
  * Tests du workflow complet de validation multi-utilisateurs.
@@ -42,20 +43,17 @@ test.describe.serial('Validation Workflow - Multi-user', () => {
       if (pending) {
         createdRequestId = pending.id;
       } else {
-        // Skip remaining tests in this describe if we can't create a request
-        test.skip();
-        return;
+        jeuDEssaiManquant("aucune demande d'accès au site Vercors n'a pu être créée ni retrouvée");
       }
     }
   });
 
   test('user sees their pending request on the "Mes demandes" page', async ({ userRnfPage: page }) => {
-    test.skip(!createdRequestId, 'No request was created');
+    jeuDEssai(createdRequestId, 'No request was created');
 
     await page.goto('/mes-demandes');
 
     // Wait for the page to load
-    await page.waitForTimeout(2000);
 
     // The page should display the user's requests
     // Look for a pending status indicator
@@ -66,7 +64,7 @@ test.describe.serial('Validation Workflow - Multi-user', () => {
   });
 
   test('admin sees the pending request in the validations page', async ({ superAdminPage: page }) => {
-    test.skip(!createdRequestId, 'No request was created');
+    jeuDEssai(createdRequestId, 'No request was created');
 
     const validationsPage = new AdminValidationsPage(page);
     await validationsPage.goto();
@@ -84,7 +82,7 @@ test.describe.serial('Validation Workflow - Multi-user', () => {
   });
 
   test('admin approves the request', async ({ superAdminPage: page }) => {
-    test.skip(!createdRequestId, 'No request was created');
+    jeuDEssai(createdRequestId, 'No request was created');
 
     // Approve via API for reliability (UI approval may depend on exact row matching)
     const api = new ApiHelper();
@@ -105,7 +103,7 @@ test.describe.serial('Validation Workflow - Multi-user', () => {
   });
 
   test('user sees the approved status on their requests', async ({ userRnfPage: page }) => {
-    test.skip(!createdRequestId, 'No request was created');
+    jeuDEssai(createdRequestId, 'No request was created');
 
     await page.goto('/mes-demandes');
     await page.waitForTimeout(2000);
@@ -126,7 +124,7 @@ test.describe.serial('Validation Workflow - Multi-user', () => {
   });
 
   test('admin sees the approved request in validation history', async ({ superAdminPage: page }) => {
-    test.skip(!createdRequestId, 'No request was created');
+    jeuDEssai(createdRequestId, 'No request was created');
 
     const validationsPage = new AdminValidationsPage(page);
     await validationsPage.goto();
@@ -172,14 +170,13 @@ test.describe.serial('Validation Workflow - Rejection', () => {
       if (pending) {
         rejectedRequestId = pending.id;
       } else {
-        test.skip();
-        return;
+        jeuDEssaiManquant("aucune demande d'accès à un plan n'a pu être créée ni retrouvée");
       }
     }
   });
 
   test('admin rejects the request with a reason', async ({ superAdminPage: page }) => {
-    test.skip(!rejectedRequestId, 'No request was created');
+    jeuDEssai(rejectedRequestId, 'No request was created');
 
     const api = new ApiHelper();
     await api.login('admin@test.fr', 'Test123!');
@@ -197,7 +194,7 @@ test.describe.serial('Validation Workflow - Rejection', () => {
   });
 
   test('user sees the rejected status with reason', async ({ userCenPage: page }) => {
-    test.skip(!rejectedRequestId, 'No request was created');
+    jeuDEssai(rejectedRequestId, 'No request was created');
 
     // Verify via API
     const api = new ApiHelper();
@@ -223,7 +220,7 @@ test.describe('Validation Workflow - UI approval flow', () => {
 
     const rowCount = await validationsPage.getRowCount();
     if (rowCount === 0) {
-      test.skip(true, 'No pending requests to approve');
+      jeuDEssaiManquant('No pending requests to approve');
       return;
     }
 

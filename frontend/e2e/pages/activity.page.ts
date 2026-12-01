@@ -1,4 +1,4 @@
-import { type Page, type Locator } from '@playwright/test';
+import { expect, type Page, type Locator } from '@playwright/test';
 
 export class ActivityPage {
   readonly page: Page;
@@ -48,7 +48,7 @@ export class ActivityPage {
 
   async selectTab(index: number) {
     await this.tabs.nth(index).click();
-    await this.page.waitForTimeout(500);
+    await expect(this.tabs.nth(index)).toHaveAttribute('aria-selected', 'true');
   }
 
   async getTabByLabel(label: string): Promise<Locator> {

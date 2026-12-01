@@ -81,7 +81,6 @@ test.describe('Plans List - Status filter', () => {
 
     if (isVisible) {
       await archiveChip.click();
-      await page.waitForTimeout(1000);
       // Page should still be on /plans
       await expect(page).toHaveURL(/\/plans/);
     }
@@ -139,7 +138,6 @@ test.describe('Plans List - Navigation', () => {
 
       if (isVisible) {
         await viewButton.click();
-        await page.waitForTimeout(2000);
         // Should navigate to /plans/{slug}
         await expect(page).toHaveURL(/\/plans\/[a-z0-9-]+$/);
       }
@@ -161,7 +159,6 @@ test.describe('Plans List - Navigation', () => {
 
     if (isVisible) {
       await newBlankOption.click();
-      await page.waitForTimeout(2000);
       await expect(page).toHaveURL(/\/plans\/nouveau/);
     }
   });
@@ -195,7 +192,6 @@ test.describe('Plans List - Access Request', () => {
 
     if (isVisible) {
       await searchField.first().fill('Test');
-      await page.waitForTimeout(1000);
       // The page should still be visible (no crash)
       await expect(page).toHaveURL(/\/plans/);
     }

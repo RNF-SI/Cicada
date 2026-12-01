@@ -39,14 +39,14 @@ async function fillInlineForm(page: import('@playwright/test').Page, libelle: st
 async function saveInlineForm(page: import('@playwright/test').Page) {
   const form = page.locator('.olt-inline-form, .ne-inline-form, .unified-indicateur-form, .inline-form').last();
   await form.locator('.inline-form-actions button[mat-flat-button]').click();
-  await page.waitForTimeout(1000);
+  await expect(form).toBeHidden({ timeout: 10000 });
 }
 
 /** Click the cancel button on the last visible inline form. */
 async function cancelInlineForm(page: import('@playwright/test').Page) {
   const form = page.locator('.olt-inline-form, .ne-inline-form, .unified-indicateur-form, .inline-form').last();
   await form.locator('.inline-form-actions button[mat-stroked-button]').click();
-  await page.waitForTimeout(300);
+  await expect(form).toBeHidden({ timeout: 10000 });
 }
 
 /** Expand an OLT section header by clicking on it. */
@@ -144,7 +144,6 @@ test.describe('OLT Tab - Indicateurs', () => {
     const addBtn = referentPage.locator('.add-item-btn').filter({ hasText: /indicateur/i }).first();
     if (await addBtn.isVisible()) {
       await addBtn.click();
-      await referentPage.waitForTimeout(500);
 
       // Check form fields
       const form = referentPage.locator('.unified-indicateur-form').last();

@@ -93,7 +93,6 @@ test.describe('Enjeu Form - Create', () => {
 
     // Check habitat checkbox
     await form.habitatCheckbox.click();
-    await referentPage.waitForTimeout(300);
 
     // Habitat reference list should appear
     await expect(form.habitatRefList).toBeVisible();
@@ -116,7 +115,6 @@ test.describe('Enjeu Form - Create', () => {
     await form.selectRang(1);
     await form.selectEcological();
     await form.especeCheckbox.click();
-    await referentPage.waitForTimeout(300);
 
     await expect(form.taxonRefList).toBeVisible();
 
@@ -234,7 +232,6 @@ test.describe('Enjeu Form - Conditional Fields', () => {
 
     await form.selectEcological();
     await form.patrimoineGeologiqueCheckbox.click();
-    await referentPage.waitForTimeout(300);
 
     await expect(form.geoExSituCheckbox).toBeVisible();
     await expect(form.geoInSituCheckbox).toBeVisible();
@@ -251,7 +248,6 @@ test.describe('Enjeu Form - Conditional Fields', () => {
     await expect(form.autreEcologiquePrecision).not.toBeVisible();
 
     await form.autreEcologiqueCheckbox.click();
-    await referentPage.waitForTimeout(300);
 
     await expect(form.autreEcologiquePrecision).toBeVisible();
     await form.autreEcologiquePrecision.fill('Précision E2E test');
@@ -267,7 +263,6 @@ test.describe('Enjeu Form - Conditional Fields', () => {
     await expect(form.autreSocioEcoPrecision).not.toBeVisible();
 
     await form.autreSocioEcoCheckbox.click();
-    await referentPage.waitForTimeout(300);
 
     await expect(form.autreSocioEcoPrecision).toBeVisible();
   });
@@ -280,12 +275,10 @@ test.describe('Enjeu Form - Conditional Fields', () => {
 
     await form.selectEcological();
     await form.habitatCheckbox.click();
-    await referentPage.waitForTimeout(300);
     await expect(form.habitatRefList).toBeVisible();
 
     // Uncheck
     await form.habitatCheckbox.click();
-    await referentPage.waitForTimeout(300);
     await expect(form.habitatRefList).not.toBeVisible();
   });
 });

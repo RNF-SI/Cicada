@@ -10,6 +10,7 @@
 import { test, expect } from '../../fixtures/auth.fixture';
 import { EnjeuxPage } from '../../pages/enjeux.page';
 import { findPlan, findFirstEnjeu, findFirstEnjeuId } from '../../helpers/plan.helper';
+import { jeuDEssaiManquant } from '../../helpers/jeu-d-essai';
 
 // ── Helpers ──────────────────────────────────────────────────────
 
@@ -23,7 +24,6 @@ async function gotoOperationsTab(page: import('@playwright/test').Page, nameFrag
   await enjeuxPage.waitForData();
   await enjeuxPage.switchTab('operations');
   await page.locator('.oo-content').waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
-  await page.waitForTimeout(500);
   return { planId: plan.id_pg, enjeuId: enjeu.id_enjeu, enjeuxPage };
 }
 
@@ -41,7 +41,7 @@ async function cancelInlineForm(page: import('@playwright/test').Page) {
 async function saveInlineForm(page: import('@playwright/test').Page) {
   const form = page.locator('.inline-form').last();
   await form.locator('.inline-form-actions button[mat-flat-button]').click();
-  await page.waitForTimeout(1000);
+  await expect(form).toBeHidden({ timeout: 10000 });
 }
 
 /** Expand OO items inside .oo-content by clicking .olt-section-header elements. */
@@ -67,7 +67,6 @@ test.describe('Operations Tab - Display', () => {
 
     await enjeuxPage.switchTab('operations');
     await referentPage.locator('.oo-content').waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
-    await referentPage.waitForTimeout(500);
 
     // Tab should be active
     const activeTab = referentPage.locator('.tab-item.active, .tab-item[class*="active"]');
@@ -108,7 +107,6 @@ test.describe('Operations Tab - OO CRUD', () => {
     const addOoBtn = referentPage.locator('.oo-content .add-item-btn').filter({ hasText: /objectif|opérationnel|OO/i }).first();
     if (await addOoBtn.isVisible()) {
       await addOoBtn.click();
-      await referentPage.waitForTimeout(500);
 
       // OO form should have: libelle, description, facteur select, pression select
       const form = referentPage.locator('.olt-inline-form').last();
@@ -267,7 +265,6 @@ test.describe('Operations Tab - RA CRUD', () => {
     const addRaBtn = referentPage.locator('.oo-content .olt-expanded-content .add-item-btn').filter({ hasText: /résultat|RA/i }).first();
     if (await addRaBtn.isVisible()) {
       await addRaBtn.click();
-      await referentPage.waitForTimeout(500);
 
       const form = referentPage.locator('.ne-inline-form').last();
       await expect(form).toBeVisible();
@@ -340,7 +337,7 @@ test.describe('Operations Tab - OO Indicateurs', () => {
       ctx = await gotoOperationsTab(referentPage, 'Lacs');
       await expandOoHeaders(referentPage, 5);
     } catch {
-      test.skip(true, 'Could not navigate to operations tab or expand OO headers');
+      jeuDEssaiManquant('Could not navigate to operations tab or expand OO headers');
       return;
     }
 
@@ -384,7 +381,7 @@ test.describe('Operations Tab - Actions in Tree', () => {
     try {
       ctx = await gotoOperationsTab(referentPage, 'Lacs');
     } catch {
-      test.skip(true, 'Could not navigate to operations tab — plan may lack enjeux');
+      jeuDEssaiManquant('Could not navigate to operations tab — plan may lack enjeux');
       return;
     }
 
@@ -402,7 +399,7 @@ test.describe('Operations Tab - Actions in Tree', () => {
     try {
       ctx = await gotoOperationsTab(referentPage, 'Lacs');
     } catch {
-      test.skip(true, 'Could not navigate to operations tab — plan may lack enjeux');
+      jeuDEssaiManquant('Could not navigate to operations tab — plan may lack enjeux');
       return;
     }
 
@@ -418,7 +415,7 @@ test.describe('Operations Tab - Actions in Tree', () => {
     try {
       ctx = await gotoOperationsTab(referentPage, 'Lacs');
     } catch {
-      test.skip(true, 'Could not navigate to operations tab — plan may lack enjeux');
+      jeuDEssaiManquant('Could not navigate to operations tab — plan may lack enjeux');
       return;
     }
 
@@ -453,7 +450,6 @@ test.describe('Operations Tab - Tab Switching', () => {
     // Switch to Operations
     await enjeuxPage.switchTab('operations');
     await referentPage.locator('.oo-content').waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
-    await referentPage.waitForTimeout(300);
 
     // Back to Detail
     await enjeuxPage.switchTab('detail');
@@ -470,7 +466,6 @@ test.describe('Operations Tab - Tab Switching', () => {
     // Navigate directly to operations tab via query param
     await referentPage.goto(`/plans/${plan.slug}/enjeux/${enjeu.slug}?tab=operations`);
     await referentPage.locator('.oo-content').waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
-    await referentPage.waitForTimeout(1000);
 
     // Operations tab content should be visible
     const tabText = await enjeuxPage.tabOperations.innerText();

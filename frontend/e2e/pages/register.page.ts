@@ -1,4 +1,4 @@
-import { type Page, type Locator } from '@playwright/test';
+import { expect, type Page, type Locator } from '@playwright/test';
 
 export class RegisterPage {
   readonly page: Page;
@@ -58,8 +58,7 @@ export class RegisterPage {
       await option.waitFor({ state: 'visible', timeout: 5000 });
       await option.click();
       // Wait for autocomplete overlay to close before filling next fields
-      await this.page.locator('.cdk-overlay-backdrop').waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
-      await this.page.waitForTimeout(300);
+      await expect(option).toBeHidden();
     }
 
     // Click password field first to ensure focus, then fill

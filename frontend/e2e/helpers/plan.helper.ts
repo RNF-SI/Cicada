@@ -8,7 +8,7 @@
  * before calling any of these functions, so that localStorage is populated
  * with auth tokens (set during login via the auth fixture's storageState).
  */
-import { type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 // Override via E2E_API_BASE (e.g. `http://web:8000/api`) for runs that
 // reach the backend through Docker service names instead of localhost.
@@ -30,8 +30,10 @@ async function getAuthToken(page: Page): Promise<string> {
   // Wait for localStorage to be accessible (storageState is loaded for this origin)
   const tokensStr = await page.evaluate(() => localStorage.getItem('auth_tokens'));
   if (!tokensStr) {
-    // Retry once after a short wait — storageState may need a moment to apply
-    await page.waitForTimeout(500);
+    // #871 — storageState peut mettre un instant à s'appliquer : on attend
+    // les jetons plutôt qu'une durée fixe.
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('auth_tokens')), { timeout: 5000 })
+      .not.toBeNull().catch(() => undefined);
     const retry = await page.evaluate(() => localStorage.getItem('auth_tokens'));
     if (!retry) throw new Error('No auth tokens in localStorage — make sure auth setup has run');
     const tokens = JSON.parse(retry);

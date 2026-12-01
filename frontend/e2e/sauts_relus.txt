@@ -1,0 +1,10 @@
+# #871 — Tests E2E qu'un lancement peut sauter, relus un par un.
+# Une ligne par test : « fichier › describe › titre » (chemin depuis e2e/),
+# `*` pour n'importe quelle suite de caractères. Le rapporteur
+# reporters/sauts-et-relances.ts fait échouer la suite pour tout autre saut.
+# Une donnée absente du jeu d'essai n'a rien à faire ici : le test échoue
+# (helpers/jeu-d-essai.ts).
+
+# Instance relayée vers le hub : l'exploration agrège plusieurs structures,
+# la provenance « une seule structure » ne s'applique pas.
+tests/features/exploration-provenance.spec.ts › Exploration locale — provenance (#692) › le filtre « Structure d'origine » reste visible, en lecture seule

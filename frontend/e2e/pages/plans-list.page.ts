@@ -1,4 +1,4 @@
-import { type Page, type Locator } from '@playwright/test';
+import { expect, type Page, type Locator } from '@playwright/test';
 
 export class PlansListPage {
   readonly page: Page;
@@ -60,13 +60,16 @@ export class PlansListPage {
 
   /** Bascule un chip de filtre par statut (draft/valide/modifie/archive). */
   async toggleStatusFilter(statut: 'draft' | 'valide' | 'modifie' | 'archive') {
-    await this.page.locator(`[data-testid="status-filter-${statut}"]`).click();
-    await this.page.waitForTimeout(500);
+    // #871 — filtre côté écran (signal) : on attend l'état du bouton.
+    const puce = this.page.locator(`[data-testid="status-filter-${statut}"]`);
+    const avant = await puce.getAttribute('aria-pressed');
+    await puce.click();
+    await expect(puce).toHaveAttribute('aria-pressed', avant === 'true' ? 'false' : 'true');
   }
 
   async searchPlan(query: string) {
+    // Filtre côté écran : les assertions suivantes attendent d'elles-mêmes.
     await this.searchInput.fill(query);
-    await this.page.waitForTimeout(500);
   }
 
   getScopeButton(label: string): Locator {

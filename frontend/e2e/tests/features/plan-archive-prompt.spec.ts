@@ -10,6 +10,7 @@
  */
 import { test, expect } from '../../fixtures/auth.fixture';
 import { apiGet, apiPost } from '../../helpers/plan.helper';
+import { jeuDEssai } from '../../helpers/jeu-d-essai';
 
 interface SeedPlan {
   id_pg: number;
@@ -48,7 +49,7 @@ async function findDraftWithValidatedParent(
 test.describe('Plan archive-previous prompt (#246)', () => {
   test('shows the archive dialog when validating a plan whose parent is still valide', async ({ superAdminPage: page }) => {
     const found = await findDraftWithValidatedParent(page);
-    test.skip(!found, 'No draft plan with a validated parent in seed data');
+    jeuDEssai(found, 'No draft plan with a validated parent in seed data');
     const { child, parent } = found!;
 
     try {
@@ -101,7 +102,7 @@ test.describe('Plan archive-previous prompt (#246)', () => {
 
   test('archives the previous plan when user confirms', async ({ superAdminPage: page }) => {
     const found = await findDraftWithValidatedParent(page);
-    test.skip(!found, 'No draft plan with a validated parent in seed data');
+    jeuDEssai(found, 'No draft plan with a validated parent in seed data');
     const { child, parent } = found!;
 
     try {

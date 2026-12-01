@@ -37,7 +37,6 @@ test.describe.serial('Admin Users - Actions', () => {
 
       // Wait for dialog to close and status update
       await dialog.waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {});
-      await page.waitForTimeout(1000);
     }
   });
 

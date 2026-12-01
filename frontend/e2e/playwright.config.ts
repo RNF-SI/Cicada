@@ -30,11 +30,15 @@ export default defineConfig({
   retries: isCI ? 2 : 3,
   workers: isCI ? 2 : 2,
   timeout: 60000,
-  reporter: isCI
-    // `line` nomme chaque échec dès qu'il survient : si le job dépasse son
-    // délai, le rapport HTML n'est jamais écrit et le journal seul reste.
-    ? [['line'], ['html', { outputFolder: '../playwright-report' }], ['junit', { outputFile: '../e2e-results.xml' }]]
-    : [['html', { outputFolder: '../playwright-report', open: 'never' }]],
+  reporter: [
+    ...(isCI
+      // `line` nomme chaque échec dès qu'il survient : si le job dépasse son
+      // délai, le rapport HTML n'est jamais écrit et le journal seul reste.
+      ? [['line'], ['html', { outputFolder: '../playwright-report' }], ['junit', { outputFile: '../e2e-results.xml' }]] as const
+      : [['html', { outputFolder: '../playwright-report', open: 'never' }]] as const),
+    // #871 — saut non relu = échec ; test passé seulement en relance = signalé.
+    ['./reporters/sauts-et-relances.ts'],
+  ],
 
   use: {
     baseURL: 'http://localhost:4200',

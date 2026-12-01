@@ -29,11 +29,12 @@ async function findPlanByName(page: import('@playwright/test').Page, nameFragmen
  */
 async function clickAddOltWithConfirm(page: import('@playwright/test').Page) {
   await page.locator('.olt-content > .add-item-btn').click();
-  await page.waitForTimeout(300);
+  // #871 — soit le formulaire s'ouvre, soit un dialogue demande confirmation.
   const confirmBtn = page.locator('mat-dialog-container button[mat-flat-button]');
-  if (await confirmBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
+  await expect(page.locator('mat-dialog-container, .olt-inline-form').first()).toBeVisible();
+  if (await confirmBtn.isVisible()) {
     await confirmBtn.click();
-    await page.waitForTimeout(300);
+    await expect(page.locator('mat-dialog-container')).toBeHidden();
   }
 }
 
@@ -346,7 +347,6 @@ test.describe('Enjeux - CRUD Facteurs d\'Influence', () => {
     await enjeuxPage.addFacteur('E2E Test - Facteur temporaire', 'Description E2E');
 
     // Wait for the new facteur to appear
-    await page.waitForTimeout(1000);
     const newCount = await enjeuxPage.getFacteurCount();
     expect(newCount).toBe(initialCount + 1);
   });
@@ -384,7 +384,6 @@ test.describe('Enjeux - CRUD Facteurs d\'Influence', () => {
 
     // Click cancel
     await form.locator('.inline-form-actions button[mat-stroked-button]').click();
-    await page.waitForTimeout(300);
 
     // Form should be hidden and count unchanged
     await expect(form).not.toBeVisible();
@@ -424,7 +423,6 @@ test.describe('Enjeux - CRUD Facteurs d\'Influence', () => {
 
       // Cancel the dialog
       await enjeuxPage.cancelDelete();
-      await page.waitForTimeout(500);
 
       const newCount = await enjeuxPage.getFacteurCount();
       expect(newCount).toBe(initialCount);
@@ -462,14 +460,12 @@ test.describe('Enjeux - CRUD Facteurs d\'Influence', () => {
 
     // Create a temp facteur to edit (avoid modifying seed data)
     await enjeuxPage.addFacteur('E2E Facteur à modifier', 'Description initiale');
-    await page.waitForTimeout(1000);
 
     const facteurCount = await enjeuxPage.getFacteurCount();
     const lastIndex = facteurCount - 1;
 
     await enjeuxPage.expandFacteur(lastIndex);
     await enjeuxPage.editFacteur(lastIndex, 'E2E Facteur modifié', 'Description modifiée');
-    await page.waitForTimeout(1000);
 
     // Verify the title was updated
     const titles = await page.locator('.facteur-card-title').allInnerTexts();
@@ -480,7 +476,6 @@ test.describe('Enjeux - CRUD Facteurs d\'Influence', () => {
     await enjeuxPage.expandFacteur(lastIndex);
     await enjeuxPage.deleteFacteur(lastIndex);
     await enjeuxPage.confirmDelete();
-    await page.waitForTimeout(500);
   });
 
   test('should delete a facteur after confirmation', async ({ referentPage: page }) => {
@@ -603,7 +598,6 @@ test.describe('Enjeux - CRUD Pressions', () => {
 
       // Cancel
       await form.locator('.inline-form-actions button[mat-stroked-button]').click();
-      await page.waitForTimeout(300);
 
       await expect(form).not.toBeVisible();
       const newCount = await enjeuxPage.getPressionCount(0);
@@ -661,9 +655,8 @@ test.describe('Enjeux - CRUD Pressions', () => {
       // Clean up
       const lastPression = facteur.locator('.pression-card').last();
       await lastPression.locator('.pression-card-actions button:has(i.fi-rr-trash)').click();
-      await page.waitForTimeout(300);
+      await expect(page.locator('mat-dialog-container')).toBeVisible();
       await enjeuxPage.confirmDelete();
-      await page.waitForTimeout(500);
     }
   });
 
@@ -686,7 +679,7 @@ test.describe('Enjeux - CRUD Pressions', () => {
       // Delete the last pression (our temp one)
       const lastPression = enjeuxPage.facteurCards.first().locator('.pression-card').last();
       await lastPression.locator('.pression-card-actions button:has(i.fi-rr-trash)').click();
-      await page.waitForTimeout(300);
+      await expect(page.locator('mat-dialog-container')).toBeVisible();
 
       // Confirm — confirmDelete waits for dialog to close
       await enjeuxPage.confirmDelete();
@@ -711,11 +704,10 @@ test.describe('Enjeux - CRUD Pressions', () => {
         // Try to delete first pression
         const firstPression = enjeuxPage.facteurCards.first().locator('.pression-card').first();
         await firstPression.locator('.pression-card-actions button:has(i.fi-rr-trash)').click();
-        await page.waitForTimeout(300);
+        await expect(page.locator('mat-dialog-container')).toBeVisible();
 
         // Cancel
         await enjeuxPage.cancelDelete();
-        await page.waitForTimeout(500);
 
         const newCount = await enjeuxPage.getPressionCount(0);
         expect(newCount).toBe(initialCount);
@@ -823,7 +815,6 @@ test.describe('Enjeux - OLT Tab Display', () => {
     // Click the first OLT to expand it (flat structure: OLTs are top-level)
     const firstOlt = page.locator('.olt-content .olt-section-header').first();
     await firstOlt.click();
-    await page.waitForTimeout(500);
 
     // Should show expanded content with NE cards or add-NE button
     const expandedContent = page.locator('.olt-expanded-content');
@@ -855,7 +846,7 @@ test.describe('Enjeux - OLT Tab Display', () => {
     // Click on first OLT to expand it (flat structure: OLTs are top-level)
     const firstOlt = page.locator('.olt-content .olt-section-header').first();
     await firstOlt.click();
-    await page.waitForTimeout(300);
+    await expect(page.locator('.olt-expanded-content').first()).toBeVisible();
 
     // Should show NE content inside expanded OLT
     const neContent = page.locator('.olt-expanded-content .ne-card, .olt-expanded-content .add-item-btn');
@@ -875,7 +866,7 @@ test.describe('Enjeux - OLT Tab Display', () => {
     // Expand the first OLT (flat structure: OLTs are top-level)
     const firstOlt = page.locator('.olt-content .olt-section-header').first();
     await firstOlt.click();
-    await page.waitForTimeout(300);
+    await expect(page.locator('.olt-expanded-content').first()).toBeVisible();
 
     // Check NE cards
     const neCards = page.locator('.ne-card');
@@ -933,7 +924,6 @@ test.describe('Enjeux - OLT Tab CRUD', () => {
     await clickAddOltWithConfirm(page);
     const form = page.locator('.olt-inline-form');
     await form.locator('button[mat-stroked-button]').click();
-    await page.waitForTimeout(300);
 
     // Form hidden, count unchanged
     await expect(form).not.toBeVisible();
@@ -957,7 +947,7 @@ test.describe('Enjeux - OLT Tab CRUD', () => {
     const form = page.locator('.olt-inline-form');
     await form.locator('input').fill('E2E Temp OLT Direct');
     await form.locator('button[mat-flat-button]').click();
-    await page.waitForTimeout(1000);
+    await expect(form).toBeHidden({ timeout: 10000 });
 
     const newCount = await page.locator('.olt-content .olt-section-header').count();
     expect(newCount).toBe(initialCount + 1);
@@ -974,7 +964,6 @@ test.describe('Enjeux - OLT Tab CRUD', () => {
 
     // Expand first OLT to reveal NE content (flat structure: OLTs are top-level)
     await page.locator('.olt-content .olt-section-header').first().click();
-    await page.waitForTimeout(500);
 
     const addNeBtn = page.locator('.olt-expanded-content .add-item-btn').first();
     await expect(addNeBtn).toBeVisible();
@@ -998,7 +987,7 @@ test.describe('Enjeux - OLT Tab CRUD', () => {
     await expect(form).toBeVisible();
     await form.locator('input').fill('E2E Temp OLT');
     await form.locator('button[mat-flat-button]').click();
-    await page.waitForTimeout(1000);
+    await expect(form).toBeHidden({ timeout: 10000 });
 
     const newOltCount = await page.locator('.olt-content .olt-section-header').count();
     expect(newOltCount).toBe(initialOltCount + 1);
@@ -1015,7 +1004,6 @@ test.describe('Enjeux - OLT Tab CRUD', () => {
 
     // Expand first OLT (flat structure: OLTs are top-level)
     await page.locator('.olt-content .olt-section-header').first().click();
-    await page.waitForTimeout(300);
 
     const addNeBtn = page.locator('.olt-expanded-content .add-item-btn').first();
     await expect(addNeBtn).toBeVisible();
@@ -1032,14 +1020,13 @@ test.describe('Enjeux - OLT Tab CRUD', () => {
 
     // Expand first OLT (flat structure: OLTs are top-level)
     await page.locator('.olt-content .olt-section-header').first().click();
-    await page.waitForTimeout(500);
+    await expect(page.locator('.olt-expanded-content').first()).toBeVisible();
 
     const initialNeCount = await page.locator('.ne-card').count();
 
     // Click add NE button (target by text to avoid hitting other add buttons)
     const addNeBtn = page.locator('.add-item-btn').filter({ hasText: /niveau.*exigence/i });
     await addNeBtn.first().click();
-    await page.waitForTimeout(500);
 
     const form = page.locator('.ne-inline-form');
     await expect(form).toBeVisible({ timeout: 5000 });
@@ -1066,21 +1053,21 @@ test.describe('Enjeux - OLT Tab CRUD', () => {
     const form = page.locator('.olt-inline-form');
     await form.locator('input').fill('E2E Temp OLT - À Supprimer');
     await form.locator('button[mat-flat-button]').click();
-    await page.waitForTimeout(1000);
+    await expect(form).toBeHidden({ timeout: 10000 });
+    // #871 — l'OLT créé est affiché (dernière ligne) avant de compter.
+    await expect(page.locator('.olt-content .olt-section-header').last()).toContainText('E2E Temp OLT');
 
     const countAfterAdd = await page.locator('.olt-content .olt-section-header').count();
 
     // Delete the last OLT (flat structure: OLTs are top-level)
     const lastOlt = page.locator('.olt-content .olt-section-header').last();
     await lastOlt.locator('[data-testid="delete-olt"]').click(); // delete button
-    await page.waitForTimeout(300);
+    await expect(page.locator('mat-dialog-container')).toBeVisible();
 
     // Confirm
     await enjeuxPage.confirmDelete();
-    await page.waitForTimeout(1000);
 
-    const countAfterDelete = await page.locator('.olt-content .olt-section-header').count();
-    expect(countAfterDelete).toBe(countAfterAdd - 1);
+    await expect(page.locator('.olt-content .olt-section-header')).toHaveCount(countAfterAdd - 1);
   });
 
   test('should delete a newly created OLT after confirmation', async ({ referentPage: page }) => {
@@ -1097,21 +1084,21 @@ test.describe('Enjeux - OLT Tab CRUD', () => {
     const form = page.locator('.olt-inline-form');
     await form.locator('input').fill('E2E Temp OLT - À Supprimer 2');
     await form.locator('button[mat-flat-button]').click();
-    await page.waitForTimeout(1000);
+    await expect(form).toBeHidden({ timeout: 10000 });
+    // #871 — l'OLT créé est affiché (dernière ligne) avant de compter.
+    await expect(page.locator('.olt-content .olt-section-header').last()).toContainText('E2E Temp OLT');
 
     const countAfterAdd = await page.locator('.olt-content .olt-section-header').count();
 
     // Delete the last OLT (our temp one)
     const lastOlt = page.locator('.olt-content .olt-section-header').last();
     await lastOlt.locator('[data-testid="delete-olt"]').click(); // delete button
-    await page.waitForTimeout(300);
+    await expect(page.locator('mat-dialog-container')).toBeVisible();
 
     // Confirm
     await enjeuxPage.confirmDelete();
-    await page.waitForTimeout(1000);
 
-    const countAfterDelete = await page.locator('.olt-content .olt-section-header').count();
-    expect(countAfterDelete).toBe(countAfterAdd - 1);
+    await expect(page.locator('.olt-content .olt-section-header')).toHaveCount(countAfterAdd - 1);
   });
 
   test('should edit an OLT inline', async ({ referentPage: page }) => {
@@ -1126,7 +1113,6 @@ test.describe('Enjeux - OLT Tab CRUD', () => {
     // Click edit on first OLT (flat structure: OLTs are top-level)
     const firstOlt = page.locator('.olt-content .olt-section-header').first();
     await firstOlt.locator('button:has(i.fi-rr-pencil)').click(); // edit button
-    await page.waitForTimeout(300);
 
     // Should show inline edit form
     const editForm = page.locator('.olt-inline-form');
@@ -1137,6 +1123,6 @@ test.describe('Enjeux - OLT Tab CRUD', () => {
 
     // Cancel to restore
     await editForm.locator('button[mat-stroked-button]').click();
-    await page.waitForTimeout(300);
+    await expect(editForm).toBeHidden({ timeout: 10000 });
   });
 });

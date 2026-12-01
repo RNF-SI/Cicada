@@ -67,7 +67,6 @@ test.describe('Admin Impersonation', () => {
         await impersonateBtn.click();
 
         // Wait for impersonation to start
-        await page.waitForTimeout(2000);
 
         // Should redirect to home page
         await expect(page).toHaveURL(/\/(accueil)?$/);
@@ -129,7 +128,6 @@ test.describe('Admin Impersonation', () => {
           await stopBtn.first().click();
 
           // Wait for impersonation to stop
-          await page.waitForTimeout(2000);
 
           // Banner should be hidden
           await expect(banner).not.toBeVisible();

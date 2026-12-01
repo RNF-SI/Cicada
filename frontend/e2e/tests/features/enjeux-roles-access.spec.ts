@@ -21,6 +21,7 @@ import {
   apiDelete,
   getEnjeuCategorieId,
 } from '../../helpers/plan.helper';
+import { jeuDEssaiManquant } from '../../helpers/jeu-d-essai';
 
 // ── Helpers ──────────────────────────────────────────────────────
 
@@ -281,7 +282,7 @@ test.describe('Roles - Regular User (Read-Only)', () => {
         enjeuId = await findFirstEnjeuId(userRnfPage, plan.id_pg);
       } catch {
         // Plan has no enjeux — skip the test
-        test.skip(true, 'No enjeux found for this plan');
+        jeuDEssaiManquant('No enjeux found for this plan');
         return;
       }
       const { status } = await apiDelete(userRnfPage, `plans/enjeux/${enjeuId}/`);
@@ -304,7 +305,7 @@ test.describe('Roles - Regular User (Read-Only)', () => {
         enjeuId = await findFirstEnjeuId(userRnfPage, plan.id_pg);
       } catch {
         // Plan has no enjeux — skip the test
-        test.skip(true, 'No enjeux found for this plan');
+        jeuDEssaiManquant('No enjeux found for this plan');
         return;
       }
       const { status } = await apiPatch(userRnfPage, `plans/enjeux/${enjeuId}/`, {

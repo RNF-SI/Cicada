@@ -94,6 +94,7 @@ frontend/e2e/.auth/
 frontend/playwright-report/
 frontend/test-results/
 frontend/e2e-results.xml
+frontend/e2e-relances.txt
 
 # Fichiers generes
 backend/static/

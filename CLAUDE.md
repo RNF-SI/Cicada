@@ -121,7 +121,7 @@ packaging/check-installer.sh             # paquet Debian (VM : packaging/TESTING
   - une suppression en cascade → la relire, l'ajouter à `cascades_relues.txt` ; une migration sans retour → `migrations_irreversibles.txt`.
 - **Serializers d'écriture** : `@transaction.atomic` ; un `PUT` qui omet une liste imbriquée ne la vide pas (`SansValeurParDefautEnMiseAJourMixin`).
 - **Base de test privée** pour une session pytest en parallèle d'une autre : `docker compose exec -e TOX_PARALLEL_ENV=<suffixe> web pytest …`.
-- **E2E** : prérequis `docker compose up -d`. La suite relance elle-même `seed_testdata --reset` puis le seed (`E2E_SEED_DATA=false` pour l'éviter). Sessions par profil : `e2e/fixtures/auth.fixture.ts` (`superAdminPage`, `referentPage`…). Fédération : `E2E_FEDERATION=1`, banc lancé. `npx tsc --noEmit` contrôle aussi les specs E2E.
+- **E2E** : prérequis `docker compose up -d`. La suite relance elle-même `seed_testdata --reset` puis le seed (`E2E_SEED_DATA=false` pour l'éviter). Sessions par profil : `e2e/fixtures/auth.fixture.ts` (`superAdminPage`, `referentPage`…). Fédération : `E2E_FEDERATION=1`, banc lancé. `npx tsc --noEmit` contrôle aussi les specs E2E. Donnée absente du jeu d'essai → `jeuDEssai()` (échec), jamais `test.skip` ; pas de `waitForTimeout` dans les objets de page (règles : TESTING.md § 4).
 
 Détails : [docs/fonctionnalites/13-seeders.md](docs/fonctionnalites/13-seeders.md) (comptes, cas de recette, architecture des seeders) et [docs/guides/TESTING.md](docs/guides/TESTING.md) (suites, filets, CI, hors CI).
 

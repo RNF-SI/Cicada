@@ -20,6 +20,7 @@ import {
   apiDelete,
 } from '../../helpers/plan.helper';
 import type { Page } from '@playwright/test';
+import { jeuDEssai } from '../../helpers/jeu-d-essai';
 
 /** Résout l'id d'une nomenclature par type + mnémonique. */
 async function nomenclatureId(page: Page, type: string, mnemonique: string): Promise<number | null> {
@@ -47,7 +48,7 @@ test.describe('Indicateurs de réponse — format grille (#452/#464/#465)', () =
     const plan = await findPlan(referentPage, 'Camargue');
     const grilleId = await nomenclatureId(referentPage, 'FORMAT_METRIQUE', 'GRILLE');
     const texteId = await nomenclatureId(referentPage, 'TYPE_METRIQUE', 'TEXTE');
-    test.skip(!grilleId || !texteId, 'Nomenclatures FORMAT_METRIQUE/TYPE_METRIQUE absentes');
+    jeuDEssai(grilleId && texteId, 'Nomenclatures FORMAT_METRIQUE/TYPE_METRIQUE absentes');
 
     const op = await createOperation(referentPage, plan.id_pg);
     const opId = op.id_operation as number;
@@ -102,7 +103,7 @@ test.describe('Indicateurs de réponse — format grille (#452/#464/#465)', () =
     const plan = await findPlan(referentPage, 'Camargue');
     const grilleId = await nomenclatureId(referentPage, 'FORMAT_METRIQUE', 'GRILLE');
     const chiffreId = await nomenclatureId(referentPage, 'TYPE_METRIQUE', 'CHIFFRE');
-    test.skip(!grilleId || !chiffreId, 'Nomenclatures absentes');
+    jeuDEssai(grilleId && chiffreId, 'Nomenclatures absentes');
 
     const op = await createOperation(referentPage, plan.id_pg);
     const opId = op.id_operation as number;
@@ -141,7 +142,7 @@ test.describe('Indicateurs de réponse — format grille (#452/#464/#465)', () =
     const plan = await findPlan(referentPage, 'Camargue');
     const grilleId = await nomenclatureId(referentPage, 'FORMAT_METRIQUE', 'GRILLE');
     const texteId = await nomenclatureId(referentPage, 'TYPE_METRIQUE', 'TEXTE');
-    test.skip(!grilleId || !texteId, 'Nomenclatures absentes');
+    jeuDEssai(grilleId && texteId, 'Nomenclatures absentes');
 
     const op = await createOperation(referentPage, plan.id_pg);
     const opId = op.id_operation as number;

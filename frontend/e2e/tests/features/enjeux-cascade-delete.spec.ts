@@ -15,6 +15,7 @@
 import { test, expect } from '../../fixtures/auth.fixture';
 import { findPlan, apiGet, apiPost, apiDelete, getEnjeuCategorieId } from '../../helpers/plan.helper';
 import { EnjeuxPage } from '../../pages/enjeux.page';
+import { jeuDEssaiManquant } from '../../helpers/jeu-d-essai';
 
 // ── Helpers ──────────────────────────────────────────────────────
 
@@ -258,7 +259,7 @@ test.describe('Cascade Delete - UI verification', () => {
       // Page may not have rendered facteur cards (e.g. different CSS class or detail tab not showing)
       // Clean up and skip
       await apiDelete(referentPage, `plans/enjeux/${enjeu.id_enjeu}/`);
-      test.skip(true, 'Facteur cards not visible on detail page — CSS class mismatch or page did not load');
+      jeuDEssaiManquant('Facteur cards not visible on detail page — CSS class mismatch or page did not load');
       return;
     }
 

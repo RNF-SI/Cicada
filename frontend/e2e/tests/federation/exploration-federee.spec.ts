@@ -1,5 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import path from 'path';
+import { jeuDEssai } from '../../helpers/jeu-d-essai';
 
 /**
  * Exploration fédérée vue par l'utilisateur (#636).
@@ -124,7 +125,7 @@ test.describe('Exploration servie par le hub', () => {
       }>;
     };
     const distant = derniere.results.find((r) => r.instance_id !== 'cen');
-    test.skip(!distant, 'Aucun résultat distant : les deux instances ont-elles publié ?');
+    jeuDEssai(distant, 'Aucun résultat distant : les deux instances ont-elles publié ?');
     expect(
       distant!.acces_direct,
       "Un résultat d'une autre instance ne doit pas prétendre à un accès direct.",
@@ -197,7 +198,7 @@ test.describe('Exploration servie par le hub', () => {
       results: Array<{ instance_id?: string }>;
     };
     const rang = derniere.results.findIndex((r) => r.instance_id !== 'cen');
-    test.skip(rang < 0, 'Aucun résultat distant dans cette recherche.');
+    jeuDEssai(rang >= 0, 'Aucun résultat distant dans cette recherche.');
 
     await page.getByTestId(RESULTATS).locator('li').nth(rang).click();
     await expect(page).toHaveURL(/\/plans\/[^/]+:/, { timeout: 20000 });
@@ -220,7 +221,7 @@ test.describe('Exploration servie par le hub', () => {
       results: Array<{ instance_id?: string }>;
     };
     const rang = derniere.results.findIndex((r) => r.instance_id !== 'cen');
-    test.skip(rang < 0, 'Aucun résultat distant dans cette recherche.');
+    jeuDEssai(rang >= 0, 'Aucun résultat distant dans cette recherche.');
 
     await page.getByTestId(RESULTATS).locator('li').nth(rang).click();
     await expect(page).toHaveURL(/\/plans\/[^/]+:/, { timeout: 20000 });

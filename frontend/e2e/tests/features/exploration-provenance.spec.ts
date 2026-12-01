@@ -11,6 +11,7 @@
  */
 import { test, expect } from '../../fixtures/auth.fixture';
 import { apiGet } from '../../helpers/plan.helper';
+import { jeuDEssai } from '../../helpers/jeu-d-essai';
 
 test.describe('Exploration locale — provenance (#692)', () => {
   test('chaque tuile de plan et chaque ligne de contenu nomme la structure', async ({ referentPage: page }) => {
@@ -48,7 +49,7 @@ test.describe('Exploration locale — provenance (#692)', () => {
   test('la fiche annonce sa provenance en tête et dans le fil d\'Ariane', async ({ referentPage: page }) => {
     const { data } = await apiGet(page, 'exploration/plans/', { page_size: '1' });
     const plan = data.results[0];
-    test.skip(!plan, 'Aucun plan validé indexé.');
+    jeuDEssai(plan, 'Aucun plan validé indexé.');
 
     await page.goto(`/exploration/plans/${plan.slug}`);
     await expect(page.getByTestId('fiche-provenance')).toContainText(plan.instance_libelle, { timeout: 20000 });
@@ -60,7 +61,7 @@ test.describe('Exploration locale — provenance (#692)', () => {
   test('le lien vers la fiche d\'une autre structure le dit, sans ouvrir l\'homonyme local', async ({ referentPage: page }) => {
     const { data } = await apiGet(page, 'exploration/plans/', { page_size: '1' });
     const plan = data.results[0];
-    test.skip(!plan, 'Aucun plan validé indexé.');
+    jeuDEssai(plan, 'Aucun plan validé indexé.');
 
     await page.goto(`/exploration/plans/autre-structure:${plan.slug}`);
     await expect(page.getByTestId('fiche-autre-structure')).toContainText('autre-structure', { timeout: 20000 });
@@ -70,7 +71,7 @@ test.describe('Exploration locale — provenance (#692)', () => {
   test('la référence de cette instance ouvre son propre plan', async ({ referentPage: page }) => {
     const { data } = await apiGet(page, 'exploration/plans/', { page_size: '1' });
     const plan = data.results[0];
-    test.skip(!plan, 'Aucun plan validé indexé.');
+    jeuDEssai(plan, 'Aucun plan validé indexé.');
 
     await page.goto(`/exploration/plans/${plan.instance_id}:${plan.slug}`);
     await expect(page.getByTestId('fiche-provenance')).toContainText(plan.instance_libelle, { timeout: 20000 });

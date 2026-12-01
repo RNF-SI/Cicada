@@ -20,7 +20,6 @@ test.describe.serial('Admin Validations', () => {
 
     if (await validationsPage.statusFilter.isVisible()) {
       await validationsPage.selectStatusFilter('pending');
-      await page.waitForTimeout(1000);
       // Filter applied - page should not crash
       await expect(page.locator('.admin-validations')).toBeVisible();
     }

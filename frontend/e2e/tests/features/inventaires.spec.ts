@@ -17,6 +17,7 @@ import path from 'path';
 import { test, expect } from '../../fixtures/auth.fixture';
 import { InventaireFormPage } from '../../pages/inventaire-form.page';
 import { apiGet, apiPost, apiDelete } from '../../helpers/plan.helper';
+import { jeuDEssai } from '../../helpers/jeu-d-essai';
 
 const AUTH_DIR = path.join(__dirname, '..', '..', '.auth');
 
@@ -125,7 +126,6 @@ async function deleteInventaireViaApi(page: import('@playwright/test').Page, sui
 test.describe('Inventaires - List Page', () => {
   test('should display the inventaires list page', async ({ referentPage }) => {
     await referentPage.goto('/inventaires');
-    await referentPage.waitForTimeout(2000);
 
     // Page should show the title
     const title = referentPage.locator('h1');
@@ -134,7 +134,6 @@ test.describe('Inventaires - List Page', () => {
 
   test('should display search bar', async ({ referentPage }) => {
     await referentPage.goto('/inventaires');
-    await referentPage.waitForTimeout(2000);
 
     const searchInput = referentPage.locator('app-search-bar input');
     await expect(searchInput).toBeVisible();
@@ -142,7 +141,6 @@ test.describe('Inventaires - List Page', () => {
 
   test('should display breadcrumb with home link', async ({ referentPage }) => {
     await referentPage.goto('/inventaires');
-    await referentPage.waitForTimeout(2000);
 
     const breadcrumbHome = referentPage.locator('.breadcrumb-home');
     await expect(breadcrumbHome).toBeVisible();
@@ -150,7 +148,6 @@ test.describe('Inventaires - List Page', () => {
 
   test('super admin should access inventaires list', async ({ superAdminPage }) => {
     await superAdminPage.goto('/inventaires');
-    await superAdminPage.waitForTimeout(2000);
 
     const title = superAdminPage.locator('h1');
     await expect(title).toBeVisible();
@@ -254,7 +251,6 @@ test.describe('Inventaires - Create', () => {
 
     // Ajout d'un second protocole, hors CAMPanule lui aussi.
     await formPage.addProtocoleBtn.click();
-    await referentPage.waitForTimeout(300);
     await expect(formPage.protocoleBlocks).toHaveCount(2);
 
     const bloc2 = formPage.protocoleBlocks.nth(1);
@@ -280,12 +276,10 @@ test.describe('Inventaires - Create', () => {
 
     await expect(formPage.protocoleBlocks).toHaveCount(1);
     await formPage.addProtocoleBtn.click();
-    await referentPage.waitForTimeout(300);
     await expect(formPage.protocoleBlocks).toHaveCount(2);
 
     // Le bouton de retrait n'apparaît qu'à partir de 2 blocs.
     await formPage.protocoleBlocks.nth(1).locator('.protocole-remove-btn').click();
-    await referentPage.waitForTimeout(300);
     await expect(formPage.protocoleBlocks).toHaveCount(1);
     await expect(formPage.protocoleBlocks.first().locator('.protocole-remove-btn')).toHaveCount(0);
   });
@@ -315,7 +309,7 @@ test.describe('Inventaires - Edit', () => {
   });
 
   test('should pre-fill form when editing existing inventaire', async ({ referentPage }) => {
-    test.skip(!testSuiviId, 'No test inventaire created');
+    jeuDEssai(testSuiviId, 'No test inventaire created');
     const formPage = new InventaireFormPage(referentPage);
     await formPage.gotoEdit(testSuiviId);
     await formPage.waitForForm();
@@ -325,7 +319,7 @@ test.describe('Inventaires - Edit', () => {
   });
 
   test('should update inventaire intitule', async ({ referentPage }) => {
-    test.skip(!testSuiviId, 'No test inventaire created');
+    jeuDEssai(testSuiviId, 'No test inventaire created');
     const formPage = new InventaireFormPage(referentPage);
     await formPage.gotoEdit(testSuiviId);
     await formPage.waitForForm();
@@ -341,7 +335,7 @@ test.describe('Inventaires - Edit', () => {
   });
 
   test('should navigate back to list on cancel', async ({ referentPage }) => {
-    test.skip(!testSuiviId, 'No test inventaire created');
+    jeuDEssai(testSuiviId, 'No test inventaire created');
     const formPage = new InventaireFormPage(referentPage);
     await formPage.gotoEdit(testSuiviId);
     await formPage.waitForForm();
@@ -546,7 +540,6 @@ test.describe('Inventaires - Form Interactions', () => {
 
     // Re-expand
     await formPage.sectionProtocole.click();
-    await referentPage.waitForTimeout(300);
 
     // Content should be visible again
     const protocoleContent = referentPage.locator('.section-content').nth(1);
@@ -560,7 +553,6 @@ test.describe('Inventaires - Form Interactions', () => {
 
     // Select "Oui" for campanule
     await formPage.protocoleCampanuleOui.click();
-    await referentPage.waitForTimeout(300);
 
     // Campanule autocomplete input should be visible
     const campanuleInput = referentPage.locator('input[matAutocomplete], input[matautocomplete], .campanule-autocomplete input, mat-form-field input').first();
@@ -574,7 +566,6 @@ test.describe('Inventaires - Form Interactions', () => {
 
     // Select "Non" for campanule
     await formPage.protocoleCampanuleNon.click();
-    await referentPage.waitForTimeout(300);
 
     // nom_protocole should be visible
     await expect(formPage.nomProtocoleInput).toBeVisible();
@@ -588,7 +579,6 @@ test.describe('Inventaires - Form Interactions', () => {
 
     // Select "Oui" for integré dans le plan de gestion
     await formPage.integrePgOui.click();
-    await referentPage.waitForTimeout(300);
 
     // "Suit un indicateur" field should appear
     const suitIndicateur = referentPage.locator('mat-radio-group[formControlName="suit_indicateur"]');
@@ -618,7 +608,7 @@ test.describe('Inventaires - Detail View', () => {
   });
 
   test('should display inventaire detail page', async ({ referentPage }) => {
-    test.skip(!testSuiviId, 'No test inventaire created');
+    jeuDEssai(testSuiviId, 'No test inventaire created');
     await referentPage.goto(`/inventaires/${testSuiviId}`);
     await referentPage.waitForTimeout(3000);
 
@@ -628,7 +618,7 @@ test.describe('Inventaires - Detail View', () => {
   });
 
   test('should display inventaire intitule in detail view', async ({ referentPage }) => {
-    test.skip(!testSuiviId, 'No test inventaire created');
+    jeuDEssai(testSuiviId, 'No test inventaire created');
     await referentPage.goto(`/inventaires/${testSuiviId}`);
     await referentPage.waitForTimeout(3000);
 
@@ -638,7 +628,7 @@ test.describe('Inventaires - Detail View', () => {
   });
 
   test('should have edit action in detail view', async ({ referentPage }) => {
-    test.skip(!testSuiviId, 'No test inventaire created');
+    jeuDEssai(testSuiviId, 'No test inventaire created');
     await referentPage.goto(`/inventaires/${testSuiviId}`);
     await referentPage.waitForTimeout(3000);
 

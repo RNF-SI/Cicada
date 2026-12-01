@@ -18,7 +18,6 @@ test.describe('Bulk Site Import', () => {
 
     test('should show bulk import button for super admin', async ({ superAdminPage: page }) => {
       await page.goto('/sites');
-      await page.waitForTimeout(1000);
 
       // Look for the bulk import button
       const bulkImportBtn = page.locator('button:has-text("Import en masse")');
@@ -27,7 +26,6 @@ test.describe('Bulk Site Import', () => {
 
     test('should show bulk import button for admin organisme', async ({ adminRnfPage: page }) => {
       await page.goto('/sites');
-      await page.waitForTimeout(1000);
 
       const bulkImportBtn = page.locator('button:has-text("Import en masse")');
       await expect(bulkImportBtn).toBeVisible();
@@ -35,7 +33,6 @@ test.describe('Bulk Site Import', () => {
 
     test('should NOT show bulk import button for regular user', async ({ userRnfPage: page }) => {
       await page.goto('/sites');
-      await page.waitForTimeout(1000);
 
       const bulkImportBtn = page.locator('button:has-text("Import en masse")');
       await expect(bulkImportBtn).not.toBeVisible();
@@ -43,7 +40,6 @@ test.describe('Bulk Site Import', () => {
 
     test('should NOT show bulk import button for referent', async ({ referentPage: page }) => {
       await page.goto('/sites');
-      await page.waitForTimeout(1000);
 
       const bulkImportBtn = page.locator('button:has-text("Import en masse")');
       await expect(bulkImportBtn).not.toBeVisible();
@@ -137,7 +133,6 @@ test.describe('Bulk Site Import', () => {
       // Close using the close button (dialog has disableClose: true, so Escape doesn't work)
       const closeBtn = dialog.locator('mat-dialog-actions button', { hasText: /Fermer|Annuler|Close/i });
       await closeBtn.click();
-      await page.waitForTimeout(500);
 
       // Dialog should be closed
       await expect(dialog).not.toBeVisible();

@@ -1,4 +1,4 @@
-import { type Page, type Locator } from '@playwright/test';
+import { expect, type Page, type Locator } from '@playwright/test';
 
 /**
  * Page Object for the Enjeu form page (create + edit).
@@ -135,12 +135,12 @@ export class EnjeuFormPage {
 
   async selectEcological() {
     await this.categorieEcologiqueRadio.click();
-    await this.page.waitForTimeout(300);
+    await expect(this.categorieEcologiqueRadio.locator('input')).toBeChecked();
   }
 
   async selectSocioEconomic() {
     await this.categorieSocioEcoRadio.click();
-    await this.page.waitForTimeout(300);
+    await expect(this.categorieSocioEcoRadio.locator('input')).toBeChecked();
   }
 
   async submit() {
@@ -159,7 +159,7 @@ export class EnjeuFormPage {
     // Le formulaire utilise désormais <app-accordion> avec un header cliquable
     const panelHeader = this.detailsPanel.locator('.app-accordion__header, mat-expansion-panel-header').first();
     await panelHeader.click();
-    await this.page.waitForTimeout(300);
+    await expect(panelHeader).toHaveAttribute('aria-expanded', 'true');
   }
 
   /**
@@ -170,7 +170,7 @@ export class EnjeuFormPage {
     await this.habitatRefList.locator('.free-text-toggle').click();
     await this.habitatRefList.locator('.free-text-field input').fill(label);
     await this.habitatRefList.locator('.free-text-add-btn').click();
-    await this.page.waitForTimeout(200);
+    await expect(this.habitatRefList).toContainText(label);
   }
 
   /**
@@ -188,7 +188,7 @@ export class EnjeuFormPage {
       .first();
     await option.waitFor({ state: 'visible', timeout: 10000 });
     await option.click();
-    await this.page.waitForTimeout(200);
+    await expect(option).toBeHidden();
   }
 
   /**

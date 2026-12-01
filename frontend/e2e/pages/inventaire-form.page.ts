@@ -1,4 +1,4 @@
-import { type Page, type Locator } from '@playwright/test';
+import { expect, type Page, type Locator } from '@playwright/test';
 
 /**
  * Page Object for the Suivi/Inventaire form — create and edit modes.
@@ -150,7 +150,6 @@ export class InventaireFormPage {
   async selectFirstTypeSuivi() {
     await this.typeActionInput.click();
     await this.typeActionInput.fill('');
-    await this.page.waitForTimeout(300);
     await this.page.locator('.type-action-autocomplete mat-option').first().waitFor({ state: 'visible', timeout: 5000 });
     await this.page.locator('.type-action-autocomplete mat-option').first().click();
   }
@@ -171,7 +170,7 @@ export class InventaireFormPage {
 
   async fillProtocoleNonCampanule(nom: string) {
     await this.protocoleCampanuleNon.click();
-    await this.page.waitForTimeout(300);
+    await expect(this.nomProtocoleInput).toBeVisible();
     await this.nomProtocoleInput.fill(nom);
     await this.nbEtpCycleInput.fill('1');
   }
@@ -190,7 +189,7 @@ export class InventaireFormPage {
     await this.selectFirstCiblePrincipale();
     // Protocole hors-CAMPanule (mode le plus simple, nom facultatif #413)
     await this.protocoleCampanuleNon.click();
-    await this.page.waitForTimeout(300);
+    await expect(this.nomProtocoleInput).toBeVisible();
     await this.nomProtocoleInput.fill('Protocole E2E');
   }
 

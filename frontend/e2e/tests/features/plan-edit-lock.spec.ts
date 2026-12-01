@@ -12,6 +12,7 @@
  */
 import { test, expect } from '../../fixtures/auth.fixture';
 import { findValidatedPlan, apiGet, apiPatch, apiPost } from '../../helpers/plan.helper';
+import { jeuDEssai } from '../../helpers/jeu-d-essai';
 
 test.describe('Plan edit-lock (#248) — backend permissions', () => {
   test('PATCH on a validated plan returns 403', async ({ superAdminPage: page }) => {
@@ -32,7 +33,7 @@ test.describe('Plan edit-lock (#248) — backend permissions', () => {
     // Récupère une nomenclature CATEGORIE_ENJEU pour le payload
     const { data: nomData } = await apiGet(page, 'nomenclatures/', { type: 'CATEGORIE_ENJEU' });
     const categorie = (nomData.results || nomData)[0];
-    test.skip(!categorie, 'Pas de nomenclature CATEGORIE_ENJEU disponible');
+    jeuDEssai(categorie, 'Pas de nomenclature CATEGORIE_ENJEU disponible');
 
     const { ok, status } = await apiPost(page, 'plans/enjeux/', {
       id_pg: plan.id_pg,
@@ -48,7 +49,7 @@ test.describe('Plan edit-lock (#248) — backend permissions', () => {
     // Cherche un plan en draft (l'évaluation mi-parcours du seed)
     const { data } = await apiGet(page, 'plans/plans/', { statut: 'draft', page_size: '5' });
     const drafts = data.results || data;
-    test.skip(drafts.length === 0, 'No draft plan in seed');
+    jeuDEssai(drafts.length > 0, 'No draft plan in seed');
 
     const draft = drafts[0];
     const before = draft.commentaire || '';
@@ -88,7 +89,7 @@ test.describe('Plan edit-lock (#248) — frontend UI', () => {
   test('lock banner is hidden on a draft plan', async ({ superAdminPage: page }) => {
     const { data } = await apiGet(page, 'plans/plans/', { statut: 'draft', page_size: '5' });
     const drafts = data.results || data;
-    test.skip(drafts.length === 0, 'No draft plan in seed');
+    jeuDEssai(drafts.length > 0, 'No draft plan in seed');
 
     const draft = drafts[0];
     await page.goto(`/plans/${draft.slug}`);

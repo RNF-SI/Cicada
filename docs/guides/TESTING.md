@@ -94,6 +94,14 @@ npm run e2e -- tests/features/plan-create.spec.ts
 - **Fédération** : `e2e/tests/federation/`, seulement avec `E2E_FEDERATION=1` et le banc lancé ([MULTI_INSTANCE_LOCAL.md](MULTI_INSTANCE_LOCAL.md)) ;
 - **Rapports** : `frontend/playwright-report/` (HTML), captures et traces dans `frontend/test-results/` en cas d'échec.
 
+Règles d'écriture (#871) :
+
+- **Donnée absente du jeu d'essai = échec**, jamais un saut : `jeuDEssai(condition, message)` / `jeuDEssaiManquant(message)` (`e2e/helpers/jeu-d-essai.ts`). Le jeu d'essai est déterministe ; un test qui se saute laissait la CI verte sans plus rien vérifier ;
+- **Saut lié à l'environnement** (instance relayée vers le hub…) : `test.skip(...)`, et le test s'inscrit dans `e2e/sauts_relus.txt` avec sa raison. Le rapporteur `e2e/reporters/sauts-et-relances.ts` fait échouer la suite pour tout autre test sauté ;
+- **Relances** : un test passé seulement en relance est listé à la fin du lancement (avertissement dans GitHub Actions) et dans `frontend/e2e-relances.txt` ;
+- **Pas d'attente fixe** (`waitForTimeout`) dans les objets de page ni les aides, et pas de nouvelle dans les specs : attendre un état (`await expect(locator).toBeVisible()`, `toHaveCount`, `toBeHidden`), une réponse (`page.waitForResponse`, armée avant l'action) ou une valeur (`expect.poll`). Une assertion `await expect(...)` attend déjà d'elle-même : une attente fixe avant elle est inutile ;
+- **Un test qui écrit travaille sur ses propres objets** (créés par l'API, supprimés en fin de test), jamais sur « la première action » d'un plan du jeu d'essai que d'autres fichiers lisent.
+
 ## 5. Ce que lance la CI
 
 Le workflow `Tests` (`.github/workflows/tests.yml`) tourne sur chaque pull request vers `main` / `develop`, à la demande, et avant la publication d'un tag (voir [Releases § 9](../../documentation/docs/administration/releases.md#9-ce-que-fait-la-ci)). Il est sauté quand une pull request ne touche que des `.md` ou `docs/` : c'est alors le workflow `Documentation` (`.github/workflows/documentation.yml`) qui contrôle les liens et ancres des `.md` du dépôt (`scripts/check-doc-links.py`) et construit le site d'aide en mode strict. Rien ne tourne sur un commit poussé directement sur `develop`.

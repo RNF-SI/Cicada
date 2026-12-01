@@ -20,9 +20,9 @@ import {
   findFirstMetrique,
   apiPost,
   apiGet,
-  apiPatch,
   apiDelete,
 } from '../../helpers/plan.helper';
+import { jeuDEssaiManquant } from '../../helpers/jeu-d-essai';
 
 // ── Helpers ──────────────────────────────────────────────────────
 
@@ -37,6 +37,32 @@ async function createOperationViaApi(
   const { ok, data } = await apiPost(page, 'plans/operations/', payload);
   if (!ok) throw new Error(`Failed to create operation via API (status: ${data?.detail || 'unknown'})`);
   return data.id_operation;
+}
+
+/**
+ * #871 — Action propre au test qui écrit, rattachée à la première métrique du
+ * plan et supprimée ensuite : un test ne modifie plus « la première action »
+ * du brouillon Camargue, que d'autres fichiers lisent (suivi-saisie…).
+ */
+async function avecActionPropre(
+  page: import('@playwright/test').Page, planId: number, libelle: string,
+  corps: (op: { id_operation: number; libelle: string }) => Promise<void>,
+): Promise<void> {
+  const metrique = await findFirstMetrique(page, planId);
+  // Le type d'action est obligatoire au formulaire (#588) : celui de la
+  // première action du plan.
+  const premiere = await findFirstOperation(page, planId);
+  const { data: modele } = await apiGet(page, `plans/operations/${premiere.id_operation}/`);
+  const { ok, data } = await apiPost(page, 'plans/operations/', {
+    libelle, metrique_ids: [metrique.id_metrique], id_type_action: modele.id_type_action,
+  });
+  if (!ok) throw new Error(`Action de test non créée : ${JSON.stringify(data).slice(0, 200)}`);
+  const id = data.id_operation as number;
+  try {
+    await corps({ id_operation: id, libelle });
+  } finally {
+    await deleteOperationViaApi(page, id);
+  }
 }
 
 /** Delete an operation via the API. */
@@ -253,7 +279,6 @@ test.describe('Operations - Create', () => {
     // clicking submit (otherwise cdk-overlay-backdrop intercepts pointer events).
     await referentPage.keyboard.press('Escape');
     await referentPage.locator('.cdk-overlay-backdrop').waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
-    await referentPage.waitForTimeout(500);
 
     await formPage.submit();
     await formPage.waitForSnackbar();
@@ -293,7 +318,7 @@ test.describe('Operations - Edit', () => {
     try {
       op = await findFirstOperation(referentPage, plan.id_pg);
     } catch {
-      test.skip(true, 'No operations found for this plan — cannot test edit title');
+      jeuDEssaiManquant('No operations found for this plan — cannot test edit title');
       return;
     }
     const formPage = new OperationFormPage(referentPage);
@@ -311,7 +336,7 @@ test.describe('Operations - Edit', () => {
     try {
       op = await findFirstOperation(referentPage, plan.id_pg);
     } catch {
-      test.skip(true, 'No operations found for this plan — cannot test edit pre-fill');
+      jeuDEssaiManquant('No operations found for this plan — cannot test edit pre-fill');
       return;
     }
     const formPage = new OperationFormPage(referentPage);
@@ -325,69 +350,41 @@ test.describe('Operations - Edit', () => {
 
   test('should update an operation libelle', async ({ referentPage }) => {
     const plan = await findPlan(referentPage, 'Camargue');
-    let op: any;
-    try {
-      op = await findFirstOperation(referentPage, plan.id_pg);
-    } catch {
-      test.skip(true, 'No operations found for this plan — cannot test update');
-      return;
-    }
-    const formPage = new OperationFormPage(referentPage);
-    await formPage.gotoEdit(plan.slug, op.id_operation);
-    await formPage.waitForForm();
+    await avecActionPropre(referentPage, plan.id_pg, `E2E Op à renommer ${Date.now()}`, async (op) => {
+      const formPage = new OperationFormPage(referentPage);
+      await formPage.gotoEdit(plan.slug, op.id_operation);
+      await formPage.waitForForm();
 
-    // Modify the libelle
-    const updatedName = `${op.libelle} (E2E modifie)`;
-    await formPage.fillLibelle(updatedName);
-    await formPage.submit();
+      const updatedName = `${op.libelle} (E2E modifie)`;
+      await formPage.fillLibelle(updatedName);
+      await formPage.submit();
 
-    // Wait for either snackbar or URL change (whichever comes first)
-    await Promise.race([
-      formPage.waitForSnackbar().catch(() => {}),
-      referentPage.waitForURL(/\/enjeux/, { timeout: 10000 }).catch(() => {}),
-    ]);
-    // Give a moment for navigation to complete
-    await referentPage.waitForTimeout(1000);
-
-    // Verify via API that it was updated
-    const { data: updated } = await apiGet(referentPage, `plans/operations/${op.id_operation}/`);
-    expect(updated.libelle).toBe(updatedName);
-
-    // Restore original name
-    await apiPatch(referentPage, `plans/operations/${op.id_operation}/`, { libelle: op.libelle });
+      // #871 — on attend l'état enregistré, pas une durée.
+      await expect.poll(async () => (await apiGet(referentPage, `plans/operations/${op.id_operation}/`)).data.libelle)
+        .toBe(updatedName);
+    });
   });
 
   test('should preserve existing data after edit roundtrip', async ({ referentPage }) => {
     const plan = await findPlan(referentPage, 'Camargue');
-    let op: any;
-    try {
-      op = await findFirstOperation(referentPage, plan.id_pg);
-    } catch {
-      test.skip(true, 'No operations found for this plan — cannot test edit roundtrip');
-      return;
-    }
+    await avecActionPropre(referentPage, plan.id_pg, `E2E Op aller-retour ${Date.now()}`, async (op) => {
+      const { data: detail } = await apiGet(referentPage, `plans/operations/${op.id_operation}/`);
 
-    // Get full operation details first
-    const { data: detail } = await apiGet(referentPage, `plans/operations/${op.id_operation}/`);
+      const formPage = new OperationFormPage(referentPage);
+      await formPage.gotoEdit(plan.slug, op.id_operation);
+      await formPage.waitForForm();
 
-    const formPage = new OperationFormPage(referentPage);
-    await formPage.gotoEdit(plan.slug, op.id_operation);
-    await formPage.waitForForm();
+      // Enregistrer sans rien changer : la requête d'écriture fait foi.
+      const ecriture = referentPage.waitForResponse(r =>
+        r.url().includes(`/plans/operations/${op.id_operation}/`) && ['PUT', 'PATCH'].includes(r.request().method()));
+      await formPage.submit();
+      expect((await ecriture).ok()).toBeTruthy();
 
-    // Just submit without changes
-    await formPage.submit();
-
-    // Wait for either snackbar or URL change (whichever comes first)
-    await Promise.race([
-      formPage.waitForSnackbar().catch(() => {}),
-      referentPage.waitForURL(/\/enjeux/, { timeout: 10000 }).catch(() => {}),
-    ]);
-    await referentPage.waitForTimeout(1000);
-
-    // Verify fields preserved
-    const { data: after } = await apiGet(referentPage, `plans/operations/${op.id_operation}/`);
-    expect(after.libelle).toBe(detail.libelle);
-    if (detail.id_priorite) expect(after.id_priorite).toBe(detail.id_priorite);
+      const { data: after } = await apiGet(referentPage, `plans/operations/${op.id_operation}/`);
+      expect(after.libelle).toBe(detail.libelle);
+      expect(after.metrique_ids).toEqual(detail.metrique_ids);
+      expect(after.id_priorite).toBe(detail.id_priorite);
+    });
   });
 
   /**
@@ -422,7 +419,7 @@ test.describe('Operations - Edit', () => {
     };
     const { ok, data: created } = await apiPost(referentPage, 'plans/operations/', createPayload);
     if (!ok) {
-      test.skip(true, `Cannot create test operation: ${JSON.stringify(created).slice(0, 200)}`);
+      jeuDEssaiManquant(`Cannot create test operation: ${JSON.stringify(created).slice(0, 200)}`);
       return;
     }
     const opId = created.id_operation as number;
@@ -608,7 +605,6 @@ test.describe('Operations - Form Interactions', () => {
 
     // Select "Non" for campanule
     await formPage.protocoleCampanuleNon.click();
-    await referentPage.waitForTimeout(300);
 
     // Now nom_protocole and nb_etp_cycle should be visible
     await expect(formPage.nomProtocoleInput).toBeVisible();
@@ -631,7 +627,6 @@ test.describe('Operations - Form Interactions', () => {
 
     // Select "Non" for respect protocole
     await formPage.setRespectProtocoleNon();
-    await referentPage.waitForTimeout(300);
 
     // Justification and differences fields should appear
     await expect(formPage.justificationNonRespect).toBeVisible();
@@ -719,7 +714,7 @@ test.describe('Operations - Delete via API', () => {
     try {
       opId = await createOperationViaApi(superAdminPage, uniqueName);
     } catch {
-      test.skip(true, 'Operation creation via API failed');
+      jeuDEssaiManquant('Operation creation via API failed');
       return;
     }
 

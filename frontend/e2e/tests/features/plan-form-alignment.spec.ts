@@ -10,6 +10,7 @@
 import { Locator } from '@playwright/test';
 import { test, expect } from '../../fixtures/auth.fixture';
 import { apiGet } from '../../helpers/plan.helper';
+import { jeuDEssai } from '../../helpers/jeu-d-essai';
 
 async function top(locator: Locator): Promise<number> {
   const box = await locator.boundingBox();
@@ -43,7 +44,7 @@ test.describe('Alignement rang / surface (#527)', () => {
   test('modale « Modifier les données de référence »', async ({ superAdminPage: page }) => {
     const { data } = await apiGet(page, 'plans/plans/', { statut: 'draft', page_size: '5' });
     const drafts = data.results || data;
-    test.skip(drafts.length === 0, 'Aucun plan en brouillon dans le jeu d\'essai');
+    jeuDEssai(drafts.length > 0, 'aucun plan en brouillon');
 
     await page.goto(`/plans/${drafts[0].slug}`);
     await page.locator('.btn-lifecycle-edit').first().click();

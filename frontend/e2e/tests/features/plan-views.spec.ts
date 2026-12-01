@@ -17,8 +17,7 @@ import { findPlan } from '../../helpers/plan.helper';
 async function waitForPageLoad(page: import('@playwright/test').Page, timeout = 30000) {
   // Wait for the loading indicator to disappear
   await page.locator('text=Chargement').first().waitFor({ state: 'hidden', timeout }).catch(() => {});
-  // Extra stability wait
-  await page.waitForTimeout(1000);
+  // #871 — plus d'attente fixe : les assertions qui suivent attendent l'élément.
 }
 
 // =========================================================================
@@ -379,8 +378,7 @@ test.describe('Plan Views - Sidebar Navigation', () => {
     const suivisLinks = sidebar.locator('.submenu-item, .menu-item').filter({
       hasText: /bilan|suivi|tableau/i,
     });
-    const linkCount = await suivisLinks.count();
-    expect(linkCount).toBeGreaterThanOrEqual(1);
+    await expect(suivisLinks.first()).toBeVisible();
   });
 
   test('should highlight active page in sidebar', async ({ referentPage }) => {
@@ -390,7 +388,6 @@ test.describe('Plan Views - Sidebar Navigation', () => {
 
     const sidebar = referentPage.locator('app-plan-sidebar').first();
     const activeItem = sidebar.locator('.menu-item.active, .sidebar-menu-item.active');
-    const activeCount = await activeItem.count();
-    expect(activeCount).toBeGreaterThanOrEqual(1);
+    await expect(activeItem.first()).toBeVisible();
   });
 });

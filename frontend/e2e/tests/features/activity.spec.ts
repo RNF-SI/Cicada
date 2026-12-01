@@ -97,7 +97,6 @@ test.describe('Activity Page', () => {
 
       // Click on second tab
       await activityPage.selectTab(1);
-      await page.waitForTimeout(500);
 
       // Verify loading state clears and content updates
       await expect(activityPage.loadingSpinner).not.toBeVisible();
@@ -165,7 +164,6 @@ test.describe('Activity Page', () => {
 
       // Search for something
       await activityPage.searchActivity('test');
-      await page.waitForTimeout(1000);
 
       // Page should respond to search
       await expect(activityPage.loadingSpinner).not.toBeVisible();

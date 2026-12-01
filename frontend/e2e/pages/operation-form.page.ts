@@ -1,4 +1,4 @@
-import { type Page, type Locator } from '@playwright/test';
+import { expect, type Page, type Locator } from '@playwright/test';
 
 /**
  * Page Object for the Operation (Action) form — create and edit modes.
@@ -188,11 +188,10 @@ export class OperationFormPage {
   async selectCSAction() {
     await this.typeActionInput.click();
     await this.typeActionInput.fill('CS');
-    await this.page.waitForTimeout(300);
     const csOption = this.page.locator('.type-action-autocomplete mat-option').first();
     await csOption.waitFor({ state: 'visible', timeout: 5000 });
     await csOption.click();
-    await this.page.waitForTimeout(500);
+    await expect(this.page.locator('.type-action-autocomplete')).toBeHidden();
   }
 
   /** Fill the libelle field. */
@@ -213,7 +212,6 @@ export class OperationFormPage {
   async selectFirstTypeAction() {
     await this.typeActionInput.click();
     await this.typeActionInput.fill('');
-    await this.page.waitForTimeout(300);
     await this.page.locator('.type-action-autocomplete mat-option').first().waitFor({ state: 'visible', timeout: 5000 });
     await this.page.locator('.type-action-autocomplete mat-option').first().click();
   }
@@ -222,7 +220,6 @@ export class OperationFormPage {
   async selectTypeAction(searchText: string) {
     await this.typeActionInput.click();
     await this.typeActionInput.fill(searchText);
-    await this.page.waitForTimeout(300);
     await this.page.locator('.type-action-autocomplete mat-option').first().waitFor({ state: 'visible', timeout: 5000 });
     await this.page.locator('.type-action-autocomplete mat-option').first().click();
   }
@@ -235,7 +232,7 @@ export class OperationFormPage {
   /** Set protocole mode to non-campanule and fill basic protocol fields. */
   async fillProtocoleNonCampanule(nom: string, opts?: { description?: string; objectif?: string; periode?: string }) {
     await this.protocoleCampanuleNon.click();
-    await this.page.waitForTimeout(300);
+    await expect(this.nomProtocoleInput).toBeVisible();
     await this.nomProtocoleInput.fill(nom);
     await this.nbEtpCycleInput.fill('1');
     if (opts?.description) {
@@ -261,7 +258,7 @@ export class OperationFormPage {
       .filter({ hasNotText: /^—$/ }).first();
     await objOption.waitFor({ state: 'visible', timeout: 5000 });
     await objOption.click();
-    await this.page.waitForTimeout(200);
+    await expect(this.page.locator('.mat-mdc-select-panel')).toBeHidden();
 
     // Cible principale.
     await this.ciblesPrincipalesSelect.click();
@@ -269,7 +266,7 @@ export class OperationFormPage {
       .filter({ hasNotText: /^—$/ }).first();
     await cibleOption.waitFor({ state: 'visible', timeout: 5000 });
     await cibleOption.click();
-    await this.page.waitForTimeout(200);
+    await expect(this.page.locator('.mat-mdc-select-panel')).toBeHidden();
   }
 
   /** Set respect protocole to Yes. */
@@ -296,8 +293,9 @@ export class OperationFormPage {
 
   /** Add a finance row. */
   async addFinance(libelle: string) {
+    const lignes = await this.financeRows.count();
     await this.addFinanceBtn.click();
-    await this.page.waitForTimeout(200);
+    await expect(this.financeRows).toHaveCount(lignes + 1);
     const lastRow = this.financeRows.last();
     await lastRow.locator('.finance-libelle input').fill(libelle);
   }
