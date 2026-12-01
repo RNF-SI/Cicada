@@ -432,15 +432,17 @@ def trier_contenus(queryset, params):
     """Applique le tri demandé. « Pertinence » sans mot-clé retombe sur l'ordre alphabétique."""
     tri = params.get('tri') or TRI_PERTINENCE
 
+    # À titre égal, l'identité du document départage — la même au hub et en
+    # local, contrairement à `id` (ligne d'index) : sans elle, une page coupée
+    # au milieu d'homonymes ne rendait pas les mêmes documents des deux côtés.
+    departage = ('titre', 'type_contenu', 'id_objet', 'id')
     if tri == TRI_ALPHABETIQUE:
-        return queryset.order_by('titre', 'id')
+        return queryset.order_by(*departage)
     if tri == TRI_RECENT:
-        return queryset.order_by(
-            F('annee_debut').desc(nulls_last=True), 'titre', 'id'
-        )
+        return queryset.order_by(F('annee_debut').desc(nulls_last=True), *departage)
     if 'pertinence' in queryset.query.annotations:
-        return queryset.order_by('-pertinence', 'titre', 'id')
-    return queryset.order_by('titre', 'id')
+        return queryset.order_by('-pertinence', *departage)
+    return queryset.order_by(*departage)
 
 
 # --------------------------------------------------------------------------- #
@@ -493,6 +495,7 @@ def filtrer_plans(queryset, params):
 def trier_plans(queryset, params):
     """Tri des plans. Faute de score textuel, « pertinence » = alphabétique."""
     tri = params.get('tri') or TRI_PERTINENCE
+    # Homonymes départagés : sans quoi l'ordre, donc la pagination, n'est pas garanti.
     if tri == TRI_RECENT:
-        return queryset.order_by(F('annee_debut').desc(nulls_last=True), 'nom')
-    return queryset.order_by('nom')
+        return queryset.order_by(F('annee_debut').desc(nulls_last=True), 'nom', 'slug', 'pk')
+    return queryset.order_by('nom', 'slug', 'pk')
