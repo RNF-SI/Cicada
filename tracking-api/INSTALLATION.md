@@ -187,6 +187,9 @@ sudo systemctl start cicada-tracking-api
     ServerName tracking.cicada.rnf.fr
 
     ProxyPreserveHost On
+    # Avant `ProxyPass /`, qui l'emporte sinon sur l'Alias : sans cette ligne,
+    # /static/ part vers l'application et l'admin s'affiche sans mise en forme.
+    ProxyPass /static !
     ProxyPass / http://127.0.0.1:8000/
     ProxyPassReverse / http://127.0.0.1:8000/
 
