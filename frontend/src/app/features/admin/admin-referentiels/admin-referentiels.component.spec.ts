@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatDialog } from '@angular/material/dialog';
+import { provideRouter } from '@angular/router';
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 import { Observable, of } from 'rxjs';
 
@@ -24,7 +25,8 @@ const ETAT: EtatReferentiel[] = [{
 describe('AdminReferentielsComponent (#777)', () => {
   let fixture: ComponentFixture<AdminReferentielsComponent>;
   let component: AdminReferentielsComponent;
-  let service: { etatAdmin: jest.Mock; simulerAdmin: jest.Mock; passageAdmin: jest.Mock };
+  let service: { etatAdmin: jest.Mock; simulerAdmin: jest.Mock; passageAdmin: jest.Mock;
+                 attenteAdmin: jest.Mock; relancerAdmin: jest.Mock };
   let dialog: { open: jest.Mock };
 
   beforeEach(async () => {
@@ -34,12 +36,19 @@ describe('AdminReferentielsComponent (#777)', () => {
         actions: { sure: 45, probable: 74, a_arbitrer: 12 }, a_arbitrer_par_code: [], plans: [],
         plans_sans_destinataire: [] } })),
       passageAdmin: jest.fn(() => of({ referentiels: ETAT })),
+      attenteAdmin: jest.fn(() => of({ passage: { id: 1 }, total: 3, plans: [
+        { id_pg: 7, nom: 'RN des Marais', slug: 'rn-marais', statut: 'valide', en_attente: 2,
+          destinataires: ['Alice Martin'], sans_destinataire: false },
+        { id_pg: 8, nom: 'RN du Lac', slug: 'rn-lac', statut: 'valide', en_attente: 1,
+          destinataires: [], sans_destinataire: true },
+      ] })),
+      relancerAdmin: jest.fn(() => of({ destinataires: 1 })),
     };
     dialog = { open: jest.fn(() => ({ afterClosed: () => of(true) })) };
     await TestBed.configureTestingModule({
       imports: [AdminReferentielsComponent, NoopAnimationsModule,
         TranslateModule.forRoot({ loader: { provide: TranslateLoader, useClass: FakeTranslateLoader } })],
-      providers: [{ provide: ReferentielActionsService, useValue: service },
+      providers: [provideRouter([]), { provide: ReferentielActionsService, useValue: service },
                   { provide: MatDialog, useValue: dialog }],
     }).compileComponents();
     fixture = TestBed.createComponent(AdminReferentielsComponent);
@@ -94,6 +103,27 @@ describe('AdminReferentielsComponent (#777)', () => {
     expect(reprise()).not.toBeNull();
     expect(reprise().textContent).toContain('admin.referentiels.choixRepris');
     expect(reprise().textContent).toContain('admin.referentiels.choixNonRepris');
+  });
+
+  it('#921 — vue de suivi : plans en attente, plans sans destinataire, relance', () => {
+    const passage = { id: 1, depuis: 'Eden 62', vers: 'Gestref V1', vers_code: 'GESTREF_V1',
+                      date: '2026-12-02', a_actualiser: 3, automatiques: 5, actualises: 0 };
+    component.referentiels.set([{ ...ETAT[0], passage }]);
+    fixture.detectChanges();
+    const bouton = fixture.nativeElement.querySelector('[data-testid="referentiel-voir-attente"]');
+    expect(bouton).not.toBeNull();
+    bouton.click();
+    fixture.detectChanges();
+    expect(service.attenteAdmin).toHaveBeenCalledWith('TYPE_ACTION');
+    const lignes = fixture.nativeElement.querySelectorAll('[data-testid="referentiel-attente"] tbody tr');
+    expect(lignes.length).toBe(2);
+    expect(lignes[0].textContent).toContain('RN des Marais');
+    expect(lignes[0].querySelector('a').getAttribute('href')).toContain('/actions-a-actualiser?plan=7');
+    expect(lignes[1].textContent).toContain('admin.referentiels.attente.personne');
+
+    fixture.nativeElement.querySelector('[data-testid="referentiel-relancer"]').click();
+    expect(dialog.open).toHaveBeenCalled();
+    expect(service.relancerAdmin).toHaveBeenCalledWith('TYPE_ACTION', null);
   });
 
   it('annuler : la case « J\'ai compris » n\'est demandée que si des choix seraient perdus', () => {

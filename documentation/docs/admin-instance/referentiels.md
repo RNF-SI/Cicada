@@ -32,6 +32,10 @@ Une fois le passage appliqué, le bloc du référentiel indique la date du passa
 
 Pendant ce temps, les éléments non encore actualisés gardent leur ancienne valeur : les deux versions cohabitent. Seule la nouvelle version est proposée dans les sélecteurs.
 
+Tant que des éléments attendent un choix, le bouton « **Voir les plans en attente** » affiche, plan par plan, le nombre d'éléments en attente et les personnes prévenues (référents du plan, à défaut administrateurs de ses organismes gestionnaires). Un plan sans personne à prévenir est signalé en rouge : « **Personne : ni référent ni administrateur d'organisme** ». Désignez-lui un référent, sinon ses éléments resteront en attente. Le nom du plan ouvre la page « Référentiels : éléments à actualiser » limitée à ce plan.
+
+Le bouton « **Relancer les référents** » envoie à chaque personne concernée **une** notification de rappel, avec un e-mail, qui compte ses éléments en attente, tous plans confondus. Relancez-les avant d'appliquer une version suivante : les choix encore en attente y seront repris, mais il vaut mieux les avoir faits.
+
 ## 6.10.4. Annuler un passage
 
 Le bouton « **Annuler le passage** » ramène l'instance à la version de départ, après confirmation. **Les choix et corrections déjà faits par les référents sont défaits**, mais gardés : la fenêtre de confirmation en donne le nombre et demande de cocher « **J'ai compris que ces choix seront défaits jusqu'à une nouvelle application du passage** ». Les suivis créés lors de ces choix restent en place.

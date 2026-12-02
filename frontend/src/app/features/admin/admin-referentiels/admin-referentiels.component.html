@@ -50,6 +50,57 @@
               {{ 'admin.referentiels.annuler' | translate }}
             </button>
           </div>
+          @if (p.a_actualiser) {
+            <div class="attente">
+              @if (attente(ref); as a) {
+                <div class="attente-entete">
+                  <h3>{{ 'admin.referentiels.attente.titre' | translate:{ n: a.total } }}</h3>
+                  @if (a.total) {
+                    <button mat-stroked-button type="button" class="btn-sm" (click)="relancer(ref)"
+                            data-testid="referentiel-relancer">
+                      {{ 'admin.referentiels.attente.relancer' | translate }}
+                    </button>
+                  }
+                </div>
+                <table class="table-plans" data-testid="referentiel-attente">
+                  <thead>
+                    <tr>
+                      <th>{{ 'admin.referentiels.colonnes.plan' | translate }}</th>
+                      <th>{{ 'admin.referentiels.attente.enAttente' | translate }}</th>
+                      <th>{{ 'admin.referentiels.attente.destinataires' | translate }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (pl of a.plans; track pl.id_pg) {
+                      <tr>
+                        <td>
+                          @if (pl.id_pg) {
+                            <a [routerLink]="'/actions-a-actualiser'" [queryParams]="{ plan: pl.id_pg }"
+                               class="link-default">{{ pl.nom }}</a>
+                          } @else {
+                            {{ 'admin.referentiels.horsPlan' | translate }}
+                          }
+                        </td>
+                        <td>{{ pl.en_attente }}</td>
+                        <td>
+                          @if (pl.sans_destinataire) {
+                            <span class="text-error">{{ 'admin.referentiels.attente.personne' | translate }}</span>
+                          } @else {
+                            {{ pl.destinataires.join(', ') }}
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              } @else {
+                <button mat-button type="button" class="btn-sm" (click)="voirAttente(ref)"
+                        data-testid="referentiel-voir-attente">
+                  {{ 'admin.referentiels.attente.voir' | translate }}
+                </button>
+              }
+            </div>
+          }
         }
 
         <h3>{{ 'admin.referentiels.versions' | translate }}</h3>

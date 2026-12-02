@@ -1013,6 +1013,53 @@ def notifier_annulation(passage, bilan: dict, *, sujet: str = "référentiel des
     return len(bilan)
 
 
+def attente_par_plan(objets) -> list[dict]:
+    """#921 — vue de suivi du super admin : par plan, les objets qui attendent
+    encore le choix d'un référent, et qui en est prévenu. `objets` : lignes « à
+    actualiser » du passage en service."""
+    par_plan, plans = Counter(), {}
+    for obj in objets.select_related('plan'):
+        par_plan[obj.plan_id] += 1
+        plans[obj.plan_id] = obj.plan
+    out = []
+    for pid, n in par_plan.items():
+        plan = plans[pid]
+        dests = destinataires(plan) if plan is not None else []
+        out.append({
+            'id_pg': pid, 'nom': plan.nom if plan else None, 'slug': plan.slug if plan else None,
+            'statut': plan.statut if plan else None, 'en_attente': n,
+            'destinataires': sorted(d.get_full_name() for d in dests),
+            # Personne n'est prévenu : à régler avant de relancer.
+            'sans_destinataire': plan is not None and not dests,
+        })
+    return sorted(out, key=lambda p: (-p['en_attente'], p['nom'] or ''))
+
+
+def relancer_referents(passage, objets, *, titre: str, quoi: str = "action(s)",
+                       attente: str = "le choix de leur nouveau type", sujet: str = '') -> int:
+    """#921 — « Relancer les référents » : une notification avec e-mail par
+    destinataire, tous plans confondus, pour les objets encore en attente."""
+    from apps.notifications.services import NotificationService
+
+    par_dest, cache = defaultdict(Counter), {}
+    for obj in objets.filter(plan__isnull=False).select_related('plan'):
+        if obj.plan_id not in cache:
+            cache[obj.plan_id] = destinataires(obj.plan)
+        for dest in cache[obj.plan_id]:
+            par_dest[dest][obj.plan.nom] += 1
+    for dest, plans in par_dest.items():
+        detail = ', '.join(f"« {nom} » : {n}" for nom, n in plans.most_common())
+        NotificationService.create_notification(
+            recipient=dest, notification_type='referentiel_actions', title=titre,
+            message=(f"{sujet}Rappel : {sum(plans.values())} {quoi} de vos plans attendent encore "
+                     f"{attente} depuis le passage du {_date(passage.date_application)} de "
+                     f"« {passage.source.libelle} » à « {passage.cible.libelle} » ({detail})."),
+            priority='medium', action_url=URL_A_ACTUALISER, send_email=True,
+            reference=reference_passage(passage),
+        )
+    return len(par_dest)
+
+
 def _notifier_suivi(obj, auteur) -> None:
     """Prévient les autres destinataires du plan qu'une action a été actualisée.
 

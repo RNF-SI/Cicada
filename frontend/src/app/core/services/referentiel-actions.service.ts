@@ -132,6 +132,24 @@ export interface EtatReferentiel {
   } | null;
 }
 
+/** #921 — vue de suivi : un plan dont des éléments attendent un choix. */
+export interface PlanEnAttente {
+  id_pg: number | null;
+  nom: string | null;
+  slug: string | null;
+  statut: string | null;
+  en_attente: number;
+  destinataires: string[];
+  /** Personne n'est prévenu : ni référent ni administrateur d'organisme. */
+  sans_destinataire: boolean;
+}
+
+export interface AttenteReferentiel {
+  passage: { id: number; depuis: string; vers: string; date: string } | null;
+  total: number;
+  plans: PlanEnAttente[];
+}
+
 /** Rapport de simulation (types d'action : `actions` ; autres : `objets`). */
 export interface RapportPassage {
   depuis: string;
@@ -278,6 +296,17 @@ export class ReferentielActionsService {
     return this.http.post<{ referentiels: EtatReferentiel[] }>(
       `/api/plans/referentiels/admin/${code}/${action}/`, { version, sans_email: sansEmail })
       .pipe(tap(() => this.rafraichirCompte()));
+  }
+
+  /** #921 — ce qui attend encore le choix d'un référent, plan par plan. */
+  attenteAdmin(code: string): Observable<AttenteReferentiel> {
+    return this.http.get<AttenteReferentiel>(`/api/plans/referentiels/admin/${code}/attente/`);
+  }
+
+  /** #921 — une notification avec e-mail par destinataire (`plan` : un seul plan). */
+  relancerAdmin(code: string, plan: number | null): Observable<{ destinataires: number }> {
+    return this.http.post<{ destinataires: number }>(
+      `/api/plans/referentiels/admin/${code}/relancer/`, plan ? { plan } : {});
   }
 
   /** Pose l'équivalent unique des actions à actualiser qui n'en ont qu'un. */

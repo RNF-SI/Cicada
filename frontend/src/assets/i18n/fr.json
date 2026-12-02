@@ -1665,6 +1665,17 @@
       "devientCsAuto": "{{n}} y passeront automatiquement, sans suivi rattaché.",
       "devientCsChoix": "Pour {{n}} autre(s), le référent répondra aux questions du suivi en choisissant le type.",
       "sansDestinataire": "Plans sans référent ni administrateur à prévenir : {{plans}}.",
+      "attente": {
+        "voir": "Voir les plans en attente",
+        "titre": "Plans en attente d'un choix ({{n}} élément(s))",
+        "enAttente": "En attente",
+        "destinataires": "Personnes prévenues",
+        "personne": "Personne : ni référent ni administrateur d'organisme",
+        "relancer": "Relancer les référents",
+        "confirmerTitre": "Relancer les référents ?",
+        "confirmerMessage": "Chaque référent dont un plan attend encore un choix ({{referentiel}}) recevra une notification et un e-mail de rappel.",
+        "relances": "{{n}} personne(s) relancée(s)."
+      },
       "choixRepris": "{{n}} choix d'un passage annulé vers cette version seront repris.",
       "choixNonRepris": "{{n}} ne peuvent plus l'être (élément modifié depuis, type disparu ou suivi supprimé) : ils seront de nouveau à actualiser.",
       "horsPlan": "Hors plan",
