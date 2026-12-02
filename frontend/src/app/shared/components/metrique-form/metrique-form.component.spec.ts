@@ -4,6 +4,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { Observable, of } from 'rxjs';
 import { MetriqueFormComponent } from './metrique-form.component';
 import { MetriqueFormData } from '../../../core/models/enjeu.model';
+import { blankMetriqueFormData, buildMetriqueGridFields } from '../../utils/metrique-form.util';
 
 class FakeTranslateLoader implements TranslateLoader {
   getTranslation(_lang: string): Observable<Record<string, never>> {
@@ -225,6 +226,43 @@ describe('MetriqueFormComponent', () => {
       component.metriqueChange.subscribe(spy);
       component.toggleLevelActive(4);
       expect(spy).toHaveBeenCalled();
+    });
+  });
+
+  describe('saisie à l\'écran : niveau décoché puis valeur reportée sur le suivant', () => {
+    it('envoie une grille que le serveur accepte', async () => {
+      const f = TestBed.createComponent(MetriqueFormComponent);
+      const metrique = { ...blankMetriqueFormData(), nom_metrique: 'Recouvrement', type_metrique: 1 };
+      f.componentInstance.metrique = metrique;
+      f.componentInstance.typeMetriqueOptions = [{ id_nomenclature: 1, mnemonique: 'NUMERIQUE', label: 'Numérique' }];
+      const rendre = async () => { f.detectChanges(); await f.whenStable(); f.detectChanges(); };
+      const limites = () => Array.from(
+        (f.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>('input.boundary-input'));
+      const saisir = async (champ: HTMLInputElement, valeur: string) => {
+        champ.value = valeur;
+        champ.dispatchEvent(new Event('input'));
+        await rendre();
+      };
+      await rendre();
+
+      await saisir(limites()[0], '10'); // très mauvais / mauvais
+      await saisir(limites()[1], '20'); // mauvais / moyen
+      (f.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.level-tag-2')!.click();
+      await rendre();
+      // « Mauvais » décoché : restent les limites 1|3, 3|4 et 4|5.
+      expect(limites().length).toBe(3);
+      expect(limites()[0].value).toBe('10');
+      await saisir(limites()[1], '20'); // la valeur va finalement à « moyen »
+
+      const envoi = buildMetriqueGridFields(metrique, 'NUMERIQUE');
+      expect(envoi['inactive_levels']).toEqual([2]);
+      expect(envoi['score_1_sup']).toBe(10);
+      expect(envoi['score_2_inf']).toBeNull();
+      expect(envoi['score_2_sup']).toBeNull();
+      // Avant le correctif : score_3_inf = 20 = score_3_sup → 400 à l'enregistrement.
+      expect(envoi['score_3_inf']).toBe(10);
+      expect(envoi['score_3_sup']).toBe(20);
+      expect(envoi['score_4_inf']).toBe(20);
     });
   });
 });

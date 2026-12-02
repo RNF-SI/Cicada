@@ -2331,6 +2331,41 @@ describe('EnjeuxListComponent', () => {
     it('should return dash for no scores', () => {
       expect(component.getScoreRange({}, 1)).toBe('- - -');
     });
+
+    describe('le tableau des métriques dit la même chose que l\'éditeur de grille (#918)', () => {
+      const lisible = (v: string) => v.replace(/\u00A0/g, ' ');
+
+      it('niveaux décochés : la limite garde le « inclus dans » choisi', () => {
+        // L'issue : « mauvais » et « bon » décochés, 0,3 inclus dans « moyen »,
+        // 0,4 inclus dans « très bon ». L'éditeur affichait « 0.3 ≤ x < 0.4 » et
+        // « x ≥ 0.4 » ; le tableau, après enregistrement, « ]0.3 ; 0.4[ » et « > 0.4 ».
+        const met = {
+          type_metrique_mnemonique: 'NUMERIQUE', sens_variation: 'CROISSANT',
+          inactive_levels: [2, 4],
+          score_1_sup: 0.3, score_1_sup_inclusive: false,
+          score_2_sup_inclusive: true,
+          score_3_inf: 0.3, score_3_sup: 0.4, score_3_sup_inclusive: false,
+          score_4_sup_inclusive: true,
+          score_5_inf: 0.4, score_5_sup_inclusive: true,
+        };
+        expect(lisible(component.getScoreRange(met, 1))).toBe('< 0.3');
+        expect(lisible(component.getScoreRange(met, 3))).toBe('[0.3 ; 0.4[');
+        expect(lisible(component.getScoreRange(met, 5))).toBe('≥ 0.4');
+      });
+
+      it('sens décroissant : la borne basse se lit sur le niveau suivant', () => {
+        // Très bon ≤ 10 · bon ]10 ; 20] : 10 appartient à « très bon ».
+        const met = {
+          type_metrique_mnemonique: 'NUMERIQUE', sens_variation: 'DECROISSANT',
+          score_5_sup: 10, score_5_sup_inclusive: true,
+          score_4_inf: 10, score_4_sup: 20, score_4_sup_inclusive: true,
+          score_3_inf: 20, score_3_sup_inclusive: false,
+        };
+        expect(lisible(component.getScoreRange(met, 5))).toBe('≤ 10');
+        expect(lisible(component.getScoreRange(met, 4))).toBe(']10 ; 20]');
+        expect(lisible(component.getScoreRange(met, 3))).toBe('> 20');
+      });
+    });
   });
 
   // =========================================================================

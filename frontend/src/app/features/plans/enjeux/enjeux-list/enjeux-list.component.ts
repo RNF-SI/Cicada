@@ -90,6 +90,7 @@ import { SurlignerDirective } from '../../../../shared/directives/surligner.dire
 import { PlanGenerateMenuComponent } from '../../exports/plan-generate-menu/plan-generate-menu.component';
 import { ouvrirSiSuppressionRefusee } from '../../../../shared/components/modals/suppression-refusee-dialog/suppression-refusee-dialog.component';
 import { messageErreur, messageErreurApi } from '../../../../shared/utils/erreur-api';
+import { inclusiviteBornes } from '../../../../shared/utils/metrique-bornes';
 
 /** #497/#574 — résultat de l'enregistrement des métriques d'un indicateur. */
 interface BilanMetriques {
@@ -4654,20 +4655,12 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
 
     if (inf == null && sup == null) return '- - -';
 
-    // Determine inclusivity for the inf side (from previous level's boundary)
-    let infInclusive = true; // level 1: inclusive by default
-    if (level > 1) {
-      const prevSupInclusive = met[`score_${level - 1}_sup_inclusive`];
-      // If prev sup is inclusive (≤), this level's inf is exclusive (>)
-      infInclusive = !(prevSupInclusive === true || prevSupInclusive == null);
-    }
-
-    // Determine inclusivity for the sup side
-    let supInclusive = true; // level 5: inclusive by default
-    if (level < 5) {
-      const si = met[`score_${level}_sup_inclusive`];
-      supInclusive = (si === true || si == null);
-    }
+    // #918 — même règle que l'éditeur de grille, le suivi et les exports
+    // (`inclusiviteBornes()`) : le « inclus dans » d'une limite se lit sur le
+    // niveau ACTIF de valeur inférieure, sens de variation compris. La copie
+    // locale lisait toujours le niveau précédent : fausse dès qu'un niveau
+    // décoché séparait deux niveaux actifs, et en sens décroissant.
+    const { inf: infInclusive, sup: supInclusive } = inclusiviteBornes(met, level);
 
     // Open interval: only one bound → compact notation (< 10, > 10, ≤ 10, ≥ 10)
     if (inf != null && sup == null) {
