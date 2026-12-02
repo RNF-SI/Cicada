@@ -35,9 +35,10 @@
       </div>
     </div>
 
-    @if (donnees()!.total_a_actualiser) {
+    <!-- Plusieurs plans : un bouton pour tous ; avec un seul, celui de son bloc suffit. -->
+    @if (donnees()!.total_a_actualiser && plansAActualiser() > 1) {
       <div class="accepter-tout">
-        <button mat-flat-button color="primary" (click)="accepterTout()" [disabled]="acceptation()"
+        <button mat-flat-button color="primary" (click)="accepter(null)" [disabled]="acceptation()"
                 data-testid="a-actualiser-accepter-tout">
           {{ 'referentielActions.accepterTout' | translate }}
         </button>
@@ -48,6 +49,20 @@
     @for (plan of plans(); track plan.id_pg) {
       <app-accordion [title]="plan.nom + ' — ' + (plan.a_actualiser.length ? ('referentielActions.compte' | translate:{ n: plan.a_actualiser.length }) : ('referentielActions.compteAucun' | translate))"
                      [expanded]="plan.a_actualiser.length > 0" class="plan-bloc">
+        <div class="plan-outils">
+          @if (plan.slug) {
+            <a [routerLink]="['/plans', plan.slug]" class="link-default" data-testid="a-actualiser-ouvrir-plan">
+              <i class="fi fi-rr-arrow-right"></i> {{ 'referentielActions.ouvrirPlan' | translate }}
+            </a>
+          }
+          @if (plan.id_pg && aUnSeulEquivalent(plan)) {
+            <button mat-stroked-button class="btn-sm" (click)="accepter(plan.id_pg)" [disabled]="acceptation()"
+                    [title]="'referentielActions.accepterToutAide' | translate"
+                    data-testid="a-actualiser-accepter-plan">
+              {{ 'referentielActions.accepterPlan' | translate }}
+            </button>
+          }
+        </div>
         @if (plan.a_actualiser.length) {
           <h3>{{ 'referentielActions.sections.aActualiser' | translate }}</h3>
           <table class="table-actions" data-testid="a-actualiser-table">

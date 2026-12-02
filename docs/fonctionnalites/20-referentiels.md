@@ -66,7 +66,7 @@ Journal commun : `PassageReferentielObjet` (cible, objet, ancien et nouveau code
 ## Objets à actualiser
 
 - **Bandeau non refermable** sur toutes les pages tant qu'un objet attend (`GET …/referentiel-actions/a-actualiser/compte/`, qui compte aussi les autres référentiels).
-- **Page `/actions-a-actualiser`** : un onglet par référentiel. Choisir un code, ou « Accepter toutes les propositions » : seules les actions à équivalent unique, et qui ne deviendraient pas CS sans suivi.
+- **Page `/actions-a-actualiser`** : un onglet par référentiel. Choisir un code, ou accepter les propositions (« … de ce plan » dans chaque bloc, « … de tous les plans » en tête quand plusieurs plans sont concernés ; `plan` passé à `accepter-propositions/`) : seules les actions à équivalent unique, et qui ne deviendraient pas CS sans suivi. Chaque bloc renvoie au plan.
 - Le choix est **permis hors brouillon**, type seul : c'est la seule modification d'un plan validé ou archivé (#248).
 - **Concurrence** : `actualiser-type` répond 409 `type_deja_modifie` (et l'actualisation générique 409 `code_deja_modifie`) si le type a changé entre-temps ; le `PATCH` du formulaire accepte `id_type_action_attendu` (400 si périmé).
 - Une action qui **devient CS** sans suivi en reçoit un, existant ou nouveau (400 `suivi_requis` sinon). Un complémentaire CS suffit à garder le suivi (`devient_cs()`, `actualiser_type()`).
