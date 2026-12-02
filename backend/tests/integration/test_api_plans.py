@@ -21,6 +21,8 @@ from tests.factories.plans import (
 from tests.factories.enjeux import (
     EnjeuFactory, ObjectifLongTermeFactory, NiveauExigenceFactory,
     IndicateurFactory, MetriqueFactory, OperationFactory,
+    FacteurInfluenceFactory, PressionFactory, ObjectifOperationnelFactory,
+    ResultatAttenduFactory, IndicateurPressionFactory,
 )
 
 
@@ -1505,7 +1507,9 @@ class TestPlansMindmapEndpoint:
         enjeu = EnjeuFactory(id_pg=plan)
         olt = ObjectifLongTermeFactory(id_enjeu=enjeu)
         ne = NiveauExigenceFactory(id_olt=olt)
-        indicateur = IndicateurFactory(id_ne=ne)
+        # Sans type, comme un indicateur créé à l'écran (la fabrique en tire un
+        # au hasard, « Réponse » compris).
+        indicateur = IndicateurFactory(id_ne=ne, type_indicateur=None)
         # Action rattachée à l'indicateur, sans aucune métrique.
         op_directe = OperationFactory(
             libelle='Action indicateur direct', id_indicateur=indicateur
@@ -1528,6 +1532,59 @@ class TestPlansMindmapEndpoint:
         # Arbre inverse : les deux actions présentes.
         assert self._find_operation(inverse.data, op_directe.id_operation)
         assert self._find_operation(inverse.data, op_metrique.id_operation)
+
+    @staticmethod
+    def _indicateurs(node, trouves=None):
+        """Nœuds indicateur d'un arbre : {id: branche}."""
+        trouves = {} if trouves is None else trouves
+        if node.get('entityType') == 'indicateur':
+            trouves[node['id']] = node.get('branche')
+        for child in node.get('children', []):
+            TestPlansMindmapEndpoint._indicateurs(child, trouves)
+        return trouves
+
+    def test_mindmap_nomme_les_indicateurs_selon_leur_place(self, api_client):
+        """Sous un niveau d'exigence : indicateur d'état ; sous un résultat
+        attendu : indicateur de pression. Un indicateur de réponse appartient à
+        son action : il ne figure dans aucune des deux colonnes, et ne suffit
+        pas à rattacher l'action à l'arborescence."""
+        from apps.core.models import Nomenclature, TypeNomenclature
+
+        admin = SuperAdminFactory()
+        plan = PlanGestionFactory(nom='Plan trois indicateurs')
+        enjeu = EnjeuFactory(id_pg=plan)
+        ne = NiveauExigenceFactory(id_olt=ObjectifLongTermeFactory(id_enjeu=enjeu))
+        pression = PressionFactory(
+            id_facteur_influence=FacteurInfluenceFactory(id_enjeu=enjeu))
+        ra = ResultatAttenduFactory(
+            id_oo=ObjectifOperationnelFactory(pressions=[pression]))
+        type_ind, _ = TypeNomenclature.objects.get_or_create(
+            mnemonique='TYPE_INDICATEUR', defaults={'label': "Type d'indicateur"})
+        reponse, _ = Nomenclature.objects.get_or_create(
+            id_type=type_ind, mnemonique='REPONSE',
+            defaults={'cd_nomenclature': 'REPONSE', 'label': 'Réponse'})
+
+        etat = IndicateurFactory(id_ne=ne, type_indicateur=None)
+        de_pression = IndicateurPressionFactory(
+            id_resultat_attendu=ra, type_indicateur=None)
+        # Indicateurs de réponse : rangés sous le parent de l'action.
+        reponse_ne = IndicateurFactory(id_ne=ne, type_indicateur=reponse)
+        reponse_ra = IndicateurPressionFactory(
+            id_resultat_attendu=ra, type_indicateur=reponse)
+        action = OperationFactory(libelle='Action suivie', metriques=[
+            MetriqueFactory(id_indicateur=etat),
+            MetriqueFactory(id_indicateur=de_pression),
+            MetriqueFactory(id_indicateur=reponse_ne),
+            MetriqueFactory(id_indicateur=reponse_ra),
+        ])
+
+        api_client.force_authenticate(user=admin)
+        attendu = {etat.pk: 'etat', de_pression.pk: 'pression'}
+        for vue in ('mindmap', 'mindmap-inverse'):
+            reponse_http = api_client.get(f'/api/plans/plans/{plan.id_pg}/{vue}/')
+            assert reponse_http.status_code == status.HTTP_200_OK
+            assert self._indicateurs(reponse_http.data) == attendu, vue
+            assert self._find_operation(reponse_http.data, action.id_operation), vue
 
 
 # =============================================================================

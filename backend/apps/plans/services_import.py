@@ -718,7 +718,7 @@ def _example_plan_rows() -> "_PlanRows":
             {
                 "code": "I4",
                 "parent": "R1",
-                "type": "Réponse",
+                "type": "Pression",
                 "nom_indicateur": "Conformité des niveaux d'eau au règlement",
                 "description": "Écart aux consignes du règlement d'eau.",
             },
@@ -732,14 +732,14 @@ def _example_plan_rows() -> "_PlanRows":
             {
                 "code": "I6",
                 "parent": "R4",
-                "type": "Réponse",
+                "type": "Pression",
                 "nom_indicateur": "Surface colonisée par la Jussie",
                 "description": "Emprise de la Jussie mesurée chaque année.",
             },
             {
                 "code": "I7",
                 "parent": "R5",
-                "type": "Réponse",
+                "type": "Pression",
                 "nom_indicateur": "Nombre de réunions du comité local",
                 "description": "Fréquence des réunions de concertation.",
             },
@@ -1064,8 +1064,8 @@ def _build_schema() -> list[Sheet]:
         Sheet(
             key="indicateurs",
             name="Indicateurs",
-            description="Indicateurs. Rattachés à un niveau d'exigence (état) OU à un "
-            "résultat attendu (pression/réponse).",
+            description="Indicateurs. Rattachés à un niveau d'exigence (indicateur "
+            "d'état) OU à un résultat attendu (indicateur de pression).",
             rows=lambda rows: rows.indicateurs,
             columns=[
                 Column(
@@ -1088,7 +1088,10 @@ def _build_schema() -> list[Sheet]:
                     "type",
                     nomenclature="TYPE_INDICATEUR",
                     width=16,
-                    help="État, Pression ou Réponse.",
+                    help="État sous un niveau d'exigence, Pression sous un résultat "
+                    "attendu. Réponse : indicateur propre à une action, dont il "
+                    "mesure le résultat ; il se range sous le même parent que "
+                    "l'indicateur d'état ou de pression de cette action.",
                 ),
                 Column("nom_indicateur", "nom", required=True, width=45),
                 Column("description", "description", width=40),
@@ -1364,7 +1367,7 @@ def _write_lisez_moi(wb: Workbook, plan, example_name=None, with_hints=False) ->
         ("Enjeu → OLT → Niveau d'exigence → Indicateur (état) → Métrique", None),
         (
             "Enjeu → Facteur → Pression → Objectif opérationnel → Résultat attendu "
-            "→ Indicateur (pression/réponse) → Métrique",
+            "→ Indicateur (pression) → Métrique",
             None,
         ),
         (
@@ -2163,7 +2166,7 @@ def _purge_arborescence(plan, lots=None) -> None:
     plan.enjeux.all().delete()
     # 2) Facteurs (désormais orphelins) → pressions + CorOoPression.
     FacteurInfluence.objects.filter(pk__in=[f.pk for f in facteurs]).delete()
-    # 3) OO restants (branche pression) → RA → indicateurs réponse → opérations.
+    # 3) OO restants (branche pression) → RA → indicateurs de pression → opérations.
     ObjectifOperationnel.objects.filter(pk__in=[o.pk for o in oo]).delete()
     for op in detachees:
         op.delete()

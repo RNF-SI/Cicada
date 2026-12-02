@@ -76,7 +76,10 @@ from apps.users.permissions import (
 )
 from apps.users.pagination import StandardPagination
 from .permissions import CanCreatePlan, CanModifyOnlyDraftPlan, PeutEcrireLePlan
-from .access import user_can_access_plan, user_can_manage_plan, user_can_write_plan
+from .access import (
+    ids_indicateurs_reponse, user_can_access_plan, user_can_manage_plan,
+    user_can_write_plan,
+)
 from .exploration import LectureExplorationMixin
 
 
@@ -1322,13 +1325,22 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 ),
             )
 
+            # Un indicateur de réponse appartient à son action : rangé sous le
+            # même niveau d'exigence ou résultat attendu pour le contexte, il
+            # n'est ni un indicateur d'état ni un indicateur de pression et ne
+            # prend pas place dans leurs colonnes (même règle que l'arborescence
+            # de l'enjeu, #477).
+            ids_reponse = ids_indicateurs_reponse(plan)
+
             def build_indicateur_node(ind, branche):
                 """Build an indicateur node with metriques and their operations nested.
 
                 `branche` (#591) distingue la branche « état actuel → OLT → NE »
-                de la branche « facteur → pression → OO → RA » : les deux portent
-                des indicateurs et des métriques, mais forment des colonnes
-                distinctes (couleur et libellé) dans le tableau d'arborescence.
+                (`etat`, indicateurs d'état) de la branche « facteur → pression
+                → OO → RA » (`pression`, indicateurs de pression) : les deux
+                portent des indicateurs et des métriques, mais forment des
+                colonnes distinctes (couleur et libellé) dans le tableau
+                d'arborescence.
                 """
                 ind_node = {
                     'name': ind.nom_indicateur,
@@ -1406,7 +1418,9 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                                     'children': []
                                 }
                                 for ind in ra.indicateurs.all():
-                                    ra_node['children'].append(build_indicateur_node(ind, 'reponse'))
+                                    if ind.pk in ids_reponse:
+                                        continue
+                                    ra_node['children'].append(build_indicateur_node(ind, 'pression'))
                                 oo_node['children'].append(ra_node)
                             pression_node['children'].append(oo_node)
                         facteur_node['children'].append(pression_node)
@@ -1437,6 +1451,8 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                             'children': []
                         }
                         for ind in ne.indicateurs.all():
+                            if ind.pk in ids_reponse:
+                                continue
                             ne_node['children'].append(build_indicateur_node(ind, 'etat'))
                         olt_node['children'].append(ne_node)
 
@@ -1604,7 +1620,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
             return {
                 'name': ind.nom_indicateur,
                 'entityType': 'indicateur',
-                'branche': 'reponse',
+                'branche': 'pression',
                 'id': ind.id_indicateur,
                 'children': [{
                     'name': ra.libelle,
@@ -1641,7 +1657,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
             return {
                 'name': met.nom_metrique,
                 'entityType': 'metrique',
-                'branche': 'reponse',
+                'branche': 'pression',
                 'id': met.id_metrique,
                 'children': [node]
             }
@@ -1654,12 +1670,16 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 return build_ind_oo_ancestry(ind)
             return None
 
+        # Les indicateurs de réponse mesurent l'action : ils ne la rattachent
+        # pas à l'arborescence (voir `mindmap`).
+        ids_reponse = ids_indicateurs_reponse(plan)
+
         # Build operation nodes — group all métriques under each operation
         for op in operations:
             ancestry_children = []
             for met in op.metriques.all():
                 ind = met.id_indicateur
-                if not ind:
+                if not ind or ind.pk in ids_reponse:
                     continue
                 if ind.id_ne:
                     ancestry_children.append(build_olt_ancestry(met))
@@ -1669,7 +1689,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                         ancestry_children.append(node)
             # #567 — action rattachée directement à un indicateur (#367), sans
             # métrique : son ascendance part du nœud indicateur.
-            if op.id_indicateur:
+            if op.id_indicateur and op.id_indicateur_id not in ids_reponse:
                 node = build_ancestry_from_indicateur(op.id_indicateur)
                 if node:
                     ancestry_children.append(node)

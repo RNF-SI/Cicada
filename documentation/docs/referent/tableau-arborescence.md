@@ -2,6 +2,8 @@
 
 Le **tableau d'arborescence** offre une vue d'ensemble cartographiée du plan : du plan vers les enjeux, les objectifs, les indicateurs et les actions. Il se lit de gauche à droite, une colonne par niveau ; chaque case porte le type de l'élément (Enjeu, FCR, Facteur d'influence, Objectif long terme, Indicateur d'état, Action…), sa couleur et son nom. Tout utilisateur qui consulte le plan peut l'ouvrir.
 
+Un indicateur placé sous un niveau d'exigence y est un « Indicateur d'état », un indicateur placé sous un résultat attendu un « Indicateur de pression ». Les indicateurs de réponse appartiennent à leur action : ils ne forment pas de colonne et se lisent dans la fiche de l'action ([§ 4.8](actions.md)).
+
 Ouvrez-le depuis la barre latérale (« **Tableau d'arborescence** ») ou par le bouton « **Voir le tableau d'arborescence** » de la vue d'ensemble du plan.
 
 ## 4.10.1. Deux sens de lecture

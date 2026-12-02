@@ -2322,7 +2322,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
 
   /**
    * #585 — Cibles de partage/copie d'une action : tous les indicateurs du plan
-   * (branche état via NE, branche réponse via RA) avec leurs métriques. On exclut
+   * (branche état via NE, branche pression via RA) avec leurs métriques. On exclut
    * l'indicateur porteur de l'action et les métriques auxquelles elle est déjà
    * liée, qui ne sont pas des destinations valides.
    */
@@ -4071,7 +4071,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
 
   /**
    * Liste des IDs des droplists d'actions des AUTRES indicateurs de l'enjeu
-   * courant, toutes branches confondues (état via NE, réponse via RA) — utilisé
+   * courant, toutes branches confondues (état via NE, pression via RA) — utilisé
    * par `cdkDropListConnectedTo` pour activer le DnD inter-indicateurs (#586).
    */
   connectedOperationDroplistIds(currentIndicateurId: number): string[] {

@@ -17,7 +17,7 @@ describe('PlanMindmapComponent (#591)', () => {
   let fixture: ComponentFixture<PlanMindmapComponent>;
   let component: PlanMindmapComponent;
 
-  const node = (entityType: string, branche?: 'etat' | 'reponse'): MindmapNode =>
+  const node = (entityType: string, branche?: 'etat' | 'pression'): MindmapNode =>
     ({ name: 'x', entityType, branche } as MindmapNode);
 
   beforeEach(async () => {
@@ -44,11 +44,11 @@ describe('PlanMindmapComponent (#591)', () => {
         .toBe('plans.mindmap.entities.operation');
     });
 
-    it('distingue indicateur d\'état et indicateur de réponse', () => {
+    it('distingue indicateur d\'état et indicateur de pression', () => {
       expect(component.getEntityLabelKey(node('indicateur', 'etat')))
         .toBe('plans.mindmap.entities.indicateur');
-      expect(component.getEntityLabelKey(node('indicateur', 'reponse')))
-        .toBe('plans.mindmap.entities.indicateur_reponse');
+      expect(component.getEntityLabelKey(node('indicateur', 'pression')))
+        .toBe('plans.mindmap.entities.indicateur_pression');
     });
 
     it('retourne une chaîne vide pour un nœud absent', () => {
@@ -57,7 +57,7 @@ describe('PlanMindmapComponent (#591)', () => {
   });
 
   describe('palette par colonne (item 3)', () => {
-    const cases: [string, 'etat' | 'reponse' | undefined, string, string][] = [
+    const cases: [string, 'etat' | 'pression' | undefined, string, string][] = [
       ['enjeu', undefined, '#025359', '#ffffff'],
       ['etat_enjeu', undefined, '#C0E3CF', '#025359'],
       ['olt', undefined, '#F5B399', '#025359'],
@@ -68,8 +68,8 @@ describe('PlanMindmapComponent (#591)', () => {
       ['pression', undefined, '#C0E3CF', '#025359'],
       ['oo', undefined, '#FEC180', '#025359'],
       ['resultat_attendu', undefined, '#FEC180', '#025359'],
-      ['indicateur', 'reponse', '#FED4A6', '#025359'],
-      ['metrique', 'reponse', '#FED4A6', '#025359'],
+      ['indicateur', 'pression', '#FED4A6', '#025359'],
+      ['metrique', 'pression', '#FED4A6', '#025359'],
       ['operation', undefined, '#B74D5D', '#ffffff'],
     ];
 
@@ -98,8 +98,8 @@ describe('PlanMindmapComponent (#591)', () => {
 
     it('aligne la colonne Action des deux branches d\'un enjeu', () => {
       // Branche état : enjeu → état actuel (2 col.) → OLT → NE → ind. → métrique → action
-      // Branche réponse : enjeu → facteur → pression → OO → RA → ind. → métrique → action
-      const chain = (types: [string, ('etat' | 'reponse')?][]): MindmapNode => {
+      // Branche pression : enjeu → facteur → pression → OO → RA → ind. → métrique → action
+      const chain = (types: [string, ('etat' | 'pression')?][]): MindmapNode => {
         let leaf: MindmapNode | undefined;
         for (let i = types.length - 1; i >= 0; i--) {
           const [t, b] = types[i];
@@ -116,7 +116,7 @@ describe('PlanMindmapComponent (#591)', () => {
       ]);
       const brancheReponse = chain([
         ['facteur'], ['pression'], ['oo'], ['resultat_attendu'],
-        ['indicateur', 'reponse'], ['metrique', 'reponse'], ['operation'],
+        ['indicateur', 'pression'], ['metrique', 'pression'], ['operation'],
       ]);
 
       const columns = (n: MindmapNode) => component['subtreeColumns'](n);

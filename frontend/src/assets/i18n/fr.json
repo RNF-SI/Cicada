@@ -3682,9 +3682,9 @@
         "oo": "Objectif opérationnel",
         "resultat_attendu": "Résultat attendu",
         "indicateur": "Indicateur d'état",
-        "indicateur_reponse": "Indicateur de réponse",
+        "indicateur_pression": "Indicateur de pression",
         "metrique": "Métrique",
-        "metrique_reponse": "Métrique",
+        "metrique_pression": "Métrique",
         "mesure": "Mesure",
         "operation": "Action",
         "operation_annee": "Programmation annuelle",
@@ -4594,8 +4594,8 @@
       },
       "indicateur": {
         "etat": "Indicateur d'état",
-        "pression": "Indicateur pression",
-        "reponse": "Indicateur réponse"
+        "pression": "Indicateur de pression",
+        "reponse": "Indicateur de réponse"
       },
       "statut": {
         "title": "Statut plan de gestion",
