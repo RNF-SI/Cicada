@@ -106,9 +106,11 @@ pourrait de toute façon pas aboutir).
 | `DEFAULT_FROM_EMAIL` | `noreply@cicada.reserves-naturelles.org` | expéditeur |
 | `EMAIL_BACKEND` | SMTP | `django.core.mail.backends.console.EmailBackend` pour tester sans serveur |
 
-Les e-mails partent pendant la requête (délai `EMAIL_TIMEOUT`, 10 s). Un échec d'envoi à la demande d'adhésion est
-journalisé sans la faire échouer ; un échec du formulaire de contact est renvoyé à l'instance (502), le message
-n'ayant pas d'autre trace.
+Les e-mails d'une demande d'adhésion partent **après** la réponse à l'instance, qui n'attend que quelques
+secondes : un serveur d'e-mails lent lui faisait abandonner une demande pourtant enregistrée. Un échec d'envoi y est
+journalisé. Les autres e-mails partent pendant la requête (délai `EMAIL_TIMEOUT`, 10 s) : un échec du formulaire de
+contact est renvoyé à l'instance (502), le message n'ayant pas d'autre trace, et l'envoi du code se fait depuis
+l'admin, qui affiche l'échec.
 
 ### 4. Base de données
 

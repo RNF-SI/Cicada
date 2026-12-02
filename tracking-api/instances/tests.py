@@ -238,7 +238,7 @@ class CodeTest(TestCase):
 
 
 @override_settings(RNF_CONTACT_EMAIL='si@rnf.test', ADMIN_BASE_URL='https://suivi.test/',
-                   DEFAULT_FROM_EMAIL='noreply@cicada.test')
+                   DEFAULT_FROM_EMAIL='noreply@cicada.test', ENVOIS_EN_ARRIERE_PLAN=False)
 class AdhesionHubApiTest(TestCase):
     URL = '/api/instances/adhesion-hub/'
 
@@ -258,8 +258,10 @@ class AdhesionHubApiTest(TestCase):
         return corps
 
     def demander(self, token=None, **surcharges):
-        return self.client.post(self.URL, self.corps(**surcharges), format='json',
-                                HTTP_X_INSTANCE_TOKEN=token or self.token)
+        # Les e-mails partent après la validation de la transaction.
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(self.URL, self.corps(**surcharges), format='json',
+                                    HTTP_X_INSTANCE_TOKEN=token or self.token)
 
     def lire(self, token=None):
         return self.client.get(self.URL, HTTP_X_INSTANCE_TOKEN=token or self.token)
@@ -310,6 +312,22 @@ class AdhesionHubApiTest(TestCase):
         for message in mail.outbox:
             self.assertEqual(message.from_email, 'noreply@cicada.test')
             self.assertNotIn(EMPREINTE_DEPOT, message.body)
+
+    @override_settings(ENVOIS_EN_ARRIERE_PLAN=True)
+    def test_la_reponse_n_attend_pas_les_emails(self):
+        """Un serveur SMTP lent faisait abandonner l'instance (délai de quelques
+        secondes) : la demande était enregistrée, mais l'instance jetait ses jetons."""
+        fils = []
+        with mock.patch('instances.arriere_plan.threading.Thread') as Thread, \
+                mock.patch('instances.views.notifier_nouvelle_demande') as notifier:
+            Thread.side_effect = lambda **kw: fils.append(kw) or mock.Mock()
+            reponse = self.demander()
+            self.assertEqual(reponse.status_code, 201)
+            notifier.assert_not_called()  # rien d'envoyé avant la réponse
+            self.assertEqual(len(fils), 1)
+            with mock.patch('instances.arriere_plan.connections'):  # base des tests gardée
+                fils[0]['target']()  # le fil, une fois lancé, envoie
+            notifier.assert_called_once_with(AdhesionHub.objects.get())
 
     def test_echec_email_n_echoue_pas_la_demande(self):
         with mock.patch('instances.adhesion.EmailMessage.send', side_effect=OSError('smtp')), \

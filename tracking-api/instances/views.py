@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from .adhesion import (ESSAIS_MAX, EchecEnrolement, code_correct, enroler_sur_hub,
                        envoyer_message_contact, notifier_nouvelle_demande, normaliser_code)
+from .arriere_plan import apres_reponse
 from .models import AdhesionHub, Instance
 from .serializers import (ConfirmationSerializer, ContactSerializer, DeclarationSerializer,
                           DemandeAdhesionSerializer, InstanceSerializer)
@@ -279,7 +280,9 @@ def adhesion_hub(request):
     adhesion.traitee_le = None
     adhesion.traitee_par = ''
     adhesion.save()
-    notifier_nouvelle_demande(adhesion)
+    # Après la réponse : l'instance n'attend que quelques secondes, un serveur
+    # d'e-mails lent lui faisait abandonner une demande pourtant enregistrée.
+    apres_reponse(notifier_nouvelle_demande, adhesion)
 
     return Response({
         'statut': adhesion.statut,
