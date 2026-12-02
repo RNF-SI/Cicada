@@ -1,6 +1,7 @@
 import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { inclusiviteBornes } from '../../utils/metrique-bornes';
 
 /**
  * Métrique « grille » telle qu'exposée par le backend (sous-ensemble de
@@ -149,19 +150,8 @@ export class MetriqueGridDisplayComponent {
     // croissant, `level+1` en décroissant) ; la borne sup par le flag propre du
     // niveau. Une borne absente = palier ouvert (raccourcis niveau 1/5 supprimés,
     // faux en décroissant où le niveau 5 est ouvert vers le bas et le 1 vers le haut).
-    const dec = met['sens_variation'] === 'DECROISSANT';
-    let infInclusive = true;
-    if (inf != null) {
-      const lower = dec ? level + 1 : level - 1;
-      // Borne extrême (pas de voisin de valeur inférieure) → inclusive (cohérent
-      // avec l'éditeur : « ≥ » / « ≤ » pour les paliers ouverts bornés).
-      infInclusive = (lower < 1 || lower > 5) ? true : (met[`score_${lower}_sup_inclusive`] === false);
-    }
-    let supInclusive = true;
-    if (sup != null) {
-      const si = met[`score_${level}_sup_inclusive`];
-      supInclusive = (si !== false);
-    }
+    // #917 — le voisin est le premier niveau ACTIF : `inclusiviteBornes()`.
+    const { inf: infInclusive, sup: supInclusive } = inclusiviteBornes(met, level);
 
     if (inf != null && sup == null) {
       const op = infInclusive ? '≥' : '>';

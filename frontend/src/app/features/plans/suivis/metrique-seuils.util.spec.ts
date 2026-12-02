@@ -312,3 +312,62 @@ describe('formatScoreRange', () => {
     expect(nbsp(formatScoreRange({ ...dec, score_2_sup_inclusive: false }, 1))).toBe('≥ 50');
   });
 });
+
+// -----------------------------------------------------------------------------
+// #917 — niveaux « non utilisés » entre deux niveaux actifs. La limite 0,3
+// sépare « très mauvais » de « moyen » (« mauvais » décoché) : son « inclus
+// dans » est porté par « très mauvais », le voisin ACTIF de valeur inférieure,
+// pas par « mauvais ». Lu sur le niveau décoché, 0,3 et 0,4 n'appartenaient à
+// aucun niveau : la saisie d'un résultat ne trouvait pas son score.
+// -----------------------------------------------------------------------------
+describe('niveaux non utilisés : inclusivité lue sur le voisin actif (#917)', () => {
+  const nbsp = (v: string) => v.replace(/ /g, ' ');
+  /** La grille de l'issue : 0,3 inclus dans « moyen », 0,4 dans « très bon ». */
+  const grille = {
+    type_metrique_mnemonique: 'NUMERIQUE', sens_variation: 'CROISSANT',
+    inactive_levels: [2, 4],
+    score_1_inf: null, score_1_sup: 0.3, score_1_sup_inclusive: false,
+    score_2_inf: null, score_2_sup: null, score_2_sup_inclusive: true,
+    score_3_inf: 0.3, score_3_sup: 0.4, score_3_sup_inclusive: false,
+    score_4_inf: null, score_4_sup: null, score_4_sup_inclusive: true,
+    score_5_inf: 0.4, score_5_sup: null, score_5_sup_inclusive: true,
+  };
+
+  it('chaque valeur limite appartient à un niveau, et un seul', () => {
+    expect(computeMetriqueScore(grille, 0.29)).toBe(1);
+    expect(computeMetriqueScore(grille, 0.3)).toBe(3);
+    expect(computeMetriqueScore(grille, 0.35)).toBe(3);
+    expect(computeMetriqueScore(grille, 0.4)).toBe(5);
+    expect(computeMetriqueScore(grille, 0.9)).toBe(5);
+  });
+
+  it('les intervalles affichés disent la même chose', () => {
+    expect(nbsp(formatScoreRange(grille, 1))).toBe('< 0.3');
+    expect(nbsp(formatScoreRange(grille, 3))).toBe('[0.3 ; 0.4[');
+    expect(nbsp(formatScoreRange(grille, 5))).toBe('≥ 0.4');
+  });
+
+  it('limite laissée au niveau de gauche : le niveau actif suivant commence après elle', () => {
+    const g = { ...grille, score_1_sup_inclusive: true, score_3_sup_inclusive: true };
+    expect(computeMetriqueScore(g, 0.3)).toBe(1);
+    expect(computeMetriqueScore(g, 0.4)).toBe(3);
+    expect(nbsp(formatScoreRange(g, 3))).toBe(']0.3 ; 0.4]');
+    expect(nbsp(formatScoreRange(g, 5))).toBe('> 0.4');
+  });
+
+  it('en sens décroissant, le voisin actif se cherche de l\'autre côté', () => {
+    // Très bon ≤ 10 · (bon décoché) · moyen ]10 ; 20] · … : 10 inclus dans « moyen ».
+    const dec = {
+      type_metrique_mnemonique: 'NUMERIQUE', sens_variation: 'DECROISSANT',
+      inactive_levels: [4],
+      score_5_inf: null, score_5_sup: 10, score_5_sup_inclusive: false,
+      score_4_inf: null, score_4_sup: null, score_4_sup_inclusive: true,
+      score_3_inf: 10, score_3_sup: 20, score_3_sup_inclusive: true,
+      score_2_inf: 20, score_2_sup: null,
+    };
+    expect(computeMetriqueScore(dec, 10)).toBe(3);
+    expect(computeMetriqueScore(dec, 9.9)).toBe(5);
+    expect(nbsp(formatScoreRange(dec, 3))).toBe('[10 ; 20]');
+    expect(nbsp(formatScoreRange(dec, 5))).toBe('< 10');
+  });
+});

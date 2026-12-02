@@ -2,6 +2,7 @@
 Seeder pour les Enjeux, FCR et Responsabilités.
 """
 from collections import defaultdict
+from decimal import Decimal
 from typing import List
 
 from django.db.models import Max
@@ -2420,6 +2421,31 @@ class EnjeuxSeeder(BaseSeeder):
                 }
             )
             metriques_created.append(met_sans_nom)
+
+            # #917 / #918 — grille numérique à niveaux « non utilisés » :
+            # « mauvais » et « bon » décochés, limites 0,3 (incluse dans
+            # « moyen ») et 0,4 (incluse dans « très bon »). Le « inclus dans »
+            # d'une limite qui saute un niveau décoché est porté par le niveau
+            # actif de valeur inférieure (`inclusivite_palier()`).
+            met_niveaux, created = Metrique.objects.update_or_create(
+                id_indicateur=ind,
+                nom_metrique="Ratio d'espèces typiques (niveaux non utilisés)",
+                defaults={
+                    'type_metrique': type_met_numerique,
+                    'ponderation': 1.0,
+                    'sens_variation': 'CROISSANT',
+                    'inactive_levels': [2, 4],
+                    'score_1_inf': None, 'score_1_sup': Decimal('0.3'),
+                    'score_1_sup_inclusive': False,
+                    'score_2_inf': None, 'score_2_sup': None,
+                    'score_3_inf': Decimal('0.3'), 'score_3_sup': Decimal('0.4'),
+                    'score_3_sup_inclusive': False,
+                    'score_4_inf': None, 'score_4_sup': None,
+                    'score_5_inf': Decimal('0.4'), 'score_5_sup': None,
+                    'id_utilisateur_ajout': admin
+                }
+            )
+            metriques_created.append(met_niveaux)
 
         # --- Camargue - NE "Succès de reproduction ≥ 0.5" (flamant) ---
         ne_flamant = next((ne for ne in nes_created if 'reproduction' in ne.libelle and 'jeune' in ne.libelle), None)

@@ -74,6 +74,7 @@ Mot de passe commun : **`Test123!`** (`DEFAULT_PASSWORD`, `users_seeder.py`).
 | *Plan complémentaire 2024-2034 - Littoral et zones humides*, *Lac de Remoray phase 2* | Plans sans membre direct, pour la demande d'accès : simple (Camargue + Scandola, validé) et combinée site + plan (Remoray, brouillon) |
 | *Lacs et zones humides continentales* (brouillon), FCR *Intégration dans les politiques territoriales* | Un OO relié à la pression du FCR, l'autre (*Siéger à la commission locale de l'eau du SAGE*) à aucune → alerte de « Stratégie opérationnelle » (#731) |
 | *Lacs et zones humides continentales* (brouillon), éléments partagés (#585) | Un facteur partagé entre deux enjeux, un résultat attendu entre deux objectifs (porteur : le premier objectif qui en porte un), un indicateur d'état entre deux niveaux d'exigence, un indicateur de pression entre deux résultats. Supprimer le porteur : l'enfant partagé reste sous son autre parent (#832) |
+| Camargue, indicateur *Surface des habitats humides en bon état de conservation*, métrique *Ratio d'espèces typiques (niveaux non utilisés)* (`enjeux`) | Grille numérique dont « mauvais » et « bon » sont décochés : limites 0,3 (incluse dans « moyen ») et 0,4 (incluse dans « très bon »). 0,3 se range en « moyen », 0,4 en « très bon » (#917, #918) |
 | Suivi autonome *Suivi des prairies humides* (`enjeux`) | Suivi sans plan, CS5, habitat EUNIS E3.4, deux protocoles : suivi partagé entre Inventaires et fiche action (#715) |
 
 #### Plans « Ventilation — … » (`ventilation_plans`, #720, #735, #763)

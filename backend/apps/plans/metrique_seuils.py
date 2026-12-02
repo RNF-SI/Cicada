@@ -10,8 +10,16 @@ avaient déjà divergé — l'export « fiche action » notait l'inclusivité, l
 Inclusivité **sens-aware** (#545/#554) : seule la borne **supérieure** de chaque
 palier porte un drapeau (`score_N_sup_inclusive`). L'inclusivité de la borne
 inférieure d'un palier est donc portée par le palier voisin de VALEUR
-inférieure — `level - 1` en sens croissant, `level + 1` en décroissant — et une
+inférieure — le précédent en sens croissant, le suivant en décroissant — et une
 borne extrême, qui n'a pas de voisin, est inclusive.
+
+Ce voisin est le premier palier **actif** dans cette direction (#917) : quand un
+niveau « non utilisé » sépare deux niveaux actifs, la saisie pose le « inclus
+dans » de leur limite sur le niveau actif de valeur inférieure. Le lire sur le
+niveau décoché laissait la valeur limite sans aucun niveau. `inclusivite_palier()`
+est la seule règle, pour les exports comme pour le calcul du score
+(`views_indicateurs._palier_inclusivity`) ; son pendant côté écran est
+`inclusiviteBornes()` (`shared/utils/metrique-bornes.ts`).
 """
 
 from decimal import Decimal, InvalidOperation
@@ -37,6 +45,48 @@ def format_seuil(valeur) -> str:
     return format(decimal, "f")
 
 
+def _inactifs(bloc, inactifs=None) -> set:
+    if inactifs is None:
+        inactifs = getattr(bloc, "inactive_levels", None) or []
+    try:
+        return {int(n) for n in inactifs}
+    except (TypeError, ValueError):
+        return set()
+
+
+def voisin_actif_inferieur(niveau, decroissant, inactifs):
+    """Palier actif de valeur immédiatement inférieure, ou ``None`` (palier extrême)."""
+    pas = 1 if decroissant else -1
+    voisin = niveau + pas
+    while 1 <= voisin <= 5:
+        if voisin not in inactifs:
+            return voisin
+        voisin += pas
+    return None
+
+
+def inclusivite_palier(bloc, niveau, sens=None, inactifs=None) -> tuple[bool, bool]:
+    """(borne inférieure incluse ?, borne supérieure incluse ?) d'un palier.
+
+    Une borne absente — palier ouvert — est inclusive, sans objet.
+    """
+    if sens is None:
+        sens = getattr(bloc, "sens_variation", None)
+    decroissant = (sens or "").upper() == "DECROISSANT"
+
+    inf_inclusive = True
+    if getattr(bloc, f"score_{niveau}_inf", None) is not None:
+        voisin = voisin_actif_inferieur(niveau, decroissant, _inactifs(bloc, inactifs))
+        if voisin is not None:
+            # La limite appartient au voisin si son drapeau sup est inclusif.
+            inf_inclusive = getattr(bloc, f"score_{voisin}_sup_inclusive", True) is False
+    sup_inclusive = (
+        getattr(bloc, f"score_{niveau}_sup", None) is None
+        or getattr(bloc, f"score_{niveau}_sup_inclusive", True) is not False
+    )
+    return inf_inclusive, sup_inclusive
+
+
 def intervalle_palier(bloc, niveau, sens=None, inactifs=None) -> str:
     """
     Notation d'un palier : « [0 ; 20] », « ]20 ; 40[ », « ≥ 50 », « ≤ 10 », « ».
@@ -59,21 +109,7 @@ def intervalle_palier(bloc, niveau, sens=None, inactifs=None) -> str:
     if inf is None and sup is None:
         return ""
 
-    if sens is None:
-        sens = getattr(bloc, "sens_variation", None)
-    decroissant = (sens or "").upper() == "DECROISSANT"
-
-    # Borne inférieure : son inclusivité est portée par le voisin de valeur
-    # inférieure. Sans voisin (palier extrême), la borne est inclusive.
-    inf_inclusive = True
-    if inf is not None:
-        voisin = niveau + 1 if decroissant else niveau - 1
-        if 1 <= voisin <= 5:
-            inf_inclusive = getattr(bloc, f"score_{voisin}_sup_inclusive", True) is False
-    sup_inclusive = (
-        sup is None
-        or getattr(bloc, f"score_{niveau}_sup_inclusive", True) is not False
-    )
+    inf_inclusive, sup_inclusive = inclusivite_palier(bloc, niveau, sens, inactifs)
 
     # Intervalle ouvert d'un côté → notation compacte, comme à la saisie.
     if sup is None:

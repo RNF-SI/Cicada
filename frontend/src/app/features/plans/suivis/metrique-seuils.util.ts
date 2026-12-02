@@ -11,6 +11,8 @@
  * paliers désactivés (`inactive_levels`).
  */
 
+import { inclusiviteBornes } from '../../../shared/utils/metrique-bornes';
+
 function formatNum(val: number): string {
   // #555 — préserver la précision saisie (DecimalField 4 décimales) : l'ancien
   // toFixed(2) arrondissait (0.665 → 0.67) et faussait l'affichage des intervalles.
@@ -53,18 +55,9 @@ export function formatScoreRange(met: any, level: number): string {
   const sup = met[`score_${level}_sup`];
   if (inf == null && sup == null) return '- - -';
 
-  // #545/#554 — inclusivité sens-aware (miroir de computeMetriqueScore /
-  // metrique-grid-display) : la borne inf est portée par le flag sup du voisin de
-  // VALEUR inférieure (level-1 en croissant, level+1 en décroissant) ; une borne
-  // absente = palier ouvert. Les raccourcis niveau 1/5 étaient faux en décroissant.
-  const dec = met?.sens_variation === 'DECROISSANT';
-  const lower = dec ? level + 1 : level - 1;
-  // Borne extrême (pas de voisin de valeur inférieure) → inclusive, comme dans
-  // l'éditeur. Sinon l'inclusivité inf est portée par le flag sup du voisin.
-  const infInclusive = inf != null && lower >= 1 && lower <= 5
-    ? met[`score_${lower}_sup_inclusive`] === false
-    : inf != null; // extrême borné → ≥ / ≤ (inclusif)
-  const supInclusive = sup == null || met[`score_${level}_sup_inclusive`] !== false;
+  // #545/#554/#917 — inclusivité : `inclusiviteBornes()`, source unique (sens
+  // de variation et niveaux « non utilisés » compris).
+  const { inf: infInclusive, sup: supInclusive } = inclusiviteBornes(met, level);
 
   // Intervalle ouvert : une seule borne → notation compacte.
   if (inf != null && sup == null) {
@@ -166,7 +159,6 @@ export function computeMetriqueScore(met: any, value: any): number | null {
   // sup du voisin de VALEUR inférieure (`i-1` en croissant, `i+1` en décroissant) ;
   // une borne absente = palier ouvert. Les raccourcis niveau 1/5 étaient faux en
   // décroissant (niveau 5 ouvert vers le bas, niveau 1 ouvert vers le haut).
-  const dec = met.sens_variation === 'DECROISSANT';
   for (let i = 1; i <= 5; i++) {
     if (inactive.includes(i)) continue;
     const inf = met[`score_${i}_inf`];
@@ -174,11 +166,7 @@ export function computeMetriqueScore(met: any, value: any): number | null {
     const hasInf = inf !== null && inf !== undefined;
     const hasSup = sup !== null && sup !== undefined;
     if (!hasInf && !hasSup) continue;
-    const lower = dec ? i + 1 : i - 1;
-    const infIncl = !hasInf ? true
-      : (lower < 1 || lower > 5) ? true          // borne extrême (pas de voisin) → inclusive
-      : met[`score_${lower}_sup_inclusive`] === false;
-    const supIncl = !hasSup ? true : met[`score_${i}_sup_inclusive`] !== false;
+    const { inf: infIncl, sup: supIncl } = inclusiviteBornes(met, i);
     const lowerOk = !hasInf || (infIncl ? num >= Number(inf) : num > Number(inf));
     const upperOk = !hasSup || (supIncl ? num <= Number(sup) : num < Number(sup));
     if (lowerOk && upperOk) return i;
