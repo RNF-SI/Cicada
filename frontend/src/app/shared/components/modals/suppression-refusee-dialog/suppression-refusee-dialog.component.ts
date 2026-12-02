@@ -19,6 +19,7 @@ import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angu
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable, map } from 'rxjs';
 import { CheckboxComponent } from '../../checkbox/checkbox.component';
+import { refusPorteDuSuivi } from '../../../utils/suivi-emporte';
 
 export interface ElementPortantDuSuivi {
   type: 'action' | 'metrique' | 'indicateur';
@@ -119,14 +120,6 @@ export class SuppressionRefuseeDialogComponent {
   }
 }
 
-type ErreurHttp = { status?: number; error?: Record<string, unknown> } | null;
-
-function refusPorteDuSuivi(err: unknown): Record<string, unknown> | null {
-  const corps = err as ErreurHttp;
-  const e = corps?.error;
-  return corps?.status === 409 && e && e['code'] === 'porte_du_suivi' ? e : null;
-}
-
 function donnees(e: Record<string, unknown>, confirmation: boolean): SuppressionRefuseeData {
   return {
     detail: String(e['detail'] ?? ''),
@@ -148,15 +141,6 @@ export function ouvrirSiSuppressionRefusee(dialog: MatDialog, err: unknown): boo
   if (!e) return false;
   dialog.open(SuppressionRefuseeDialogComponent, { data: donnees(e, false), ...TAILLE });
   return true;
-}
-
-/**
- * #919 — Nom du paramètre d'URL qui confirme la suppression, quand le refus
- * « porte du suivi » se confirme ; `null` sinon.
- */
-export function parametreDeConfirmation(err: unknown): string | null {
-  const parametre = refusPorteDuSuivi(err)?.['confirmation'];
-  return typeof parametre === 'string' && parametre ? parametre : null;
 }
 
 /**

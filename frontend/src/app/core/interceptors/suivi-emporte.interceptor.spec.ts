@@ -42,6 +42,11 @@ describe('suiviEmporteInterceptor (#919)', () => {
 
   afterEach(() => backend.verify());
 
+  /** La fenêtre est chargée à la demande : attendre qu'elle soit ouverte. */
+  async function fenetreOuverte(): Promise<void> {
+    for (let i = 0; i < 50 && !dialog.open.mock.calls.length; i++) await new Promise(r => setTimeout(r, 10));
+  }
+
   /** Comme `MatDialogRef.afterClosed()` : le résultat, puis la fin. */
   function fermer(resultat: boolean | undefined): void {
     fermeture.next(resultat);
@@ -58,9 +63,10 @@ describe('suiviEmporteInterceptor (#919)', () => {
     return recu;
   }
 
-  it('confirmée, la suppression est rejouée avec le paramètre de confirmation', () => {
+  it('confirmée, la suppression est rejouée avec le paramètre de confirmation', async () => {
     const recu = suivre(http.delete('/api/plans/operations/7/'));
     backend.expectOne('/api/plans/operations/7/').flush(REFUS, { status: 409, statusText: 'Conflict' });
+    await fenetreOuverte();
 
     // La fenêtre s'ouvre en mode confirmation, avec le suivi qui sera effacé.
     const [composant, config] = dialog.open.mock.calls[0];
@@ -80,10 +86,11 @@ describe('suiviEmporteInterceptor (#919)', () => {
     expect(recu.termine).toBe(true);
   });
 
-  it('« Retirer d\'ici » (POST) se confirme de la même façon, corps conservé', () => {
+  it('« Retirer d\'ici » (POST) se confirme de la même façon, corps conservé', async () => {
     suivre(http.post('/api/plans/objectifs-operationnels/3/unlink/', { pression_id: 9 }));
     backend.expectOne('/api/plans/objectifs-operationnels/3/unlink/')
       .flush(REFUS, { status: 409, statusText: 'Conflict' });
+    await fenetreOuverte();
     fermer(true);
     const rejeu = backend.expectOne(r => r.url === '/api/plans/objectifs-operationnels/3/unlink/');
     expect(rejeu.request.params.get('effacer_suivi')).toBe('1');
@@ -91,9 +98,10 @@ describe('suiviEmporteInterceptor (#919)', () => {
     rejeu.flush(null, { status: 204, statusText: 'No Content' });
   });
 
-  it.each([false, undefined])('annulée (%s), rien n\'est supprimé et l\'appelant ne reçoit ni réponse ni erreur', (choix) => {
+  it.each([false, undefined])('annulée (%s), rien n\'est supprimé et l\'appelant ne reçoit ni réponse ni erreur', async (choix) => {
     const recu = suivre(http.delete('/api/plans/operations/7/'));
     backend.expectOne('/api/plans/operations/7/').flush(REFUS, { status: 409, statusText: 'Conflict' });
+    await fenetreOuverte();
     fermer(choix);
 
     expect(recu.valeurs).toEqual([]);

@@ -14,14 +14,16 @@
  * confirmation, celles à venir comprises. Un refus sans `confirmation` — le
  * remplacement de toute l'arborescence par import — reste une erreur, que
  * l'écran affiche (`ouvrirSiSuppressionRefusee()`).
+ *
+ * L'intercepteur est chargé au démarrage : la fenêtre, elle, ne l'est qu'au
+ * moment de s'ouvrir (import à la demande), pour ne pas alourdir le paquet
+ * initial de l'application.
  */
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { EMPTY, catchError, switchMap, throwError } from 'rxjs';
-import {
-  confirmerSuppressionAvecSuivi, parametreDeConfirmation,
-} from '../../shared/components/modals/suppression-refusee-dialog/suppression-refusee-dialog.component';
+import { EMPTY, catchError, from, switchMap, throwError } from 'rxjs';
+import { parametreDeConfirmation } from '../../shared/utils/suivi-emporte';
 
 export const suiviEmporteInterceptor: HttpInterceptorFn = (req, next) => {
   const dialog = inject(MatDialog);
@@ -31,7 +33,10 @@ export const suiviEmporteInterceptor: HttpInterceptorFn = (req, next) => {
       const parametre = error instanceof HttpErrorResponse ? parametreDeConfirmation(error) : null;
       // Déjà confirmée et encore refusée : ne pas redemander sans fin.
       if (!parametre || req.params.has(parametre)) return throwError(() => error);
-      return confirmerSuppressionAvecSuivi(dialog, error).pipe(
+      return from(import(
+        '../../shared/components/modals/suppression-refusee-dialog/suppression-refusee-dialog.component'
+      )).pipe(
+        switchMap(fenetre => fenetre.confirmerSuppressionAvecSuivi(dialog, error)),
         switchMap(confirme => confirme
           ? next(req.clone({ setParams: { [parametre]: '1' } }))
           : EMPTY),
