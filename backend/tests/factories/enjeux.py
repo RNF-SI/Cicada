@@ -2,6 +2,8 @@
 Factories for Enjeux, FCR, Facteurs d'Influence et Pressions.
 Uses Factory Boy for test data generation.
 """
+import datetime
+
 import factory
 from factory.django import DjangoModelFactory
 
@@ -379,7 +381,11 @@ class MesureFactory(DjangoModelFactory):
 
     id_metrique = factory.SubFactory(MetriqueFactory)
     valeur = factory.Sequence(lambda n: str(50 + n))
-    date_mesure = factory.Faker('date_object')
+    # Une date distincte par mesure : deux dates tirées au hasard pouvaient
+    # tomber le même jour sur une même métrique (mesure_unique_metrique_date).
+    date_mesure = factory.Sequence(
+        lambda n: datetime.date(1990, 1, 1) + datetime.timedelta(days=n % 12000)
+    )
     commentaire = factory.Faker('sentence', locale='fr_FR')
     id_utilisateur_ajout = factory.SubFactory(RoleFactory)
 
