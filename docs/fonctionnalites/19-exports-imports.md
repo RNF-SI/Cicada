@@ -57,6 +57,7 @@ Une fiche (onglet) par action dont le suivi est saisi l'année choisie (`build_f
 - En tête : rappel de l'indicateur d'état / de pression et de l'objectif, libellés selon la branche (`cadre_labels()`, #766).
 - Opérateurs et financeurs **réalisés** seuls. La ligne « Financeurs » nomme ceux prévus par l'action puis ceux ajoutés au suivi de l'année, même sans montant (`_financeurs_de_l_annee()`). L'ancien texte libre `financeurs_realises` n'est lu que pour les suivis antérieurs.
 - Prévu / réalisé : temps par poste, budget par poste de dépense (`_budget_postes()`, partagé avec l'onglet « Détail par action » des exports de suivi).
+- « Financement par financeur » : prévu global de l'action et réalisé de l'année ; quand l'ajustement de l'année prévoit des montants par financeur, une colonne « Prévu ajusté » s'intercale et un financeur prévu par le seul ajustement a sa ligne (`_financeurs_avec_ajustement()`, #915).
 - Résultat de l'indicateur : mesure de l'année, à défaut la dernière antérieure (`_mesure_au_plus_tard()`), rangée dans la colonne de son score.
 - Carte : emprise prévue et réalisée (`_geom_png(prevu, realise=…)`).
 

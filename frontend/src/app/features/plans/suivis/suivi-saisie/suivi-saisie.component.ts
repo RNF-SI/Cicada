@@ -2298,12 +2298,16 @@ export class SuiviSaisieComponent implements OnInit, AvecSaisieNonEnregistree {
 
   /**
    * Lignes de l'année : les financeurs prévus par l'action (montant prévu
-   * global), puis ceux déjà saisis au suivi sans être prévus. Le prévu étant
-   * global, il se compare au total réalisé de toutes les années (fiche action).
+   * global), ceux que l'ajustement de la planification prévoit pour cette
+   * année (#915 — montant ajusté, annuel), puis ceux déjà saisis au suivi sans
+   * être prévus. Le prévu de l'action étant global, il se compare au total
+   * réalisé de toutes les années (fiche action) ; le prévu ajusté, lui, est
+   * celui de l'année.
    */
   private hydrateFinanceurs(oa: OperationAnnee | null | undefined): void {
     const saisis = new Map<number, RealisationFinanceur>();
     for (const r of oa?.realisation?.financeurs ?? []) saisis.set(r.id_financeur, r);
+    const ajustes = this.financeursAjustesDeLAnnee();
     const lignes: LigneFinanceurSuivi[] = [];
     const vus = new Set<number>();
     for (const f of this.operation()?.finances ?? []) {
@@ -2314,18 +2318,74 @@ export class SuiviSaisieComponent implements OnInit, AvecSaisieNonEnregistree {
         categorie: f.categorie_affichage || f.categorie_label || '',
         prevu: f.montant == null || f.montant === '' ? null : Number(f.montant),
         prevuParAction: true,
+        prevuAjuste: ajustes.get(f.id_financeur) ?? null,
+        prevuParAjustement: ajustes.has(f.id_financeur),
         montant: this.montantSaisi(saisis.get(f.id_financeur)?.montant),
+      });
+    }
+    // Financeur prévu par le seul ajustement de l'année : son nom et sa
+    // catégorie se lisent dans les financeurs du plan (`nomFinanceur()`).
+    for (const [id, montant] of ajustes) {
+      if (vus.has(id)) continue;
+      vus.add(id);
+      const saisi = saisis.get(id);
+      lignes.push({
+        id_financeur: id, nom: saisi?.nom || '', categorie: saisi?.categorie_affichage || '',
+        prevu: null, prevuParAction: false, prevuAjuste: montant, prevuParAjustement: true,
+        montant: this.montantSaisi(saisi?.montant),
       });
     }
     for (const r of saisis.values()) {
       if (vus.has(r.id_financeur)) continue;
       lignes.push({
         id_financeur: r.id_financeur, nom: r.nom || '', categorie: r.categorie_affichage || '',
-        prevu: null, prevuParAction: false, montant: this.montantSaisi(r.montant),
+        prevu: null, prevuParAction: false, prevuAjuste: null, prevuParAjustement: false,
+        montant: this.montantSaisi(r.montant),
       });
     }
     this.financeursAnnee.set(lignes);
     this.financeurAAjouter = null;
+  }
+
+  /**
+   * #915 — Montants par financeur de l'ajustement de l'année affichée
+   * (`id_financeur` → montant, `null` si laissé vide). Une année non prévue ou
+   * reportée n'a pas de moyens, donc pas de financeur ajusté.
+   */
+  private financeursAjustesDeLAnnee(): Map<number, number | null> {
+    const idOperation = this.operation()?.id_operation;
+    const ajustement = idOperation == null
+      ? undefined : this.ajustements?.get(idOperation)?.get(this.selectedYear());
+    const montants = new Map<number, number | null>();
+    if (ajustement?.statut !== 'planifiee') return montants;
+    for (const f of ajustement.financeurs ?? []) {
+      montants.set(f.id_financeur, this.montantSaisi(f.montant));
+    }
+    return montants;
+  }
+
+  /** Prévu par le plan de gestion ou par l'ajustement de l'année. */
+  estPrevu(l: LigneFinanceurSuivi): boolean {
+    return l.prevuParAction || l.prevuParAjustement;
+  }
+
+  /** L'année porte des financeurs ajustés : la colonne « Prévu ajusté » s'affiche. */
+  aDuPrevuAjuste(): boolean {
+    return this.financeursAnnee().some(l => l.prevuParAjustement);
+  }
+
+  totalPrevuAjuste(): number | null {
+    const m = this.financeursAnnee().map(l => l.prevuAjuste).filter((v): v is number => v != null);
+    return m.length ? m.reduce((a, b) => a + b, 0) : null;
+  }
+
+  nomFinanceur(l: LigneFinanceurSuivi): string {
+    return l.nom || this.financeursPlan().find(f => f.id_financeur === l.id_financeur)?.nom || '';
+  }
+
+  categorieFinanceur(l: LigneFinanceurSuivi): string {
+    return l.categorie
+      || this.financeursPlan().find(f => f.id_financeur === l.id_financeur)?.categorie_affichage || '';
   }
 
   private montantSaisi(v: string | number | null | undefined): number | null {
@@ -2345,13 +2405,13 @@ export class SuiviSaisieComponent implements OnInit, AvecSaisieNonEnregistree {
     if (!f) return;
     this.financeursAnnee.update(l => [...l, {
       id_financeur: f.id_financeur, nom: f.nom, categorie: f.categorie_affichage,
-      prevu: null, prevuParAction: false, montant: null,
+      prevu: null, prevuParAction: false, prevuAjuste: null, prevuParAjustement: false, montant: null,
     }]);
     this.financeurAAjouter = null;
   }
 
   retirerFinanceur(id: number): void {
-    this.financeursAnnee.update(l => l.filter(x => x.id_financeur !== id || x.prevuParAction));
+    this.financeursAnnee.update(l => l.filter(x => x.id_financeur !== id || this.estPrevu(x)));
     this.form.markAsDirty();  // #855
   }
 
@@ -2369,7 +2429,7 @@ export class SuiviSaisieComponent implements OnInit, AvecSaisieNonEnregistree {
   /** Payload : les lignes saisies (un financeur prévu laissé vide n'est pas envoyé). */
   financeursAEnvoyer(): { id_financeur: number; montant: string | null }[] {
     return this.financeursAnnee()
-      .filter(l => l.montant != null || !l.prevuParAction)
+      .filter(l => l.montant != null || !this.estPrevu(l))
       .map(l => ({ id_financeur: l.id_financeur, montant: l.montant != null ? l.montant.toFixed(2) : null }));
   }
 }
@@ -2381,5 +2441,8 @@ export interface LigneFinanceurSuivi {
   categorie: string;
   prevu: number | null;
   prevuParAction: boolean;
+  /** #915 — montant que l'ajustement de la planification prévoit pour l'année. */
+  prevuAjuste: number | null;
+  prevuParAjustement: boolean;
   montant: number | null;
 }

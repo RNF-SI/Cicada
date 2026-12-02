@@ -112,7 +112,7 @@ Sur les sept plans de `PLANS_REALISTES` (Camargue, Aiguilles Rouges, Vercors-Éc
 |---|---|
 | Financeurs (#790) | Montant prévu par financeur, réalisé annuel. *AR-PR01* : 80 % du budget → alerte `ecart_budget` ; mécénat à catégorie libre (CAM-SE02, REM-TU06, VER-CC01) ; financeur non prévu au suivi N−1 (CAM-IP02) ; Brouage sans montants |
 | Types complémentaires (#792) | Une partie des actions hors CS (`COMPLEMENTAIRES`) |
-| Planification ajustée de l'année N (#794) | Camargue : revue identique, revue à −15 %, non prévue, report total (dernière année abandonnée), à revoir ; Aiguilles Rouges : report partiel ; Vercors-Écrins : report total (`SCENARIOS_PLANIFICATION`) |
+| Planification ajustée de l'année N (#794) | Camargue : revue identique, revue à −15 %, non prévue, report total (dernière année abandonnée), à revoir ; Aiguilles Rouges : revue à −15 % avec un financeur que le plan ne prévoyait pas (`FINANCEUR_AJUSTE_SEUL`, #915), report partiel ; Vercors-Écrins : report total (`SCENARIOS_PLANIFICATION`) |
 | Appariements (#770) | Référentiel propre de RNF et du CEN AURA vers Gestref, proposé à l'import des actions |
 
 #### Référentiels à actualiser (`referentiels`, #835)

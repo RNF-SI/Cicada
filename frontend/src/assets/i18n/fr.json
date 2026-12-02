@@ -3927,6 +3927,8 @@
       "colFinanceur": "Financeur",
       "colCategorie": "Catégorie",
       "colPrevu": "Prévu (sur l'action)",
+      "colPrevuAjuste": "Prévu ajusté {{annee}}",
+      "suiviHintAjuste": "Le prévu ajusté est celui de l'ajustement de la planification de {{annee}}.",
       "colRealise": "Réalisé (total)",
       "colEcart": "Écart",
       "total": "Total",

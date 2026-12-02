@@ -71,7 +71,7 @@ Toutes dans `apps/plans/planification_annuelle.py` (`Planification`, `convertir(
 | Lieu | Comment |
 |------|---------|
 | Suivi des actions | `operationAjustee(op, ranger(ajustements))` (`shared/utils/planification-effective.ts`, pendant de `Planification.effectif()`) : prévu ajusté, réalisé inchangé. Onglets Budget et RH : Prévu PG / Prévu ajusté / Réalisé. |
-| Saisie du suivi | Encadré de l'année (`infoAjustementAnnee()`). Année reportée : « Reporté » proposé et pré-sélectionné tant que rien n'est saisi. Réalisé par un organisme absent du plan : ligne créée sans prévu. |
+| Saisie du suivi | Encadré de l'année (`infoAjustementAnnee()`). Année reportée : « Reporté » proposé et pré-sélectionné tant que rien n'est saisi. Réalisé par un organisme absent du plan : ligne créée sans prévu. Montants par financeur (#915) : les financeurs de l'ajustement de l'année s'ajoutent à ceux du plan, colonne « Prévu ajusté » (`financeursAjustesDeLAnnee()`) ; un financeur prévu par le seul ajustement n'est pas « non prévu ». |
 | Bilan, niveau global | `ajustements_par_annee()`, `est_planifiee()`, `prevu_de()` ; `build_action_finance(…, ajustements=)` remplace le prévu des années ajustées. Une action globale ajustée perd son prévu « sur la période ». |
 | Exports | voir [19. Exports et imports](19-exports-imports.md) |
 
