@@ -37,6 +37,15 @@ Ce guide s'adresse à la personne qui installe et administre un serveur CICADA. 
 
 CICADA tourne entièrement dans des conteneurs Docker ; Docker est installé avec le paquet s'il manque.
 
+!!! warning "Installez CICADA par son paquet Debian, seule méthode prise en charge"
+    CICADA tourne dans des conteneurs Docker, mais ces conteneurs se lancent par le paquet `cicada` ([§ 2](#2-installer)), jamais à la main avec les images `ghcr.io/rnf-si/cicada-*` ni avec le `docker-compose.yml` du dépôt de code, qui sert au développement. Le paquet apporte ce que les images seules n'ont pas :
+
+    - la mise à jour par le bouton, avec retour automatique en cas d'échec ([§ 6](#6-mettre-à-jour)) ;
+    - la sauvegarde de chaque nuit et la restauration ([§ 7](#7-sauvegarder-et-restaurer)) ;
+    - le suivi de l'instance par les mainteneurs (version, état, avis de mise à jour) et ce qui en dépend : page RGPD, adhésion à l'exploration nationale ([§ 3.8](#38-consentement-rgpd-optionnel)).
+
+    Une instance lancée avec les seules images Docker fonctionne, mais sans rien de tout cela, et sans message pour vous le signaler.
+
 ### Trois choix à faire avant d'ouvrir le formulaire
 
 | Choix | Options | Comment trancher |
@@ -213,7 +222,7 @@ Tout cela se règle aussi plus tard dans *Administration > Paramètres > Explora
 
 ### 3.8 Consentement RGPD (optionnel)
 
-Le suivi technique (version, heartbeat quotidien) est anonyme et ne demande pas de consentement. Cocher la case transmet en plus aux mainteneurs le nom de la structure et un e-mail de contact, pour pouvoir vous prévenir (mise à jour de sécurité…).
+Le suivi technique (version, état de l'instance, heartbeat envoyé chaque nuit par le paquet) est anonyme et ne demande pas de consentement. Cocher la case transmet en plus aux mainteneurs le nom de la structure et un e-mail de contact, pour pouvoir vous prévenir (mise à jour de sécurité…).
 
 ---
 
