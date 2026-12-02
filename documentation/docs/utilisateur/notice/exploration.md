@@ -16,7 +16,7 @@ Les résultats peuvent être triés (pertinence, ordre alphabétique, plus réce
 
 ## 3.8.1. Où chercher le mot ?
 
-Le panneau de filtres s'ouvre sur un bloc « **Portée de la recherche** ». **Le mot est toujours cherché dans l'élément lui-même** : son libellé et les espèces, habitats, protocoles ou références qui lui sont rattachés. Trois interrupteurs, chacun accompagné d'une aide, permettent d'élargir le champ de la recherche :
+Le panneau de filtres s'ouvre sur un bloc « **Portée de la recherche** ». **Le mot est toujours cherché dans l'élément lui-même** : son libellé et les espèces, habitats, protocoles ou références qui lui sont rattachés. Pour une action, ce sont aussi ses types d'action (principal et complémentaires) et ce que chacun comprend : « piézomètre » trouve une action typée « Études hydrologiques », même si son titre ne le dit pas. Trois interrupteurs, chacun accompagné d'une aide, permettent d'élargir le champ de la recherche :
 
 - « **Aussi dans les descriptions** » : recherche dans le texte libre de l'élément (description, état de l'enjeu) ;
 - « **Aussi dans les éléments parents** » : recherche dans l'ensemble des éléments parentaux de l'arborescence du plan. Par exemple, un indicateur ressort si son objectif ou son enjeu porte le mot ;

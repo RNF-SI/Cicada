@@ -369,6 +369,14 @@ def definition_du_type(definition: DefinitionVersion, code: str, libelle: str) -
     return PREFIXE_MOTS_CLES + ' ; '.join(mots) if mots else libelle
 
 
+def precisions_du_type(nom: Nomenclature | None) -> str:
+    """Précisions de niveau 4 d'un type (« Suivis piézométriques ; … »), lues
+    dans sa définition ; '' quand elle n'en porte pas (définition = libellé ou
+    phrase d'explication). Servent à la recherche de l'exploration (#914)."""
+    texte = (nom.definition or '') if nom is not None else ''
+    return texte[len(PREFIXE_MOTS_CLES):].strip() if texte.startswith(PREFIXE_MOTS_CLES) else ''
+
+
 def activer(version: VersionReferentielActions) -> None:
     """Rend actifs les types de la version (avec leurs libellés), et eux
     seuls, dans TYPE_ACTION. Les catégories des réserves ne sont pas touchées
@@ -1132,6 +1140,7 @@ class ResolveurTypesImport:
 
     def __init__(self):
         self._index = {}
+        self._precisions = None
         self._definition = None
         self._definition_lue = False
 
@@ -1147,6 +1156,29 @@ class ResolveurTypesImport:
                     par_libelle.setdefault(_cle(n.label), n)
             self._index[actif] = (par_code, par_libelle)
         return self._index[actif]
+
+    def _par_precision(self, valeur: str):
+        """#914 — type actif désigné par une de ses précisions de niveau 4, à
+        condition qu'il soit le seul à l'avoir ; None sinon. La parenthèse
+        d'une précision (« Suivis piézométriques (dont relevés des
+        piézomètres) ») est facultative. Une précision peut contenir elle-même
+        « ; » : toute suite de segments consécutifs en est une candidate."""
+        if self._precisions is None:
+            index = defaultdict(set)
+            types = {}
+            for n in Nomenclature.objects.filter(id_type__mnemonique=TYPE_ACTION, actif=True):
+                segments = [s.strip() for s in precisions_du_type(n).split(' ; ') if s.strip()]
+                for i in range(len(segments)):
+                    for j in range(i + 1, len(segments) + 1):
+                        candidate = ' ; '.join(segments[i:j])
+                        for forme in {candidate, re.sub(r'\s*\([^()]*\)\s*$', '', candidate)}:
+                            if forme:
+                                index[_cle(forme)].add(n.pk)
+                types[n.pk] = n
+            self._precisions = (index, types)
+        index, types = self._precisions
+        trouves = index.get(_cle(valeur)) or set()
+        return types[next(iter(trouves))] if len(trouves) == 1 else None
 
     def _ancien_de_ce_nom(self, code: str, libelle: str):
         """Type désactivé qui porte ce code **et** ce libellé : d'une version à
@@ -1214,6 +1246,11 @@ class ResolveurTypesImport:
             ancien = self._trouver(False, c, v, l)
             if ancien is not None:
                 return self._depuis_ancien(ancien)
+        # Ni code ni libellé : un libellé de niveau 4 (#914).
+        for v in (valeur, libelle):
+            precise = self._par_precision(v) if v else None
+            if precise is not None:
+                return TypeImporte(precise)
         return None
 
     def _depuis_ancien(self, ancien: Nomenclature) -> TypeImporte:

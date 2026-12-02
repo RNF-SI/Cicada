@@ -94,7 +94,8 @@ Une fiche (onglet) par action dont le suivi est saisi l'année choisie (`build_f
 - **Type d'action** écrit `CODE — libellé` (`libelle_type_action()`). À l'import (`ResolveurTypesImport`) :
   - type d'une version antérieure → converti par la table de la version en service : sûre / probable → équivalent ; à arbitrer → gardé et « à actualiser », inscrit dans le passage en service (`journaliser_import()`) ;
   - code et libellé en désaccord → le libellé est suivi (un même code peut changer de sens d'une version à l'autre, voir [20. Référentiels](20-referentiels.md)) ;
-  - type inconnu → erreur.
+  - ni code ni libellé reconnus, mais un libellé de niveau 4 de Gestref (« Suivis piézométriques », parenthèse facultative) → le type actif qui le porte dans ses précisions, s'il est **seul** à le porter (#914, `_par_precision()`) ;
+  - type inconnu, ou précision portée par plusieurs types → erreur.
 - **Référentiel de la structure** (#770) : colonne « type d'action (référentiel de la structure) », utilisée seulement si la colonne Gestref est vide ; une valeur sans équivalent est une erreur. L'étape « Correspondance avec Gestref » (*Paramètres › Import*) envoie les choix dans le champ `appariements` (JSON `{valeur: id}`). Ils sont gardés **par organisme** (gestionnaire du site principal, à défaut celui de l'utilisateur) dans `AppariementTypeAction` et proposés aux imports suivants (`apps/plans/appariements_types_action.py`).
 
 Import en masse de sites : voir [15. Import en masse](15-import-masse.md).

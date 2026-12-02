@@ -28,6 +28,7 @@ from apps.plans.models_indicateurs import (
     Indicateur, libelle_sorte_indicateur, sorte_indicateur,
 )
 from apps.plans.models_operations import Operation
+from apps.plans.referentiel_actions import precisions_du_type
 from apps.users.models import CorOgSite
 
 from . import identite
@@ -56,8 +57,9 @@ INDEXED_STATUSES = PlanGestion.VALIDATED_STATUSES
 #: actions), 3 = #681/#682 (ascendance `chemin`, `enjeu_slug`, descendance
 #: `enfants`), 4 = #780 (`codes_referentiel` : type d'action, PressRef, taxons,
 #: habitats, pour relier les versions de référentiel), 5 = sorte d'un
-#: indicateur (`sous_type`) déduite de sa place quand aucun type n'est saisi.
-INDEX_VERSION = 5
+#: indicateur (`sous_type`) déduite de sa place quand aucun type n'est saisi,
+#: 6 = #914 (précisions de niveau 4 des types d'action, types complémentaires).
+INDEX_VERSION = 6
 
 
 def _maillon(type_contenu, objet, libelle=None):
@@ -539,6 +541,11 @@ def _documents_actions(plan, facettes, branche):
                 # Catégorie et type d'action : « CS », « Suivi des plantes »…
                 f"{categorie.mnemonique} {categorie.label}" if categorie else None,
                 operation.id_type_action.label if operation.id_type_action_id else None,
+                # #914 — précisions de niveau 4 (Gestref) du type principal,
+                # puis libellés et précisions des types complémentaires.
+                precisions_du_type(operation.id_type_action),
+                *(texte for t in operation.complementaires()
+                  for texte in (t.label, precisions_du_type(t))),
                 # Protocoles standardisés du suivi : chercher « STOC » doit
                 # remonter les actions qui l'appliquent, pas seulement celles
                 # qui le nomment.
