@@ -1028,6 +1028,92 @@ describe('EnjeuxListComponent', () => {
     });
   });
 
+  describe('pastille « métrique associée » : aller à la métrique', () => {
+    beforeEach(() => {
+      setup();
+      // Le défilement attend le rendu par minuterie : inutile ici.
+      jest.useFakeTimers();
+      (router.navigate as jest.Mock).mockClear();
+    });
+    afterEach(() => jest.useRealTimers());
+
+    /** Métrique 9901 sous l'enjeu affiché (OO → RA), 9902 sous un autre enjeu (OLT → NE). */
+    function semer(): void {
+      const affiche = JSON.parse(JSON.stringify(mockEnjeu1));
+      affiche.facteurs_influence[0].pressions[0].objectifs_operationnels[0]
+        .resultats_attendus[0].indicateurs = [
+          { id_indicateur: 8801, metriques: [{ id_metrique: 9901 }] },
+        ];
+      const autre = JSON.parse(JSON.stringify(mockEnjeu2));
+      autre.objectifs_long_terme = [{
+        id_olt: 601,
+        niveaux_exigence: [{
+          id_ne: 771,
+          indicateurs: [{ id_indicateur: 8802, metriques: [{ id_metrique: 9902 }] }],
+        }],
+      }];
+      component.planEnjeuxData.set({ ...mockPlanEnjeuxResponse, enjeux: [affiche, autre] });
+      component['selectedEnjeuSlug'].set('protection-zones-humides');
+    }
+
+    it('situe chaque métrique : enjeu affiché, autre enjeu, ou introuvable', () => {
+      semer();
+
+      expect(component.emplacementMetrique(9901)).toEqual({
+        slug: 'protection-zones-humides', libelle: 'Protection zones humides', ailleurs: false,
+      });
+      expect(component.emplacementMetrique(9902)).toEqual({
+        slug: 'biodiversite-aquatique', libelle: 'Biodiversité aquatique', ailleurs: true,
+      });
+      expect(component.emplacementMetrique(12345)).toBeNull();
+    });
+
+    it('dans l\'enjeu affiché : déplie les parents sans changer de page', () => {
+      semer();
+      component.expandedRaIds.set(new Set());
+
+      component.allerAMetrique(9901);
+
+      expect(router.navigate).not.toHaveBeenCalled();
+      expect(component.activeTab()).toBe('operations');
+      expect(component.expandedOoIds().has(1001)).toBe(true);
+      expect(component.expandedRaIds().has(1101)).toBe(true);
+      expect(component.expandedOoIndicateurIds().has(8801)).toBe(true);
+    });
+
+    it('dans un autre enjeu : ouvre cet enjeu, puis déplie jusqu\'à la métrique', async () => {
+      semer();
+      component.collapsedNeIds.set(new Set([771]));
+      (router.navigate as jest.Mock).mockImplementation(() => {
+        // La route fait de l'enjeu visé l'enjeu affiché.
+        component['selectedEnjeuSlug'].set('biodiversite-aquatique');
+        return Promise.resolve(true);
+      });
+
+      component.allerAMetrique(9902);
+      // Rien n'est déplié avant que la page de l'enjeu soit ouverte.
+      expect(component.expandedOltIds().has(601)).toBe(false);
+      await Promise.resolve();
+
+      expect(router.navigate).toHaveBeenCalledWith(['/plans', 'plan-test', 'enjeux', 'biodiversite-aquatique']);
+      expect(component.activeTab()).toBe('olt');
+      expect(component.expandedOltIds().has(601)).toBe(true);
+      expect(component.collapsedNeIds().has(771)).toBe(false);
+      expect(component.expandedIndicateurIds().has(8802)).toBe(true);
+    });
+
+    it('navigation refusée : aucune ancre ne reste en attente', async () => {
+      semer();
+      (router.navigate as jest.Mock).mockResolvedValue(false);
+
+      component.allerAMetrique(9902);
+      await Promise.resolve();
+
+      expect(component.pendingScrollToAnchor()).toBeNull();
+      expect(component.expandedOltIds().has(601)).toBe(false);
+    });
+  });
+
   // =========================================================================
   // Delete enjeu
   // =========================================================================

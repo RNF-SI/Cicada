@@ -2440,6 +2440,22 @@
   i { font-size: 0.85rem; }
 }
 
+// Pastille cliquable : mène à la ligne de la métrique dans l'arborescence.
+button.op-metrique-chip--lien {
+  border: 0;
+  font-family: inherit;
+  line-height: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &:hover { background: rgba($primary-color, 0.18); }
+  &:focus-visible {
+    outline: 2px solid $primary-color;
+    outline-offset: 2px;
+  }
+}
+
 // #546 — Métriques associées affichées dans le volet ouvert de l'action
 .operation-metriques-detail {
   display: flex;

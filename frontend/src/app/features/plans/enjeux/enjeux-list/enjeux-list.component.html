@@ -1163,7 +1163,7 @@
                                                     </thead>
                                                     <tbody>
                                                       @for (met of ind.metriques; track met.id_metrique) {
-                                                        <tr [id]="'metrique-row-' + met.id_metrique">
+                                                        <tr [id]="'metrique-' + met.id_metrique">
                                                           <td>{{ met.nom_metrique }}</td>
                                                           <td>{{ met.unite || '-' }}</td>
                                                           <td>{{ met.ponderation || '-' }}</td>
@@ -2061,7 +2061,7 @@
                                             </thead>
                                             <tbody>
                                               @for (met of ind.metriques; track met.id_metrique) {
-                                                <tr [id]="'metrique-row-' + met.id_metrique">
+                                                <tr [id]="'metrique-' + met.id_metrique">
                                                   <td>{{ met.nom_metrique }}</td>
                                                   <td>{{ met.unite || '-' }}</td>
                                                   <td>{{ met.ponderation || '-' }}</td>
@@ -2650,12 +2650,26 @@
                                                     <span class="meta-label">{{ 'enjeux.operations.metriquesAssocieesLabel' | translate }} :</span>
                                                     @if (opMets.length) {
                                                       @for (m of opMets; track m.id_metrique) {
-                                                        <span class="op-metrique-chip" [matTooltip]="'enjeux.operations.metriqueLinkedTooltip' | translate">
+                                                        @let lieu = emplacementMetrique(m.id_metrique);
+                                                        <ng-template #pastille>
                                                           <i class="fi fi-rr-ruler-horizontal"></i> {{ m.nom_metrique }}
                                                           @if (m.indicateur_nom) {
                                                             <span class="op-metrique-indicateur">— {{ m.indicateur_nom }}</span>
                                                           }
-                                                        </span>
+                                                        </ng-template>
+                                                        @if (lieu) {
+                                                          <button type="button" class="op-metrique-chip op-metrique-chip--lien"
+                                                                  [matTooltip]="lieu.ailleurs
+                                                                    ? ('enjeux.operations.metriqueVoirAilleursTooltip' | translate:{ enjeu: lieu.libelle })
+                                                                    : ('enjeux.operations.metriqueVoirTooltip' | translate)"
+                                                                  (click)="$event.stopPropagation(); allerAMetrique(m.id_metrique)">
+                                                            <ng-container [ngTemplateOutlet]="pastille"></ng-container>
+                                                          </button>
+                                                        } @else {
+                                                          <span class="op-metrique-chip" [matTooltip]="'enjeux.operations.metriqueLinkedTooltip' | translate">
+                                                            <ng-container [ngTemplateOutlet]="pastille"></ng-container>
+                                                          </span>
+                                                        }
                                                       }
                                                     } @else {
                                                       <span class="op-trace-badge op-trace-sans-metrique" [matTooltip]="'enjeux.operations.sansMetriqueTooltip' | translate">

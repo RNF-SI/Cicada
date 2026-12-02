@@ -45,6 +45,7 @@ Un enjeu porte aussi ses taxons (TaxRef), habitats (HabRef), objets géologiques
 - Le **score automatique d'un indicateur** pour une année (`auto-score/`, qui pré-remplit la saisie annuelle) est la moyenne des scores de ses métriques pondérée par `ponderation` (1 par défaut). Pour chaque métrique, il retient la mesure la plus récente de l'année, sinon la plus récente toutes années. Une métrique sans score n'entre pas dans la moyenne. Le niveau s'obtient par `arrondi_score()` (`views_indicateurs.py`) : arrondi au plus proche, x,5 vers le haut, borné à 1-5, comme l'écran (`Math.round`). La répartition des indicateurs du Bilan utilise le même arrondi (#867).
 - Les indicateurs de **réponse** se rattachent aux actions et se saisissent dans leur fiche ; ils ne comptent pas dans le Bilan des indicateurs.
 - **Niveau « non utilisé » d'une grille numérique.** Une valeur limite s'écrit deux fois (borne sup du niveau de gauche, borne inf du prochain niveau actif à droite). Cocher ou décocher un niveau recale donc les bornes sur les limites affichées (`MetriqueBlockComponent.relierBornes()`) : sinon une borne que l'écran ne montre plus part à l'enregistrement, refusée dès qu'elle atteint la borne sup du même niveau.
+- **Pastilles « Métriques associées » d'une action** : un clic mène à la ligne de la métrique (`allerAMetrique()`), en ouvrant d'abord l'enjeu qui la porte s'il n'est pas affiché ; l'ancre `metrique-<id>` est aussi celle des liens du tableau d'arborescence.
 
 ### Codes affichés
 

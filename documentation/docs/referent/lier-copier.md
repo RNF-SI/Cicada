@@ -2,7 +2,7 @@
 
 Un même élément peut concerner plusieurs parties du plan (un facteur d'influence commun à deux enjeux, une action qui répond à plusieurs indicateurs…). Plutôt que de le saisir (puis suivre) deux fois, les boutons de partage proposent deux choix :
 
-- **Lier :** l'élément reste unique et s'affiche à plusieurs endroits. Toute modification se répercute partout. Un badge (« Lié à plusieurs enjeux », « Liée à plusieurs métriques »…) le signale.
+- **Lier :** l'élément reste unique et s'affiche à plusieurs endroits. Toute modification se répercute partout. Un badge (« Lié à plusieurs enjeux », « Liée à plusieurs métriques »…) le signale. Dépliez une action pour lire ses « **Métriques associées** » : cliquez sur l'une d'elles pour afficher sa ligne dans l'arborescence, y compris quand elle se trouve sous un autre enjeu.
 - **Copier** : crée un duplicata indépendant (avec tout son contenu), modifiable séparément.
 
 Sont concernés : les facteurs d'influence, les objectifs opérationnels, les résultats attendus, les actions et les indicateurs (pour un indicateur, la copie se fait par « Dupliquer cet indicateur »). Un élément lié peut être retiré d'un emplacement (« Retirer d'ici ») sans être supprimé des autres. Retiré de son dernier emplacement, il est supprimé : s'il porte du suivi saisi, le retrait est refusé comme une suppression ([§ 4.5.1](enjeux.md#451-supprimer-un-élément-qui-porte-du-suivi)).

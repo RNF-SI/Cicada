@@ -678,7 +678,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         // sauvegardé pour le nouvel enjeu. Au premier load, applyPostLoadNavigation
         // s'en occupera après le chargement des données.
         if (previousEnjeuSlug && previousEnjeuSlug !== enjeuSlug) {
-          const hasUrlScrollTarget = !!this.pendingScrollToOperation() || !!this.pendingScrollToMetrique();
+          const hasUrlScrollTarget = !!this.pendingScrollToOperation() || !!this.pendingScrollToMetrique()
+            || !!this.pendingScrollToAnchor();
           this.restoreUiState(hasUrlScrollTarget);
           this.hasRestoredUiState = true;
         }
@@ -994,6 +995,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
             if (isInd || isMet) {
               this.activeTab.set('olt');
               expandOlt(olt.id_olt);
+              // Un niveau d'exigence replié cacherait la cible.
+              this.collapsedNeIds.update(s => { const ns = new Set(s); ns.delete(ne.id_ne); return ns; });
               expandIndicateur(ind.id_indicateur);
               return;
             }
@@ -1011,6 +1014,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
                 if (isInd || isMet) {
                   this.activeTab.set('operations');
                   expandOo(oo.id_oo);
+                  this.expandedRaIds.update(s => { const ns = new Set(s); ns.add(ra.id_ra); return ns; });
                   expandOoIndicateur(ind.id_indicateur);
                   return;
                 }
@@ -5433,6 +5437,73 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     return (op.metriques || []).filter(m =>
       m.indicateur_type !== 'REPONSE' && (m.nom_metrique || '').trim().length > 0,
     );
+  }
+
+  /**
+   * Enjeux (ou FCR) sous lesquels chaque métrique du plan est affichée. Une
+   * métrique peut apparaître sous plusieurs enjeux quand son facteur d'influence
+   * est partagé (#552).
+   */
+  private enjeuxParMetrique = computed(() => {
+    const carte = new Map<number, { slug: string; libelle: string }[]>();
+    for (const enjeu of [...this.enjeux(), ...this.fcr()]) {
+      if (!enjeu.slug) continue;
+      const lieu = { slug: enjeu.slug, libelle: enjeu.intitule_court || enjeu.libelle };
+      const noter = (indicateurs: Indicateur[] | undefined) => {
+        for (const ind of indicateurs || []) {
+          for (const met of ind.metriques || []) {
+            const lieux = carte.get(met.id_metrique) ?? [];
+            if (!lieux.includes(lieu)) lieux.push(lieu);
+            carte.set(met.id_metrique, lieux);
+          }
+        }
+      };
+      for (const olt of enjeu.objectifs_long_terme || []) {
+        for (const ne of olt.niveaux_exigence || []) noter(ne.indicateurs);
+      }
+      for (const fi of enjeu.facteurs_influence || []) {
+        for (const p of fi.pressions || []) {
+          for (const oo of p.objectifs_operationnels || []) {
+            for (const ra of oo.resultats_attendus || []) noter(ra.indicateurs);
+          }
+        }
+      }
+    }
+    return carte;
+  });
+
+  /**
+   * Où afficher une métrique associée à une action : l'enjeu ouvert s'il la
+   * porte, sinon le premier qui la porte. `null` = métrique absente de
+   * l'arborescence chargée (la pastille reste alors un simple libellé).
+   */
+  emplacementMetrique(metriqueId: number): { slug: string; libelle: string; ailleurs: boolean } | null {
+    const lieux = this.enjeuxParMetrique().get(metriqueId);
+    if (!lieux?.length) return null;
+    const ici = lieux.find(l => l.slug === this.selectedEnjeuSlug());
+    return ici ? { ...ici, ailleurs: false } : { ...lieux[0], ailleurs: true };
+  }
+
+  /**
+   * Clic sur une pastille « métrique associée » : ouvre l'enjeu qui porte la
+   * métrique si ce n'est pas celui affiché, déplie ses parents, puis défile
+   * jusqu'à sa ligne et la met brièvement en évidence.
+   */
+  allerAMetrique(metriqueId: number): void {
+    const planSlug = this.planSlug();
+    const lieu = this.emplacementMetrique(metriqueId);
+    if (!planSlug || !lieu) return;
+    this.pendingScrollToAnchor.set(`metrique-${metriqueId}`);
+    if (!lieu.ailleurs) {
+      this.expandAndScrollToAnchor();
+      return;
+    }
+    // L'ancre posée avant la navigation empêche le changement d'enjeu de
+    // restaurer son ancienne position de défilement par-dessus.
+    this.router.navigate(['/plans', planSlug, 'enjeux', lieu.slug]).then(ok => {
+      if (ok) this.expandAndScrollToAnchor();
+      else this.pendingScrollToAnchor.set(null);
+    });
   }
 
   navigateToEditOperation(operationId: number): void {
