@@ -39,7 +39,10 @@ from apps.users.permissions import IsReferent, IsSuperAdmin, IsAdminOrganisme
 from .permissions import CanModifyOnlyDraftPlan, IsReferentOrReadOnly, PeutEcrireLePlan, PeutGererLeSite
 from .access import assert_plan_access, plan_scope_q, scope_by_plan
 from .exploration import LectureExplorationMixin
-from .suivi_porte import SuppressionSansPerteDeSuiviMixin, refuser_si_suivi, supprimer_sans_orphelines
+from .suivi_porte import (
+    SuppressionSansPerteDeSuiviMixin, confirmation_donnee, refuser_si_suivi,
+    supprimer_sans_orphelines,
+)
 from .filters_enjeux import EnjeuFilter, ResponsabiliteFilter
 from .reorder import do_reorder
 
@@ -882,12 +885,15 @@ class FacteurInfluenceViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorati
 
         # #829 — le dernier lien retiré, le facteur est supprimé (par le
         # signal) : refusé s'il emporte du suivi, avant de toucher au lien.
-        if not CorFacteurEnjeu.objects.filter(
-            id_facteur_influence=facteur
-        ).exclude(id_enjeu_id=enjeu_id).exists():
-            refuser_si_suivi(facteur)
-
+        # #919 — confirmé (`?effacer_suivi=1`), il part avec son suivi, et les
+        # actions qu'il laisserait sans rattachement avec lui (#885).
         with transaction.atomic():
+            detachees = []
+            if not CorFacteurEnjeu.objects.filter(
+                id_facteur_influence=facteur
+            ).exclude(id_enjeu_id=enjeu_id).exists():
+                detachees = refuser_si_suivi(
+                    facteur, confirme=confirmation_donnee(request), acteur=request.user) or []
             CorFacteurEnjeu.objects.filter(
                 id_facteur_influence=facteur, id_enjeu_id=enjeu_id
             ).delete()
@@ -896,6 +902,8 @@ class FacteurInfluenceViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorati
             # `delete_orphaned_facteur_influence` a déjà supprimé le facteur.
             if not CorFacteurEnjeu.objects.filter(id_facteur_influence=facteur).exists():
                 FacteurInfluence.objects.filter(pk=facteur.pk).delete()
+                for op in detachees:
+                    op.delete()
                 return Response(status=status.HTTP_204_NO_CONTENT)
 
             facteur.id_utilisateur_maj = request.user
@@ -1525,7 +1533,8 @@ class ObjectifOperationnelViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplo
                 # contrôlé AVANT le retrait du lien, qui le supprime (signal,
                 # #832) ; #885 — les actions sans suivi qu'il laisserait
                 # orphelines partent avec lui.
-                supprimer_sans_orphelines(oo)
+                supprimer_sans_orphelines(
+                    oo, confirme=confirmation_donnee(request), acteur=request.user)
                 return Response(status=status.HTTP_204_NO_CONTENT)
             oo.pressions.remove(pression_id)
 

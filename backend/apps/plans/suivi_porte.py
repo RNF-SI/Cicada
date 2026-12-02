@@ -1,14 +1,23 @@
-"""#829 — Supprimer un élément de l'arborescence n'emporte jamais de suivi saisi.
+"""#829 — Supprimer un élément de l'arborescence n'emporte jamais de suivi
+saisi sans que l'utilisateur l'ait vu et confirmé (#919).
 
 Un plan validé peut repasser en brouillon : son arborescence redevient
 modifiable alors qu'elle porte le suivi (réalisations des actions, mesures,
 scores des indicateurs) — depuis #803, tout le suivi du rang. Supprimer une
-action, une métrique ou l'un de leurs parents l'effaçait en cascade.
+action, une métrique ou l'un de leurs parents l'effaçait en cascade, sans un mot.
 
 La suppression est refusée (409 ``porte_du_suivi``) tant que ce qu'elle
-emporterait contient du suivi réalisé, avec la liste des éléments à effacer
-d'abord et l'écran où le faire. Ce qui sera supprimé est lu par le
-``Collector`` de Django : exactement les lignes de la cascade, à tout niveau.
+emporterait contient du suivi réalisé, avec la liste de ce suivi. Ce qui sera
+supprimé est lu par le ``Collector`` de Django : exactement les lignes de la
+cascade, à tout niveau.
+
+#919 — sur un brouillon, ce refus se **confirme** : la réponse porte
+``confirmation``, le nom du paramètre d'URL à renvoyer (``?effacer_suivi=1``).
+Confirmée, la suppression part avec son suivi — actions suivies qu'elle
+laisserait sans rattachement comprises (#885) — et le journal d'activité du
+plan garde la liste de ce qui a été effacé. La confirmation ne donne aucun
+droit : droit d'écrire le plan et verrou brouillon s'appliquent avant. Le
+remplacement de toute l'arborescence par import (#907) ne se confirme pas.
 
 Le prévu (programmation, ajustements de la planification annuelle #794) n'est
 pas du suivi : il part avec l'action, comme avant.
@@ -21,6 +30,14 @@ from rest_framework import status
 from rest_framework.exceptions import APIException
 
 CODE = 'porte_du_suivi'
+#: #919 — paramètre d'URL qui confirme une suppression emportant du suivi.
+PARAMETRE_CONFIRMATION = 'effacer_suivi'
+
+
+def confirmation_donnee(request) -> bool:
+    """La requête confirme-t-elle l'effacement du suivi (``?effacer_suivi=1``) ?"""
+    valeur = getattr(request, 'query_params', {}).get(PARAMETRE_CONFIRMATION, '')
+    return str(valeur).strip().lower() in ('1', 'true', 'oui')
 
 OU_ACTION = ("Suivis › Suivi des actions : ouvrir la saisie de chaque année citée, "
              "bouton « Effacer la saisie de <année> »")
@@ -239,39 +256,70 @@ def libelle_objet(instance):
     return str(instance)
 
 
-def refuser_si_suivi(instance):
+def refuser_si_suivi(instance, confirme=False, acteur=None):
     """Lève ``SuppressionBloqueeParLeSuivi`` (409) si supprimer ``instance``
-    effacerait du suivi saisi, ou détacherait une action suivie (#885).
+    effacerait du suivi saisi, ou détacherait une action suivie (#885), sans
+    que l'utilisateur l'ait confirmé (#919).
 
-    Sinon, rend les actions que la suppression détacherait (sans suivi) : à
-    supprimer avec ``instance`` (:func:`supprimer_sans_orphelines`)."""
+    Sinon, rend les actions que la suppression détacherait : à supprimer avec
+    ``instance`` (:func:`supprimer_sans_orphelines`). Sans suivi emporté, ce
+    sont des actions sans suivi ; après confirmation, les actions suivies en
+    font partie — elles ne restent pas, invisibles, avec leur suivi."""
     elements = suivi_emporte(instance)
     if not elements:
         return actions_detachees(_lignes_emportees([instance]))
     plan = instance.get_plan_de_gestion() if hasattr(instance, 'get_plan_de_gestion') else None
     brouillon = plan is not None and plan.statut == 'draft'
-    if brouillon:
-        # #901 — un élément ne se supprime que sur un brouillon, où le suivi ne
-        # s'efface pas depuis l'écran : renvoyer vers « Effacer la saisie »
-        # menait à une impasse. La sortie est une nouvelle version du plan.
-        for element in elements:
+    for element in elements:
+        if brouillon:
+            # #901 — sur un brouillon, le suivi ne s'efface pas depuis l'écran.
             element['ou'] = ''
-        detail = (f"« {libelle_objet(instance)} » ne peut pas être supprimé : du suivi est saisi "
-                  "sur ce qu'il contient, et il serait effacé avec lui. Sur un plan en brouillon, "
-                  "le suivi ne s'efface pas. Pour retirer cet élément, faites-le dans une "
-                  "nouvelle version du plan : son brouillon ne porte pas encore le suivi, et le "
-                  "suivi des éléments retirés reste consultable sur la version actuelle.")
-    else:
-        detail = (f"« {libelle_objet(instance)} » ne peut pas être supprimé : du suivi est "
-                  "saisi sur ce qu'il contient, et il serait effacé avec lui. Effacez "
-                  "d'abord le suivi des éléments ci-dessous, puis recommencez la suppression.")
-    raise SuppressionBloqueeParLeSuivi({
+    if brouillon and confirme:
+        _journaliser_suivi_efface(instance, plan, elements, acteur)
+        return actions_detachees(_lignes_emportees([instance]))
+    corps = {
         'code': CODE,
-        'detail': detail,
         # Chaîne, pas booléen : DRF convertit en texte les valeurs du détail.
         'statut_plan': plan.statut if plan is not None else '',
         'elements': elements,
-    })
+    }
+    if brouillon:
+        # #919 — un élément ne se supprime que sur un brouillon : la
+        # suppression se confirme, au vu du suivi qu'elle efface. L'autre
+        # voie reste dite (#901) : une nouvelle version du plan garde le suivi.
+        corps['confirmation'] = PARAMETRE_CONFIRMATION
+        corps['detail'] = (
+            f"« {libelle_objet(instance)} » porte du suivi saisi. Le supprimer effacera "
+            "définitivement le suivi des éléments ci-dessous. Pour garder ce suivi, faites "
+            "plutôt la suppression dans une nouvelle version du plan : son brouillon ne porte "
+            "pas encore le suivi, et le suivi des éléments retirés reste consultable sur la "
+            "version actuelle.")
+    else:
+        corps['detail'] = (
+            f"« {libelle_objet(instance)} » ne peut pas être supprimé : du suivi est "
+            "saisi sur ce qu'il contient, et il serait effacé avec lui. Effacez "
+            "d'abord le suivi des éléments ci-dessous, puis recommencez la suppression.")
+    raise SuppressionBloqueeParLeSuivi(corps)
+
+
+def _journaliser_suivi_efface(instance, plan, elements, acteur):
+    """#919 — Trace au journal du plan : l'élément supprimé et le suivi effacé
+    avec lui, qu'aucun écran ne montrera plus."""
+    from apps.core.services import ActivityService
+
+    nom = libelle_objet(instance)
+    ActivityService.log_plan_activity(
+        plan, 'delete', acteur,
+        f"« {nom} » supprimé avec le suivi saisi sur ce qu'il contenait "
+        f"({len(elements)} élément{'s' if len(elements) > 1 else ''} suivi"
+        f"{'s' if len(elements) > 1 else ''}).",
+        metadata={
+            'element_supprime': {'type': type(instance).__name__, 'id': instance.pk, 'libelle': nom},
+            'suivi_efface': [
+                {'type': str(e['type']), 'libelle': str(e['libelle']), 'suivi': str(e['suivi'])}
+                for e in elements],
+        },
+    )
 
 
 def refuser_remplacement_si_suivi(plan, lots):
@@ -351,17 +399,17 @@ def reattacher_partages(instance):
     return total
 
 
-def supprimer_sans_orphelines(instance, supprimer=None):
+def supprimer_sans_orphelines(instance, supprimer=None, confirme=False, acteur=None):
     """Supprime ``instance`` après le contrôle de :func:`refuser_si_suivi`, avec
-    les actions sans suivi qu'elle laisserait sans rattachement (#885) : comme
-    le reste de son contenu, elles partent avec elle. Les enfants partagés qui
-    restent liés ailleurs changent d'abord de porteur (#832) ; un refus annule
-    ce rattachement."""
+    les actions qu'elle laisserait sans rattachement (#885) : comme le reste de
+    son contenu, elles partent avec elle. Les enfants partagés qui restent liés
+    ailleurs changent d'abord de porteur (#832) ; un refus annule ce
+    rattachement. ``confirme`` : l'effacement du suivi emporté est confirmé (#919)."""
     from django.db import transaction
 
     with transaction.atomic():
         reattacher_partages(instance)
-        detachees = refuser_si_suivi(instance) or []
+        detachees = refuser_si_suivi(instance, confirme=confirme, acteur=acteur) or []
         (supprimer or instance.delete)()
         for op in detachees:
             op.delete()
@@ -369,10 +417,13 @@ def supprimer_sans_orphelines(instance, supprimer=None):
 
 class SuppressionSansPerteDeSuiviMixin:
     """ViewSets de l'arborescence : une suppression qui emporterait du suivi
-    saisi, ou détacherait une action suivie, est refusée (409), avec ce qu'il
-    faut effacer d'abord (#829, #885). Les actions sans suivi qu'elle laisserait
-    orphelines partent avec elle."""
+    saisi, ou détacherait une action suivie, est refusée (409) avec la liste de
+    ce suivi (#829, #885), tant qu'elle n'est pas confirmée par
+    ``?effacer_suivi=1`` (#919). Les actions qu'elle laisserait orphelines
+    partent avec elle."""
 
     def perform_destroy(self, instance):
-        supprimer_sans_orphelines(instance, lambda: super(
-            SuppressionSansPerteDeSuiviMixin, self).perform_destroy(instance))
+        supprimer_sans_orphelines(
+            instance,
+            lambda: super(SuppressionSansPerteDeSuiviMixin, self).perform_destroy(instance),
+            confirme=confirmation_donnee(self.request), acteur=self.request.user)

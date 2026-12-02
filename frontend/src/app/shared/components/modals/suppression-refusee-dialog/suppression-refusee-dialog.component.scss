@@ -88,3 +88,16 @@ mat-dialog-content {
   font-size: $font-size-small;
   color: $gray-dark;
 }
+
+// #919 — case « Je comprends… » du mode confirmation.
+.compris {
+  display: block;
+  margin-top: $spacing-sm;
+}
+
+// Bouton destructif : rouge erreur, texte blanc (combinaison AA du design
+// system), par les jetons de Material. Inactif, il garde le gris de Material.
+.confirmer-suppression:not(:disabled) {
+  --mat-button-filled-container-color: #{$error-color};
+  --mat-button-filled-label-text-color: #{$white};
+}

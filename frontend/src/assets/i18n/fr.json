@@ -1744,8 +1744,12 @@
   "modals": {
     "suppressionRefusee": {
       "title": "Suppression impossible : du suivi est saisi",
+      "titreConfirmation": "Supprimer aussi le suivi saisi ?",
       "aEffacer": "À effacer d'abord :",
       "portentDuSuivi": "Éléments qui portent du suivi :",
+      "seraEfface": "Suivi qui sera effacé :",
+      "compris": "Je comprends que ce suivi sera définitivement effacé",
+      "confirmer": "Supprimer et effacer le suivi",
       "ou": "Où :"
     },
     "deactivateUser": {

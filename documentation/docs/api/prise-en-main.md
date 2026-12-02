@@ -96,7 +96,7 @@ Les erreurs de validation (`400`) détaillent les champs en cause :
 | `401` | Jeton absent, invalide ou expiré |
 | `403` | Droits insuffisants, ou plan verrouillé (hors brouillon) |
 | `404` | Ressource inexistante, ou hors du périmètre de l'utilisateur (l'API ne distingue pas les deux cas) |
-| `409` | Conflit métier (par exemple un brouillon enfant existe déjà). Le corps porte un `code` : `element_utilise` (suppression d'un élément encore rattaché à d'autres), `conflit_de_donnees` (doublon, ou donnée modifiée entre-temps), `porte_du_suivi`… |
+| `409` | Conflit métier (par exemple un brouillon enfant existe déjà). Le corps porte un `code` : `element_utilise` (suppression d'un élément encore rattaché à d'autres), `conflit_de_donnees` (doublon, ou donnée modifiée entre-temps), `porte_du_suivi` (la suppression effacerait du suivi saisi : `elements` le liste ; si le corps porte `confirmation`, renvoyez la requête avec ce paramètre d'URL, `?effacer_suivi=1`, pour supprimer quand même)… |
 | `502` | Exploration nationale : hub injoignable, aucun repli sur l'index local |
 | `500` | Erreur interne, journalisée côté serveur avec le même `correlation_id` |
 

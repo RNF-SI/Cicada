@@ -152,7 +152,8 @@ Verrouillés : `PlanGestionViewSet`, enjeux, facteurs, pressions, OLT, NE, OO, R
 Un plan repassé en brouillon redevient modifiable alors qu'il porte le suivi. `SuppressionSansPerteDeSuiviMixin` (`apps/plans/suivi_porte.py`) refuse donc, en **409 `porte_du_suivi`**, la suppression d'un élément de l'arborescence dont la cascade emporterait du suivi réalisé (réalisations, niveau global forcé, mesures, scores ou évaluation forcés d'un indicateur). Ce qui partirait est lu par le `Collector` de Django ; la réponse liste les éléments (`elements` : `type`, `libelle`, `suivi`, `ou`) et donne `statut_plan`. Sur un brouillon (#901), le suivi ne s'efface pas depuis l'écran : `ou` est vide et `detail` propose une nouvelle version du plan au lieu de « effacez d'abord ». Le prévu (programmation, ajustements annuels) part avec l'action.
 
 - Appliqué aux ViewSets enjeu, facteur, pression, OLT, NE, OO, RA, indicateur, métrique, action, et aux `unlink` qui suppriment le dernier rattachement (`refuser_si_suivi()`).
-- À l'écran : `ouvrirSiSuppressionRefusee(dialog, err)` (`shared/components/modals/suppression-refusee-dialog/`).
+- **Le refus se confirme (#919)** : sur un brouillon, la réponse porte `confirmation` (`effacer_suivi`) ; renvoyée avec `?effacer_suivi=1`, la suppression part avec son suivi, tracée au journal du plan. Détail : [16. Arborescence › Supprimer](16-arborescence.md#supprimer).
+- À l'écran : `suiviEmporteInterceptor` demande la confirmation et rejoue la requête ; `ouvrirSiSuppressionRefusee(dialog, err)` (`shared/components/modals/suppression-refusee-dialog/`) affiche un refus qui ne se confirme pas.
 - La suppression du plan lui-même n'y passe pas : elle relève du verrou brouillon et de `rendre_suivi()`.
 
 ### Fichiers des documents (#833)

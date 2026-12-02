@@ -9,7 +9,7 @@ import { RouterTestingModule } from '@angular/router/testing';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateModule, TranslateLoader, TranslateService } from '@ngx-translate/core';
-import { Observable, of, throwError, Subject } from 'rxjs';
+import { EMPTY, Observable, of, throwError, Subject } from 'rxjs';
 
 import { EnjeuxListComponent } from './enjeux-list.component';
 import { EnjeuService } from '../../../../core/services/enjeu.service';
@@ -1111,6 +1111,43 @@ describe('EnjeuxListComponent', () => {
 
       expect(component.pendingScrollToAnchor()).toBeNull();
       expect(component.expandedOltIds().has(601)).toBe(false);
+    });
+  });
+
+  describe('enregistrement des métriques : suppression qui efface du suivi (#919)', () => {
+    beforeEach(() => setup());
+
+    const metrique = (id: number, extra: object = {}): any => ({
+      id_metrique: id, nom_metrique: `Métrique ${id}`, type_metrique: null, unite: '',
+      etat_reference: '', scores: {}, ...extra,
+    });
+
+    it('suppression non confirmée : la métrique est gardée, le reste est enregistré, sans message de refus', (done) => {
+      // La fenêtre de confirmation, annulée, termine l'appel sans réponse ni erreur.
+      mockEnjeuService.deleteMetrique = jest.fn().mockReturnValue(EMPTY);
+      mockEnjeuService.updateMetrique = jest.fn().mockReturnValue(of({ id_metrique: 2 }));
+      const gardee = metrique(1, { _deleted: true });
+      const modifiee = metrique(2);
+
+      component['enregistrerMetriques'](800, [gardee, modifiee]).subscribe((bilan: any) => {
+        expect(mockEnjeuService.updateMetrique).toHaveBeenCalled();
+        expect(gardee._deleted).toBe(false);
+        expect(bilan.supprimees.size).toBe(0);
+        expect(bilan.echecs).toEqual([]);
+        expect(bilan.refusSuppression).toBeUndefined();
+        done();
+      });
+    });
+
+    it('suppression confirmée : la métrique part', (done) => {
+      mockEnjeuService.deleteMetrique = jest.fn().mockReturnValue(of(null));
+      const supprimee = metrique(1, { _deleted: true });
+
+      component['enregistrerMetriques'](800, [supprimee]).subscribe((bilan: any) => {
+        expect(bilan.supprimees.has(supprimee)).toBe(true);
+        expect(bilan.echecs).toEqual([]);
+        done();
+      });
     });
   });
 

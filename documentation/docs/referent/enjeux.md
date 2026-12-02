@@ -32,7 +32,7 @@ Pour ajouter un élément à votre arborescence, cliquez sur le bouton correspon
 
 **Réorganiser par glisser-déposer :** La grande majorité des éléments peuvent être réorganisés, ce qui modifie leur numérotation automatique. Par exemple, une pression peut être déplacée vers un autre facteur, une action vers un autre indicateur, ou l'ordre de tous les enjeux et FCR peut être revu.
 
-**Supprimer un élément** supprime aussi tout ce qu'il contient, après confirmation. Un élément dont le contenu porte du suivi saisi ne peut pas être supprimé : voir [§ 4.5.1](#451-supprimer-un-élément-qui-porte-du-suivi).
+**Supprimer un élément** supprime aussi tout ce qu'il contient, après confirmation. Si son contenu porte du suivi saisi, une seconde confirmation liste le suivi qui sera effacé avec lui : voir [§ 4.5.1](#451-supprimer-un-élément-qui-porte-du-suivi).
 
 <figure markdown="span">
 ![Détails d'un enjeu](../assets/figures/fig39.webp){ loading=lazy }
@@ -50,20 +50,22 @@ Pour ajouter un élément à votre arborescence, cliquez sur le bouton correspon
 
 ## 4.5.1. Supprimer un élément qui porte du suivi
 
-Supprimer un élément de l'arborescence (enjeu, FCR, facteur d'influence, pression, objectif, niveau d'exigence, résultat attendu, indicateur, métrique ou action) supprime aussi tout ce qu'il contient. Pour ne jamais effacer de suivi par mégarde, CICADA **refuse la suppression** quand ce contenu porte du suivi saisi :
+Supprimer un élément de l'arborescence (enjeu, FCR, facteur d'influence, pression, objectif, niveau d'exigence, résultat attendu, indicateur, métrique ou action) supprime aussi tout ce qu'il contient. Pour ne jamais effacer de suivi par mégarde, CICADA **demande une confirmation supplémentaire** quand ce contenu porte du suivi saisi :
 
 - la réalisation d'une action, une année ou plus, ou son niveau de réalisation global ajusté à la main ;
 - les mesures d'une métrique ;
 - les scores d'un indicateur, ou son évaluation globale ajustée à la main.
 
-La même règle vaut pour « Retirer d'ici » quand l'élément n'a plus d'autre emplacement : le retirer reviendrait à le supprimer ([§ 4.6](lier-copier.md)).
+La fenêtre « **Supprimer aussi le suivi saisi ?** » s'ouvre alors. Sous « Suivi qui sera effacé : », elle liste chaque élément concerné et ce qui est saisi (les années, le nombre de mesures). Cochez « **Je comprends que ce suivi sera définitivement effacé** », puis cliquez sur « **Supprimer et effacer le suivi** » : l'élément est supprimé avec son suivi, et le journal d'activité du plan en garde la trace. « **Annuler** » ne supprime rien.
 
-Une action rattachée à plusieurs métriques n'appartient pas qu'à un élément : supprimer l'une de ses métriques, ou un élément qui la contient, la laisse en place tant qu'il lui reste une autre métrique. Si c'était sa dernière, l'action part avec l'élément ; si elle porte du suivi, la suppression est refusée et la fenêtre la nomme.
+Effacer du suivi est définitif. Pour le garder, faites plutôt la suppression dans une nouvelle version du plan ([§ 4.1.1](creer-plan.md#411-partir-dun-plan-existant)) : son brouillon ne porte pas encore le suivi, et le suivi des éléments retirés reste consultable sur la version actuelle ([§ 4.9.5](suivi.md#495-le-suivi-dune-version-à-lautre)). La programmation d'une action et les ajustements de sa planification annuelle ne demandent pas cette confirmation : ils partent avec elle.
 
-La fenêtre « **Suppression impossible : du suivi est saisi** » s'ouvre alors. Sous « Éléments qui portent du suivi : », elle liste chacun d'eux et ce qui est saisi (les années, le nombre de mesures).
+La même règle vaut pour « Retirer d'ici » quand l'élément n'a plus d'autre emplacement : le retirer revient à le supprimer ([§ 4.6](lier-copier.md)).
 
-Un élément ne se supprime que sur un plan en brouillon, et le suivi ne s'efface pas sur un brouillon : la fenêtre vous propose donc de faire la suppression dans une nouvelle version du plan ([§ 4.1.1](creer-plan.md#411-partir-dun-plan-existant)). Son brouillon ne porte pas encore le suivi, la suppression y passe, et le suivi des éléments retirés reste consultable sur la version actuelle ([§ 4.9.5](suivi.md#495-le-suivi-dune-version-à-lautre)). La programmation d'une action et les ajustements de sa planification annuelle ne bloquent pas : ils partent avec elle.
+Une action rattachée à plusieurs métriques n'appartient pas qu'à un élément : supprimer l'une de ses métriques, ou un élément qui la contient, la laisse en place tant qu'il lui reste une autre métrique. Si c'était sa dernière, l'action part avec l'élément ; si elle porte du suivi, la fenêtre de confirmation la nomme.
+
+Remplacer tout le contenu d'un plan par un import reste refusé quand le plan porte du suivi ([§ 4.3.2](parametrage.md#432-importer-un-plan-depuis-un-fichier-excel)) : la fenêtre « **Suppression impossible : du suivi est saisi** » dit alors pourquoi.
 
 !!! tip "Et si ce suivi a été saisi par erreur ?"
 
-    Effacez-le sur le plan validé, avant de le remettre en brouillon : menu « Suivis », « Suivi des actions », saisie de chaque année concernée, bouton « **Effacer la saisie de** » suivi de l'année ([§ 4.9.2](suivi.md#492-le-suivi-des-actions-de-gestion)) ; pour un indicateur, « Tableau de bord », saisie de l'indicateur, même bouton ([§ 4.9.1](suivi.md#491-le-tableau-de-bord-et-le-suivi-des-indicateurs-état-et-pression)). Effacer une saisie de suivi est définitif.
+    Vous pouvez aussi l'effacer sans supprimer l'élément, sur le plan validé : menu « Suivis », « Suivi des actions », saisie de chaque année concernée, bouton « **Effacer la saisie de** » suivi de l'année ([§ 4.9.2](suivi.md#492-le-suivi-des-actions-de-gestion)) ; pour un indicateur, « Tableau de bord », saisie de l'indicateur, même bouton ([§ 4.9.1](suivi.md#491-le-tableau-de-bord-et-le-suivi-des-indicateurs-état-et-pression)). Effacer une saisie de suivi est définitif.

@@ -17,6 +17,7 @@ import { matomoInterceptor } from './core/interceptors/matomo.interceptor';
 import { planDistantInterceptor } from './core/interceptors/plan-distant.interceptor';
 import { updateInterceptor } from './core/interceptors/update.interceptor';
 import { erreurReseauInterceptor } from './core/interceptors/erreur-reseau.interceptor';
+import { suiviEmporteInterceptor } from './core/interceptors/suivi-emporte.interceptor';
 import { GlobalErrorHandler } from './core/handlers/global-error.handler';
 
 // Enregistrer la locale francaise
@@ -53,7 +54,8 @@ export const appConfig: ApplicationConfig = {
     // Note: loggingInterceptor doit etre avant authInterceptor pour capturer toutes les requetes
     // impersonationInterceptor doit etre apres authInterceptor pour verifier le statut d'impersonnation
     // erreurReseauInterceptor (#860) doit etre avant updateInterceptor : il ne voit que les erreurs que la mise a jour n'a pas absorbees
-    provideHttpClient(withXhr(), withInterceptors([loggingInterceptor, erreurReseauInterceptor, updateInterceptor, planDistantInterceptor, authInterceptor, impersonationInterceptor, matomoInterceptor])),
+    // suiviEmporteInterceptor (#919) doit etre avant authInterceptor : la suppression confirmee est rejouee avec son jeton
+    provideHttpClient(withXhr(), withInterceptors([loggingInterceptor, erreurReseauInterceptor, updateInterceptor, planDistantInterceptor, suiviEmporteInterceptor, authInterceptor, impersonationInterceptor, matomoInterceptor])),
     provideTranslateService({
       defaultLanguage: 'fr',
       loader: provideTranslateHttpLoader({

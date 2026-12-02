@@ -9,7 +9,7 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { FormsModule, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, EMPTY, finalize, forkJoin, map, Observable, of, switchMap } from 'rxjs';
+import { catchError, defaultIfEmpty, EMPTY, finalize, forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import { PlanStatut } from '../../../../core/models/admin.model';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatButtonModule } from '@angular/material/button';
@@ -4322,7 +4322,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
    * suppression refusée la remet dans la liste.
    */
   private enregistrerMetriques(idIndicateur: number, metriques: MetriqueFormData[]): Observable<BilanMetriques> {
-    type Resultat = { met: MetriqueFormData; ok: boolean; suppression: boolean; err?: unknown };
+    type Resultat = { met: MetriqueFormData; ok: boolean; suppression: boolean; err?: unknown; annulee?: boolean };
     const suivre = (met: MetriqueFormData, appel: Observable<any>, suppression = false) =>
       appel.pipe(
         map((res: any): Resultat => {
@@ -4330,6 +4330,11 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
           return { met, ok: true, suppression };
         }),
         catchError((err: unknown) => of<Resultat>({ met, ok: false, suppression, err })),
+        // #919 — une suppression qui effacerait du suivi demande confirmation
+        // (`suiviEmporteInterceptor`) : annulée, l'appel se termine sans
+        // réponse. Sans ce repli, `forkJoin` s'arrêterait sans rien rendre et
+        // l'enregistrement des autres métriques resterait sans suite.
+        defaultIfEmpty({ met, ok: false, suppression, annulee: true } as Resultat),
       );
 
     const ops: Observable<Resultat>[] = [];
@@ -4352,6 +4357,10 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
       for (const r of resultats) {
         r.met._erreur = undefined;
         if (r.ok) continue;
+        if (r.annulee) {
+          r.met._deleted = false;  // suppression non confirmée : la métrique est gardée
+          continue;
+        }
         r.met._erreur = messageErreurApi(r.err) ?? this.translate.instant('enjeux.metriques.partialError');
         r.met._expanded = true;
         if (r.suppression) {

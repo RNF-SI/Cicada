@@ -231,7 +231,7 @@ Fiche complète (statuts, versions, validations administratives, verrou, lecture
 
 **Suppressions**
 - Une version validée ou archivée ne se supprime pas (409 `version_non_brouillon`, sauf super admin) : elle s'archive.
-- Supprimer un élément de l'arborescence qui emporterait du suivi réalisé : 409 `porte_du_suivi` par `SuppressionSansPerteDeSuiviMixin` (`apps/plans/suivi_porte.py`, #829) ; tout nouveau ViewSet de l'arborescence doit en hériter, et tout `unlink` qui supprime appelle `refuser_si_suivi()`. Côté écran : `ouvrirSiSuppressionRefusee()`.
+- Supprimer un élément de l'arborescence qui emporterait du suivi réalisé : 409 `porte_du_suivi` par `SuppressionSansPerteDeSuiviMixin` (`apps/plans/suivi_porte.py`, #829), tant que la suppression n'est pas confirmée (`?effacer_suivi=1`, #919 — tracée au journal du plan) ; tout nouveau ViewSet de l'arborescence doit en hériter, et tout `unlink` qui supprime appelle `refuser_si_suivi(…, confirme=confirmation_donnee(request), acteur=request.user)`. Côté écran : `suiviEmporteInterceptor` demande la confirmation et rejoue la requête (annulée, l'appel se termine sans valeur : un `forkJoin` le prévoit par `defaultIfEmpty`) ; `ouvrirSiSuppressionRefusee()` pour un refus qui ne se confirme pas.
 
 **Gérer un plan** (cycle de vie, exports, suppression, documents, surcharges globales du suivi) = `user_can_manage_plan(user, plan)` (`apps/plans/access.py`), même règle que l'écriture : jamais un test sur le seul rôle. **Écran** : `canManageLifecycle()` lit `peut_gerer` du détail du plan, `canEditPlan()` = ce droit **et** `isPlanDraft()` ; lecteur d'exploration (`accesExploration`) = aucun droit.
 
