@@ -637,6 +637,35 @@ class TestOperationDetailEndpoint:
         assert proto['nom_protocole'] == ''
         assert proto['nb_etp_cycle'] is None
 
+    def test_suivi_garde_une_longue_liste_de_taxons_et_d_habitats(self, api_client, operation_test_data):
+        """Cinq taxons (JSON [{cd_nom, nom_complet}…]) dépassaient 255 caractères :
+        l'action était refusée, et l'écran n'en disait pas le motif."""
+        import json
+        taxons = json.dumps([
+            {'cd_nom': 83409, 'nom_complet': 'Arabis soyeri Reut. & A.L.P.Huet, 1853'},
+            {'cd_nom': 96499, 'nom_complet': 'Epipogium aphyllum Sw., 1814'},
+            {'cd_nom': 115258, 'nom_complet': 'Potamogeton gramineus L., 1753'},
+            {'cd_nom': 122038, 'nom_complet': 'Scrophularia pyrenaica Benth., 1846'},
+            {'cd_nom': 109503, 'nom_complet': 'Neottia cordata (L.) Rich., 1817'},
+        ], ensure_ascii=False)
+        habitats = ', '.join(f'Habitat de tourbière à sphaignes numéro {i} (7110)' for i in range(12))
+        assert len(taxons) > 255 and len(habitats) > 500
+        api_client.force_authenticate(user=operation_test_data['super_admin'])
+
+        response = api_client.post('/api/plans/operations/', {
+            'libelle': 'Suivi des stations de flore patrimoniale',
+            'est_suivi_existant': False,
+            'suivi_inventaire': {
+                'intitule': 'Suivi des stations de flore patrimoniale',
+                'taxon_taxref': taxons, 'habitat_ref': habitats,
+            },
+        }, format='json')
+
+        assert response.status_code == status.HTTP_201_CREATED, response.data
+        suivi = api_client.get(f"/api/plans/operations/{response.data['id_operation']}/").data['suivi_inventaire']
+        assert suivi['taxon_taxref'] == taxons
+        assert suivi['habitat_ref'] == habitats
+
     def test_detail_non_campanule_protocole_roundtrip(self, api_client, operation_test_data):
         """Test create + GET detail with custom protocol returns all fields for edit form."""
         api_client.force_authenticate(user=operation_test_data['super_admin'])

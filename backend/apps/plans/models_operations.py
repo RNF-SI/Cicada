@@ -234,9 +234,9 @@ class SuiviInventaire(models.Model):
         default='',
         help_text=_("Cible secondaire du suivi/inventaire")
     )
-    habitat_ref = models.CharField(
+    # Texte sans limite : la liste grandit avec les habitats cités.
+    habitat_ref = models.TextField(
         _("Référentiel habitat"),
-        max_length=500,
         blank=True,
         default='',
         help_text=_("Référentiel habitat associé (noms, conservé pour l'affichage hérité)")
@@ -321,9 +321,10 @@ class SuiviInventaire(models.Model):
         default='',
         help_text=_("Cible principale (mnémonique nomenclature CIBLE_SUIVI)")
     )
-    taxon_taxref = models.CharField(
+    # JSON [{cd_nom, nom_complet}…] (#563) : texte sans limite, 255 caractères
+    # ne tenaient pas quatre taxons.
+    taxon_taxref = models.TextField(
         _("Taxon - Taxref"),
-        max_length=255,
         blank=True,
         default='',
         help_text=_("Référence taxon dans Taxref")

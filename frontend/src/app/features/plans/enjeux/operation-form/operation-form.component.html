@@ -48,7 +48,7 @@
       <form [formGroup]="form">
         <!-- Error Message -->
         @if (errorMessage()) {
-          <div class="error-banner">
+          <div class="error-banner" role="alert" data-testid="operation-erreur-haut">
             <i class="fi fi-rr-exclamation"></i>
             <span>{{ errorMessage() }}</span>
           </div>
@@ -1895,6 +1895,13 @@
     <!-- Action Bar (masquée en lecture seule) -->
     @if (!isReadOnly()) {
       <div class="action-bar">
+        <!-- Le motif d'un refus reste sous les yeux, à côté des boutons. -->
+        @if (errorMessage()) {
+          <div class="action-bar-erreur" role="alert" data-testid="operation-erreur-bas">
+            <i class="fi fi-rr-exclamation"></i>
+            <span>{{ errorMessage() }}</span>
+          </div>
+        }
         @if (operationId()) {
           <div class="action-bar-nav">
             <button class="btn-action-suivi" type="button" (click)="goToFiche()">

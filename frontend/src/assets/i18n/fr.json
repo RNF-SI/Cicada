@@ -5483,7 +5483,9 @@
         "libelleHint": "Obligatoire pour une action qui a plusieurs types d'action.",
         "libelleObligatoire": "Le libellé est obligatoire pour une action qui a plusieurs types d'action.",
         "tagTitle": "Type d'action complémentaire"
-      }
+      },
+      "enregistrementRefuse": "L'action n'a pas été enregistrée et le serveur n'a pas donné de motif. Réessayez ; si l'erreur revient, signalez-la au support avec l'heure de l'essai.",
+      "enregistrementRefuseReference": "L'action n'a pas été enregistrée et le serveur n'a pas donné de motif. Réessayez ; si l'erreur revient, signalez-la au support avec la référence {{reference}}."
     },
     "share": {
       "linkOption": "Lier",

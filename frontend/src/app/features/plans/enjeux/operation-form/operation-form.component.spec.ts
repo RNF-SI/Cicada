@@ -9,6 +9,7 @@ import { join } from 'path';
 import { TestBed } from '@angular/core/testing';
 import { signal, computed } from '@angular/core';
 import { Subject, of, throwError } from 'rxjs';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { FormBuilder, FormControl, FormGroup, Validators } from '@angular/forms';
 import { rhModeFor, salaryIsComputed, salaryOptionAvailable } from '../../../../shared/utils/operation-budget';
 import {
@@ -2366,5 +2367,54 @@ describe('OperationFormComponent — populateForm puis buildPayload rend l\'acti
     const payload = allerRetour(op);
     expect(payload.cout_salarial_auto).toBe(true);
     attendreLesAnnees(payload, op, [], ['cout_stage', 'cout_prestataire', 'autre_cout_invest']);
+  });
+});
+
+// ===========================================================================
+// Enregistrement refusé : le motif nomme le champ, et reste visible en bas
+// ===========================================================================
+
+describe('OperationFormComponent — enregistrement refusé', () => {
+  function soumettre(erreur: HttpErrorResponse): OperationFormComponent {
+    const comp = Object.create(OperationFormComponent.prototype) as OperationFormComponent;
+    (comp as any).enjeuService = { createOperation: jest.fn(() => throwError(() => erreur)) };
+    const libelles: Record<string, string> = {
+      'enjeux.operations.detailsSuiviTitle': "Détails de l'inventaire ou du suivi",
+      'enjeux.operations.taxonTaxref': 'Taxon(s) référé(s)',
+    };
+    (comp as any).translate = {
+      instant: (k: string, p?: { reference?: string }) => libelles[k] ?? (p?.reference ? `${k} ${p.reference}` : k),
+    };
+    (comp as any).isEditMode = signal(false);
+    (comp as any).isLoading = signal(true);
+    (comp as any).errorMessage = signal<string | null>(null);
+    (comp as any).scrollToError = jest.fn();
+    (comp as any).doSubmitToApi({ libelle: 'x' }, { stayOnForm: false, statut: 'valide' });
+    return comp;
+  }
+
+  it("une erreur d'un champ du suivi nomme ce champ (taxons trop longs)", () => {
+    const comp = soumettre(new HttpErrorResponse({ status: 400, error: {
+      suivi_inventaire: { taxon_taxref: ['Assurez-vous que ce champ comporte au plus 255 caractères.'] },
+      correlation_id: '9664536f-ae6a',
+    } }));
+    expect((comp as any).errorMessage()).toBe(
+      "Détails de l'inventaire ou du suivi › Taxon(s) référé(s) : "
+      + 'Assurez-vous que ce champ comporte au plus 255 caractères.');
+    expect((comp as any).isLoading()).toBe(false);
+  });
+
+  it('sans motif, le message donne la référence de l\'erreur', () => {
+    const comp = soumettre(new HttpErrorResponse({
+      status: 500, error: '<html>Server Error</html>',
+      headers: new HttpHeaders({ 'X-Correlation-ID': 'abcdef12-3456-7890' }),
+    }));
+    expect((comp as any).errorMessage()).toBe('enjeux.operations.enregistrementRefuseReference abcdef12');
+  });
+
+  it('le gabarit affiche le motif en haut et dans la barre du bas', () => {
+    const html = readFileSync(join(__dirname, 'operation-form.component.html'), 'utf8');
+    expect(html).toContain('data-testid="operation-erreur-haut"');
+    expect(html).toContain('data-testid="operation-erreur-bas"');
   });
 });

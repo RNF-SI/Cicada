@@ -9,6 +9,7 @@ import { AvecSaisieNonEnregistree, InstantaneSaisie, avertirAvantFermeture } fro
 import { Component, OnInit, inject, signal, computed, effect, ElementRef, DestroyRef, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, Location } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormArray, FormBuilder, FormControl, FormGroup, Validators, ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -1013,6 +1014,67 @@ export class OperationFormComponent implements OnInit, AvecSaisieNonEnregistree 
       )),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe();
+  }
+
+  /** Champs de l'API → libellé à l'écran, pour nommer le champ refusé. */
+  private static readonly LIBELLES_API: Record<string, string> = {
+    libelle: 'enjeux.operations.libelleLabel',
+    id_type_action: 'enjeux.operations.typeActionLabel',
+    types_action_complementaires_ids: 'enjeux.operations.typesComplementaires.label',
+    id_categorie_action_reserve: 'enjeux.operations.categorieActionReserveLabel',
+    numero_manuel: 'enjeux.operations.numeroManuelLabel',
+    action_restauration: 'enjeux.operations.actionRestaurationLabel',
+    metrique_ids: 'enjeux.operations.metriquesAssocieesLabel',
+    suivi_inventaire: 'enjeux.operations.detailsSuiviTitle',
+    intitule: 'enjeux.operations.intituleSuiviLabel',
+    objectif_principal: 'enjeux.operations.objectifPrincipal',
+    objectif_secondaire: 'enjeux.operations.objectifSecondaire',
+    cibles_principales: 'enjeux.operations.ciblesPrincipales',
+    cible_secondaire: 'enjeux.operations.cibleSecondaire',
+    taxon_taxref: 'enjeux.operations.taxonTaxref',
+    habitat_ref: 'enjeux.operations.habitatRef',
+    habitats: 'enjeux.operations.habitatRef',
+    date_lancement_suivi: 'enjeux.operations.dateLancement',
+    outil_bancarisation: 'enjeux.operations.outilBancarisation',
+    outil_saisie: 'enjeux.operations.outilSaisie',
+    transmission_donnee: 'enjeux.operations.transmissionDonnee',
+    protocoles: 'enjeux.operations.protocoleTitle',
+    protocole_dans_campanule: 'enjeux.operations.protocoleCampanule',
+    cd_protocole_campanule: 'enjeux.operations.protocoleNom',
+    nom_protocole: 'enjeux.operations.nomProtocole',
+    nb_etp_cycle: 'enjeux.operations.nbEtpCycle',
+    respect_protocole: 'enjeux.operations.respectProtocole',
+    differences_protocole: 'enjeux.operations.differencesProtocole',
+    description_protocole: 'enjeux.operations.descriptionProtocole',
+    objectif_protocole: 'enjeux.operations.objectifProtocole',
+    periode_echantillonnage: 'enjeux.operations.periodeEchantillonnage',
+    frequence_nombre: 'enjeux.operations.frequenceAction',
+    frequence_unite: 'enjeux.operations.frequenceAction',
+    operation_annees: 'enjeux.operations.programmationTitle',
+    operation_annee_globale: 'enjeux.operations.programmationTitle',
+    rh_lignes: 'enjeux.operations.rh.title',
+    operateurs: 'enjeux.operations.operateursLabel',
+    partenaires: 'enjeux.operations.partenairesLabel',
+    finances: 'enjeux.operations.financeursLabel',
+    description: 'enjeux.operations.detailsLabel',
+    geom_geojson: 'enjeux.operations.empriseSpatiale',
+  };
+
+  /** Motif d'un enregistrement refusé, champ nommé (« Détails de l'inventaire
+   *  ou du suivi › Taxon(s) référé(s) : … »). Sans motif, un texte qui dit quoi
+   *  faire, avec la référence de l'erreur à transmettre. */
+  private messageEchecEnregistrement(err: unknown): string {
+    const libelles = Object.fromEntries(Object.entries(OperationFormComponent.LIBELLES_API)
+      .map(([champ, cle]) => [champ, this.translate.instant(cle)]));
+    const reference = err instanceof HttpErrorResponse
+      ? (err.headers?.get('X-Correlation-ID')
+        || (err.error as { correlation_id?: string } | null)?.correlation_id || '')
+      : '';
+    const repli = this.translate.instant(
+      reference ? 'enjeux.operations.enregistrementRefuseReference' : 'enjeux.operations.enregistrementRefuse',
+      { reference: reference.slice(0, 8) },
+    );
+    return messageErreur(err, repli, libelles);
   }
 
   /** #860 — Échec d'un enregistrement automatique : le motif de l'API, en
@@ -2679,9 +2741,7 @@ export class OperationFormComponent implements OnInit, AvecSaisieNonEnregistree 
         },
         error: (error) => {
           this.isLoading.set(false);
-          this.errorMessage.set(
-            messageErreur(error, this.translate.instant('enjeux.messages.updateError'))
-          );
+          this.errorMessage.set(this.messageEchecEnregistrement(error));
           this.scrollToError();
         }
       });
@@ -2749,9 +2809,7 @@ export class OperationFormComponent implements OnInit, AvecSaisieNonEnregistree 
         },
         error: (error) => {
           this.isLoading.set(false);
-          this.errorMessage.set(
-            messageErreur(error, this.translate.instant('enjeux.messages.createError'))
-          );
+          this.errorMessage.set(this.messageEchecEnregistrement(error));
           this.scrollToError();
         }
       });

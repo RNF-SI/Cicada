@@ -9,6 +9,23 @@ describe('messageErreurApi', () => {
     expect(messageErreurApi({ error: 'Texte brut' })).toBe('Texte brut');
   });
 
+  it('lit les erreurs imbriquées et nomme les champs connus', () => {
+    const corps = {
+      suivi_inventaire: { taxon_taxref: ['Assurez-vous que ce champ comporte au plus 255 caractères.'] },
+      operation_annees: [{}, { rh_lignes: ['Ce poste n\'appartient pas à ce plan de gestion.'] }],
+      correlation_id: 'abc',
+    };
+    expect(messageErreurApi({ error: corps })).toBe(
+      'Assurez-vous que ce champ comporte au plus 255 caractères. '
+      + 'Ce poste n\'appartient pas à ce plan de gestion.');
+    expect(messageErreurApi({ error: corps }, {
+      suivi_inventaire: 'Inventaire ou suivi', taxon_taxref: 'Taxon(s) référé(s)', rh_lignes: 'Temps de travail',
+    })).toBe(
+      'Inventaire ou suivi › Taxon(s) référé(s) : Assurez-vous que ce champ comporte au plus 255 caractères. '
+      + 'Temps de travail : Ce poste n\'appartient pas à ce plan de gestion.');
+    expect(messageErreurApi({ error: { non_field_errors: ['Doublon.'] } }, { non_field_errors: 'x' })).toBe('Doublon.');
+  });
+
   it('ignore l\'identifiant de corrélation et rend null sans message', () => {
     expect(messageErreurApi({ error: { correlation_id: 'abc' } })).toBeNull();
     expect(messageErreurApi(new Error('réseau'))).toBeNull();
