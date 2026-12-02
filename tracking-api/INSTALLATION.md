@@ -88,6 +88,11 @@ réception part au contact.
    injoignable, le code reste valable et l'administrateur réessaie plus tard. Après 5 saisies erronées, le code est
    invalidé et la demande repasse en attente : en renvoyer un.
 
+La lecture d'une demande (`GET /instances/adhesion-hub/`, par l'instance qui l'a faite) renvoie aussi les empreintes
+`empreinte_depot` et `empreinte_lecture` reçues (#923) : quand la réponse à sa demande ne lui est pas parvenue,
+l'instance vérifie ainsi que la demande enregistrée porte bien les jetons qu'elle a gardés. Ce sont ses propres
+empreintes : rien n'est révélé.
+
 Il n'y a pas d'action « Accepter » : RNF décide en envoyant le code. **Refuser** : saisir d'abord le motif dans la
 fiche (il est affiché à la structure), puis lancer l'action ; un code déjà envoyé cesse alors de valoir.
 

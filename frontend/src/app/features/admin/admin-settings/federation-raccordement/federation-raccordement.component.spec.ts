@@ -37,12 +37,16 @@ const TRADUCTIONS = {
             demander: 'Demander',
             redemander: 'Refaire',
             envoyee: 'Envoyée',
+            reponseNonRecue: 'Réponse non reçue',
+            envoiIncertainTexte: 'La demande a peut-être été reçue',
+            demandeNonRecue: 'Demande pas arrivée : refaites-la',
+            codeAilleurs: 'Le code ne va pas ici',
             enAttenteTexte: 'RNF va contacter {{email}}',
             aideProcessus: 'Étapes de l’adhésion',
             aideEtape: 'Étape {{etape}}',
             codeEnvoyeTexte: 'Demande faite avec {{email}}',
             codeExpireLe: 'Valable jusqu’au {{date}}',
-            statut: { acceptee: 'Acceptée' },
+            statut: { acceptee: 'Acceptée', envoi_incertain: 'Réponse de RNF non reçue' },
           },
           confirmation: { reussie: 'Code accepté' },
           contact: { bouton: 'Contacter RNF', envoye: 'Message envoyé' },
@@ -54,6 +58,7 @@ const TRADUCTIONS = {
             code_invalide_essais: 'Code incorrect, {{essais}} essai(s)',
             code_expire: 'Code expiré',
             trop_d_essais: 'Trop d’essais',
+            reponse_non_recue: 'Code peut-être accepté',
           },
         },
       },
@@ -609,6 +614,59 @@ describe('FederationRaccordementComponent', () => {
       expect(service.etat).toHaveBeenCalledTimes(2);
       expect(component.etat()?.adhesion.statut).toBe('en_attente');
       expect(component.codeSaisi).toBe('');
+    });
+  });
+
+  describe('#923 — demande ou confirmation sans réponse', () => {
+    const incertaine = () => etatFactice({
+      adhesion: { statut: 'envoi_incertain', possible: true, demandee_le: '2026-12-02T10:00:00Z' },
+    });
+
+    it('la demande sans réponse est annoncée, et non « injoignable »', async () => {
+      await creer(etatFactice());
+      dialog.open.mockReturnValue({ afterClosed: () => of(incertaine()) });
+      component.demanderAdhesion();
+      fixture.detectChanges();
+      expect(snackBar.open).toHaveBeenCalledWith('Réponse non reçue', expect.anything(), expect.anything());
+      expect(el().querySelector('[data-testid="adhesion-envoi-incertain"]')!.textContent)
+        .toContain('La demande a peut-être été reçue');
+    });
+
+    it('l’état incertain se relit de lui-même', async () => {
+      await creer(incertaine());
+      service.etat.mockReturnValue(of(etatFactice({ adhesion: { statut: 'en_attente', possible: false } })));
+      component.actualiserSiEnCours();
+      fixture.detectChanges();
+      expect(service.etat).toHaveBeenCalledTimes(2);
+      expect(component.etat()?.adhesion.statut).toBe('en_attente');
+    });
+
+    it('une demande jamais arrivée invite à la refaire', async () => {
+      await creer(etatFactice({ adhesion: { erreur_suivi: 'demande_non_recue' } }));
+      expect(el().querySelector('[data-testid="adhesion-demande-non-recue"]')!.textContent)
+        .toContain('Demande pas arrivée');
+    });
+
+    it('confirmation sans réponse : relit l’état au lieu d’inviter à ressaisir le code', async () => {
+      await creer(etatFactice({ adhesion: { statut: 'code_envoye', possible: false } }));
+      service.confirmerCode.mockReturnValue(throwError(() =>
+        new HttpErrorResponse({ status: 504, error: { erreur: 'reponse_non_recue' } })));
+      service.etat.mockReturnValue(of(etatFactice({ adhesion: { statut: 'acceptee', possible: false } })));
+      component.saisirCode('ABCD-EFGH');
+      component.confirmerCode();
+      fixture.detectChanges();
+      expect(snackBar.open).toHaveBeenCalledWith('Code peut-être accepté', expect.anything(), expect.anything());
+      expect(component.etat()?.adhesion.statut).toBe('acceptee');
+      expect(component.codeSaisi).toBe('');
+      expect(component.erreurCode()).toBeNull();
+    });
+
+    it('pendant une adhésion en cours, les champs de jetons disent où va le code', async () => {
+      await creer(etatFactice({ adhesion: { statut: 'code_envoye', possible: false } }));
+      expect(el().querySelector('[data-testid="jeton-code-ailleurs"]')!.textContent).toContain('Le code ne va pas ici');
+      component.etat.set(etatFactice());
+      fixture.detectChanges();
+      expect(el().querySelector('[data-testid="jeton-code-ailleurs"]')).toBeNull();
     });
   });
 

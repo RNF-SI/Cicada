@@ -174,11 +174,12 @@ def actualiser_adhesion_hub():
     réseau.
     """
     from apps.search.raccordement import (
-        STATUTS_A_ACTUALISER, actualiser_adhesion, raccordement,
+        STATUTS_A_RELIRE, actualiser_adhesion, raccordement,
     )
 
     ligne = raccordement()
-    if ligne.adhesion_statut not in STATUTS_A_ACTUALISER:
+    # #923 — une demande dont la réponse n'est pas arrivée se vérifie aussi.
+    if ligne.adhesion_statut not in STATUTS_A_RELIRE:
         return "rien à actualiser"
     erreur = actualiser_adhesion(ligne)
     return erreur or ligne.adhesion_statut

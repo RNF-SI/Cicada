@@ -409,8 +409,10 @@ class AdhesionHubApiTest(TestCase):
         self.assertEqual(donnees['hub_url'], '')
         self.assertIsNone(donnees['traitee_le'])
         self.assertIsNone(donnees['code_expire_le'])
-        # Aucune empreinte ne repart vers l'instance : elle les a déjà.
-        self.assertNotIn(EMPREINTE_DEPOT, str(donnees))
+        # #923 — les empreintes reviennent à l'instance qui les a envoyées :
+        # elle s'en sert pour savoir si sa demande sans réponse est arrivée.
+        self.assertEqual(donnees['empreinte_depot'], EMPREINTE_DEPOT)
+        self.assertEqual(donnees['empreinte_lecture'], EMPREINTE_LECTURE)
 
     def test_lecture_code_envoye(self):
         self.demander()

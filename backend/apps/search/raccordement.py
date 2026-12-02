@@ -46,6 +46,7 @@ import base64
 import hashlib
 import json
 import logging
+import re
 import secrets
 from datetime import timedelta
 
@@ -285,6 +286,54 @@ def _suivi():
 #: Statuts pendant lesquels la décision appartient au suivi : l'instance doit
 #: aller relire où en est sa demande.
 STATUTS_A_ACTUALISER = (RaccordementHub.STATUT_EN_ATTENTE, RaccordementHub.STATUT_CODE_ENVOYE)
+#: … et ceux que la relecture traite : une demande dont la réponse n'est pas
+#: arrivée (#923) se vérifie de la même façon, sans attendre la nuit.
+STATUTS_A_RELIRE = (*STATUTS_A_ACTUALISER, RaccordementHub.STATUT_ENVOI_INCERTAIN)
+
+#: #923 — écart toléré entre l'horloge de l'instance et celle du suivi quand
+#: celui-ci ne renvoie pas encore les empreintes (API de suivi plus ancienne) :
+#: la demande lue est la nôtre si elle n'est pas antérieure à notre envoi.
+TOLERANCE_HORLOGE = timedelta(minutes=10)
+
+
+def _requete_partie(erreur):
+    """La requête a-t-elle pu atteindre le suivi ? Non seulement si la
+    connexion n'a jamais été établie (délai de connexion, connexion refusée,
+    nom introuvable) : la demande n'a pas pu être enregistrée."""
+    if isinstance(erreur, requests.ConnectTimeout):
+        return False
+    if isinstance(erreur, requests.ConnectionError):
+        from urllib3.exceptions import NameResolutionError, NewConnectionError
+
+        cause = erreur.args[0] if erreur.args else None
+        raison = getattr(cause, 'reason', cause)
+        return not isinstance(raison, (NewConnectionError, NameResolutionError))
+    return True
+
+
+def _effacer_demande(ligne):
+    """#923 — la demande incertaine n'est pas arrivée (ou a été remplacée) :
+    ses jetons ne valent rien, l'instance peut en refaire une."""
+    ligne.jeton_depot_chiffre = ''
+    ligne.jeton_lecture_chiffre = ''
+    ligne.adhesion_statut = RaccordementHub.STATUT_AUCUNE
+    ligne.adhesion_code_expire_le = None
+    ligne.adhesion_actualisee_le = timezone.now()
+    ligne.save()
+    logger.info("Adhésion au hub : la demande sans réponse n'est pas arrivée au suivi, jetons effacés.")
+    return 'demande_non_recue'
+
+
+def _demande_reconnue(ligne, corps):
+    """#923 — la demande lue au suivi est-elle celle dont l'instance garde les
+    jetons ? Par les empreintes ; à défaut (suivi plus ancien), par la date."""
+    depot, lecture = corps.get('empreinte_depot'), corps.get('empreinte_lecture')
+    if depot or lecture:
+        return (depot == empreinte(dechiffrer(ligne.jeton_depot_chiffre) or '')
+                and lecture == empreinte(dechiffrer(ligne.jeton_lecture_chiffre) or ''))
+    demandee = _date_suivi(corps.get('demandee_le'))
+    return bool(demandee and ligne.adhesion_demandee_le
+                and demandee >= ligne.adhesion_demandee_le - TOLERANCE_HORLOGE)
 
 
 def _date_suivi(valeur):
@@ -305,10 +354,16 @@ def actualiser_adhesion(ligne=None):
     Renvoie une clé d'erreur, ou ``None`` si l'actualisation a réussi (ou n'avait
     pas lieu d'être). Ne lève jamais : une page d'administration doit pouvoir
     s'afficher même si le suivi est injoignable.
+
+    Une demande sans réponse (`envoi_incertain`, #923) est vérifiée ici :
+    trouvée au suivi avec les empreintes des jetons gardés → elle avait abouti,
+    l'état lu est repris ; absente (404) ou portant d'autres empreintes → elle
+    n'est pas arrivée, les jetons sont effacés (`demande_non_recue`).
     """
     ligne = ligne or raccordement()
-    if ligne.adhesion_statut not in STATUTS_A_ACTUALISER:
+    if ligne.adhesion_statut not in STATUTS_A_RELIRE:
         return None
+    incertaine = ligne.adhesion_statut == RaccordementHub.STATUT_ENVOI_INCERTAIN
     try:
         url, jeton = _suivi()
     except ErreurRaccordement as erreur:
@@ -322,7 +377,7 @@ def actualiser_adhesion(ligne=None):
         logger.warning("API de suivi injoignable pour l'adhésion au hub : %s", type(erreur).__name__)
         return 'suivi_indisponible'
     if reponse.status_code == 404:
-        return 'erreur_inconnue'
+        return _effacer_demande(ligne) if incertaine else 'erreur_inconnue'
     if reponse.status_code != 200:
         logger.warning("API de suivi : actualisation de l'adhésion → %s", reponse.status_code)
         return 'suivi_indisponible'
@@ -337,6 +392,8 @@ def actualiser_adhesion(ligne=None):
         RaccordementHub.STATUT_ACCEPTEE, RaccordementHub.STATUT_REFUSEE,
     ):
         return 'suivi_indisponible'
+    if incertaine and not _demande_reconnue(ligne, corps):
+        return _effacer_demande(ligne)
     ancien = ligne.adhesion_statut
     ligne.adhesion_statut = statut
     ligne.adhesion_motif = corps.get('motif_refus') or ''
@@ -400,7 +457,10 @@ def adhesion_possible(ligne=None):
         and not jetons_environnement()
         and not ligne.jetons_saisis
         and instance_token()
-        and ligne.adhesion_statut in (RaccordementHub.STATUT_AUCUNE, RaccordementHub.STATUT_REFUSEE)
+        # #923 — une demande sans réponse peut être refaite : la nouvelle
+        # remplace la précédente, au suivi comme ici.
+        and ligne.adhesion_statut in (RaccordementHub.STATUT_AUCUNE, RaccordementHub.STATUT_REFUSEE,
+                                      RaccordementHub.STATUT_ENVOI_INCERTAIN)
     )
 
 
@@ -444,10 +504,16 @@ def demander_adhesion(donnees=None):
     `donnees` porte le contact de l'administrateur (`contact_nom`,
     `contact_email`, `contact_telephone`, `message`), transmis au suivi.
 
-    Les jetons ne sont enregistrés qu'**après** la réponse favorable du suivi :
-    une demande qui échoue laisse l'état précédent intact. Un suivi qui aurait enregistré
-    la demande sans que la réponse arrive n'est pas un problème — la demande
-    suivante remplace une demande en attente.
+    Les jetons sont enregistrés (chiffrés) **avant** l'appel, en état
+    `envoi_incertain` (#923) : le suivi peut enregistrer la demande sans que
+    sa réponse arrive à temps, et l'instance doit alors avoir gardé les jetons
+    dont il a reçu les empreintes. Ensuite :
+
+    - réponse favorable → `en_attente` ;
+    - refus explicite (4xx), ou connexion jamais établie → l'état d'avant
+      revient, rien n'est gardé ;
+    - pas de réponse (délai, coupure, 5xx) → l'état incertain reste, la
+      relecture (`actualiser_adhesion`) le lève.
     """
     ligne = raccordement()
     if jetons_environnement():
@@ -477,6 +543,23 @@ def demander_adhesion(donnees=None):
     depot, lecture = nouveau_jeton(), nouveau_jeton()
     empreinte_depot, empreinte_lecture = empreinte(depot), empreinte(lecture)
 
+    # #923 — gardés avant l'appel ; l'état d'avant revient sur un refus.
+    avant = {champ: getattr(ligne, champ) for champ in CHAMPS_DEMANDE}
+    ligne.jeton_depot_chiffre = chiffrer(depot)
+    ligne.jeton_lecture_chiffre = chiffrer(lecture)
+    ligne.adhesion_statut = RaccordementHub.STATUT_ENVOI_INCERTAIN
+    ligne.adhesion_instance_id = moi.instance_id
+    ligne.adhesion_demandee_le = timezone.now()
+    ligne.adhesion_contact_nom = contact['contact_nom']
+    ligne.adhesion_contact_email = contact['contact_email']
+    ligne.adhesion_code_expire_le = None
+    ligne.save()
+
+    def revenir():
+        for champ, valeur in avant.items():
+            setattr(ligne, champ, valeur)
+        ligne.save()
+
     try:
         reponse = requests.post(
             f"{url}/instances/adhesion-hub/",
@@ -493,8 +576,16 @@ def demander_adhesion(donnees=None):
         )
     except requests.RequestException as erreur:
         logger.warning("API de suivi injoignable pour la demande d'adhésion : %s", type(erreur).__name__)
-        raise ErreurRaccordement('suivi_indisponible', "L'API de suivi est injoignable.")
+        if not _requete_partie(erreur):
+            revenir()
+            raise ErreurRaccordement('suivi_indisponible', "L'API de suivi est injoignable.")
+        return _demande_sans_reponse(ligne, moi)
 
+    if reponse.status_code >= 500:
+        logger.warning("API de suivi : demande d'adhésion → %s", reponse.status_code)
+        return _demande_sans_reponse(ligne, moi)
+    if reponse.status_code not in (200, 201):
+        revenir()
     if reponse.status_code == 409:
         try:
             cle = reponse.json().get('erreur')
@@ -514,16 +605,30 @@ def demander_adhesion(donnees=None):
     if reponse.status_code not in (200, 201):
         logger.warning("API de suivi : demande d'adhésion → %s", reponse.status_code)
         raise ErreurRaccordement('suivi_indisponible', "L'API de suivi a refusé ou échoué la demande.")
-    ligne.jeton_depot_chiffre = chiffrer(depot)
-    ligne.jeton_lecture_chiffre = chiffrer(lecture)
     ligne.adhesion_statut = RaccordementHub.STATUT_EN_ATTENTE
-    ligne.adhesion_instance_id = moi.instance_id
-    ligne.adhesion_demandee_le = timezone.now()
-    ligne.adhesion_actualisee_le = ligne.adhesion_demandee_le
+    _demande_partie(ligne, moi)
+    return ligne
+
+
+#: Champs que pose une demande d'adhésion, et que rétablit un refus explicite.
+CHAMPS_DEMANDE = (
+    'jeton_depot_chiffre', 'jeton_lecture_chiffre', 'adhesion_statut', 'adhesion_instance_id',
+    'adhesion_demandee_le', 'adhesion_contact_nom', 'adhesion_contact_email',
+    'adhesion_code_expire_le',
+)
+
+
+def _demande_sans_reponse(ligne, moi):
+    """#923 — la demande a pu arriver : jetons et état incertain gardés."""
+    logger.warning("Demande d'adhésion au hub sans réponse : jetons gardés, vérification à la relecture.")
+    _demande_partie(ligne, moi)
+    return ligne
+
+
+def _demande_partie(ligne, moi):
+    """Ce qui suit une demande reçue (ou peut-être reçue) par le suivi."""
+    ligne.adhesion_actualisee_le = timezone.now()
     ligne.adhesion_motif = ''
-    ligne.adhesion_contact_nom = contact['contact_nom']
-    ligne.adhesion_contact_email = contact['contact_email']
-    ligne.adhesion_code_expire_le = None
     ligne.hub_url = ''
     ligne.retrait_en_attente = False
     ligne.relais_a_ouvrir = False
@@ -540,7 +645,6 @@ def demander_adhesion(donnees=None):
         configuration.federation_partage = True
         configuration.save(update_fields=['federation_partage', 'updated_at'])
     logger.info("Demande d'adhésion au hub envoyée (instance « %s »).", moi.instance_id)
-    return ligne
 
 
 #: Erreurs de confirmation que le suivi renvoie et que l'instance relaie telles
@@ -579,13 +683,19 @@ def confirmer_adhesion(code):
         )
     except requests.RequestException as erreur:
         logger.warning("API de suivi injoignable pour la confirmation d'adhésion : %s", type(erreur).__name__)
-        raise ErreurRaccordement('suivi_indisponible', "L'API de suivi est injoignable.")
+        if not _requete_partie(erreur):
+            raise ErreurRaccordement('suivi_indisponible', "L'API de suivi est injoignable.")
+        return _confirmation_sans_reponse(ligne)
     try:
         corps = reponse.json()
     except ValueError:
         corps = {}
     if not isinstance(corps, dict):
         corps = {}
+    # #923 — une erreur serveur peut suivre l'enrôlement. Seul `hub_injoignable`
+    # (502 du suivi, code resté valable) est une réponse explicite.
+    if reponse.status_code >= 500 and corps.get('erreur') != 'hub_injoignable':
+        return _confirmation_sans_reponse(ligne)
 
     if reponse.status_code == 200 and corps.get('statut') == RaccordementHub.STATUT_ACCEPTEE:
         ligne.adhesion_statut = RaccordementHub.STATUT_ACCEPTEE
@@ -629,6 +739,20 @@ def confirmer_adhesion(code):
         'hub_injoignable': "Code accepté, mais l'enrôlement sur le hub a échoué : réessayez plus tard.",
     }
     raise ErreurRaccordement(cle, messages[cle], ERREURS_CONFIRMATION[cle], extra)
+
+
+def _confirmation_sans_reponse(ligne):
+    """#923 — le code a peut-être été accepté (le suivi enrôle l'instance sur
+    le hub avant de répondre) : l'état est relu aussitôt, plutôt que d'inviter
+    à ressaisir un code — chaque essai compte."""
+    actualiser_adhesion(ligne)
+    if ligne.adhesion_statut == RaccordementHub.STATUT_ACCEPTEE:
+        return ligne
+    raise ErreurRaccordement(
+        'reponse_non_recue',
+        "La réponse du suivi n'est pas arrivée : le code a peut-être été accepté. "
+        "La page relit l'état ; ne ressaisissez pas le code tout de suite.", 504,
+    )
 
 
 def contacter_rnf(utilisateur, donnees):
@@ -726,7 +850,18 @@ def url_hub_recue(valeur):
         return None
 
 
+#: #923 — forme d'un code de confirmation (« ABCD-EFGH ») : il se saisit dans
+#: « Code de confirmation », jamais à la place d'un jeton.
+FORME_CODE_CONFIRMATION = re.compile(r'^[A-Z0-9]{4}[\s-]?[A-Z0-9]{4}$', re.IGNORECASE)
+
+
 def _valider_jeton(valeur):
+    if isinstance(valeur, str) and FORME_CODE_CONFIRMATION.match(valeur.strip()):
+        raise ErreurRaccordement(
+            'code_au_mauvais_endroit',
+            "Ceci ressemble au code de confirmation reçu par e-mail : il se saisit dans "
+            "« Code de confirmation », pas à la place d'un jeton.",
+        )
     # Un jeton ne contient jamais d'espace : refuser plutôt que tronquer un
     # copier-coller incomplet en silence.
     if (
@@ -814,6 +949,7 @@ def configurer(donnees):
 #: Statuts d'adhésion pendant lesquels l'identifiant ne se change plus : il a
 #: été transmis au suivi, et c'est sous lui que le hub enrôle l'instance.
 STATUTS_IDENTIFIANT_FIGE = (
+    RaccordementHub.STATUT_ENVOI_INCERTAIN,
     RaccordementHub.STATUT_EN_ATTENTE,
     RaccordementHub.STATUT_CODE_ENVOYE,
     RaccordementHub.STATUT_ACCEPTEE,

@@ -39,14 +39,21 @@ const DIALOGUE = { width: '1300px', maxWidth: '95vw', maxHeight: '90vh' } as con
 const LONGUEUR_CODE = 8;
 
 /** Erreurs de confirmation après lesquelles le statut a changé côté serveur : on recharge. */
-const ERREURS_RECHARGEMENT: readonly CleErreurRaccordement[] = ['trop_d_essais', 'pas_de_code'];
+const ERREURS_RECHARGEMENT: readonly CleErreurRaccordement[] = [
+  'trop_d_essais', 'pas_de_code',
+  // #923 — le code a peut-être été accepté : on relit, sans inviter à le ressaisir.
+  'reponse_non_recue',
+];
+
+/** #923 — adhésion en cours : le code reçu par e-mail ne va pas dans les jetons. */
+const STATUTS_ADHESION_EN_COURS: readonly string[] = ['envoi_incertain', 'en_attente', 'code_envoye'];
 
 /**
  * Statuts où la décision se prend chez RNF (prise de contact, envoi du code) :
  * l'écran se met à jour seul, sans quoi le champ du code n'apparaît qu'après un
  * rafraîchissement de la page.
  */
-const STATUTS_SUIVIS: readonly string[] = ['en_attente', 'code_envoye'];
+const STATUTS_SUIVIS: readonly string[] = ['envoi_incertain', 'en_attente', 'code_envoye'];
 
 /** Intervalle d'actualisation pendant une adhésion en cours. */
 const INTERVALLE_ACTUALISATION_MS = 15_000;
@@ -54,6 +61,7 @@ const INTERVALLE_ACTUALISATION_MS = 15_000;
 /** Étape du processus d'adhésion (1 à 5) que l'administrateur a devant lui. */
 const ETAPE_PAR_STATUT: Record<string, number> = {
   '': 1,
+  envoi_incertain: 1,
   en_attente: 2,
   code_envoye: 4,
   acceptee: 5,
@@ -243,7 +251,10 @@ export class FederationRaccordementComponent implements OnInit {
         this.demandeEnCours.set(false);
         if (nouvelEtat) {
           this.appliquerEtat(nouvelEtat);
-          this.notifier('adhesion.envoyee');
+          // #923 — la demande a pu partir sans que la réponse revienne : la
+          // page vérifiera d'elle-même si RNF l'a reçue.
+          this.notifier(nouvelEtat.adhesion.statut === 'envoi_incertain'
+            ? 'adhesion.reponseNonRecue' : 'adhesion.envoyee');
           // Demander l'adhésion vaut consentement au partage : le serveur a
           // coché la case. On relit les paramètres pour que la page la montre
           // cochée sans rechargement — sinon elle contredirait la demande.
@@ -410,6 +421,11 @@ export class FederationRaccordementComponent implements OnInit {
   saisirCode(valeur: string): void {
     this.codeSaisi = (valeur ?? '').toUpperCase();
     this.erreurCode.set(null);
+  }
+
+  /** #923 — une adhésion est en cours : le code de confirmation se saisit plus haut. */
+  adhesionEnCours(e: EtatRaccordement): boolean {
+    return STATUTS_ADHESION_EN_COURS.includes(e.adhesion.statut ?? '');
   }
 
   /** Code complet (8 caractères hors tirets et espaces) : active le bouton. */

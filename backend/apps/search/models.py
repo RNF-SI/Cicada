@@ -369,6 +369,10 @@ class RaccordementHub(models.Model):
     """
 
     STATUT_AUCUNE = ''
+    #: #923 — demande envoyée, réponse du suivi non reçue (délai dépassé,
+    #: coupure) : les jetons sont gardés jusqu'à ce que la relecture dise si
+    #: la demande est arrivée.
+    STATUT_ENVOI_INCERTAIN = 'envoi_incertain'
     STATUT_EN_ATTENTE = 'en_attente'
     #: RNF a envoyé par e-mail un code de confirmation à l'administrateur.
     STATUT_CODE_ENVOYE = 'code_envoye'
@@ -376,6 +380,7 @@ class RaccordementHub(models.Model):
     STATUT_REFUSEE = 'refusee'
     STATUT_CHOICES = [
         (STATUT_AUCUNE, _("Aucune demande")),
+        (STATUT_ENVOI_INCERTAIN, _("Demande envoyée, réponse non reçue")),
         (STATUT_EN_ATTENTE, _("En attente")),
         (STATUT_CODE_ENVOYE, _("Code de confirmation envoyé")),
         (STATUT_ACCEPTEE, _("Acceptée")),

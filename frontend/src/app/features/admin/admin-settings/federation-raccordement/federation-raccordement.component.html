@@ -128,6 +128,20 @@
     </h4>
     <div class="raccordement-adhesion" data-testid="raccordement-adhesion">
       @switch (e.adhesion.statut) {
+        @case ('envoi_incertain') {
+          <p>
+            <app-tag variant="warning" icon="fi-rr-time-past"
+                     [label]="'admin.settings.federation.etat.adhesion.statut.envoi_incertain' | translate"></app-tag>
+            @if (e.adhesion.demandee_le) {
+              <span class="text-mention">
+                {{ 'admin.settings.federation.etat.adhesion.demandeeLe' | translate: { date: (e.adhesion.demandee_le | date:'dd/MM/yyyy HH:mm') } }}
+              </span>
+            }
+          </p>
+          <p data-testid="adhesion-envoi-incertain">
+            {{ 'admin.settings.federation.etat.adhesion.envoiIncertainTexte' | translate }}
+          </p>
+        }
         @case ('en_attente') {
           <p>
             <app-tag variant="warning" icon="fi-rr-time-past"
@@ -214,7 +228,12 @@
         }
       }
 
-      @if (e.adhesion.erreur_suivi) {
+      @if (e.adhesion.erreur_suivi === 'demande_non_recue') {
+        <p class="text-mention raccordement-erreur-suivi" data-testid="adhesion-demande-non-recue">
+          <i class="fi fi-rr-triangle-warning"></i>
+          {{ 'admin.settings.federation.etat.adhesion.demandeNonRecue' | translate }}
+        </p>
+      } @else if (e.adhesion.erreur_suivi) {
         <p class="text-mention raccordement-erreur-suivi">
           <i class="fi fi-rr-triangle-warning"></i>
           {{ 'admin.settings.federation.etat.adhesion.erreurSuivi' | translate }}
@@ -245,7 +264,7 @@
                   [disabled]="demandeEnCours()"
                   (click)="demanderAdhesion()">
             <i class="fi fi-rr-paper-plane"></i>
-            {{ (e.adhesion.statut === 'refusee' ? 'admin.settings.federation.etat.adhesion.redemander' : 'admin.settings.federation.etat.adhesion.demander') | translate }}
+            {{ (e.adhesion.statut === 'refusee' || e.adhesion.statut === 'envoi_incertain' ? 'admin.settings.federation.etat.adhesion.redemander' : 'admin.settings.federation.etat.adhesion.demander') | translate }}
           </button>
         }
         <button mat-stroked-button type="button"
@@ -311,6 +330,12 @@
                [disabled]="valeurServeur('jeton_lecture')"
                [(ngModel)]="saisieJetonLecture" />
       </app-form-field>
+      @if (adhesionEnCours(e)) {
+        <p class="text-mention" data-testid="jeton-code-ailleurs">
+          <i class="fi fi-rr-info"></i>
+          {{ 'admin.settings.federation.etat.adhesion.codeAilleurs' | translate }}
+        </p>
+      }
 
       <app-form-field
         [label]="'admin.settings.federation.etat.saisie.exploration' | translate"

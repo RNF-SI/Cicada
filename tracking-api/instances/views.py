@@ -233,6 +233,12 @@ def adhesion_hub(request):
             'code_expire_le': (adhesion.code_expire_le.isoformat()
                                if adhesion.statut == AdhesionHub.CODE_ENVOYE and adhesion.code_expire_le
                                else None),
+            # #923 — l'instance vérifie que la demande enregistrée porte bien
+            # les jetons qu'elle a gardés (réponse à sa demande perdue en
+            # route). Des empreintes qu'elle a elle-même envoyées : rien n'est
+            # révélé, et elles ne permettent pas de retrouver un jeton.
+            'empreinte_depot': adhesion.empreinte_depot,
+            'empreinte_lecture': adhesion.empreinte_lecture,
         })
 
     serializer = DemandeAdhesionSerializer(data=request.data)
