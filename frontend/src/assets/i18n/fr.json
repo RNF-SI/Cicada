@@ -1665,6 +1665,8 @@
       "devientCsAuto": "{{n}} y passeront automatiquement, sans suivi rattaché.",
       "devientCsChoix": "Pour {{n}} autre(s), le référent répondra aux questions du suivi en choisissant le type.",
       "sansDestinataire": "Plans sans référent ni administrateur à prévenir : {{plans}}.",
+      "choixRepris": "{{n}} choix d'un passage annulé vers cette version seront repris.",
+      "choixNonRepris": "{{n}} ne peuvent plus l'être (élément modifié depuis, type disparu ou suivi supprimé) : ils seront de nouveau à actualiser.",
       "horsPlan": "Hors plan",
       "colonnes": {
         "plan": "Plan",
@@ -1685,9 +1687,9 @@
         "titre": "Annuler le passage ?",
         "message": "Retour de « {{vers}} » à « {{depuis}} » : chaque élément reprend sa valeur d'avant le passage.",
         "rienAPerdre": "Aucun référent n'a encore choisi ni corrigé de valeur : rien ne sera perdu.",
-        "perte": "Les {{n}} choix et corrections des référents seront perdus, sans qu'ils en soient prévenus. Si le passage est appliqué de nouveau, ils devront les refaire.",
+        "perte": "Les {{n}} choix et corrections des référents seront défaits. Ils seront repris si le passage est appliqué de nouveau, sauf pour les éléments modifiés entre-temps. Les référents sont prévenus de l'annulation.",
         "perteSuivis": "Les suivis créés lors de ces choix restent en place.",
-        "compris": "J'ai compris que ces choix seront perdus"
+        "compris": "J'ai compris que ces choix seront défaits jusqu'à une nouvelle application du passage"
       },
       "appliquerFait": "Passage appliqué. Les référents concernés ont été prévenus.",
       "annulerFait": "Passage annulé.",

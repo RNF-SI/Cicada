@@ -23,7 +23,8 @@ class NotificationService:
         related_organisme=None,
         related_validation=None,
         action_url=None,
-        send_email=False
+        send_email=False,
+        reference='',
     ):
         """
         Cree une nouvelle notification.
@@ -37,6 +38,7 @@ class NotificationService:
             related_*: Objets lies optionnels
             action_url: URL d'action frontend
             send_email: Envoyer un email en plus
+            reference: événement d'origine (#920), pour retrouver ses notifications
 
         Returns:
             Notification creee
@@ -55,6 +57,7 @@ class NotificationService:
             related_organisme=related_organisme,
             related_validation=related_validation,
             action_url=action_url,
+            reference=reference,
         )
 
         # Envoyer email si demande et priorite haute/critique — #831 : après le

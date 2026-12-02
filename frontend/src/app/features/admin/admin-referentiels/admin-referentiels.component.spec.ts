@@ -81,6 +81,21 @@ describe('AdminReferentielsComponent (#777)', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="referentiel-simuler"]')).not.toBeNull();
   });
 
+  it('#920 — la simulation annonce les choix d\'un passage annulé repris ou devenus caducs', () => {
+    const reprise = () => fixture.nativeElement.querySelector('[data-testid="referentiel-reprise"]');
+    component.simuler(ETAT[0], ETAT[0].versions[0]);
+    fixture.detectChanges();
+    expect(reprise()).toBeNull();
+    service.simulerAdmin.mockReturnValue(of({ rapport: { depuis: 'EDEN62', vers: 'GESTREF_V1',
+      actions: { sure: 1 }, choix_repris: 3, choix_non_repris: 1, a_arbitrer_par_code: [], plans: [],
+      plans_sans_destinataire: [] } }));
+    component.simuler(ETAT[0], ETAT[0].versions[0]);
+    fixture.detectChanges();
+    expect(reprise()).not.toBeNull();
+    expect(reprise().textContent).toContain('admin.referentiels.choixRepris');
+    expect(reprise().textContent).toContain('admin.referentiels.choixNonRepris');
+  });
+
   it('annuler : la case « J\'ai compris » n\'est demandée que si des choix seraient perdus', () => {
     const passage = { id: 1, depuis: 'Eden 62', vers: 'Gestref V1', vers_code: 'GESTREF_V1',
                       date: '2026-12-02', a_actualiser: 3, automatiques: 5, actualises: 0 };

@@ -169,6 +169,9 @@ class PassageReferentielObjet(models.Model):
     actualise_le = models.DateTimeField(_("Actualisé le"), null=True, blank=True)
     type_choisi = models.ForeignKey('core.Nomenclature', on_delete=models.SET_NULL,
                                     null=True, blank=True, related_name='+')
+    # #920 — entrée d'un passage annulé dont celle-ci reprend le choix.
+    precedent = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name='+', verbose_name=_("Entrée reprise"))
 
     class Meta:
         db_table = '"general"."t_referentiel_action_passage_objets"'

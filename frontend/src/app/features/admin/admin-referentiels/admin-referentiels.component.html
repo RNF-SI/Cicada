@@ -105,6 +105,16 @@
                     }
                   </p>
                 }
+                @if (r.choix_repris || r.choix_non_repris) {
+                  <p class="text-small" data-testid="referentiel-reprise">
+                    @if (r.choix_repris) {
+                      {{ 'admin.referentiels.choixRepris' | translate:{ n: r.choix_repris } }}
+                    }
+                    @if (r.choix_non_repris) {
+                      {{ 'admin.referentiels.choixNonRepris' | translate:{ n: r.choix_non_repris } }}
+                    }
+                  </p>
+                }
                 @if (r.plans_sans_destinataire.length) {
                   <p class="text-small text-error">{{ 'admin.referentiels.sansDestinataire' | translate:{ plans: r.plans_sans_destinataire.join(', ') } }}</p>
                 }

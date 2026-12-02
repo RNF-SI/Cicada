@@ -397,11 +397,51 @@ def _prevus(ref: Referentiel, d: Definition):
                 yield o, corr
 
 
+class _Reprises:
+    """#920 — choix d'un passage annulé vers la même version, repris à la
+    réapplication si l'élément porte encore le code d'avant ce choix et si le
+    code choisi existe encore (même règle que les types d'action,
+    `referentiel_actions._Reprises`)."""
+
+    def __init__(self, ref: Referentiel, d: Definition):
+        self.ref, self.d, self.entrees = ref, d, {}
+        self.annule = (PassageReferentielActions.objects
+                       .filter(cible__code=d.code, cible__referentiel=ref.code,
+                               statut=PassageReferentielActions.STATUT_ANNULE)
+                       .order_by('-date_annulation', '-pk').first())
+        if self.annule is not None:
+            self.entrees = {(e.cible, e.objet_id): e for e in self.annule.objets.filter(
+                statut=PassageReferentielObjet.STATUT_ACTUALISE).exclude(nouveau_code='')
+                .select_related('actualise_par').order_by('pk')}
+
+    def _existe(self, code: str) -> bool:
+        return code in self.d.codes if self.d.lignes else self.ref.existe(code)
+
+    def examiner(self, o) -> tuple[PassageReferentielObjet | None, str]:
+        from ..referentiel_actions import _date
+
+        e = self.entrees.get((o.cible.nom, o.objet_id))
+        if e is None:
+            return None, ''
+        if o.code != e.ancien_code:
+            raison = "l'élément a été modifié depuis"
+        elif not self._existe(e.nouveau_code):
+            raison = "ce code n'existe plus"
+        else:
+            qui = e.actualise_par.get_full_name() if e.actualise_par else '—'
+            return e, (f"Repris du passage annulé du {_date(self.annule.date_annulation)} "
+                       f"(choix de {qui} le {_date(e.actualise_le)})")
+        return None, (f"Votre choix du {_date(e.actualise_le)} ({e.nouveau_code}) "
+                      f"n'a pas pu être repris : {raison}")
+
+
 def simuler(ref: Referentiel, d: Definition) -> dict:
     _depart(ref, d)
     from ..referentiel_actions import destinataires
 
     prevus = list(_prevus(ref, d))
+    reprises = _Reprises(ref, d)
+    examens = [reprises.examiner(o) for o, _c in prevus]
     par_cible = defaultdict(Counter)
     par_plan = defaultdict(Counter)
     for o, corr in prevus:
@@ -413,6 +453,9 @@ def simuler(ref: Referentiel, d: Definition) -> dict:
         'en_service': d.en_service, 'sans_table': d.sans_table,
         'tables': sorted(d.tables),
         'objets': dict(Counter(c.confiance for _o, c in prevus)),
+        # #920 — choix d'un passage annulé vers cette version.
+        'choix_repris': sum(1 for e, _n in examens if e),
+        'choix_non_repris': sum(1 for e, n in examens if n and not e),
         'par_cible': {k: dict(v) for k, v in par_cible.items()},
         'a_arbitrer_par_code': Counter(o.code for o, c in prevus if c.confiance == 'a_arbitrer').most_common(),
         'plans': sorted(({'plan': pl.nom if pl else None, 'statut': pl.statut if pl else None, **dict(c)}
@@ -435,7 +478,23 @@ def appliquer(ref: Referentiel, d: Definition, *, envoyer_email=True) -> Passage
     libelles_ref = dict(d.lignes) or {}
     libelles_base = ref.libelles({c for corr in d.correspondance.values() for c in corr.options})
     journal = []
+    reprises = _Reprises(ref, d)
     for o, corr in _prevus(ref, d):
+        reprise, note_reprise = reprises.examiner(o)
+        note = ' — '.join(n for n in (note_reprise, corr.note) if n)
+        if reprise is not None:
+            # #920 — le choix fait avant l'annulation est repris tel quel.
+            o.cible.poser(o.objet_id, reprise.nouveau_code, reprise.nouveau_libelle, o.code)
+            journal.append(PassageReferentielObjet(
+                passage=passage, cible=o.cible.nom, objet_id=o.objet_id, plan=o.plan,
+                ancien_code=o.code, ancien_libelle=o.libelle[:500],
+                nouveau_code=reprise.nouveau_code, nouveau_libelle=reprise.nouveau_libelle,
+                suggestion_code=corr.nouveau_code, options=corr.options, note=note,
+                confiance=corr.confiance, statut=PassageReferentielObjet.STATUT_ACTUALISE,
+                actualise_par=reprise.actualise_par, actualise_le=reprise.actualise_le,
+                precedent=reprise,
+            ))
+            continue
         applique = corr.confiance in APPLIQUEES
         nouveau_libelle = (libelles_ref.get(corr.nouveau_code)
                            or libelles_base.get(corr.nouveau_code, '')) if corr.nouveau_code else ''
@@ -446,7 +505,7 @@ def appliquer(ref: Referentiel, d: Definition, *, envoyer_email=True) -> Passage
             ancien_code=o.code, ancien_libelle=o.libelle[:500],
             nouveau_code=corr.nouveau_code if applique else '',
             nouveau_libelle=nouveau_libelle[:500] if applique else '',
-            suggestion_code=corr.nouveau_code, options=corr.options, note=corr.note,
+            suggestion_code=corr.nouveau_code, options=corr.options, note=note,
             confiance=corr.confiance,
             statut=(PassageReferentielObjet.STATUT_APPLIQUE if applique
                     else PassageReferentielObjet.STATUT_A_ACTUALISER),
@@ -470,6 +529,8 @@ def annuler(ref: Referentiel, d: Definition) -> PassageReferentielActions:
         raise ReferentielErreur(f"Aucun passage vers {d.code} à annuler.")
     if version_courante(ref) != passage.cible:
         raise ReferentielErreur(f"La version en service n'est plus {d.code}.")
+    from ..referentiel_actions import bilan_annulation, notifier_annulation, retirer_notifications
+    bilan = bilan_annulation(passage.objets.exclude(statut=PassageReferentielObjet.STATUT_RETIRE))
     for obj in passage.objets.exclude(statut__in=(PassageReferentielObjet.STATUT_A_ACTUALISER,
                                                   PassageReferentielObjet.STATUT_RETIRE)):
         CIBLES[obj.cible].poser(obj.objet_id, obj.ancien_code, obj.ancien_libelle, obj.nouveau_code)
@@ -477,10 +538,12 @@ def annuler(ref: Referentiel, d: Definition) -> PassageReferentielActions:
     passage.statut = PassageReferentielActions.STATUT_ANNULE
     passage.date_annulation = timezone.now()
     passage.save(update_fields=['statut', 'date_annulation'])
-    from apps.notifications.models import Notification
-    Notification.objects.filter(notification_type__in=('referentiel_actions', 'referentiel_actions_suivi'),
-                                created_at__gte=passage.date_application,
-                                title__startswith=ref.libelle).delete()
+    # #920 — seules les notifications de ce passage partent ; les
+    # destinataires sont prévenus de l'annulation.
+    retirer_notifications(passage, ref.libelle)
+    transaction.on_commit(lambda: notifier_annulation(
+        passage, bilan, sujet=f"référentiel « {ref.libelle} »", quoi="éléments",
+        modifies="éléments modifiés", valeur="code"))
     return passage
 
 
@@ -493,7 +556,9 @@ def notifier(ref: Referentiel, passage, *, envoyer_email=True) -> int:
 
     from ..referentiel_actions import destinataires
 
-    par_dest = defaultdict(lambda: {'a_faire': Counter(), 'auto': 0})
+    from ..referentiel_actions import reference_passage
+
+    par_dest = defaultdict(lambda: {'a_faire': Counter(), 'auto': 0, 'repris': 0})
     cache = {}
     for obj in passage.objets.filter(plan__isnull=False).select_related('plan'):
         if obj.plan_id not in cache:
@@ -501,6 +566,8 @@ def notifier(ref: Referentiel, passage, *, envoyer_email=True) -> int:
         for dest in cache[obj.plan_id]:
             if obj.statut == PassageReferentielObjet.STATUT_A_ACTUALISER:
                 par_dest[dest]['a_faire'][obj.plan.nom] += 1
+            elif obj.statut == PassageReferentielObjet.STATUT_ACTUALISE:
+                par_dest[dest]['repris'] += 1
             else:
                 par_dest[dest]['auto'] += 1
     for dest, e in par_dest.items():
@@ -508,6 +575,9 @@ def notifier(ref: Referentiel, passage, *, envoyer_email=True) -> int:
         message = f"{ref.libelle} : passage de « {passage.source.libelle} » à « {passage.cible.libelle} ». "
         if e['auto']:
             message += f"{e['auto']} élément(s) de vos plans ont reçu leur nouveau code automatiquement. "
+        if e['repris']:
+            message += (f"{e['repris']} choix fait(s) avant l'annulation de ce passage ont été repris : "
+                        "ils figurent parmi les éléments déjà actualisés et restent modifiables. ")
         if a_faire:
             detail = ', '.join(f"« {n} » : {c}" for n, c in e['a_faire'].most_common())
             message += (f"{a_faire} élément(s) n'ont pas d'équivalent certain : ils gardent leur ancien "
@@ -516,7 +586,7 @@ def notifier(ref: Referentiel, passage, *, envoyer_email=True) -> int:
             recipient=dest, notification_type='referentiel_actions',
             title=f"{ref.libelle} : " + ("éléments à actualiser" if a_faire else "mise à jour automatique"),
             message=message.strip(), priority='medium', action_url=URL_A_ACTUALISER,
-            send_email=envoyer_email and bool(a_faire))
+            send_email=envoyer_email and bool(a_faire), reference=reference_passage(passage))
     return len(par_dest)
 
 

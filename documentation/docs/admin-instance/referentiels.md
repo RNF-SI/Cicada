@@ -34,7 +34,11 @@ Pendant ce temps, les éléments non encore actualisés gardent leur ancienne va
 
 ## 6.10.4. Annuler un passage
 
-Le bouton « **Annuler le passage** » ramène l'instance à la version de départ, après confirmation. **Les choix et corrections déjà faits par les référents sont perdus**, sans qu'ils en soient prévenus : la fenêtre de confirmation en donne le nombre et demande de cocher « **J'ai compris que ces choix seront perdus** ». Si le passage est appliqué de nouveau, les référents devront refaire leurs choix. Les suivis créés lors de ces choix restent en place. Réservez donc l'annulation à un passage raté, défait aussitôt.
+Le bouton « **Annuler le passage** » ramène l'instance à la version de départ, après confirmation. **Les choix et corrections déjà faits par les référents sont défaits**, mais gardés : la fenêtre de confirmation en donne le nombre et demande de cocher « **J'ai compris que ces choix seront défaits jusqu'à une nouvelle application du passage** ». Les suivis créés lors de ces choix restent en place.
+
+Chaque référent concerné reçoit une notification dans l'application, sans e-mail, « **Passage de référentiel annulé** » : elle lui dit que ses choix sont conservés, ou qu'il n'a plus rien à actualiser pour l'instant. Les notifications du passage annulé disparaissent.
+
+**Si vous appliquez de nouveau le passage vers la même version**, les choix sont repris : l'élément reçoit la valeur choisie, avec le nom de son auteur et la date d'origine. Un choix n'est pas repris quand l'élément a été modifié depuis l'annulation, quand la valeur choisie n'existe plus dans la version, ou quand le suivi qu'une action avait reçu à ce moment a été supprimé : l'élément est alors de nouveau à actualiser, et une note dit pourquoi. La simulation annonce combien de choix seront repris et combien ne peuvent plus l'être.
 
 Seul le dernier passage appliqué s'annule. Si une version suivante a été appliquée depuis, annulez-la d'abord.
 

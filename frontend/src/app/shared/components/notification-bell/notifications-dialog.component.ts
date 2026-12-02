@@ -546,6 +546,7 @@ export class NotificationsDialogComponent implements OnInit {
       'user_first_login': 'fi-rr-user-add',
       'referentiel_actions': 'fi-rr-list-check',
       'referentiel_actions_suivi': 'fi-rr-refresh',
+      'referentiel_annule': 'fi-rr-undo',
       'site_orphaned': 'fi-rr-exclamation',
       'organisme_no_admin': 'fi-rr-exclamation',
       'system_alert': 'fi-rr-bell',

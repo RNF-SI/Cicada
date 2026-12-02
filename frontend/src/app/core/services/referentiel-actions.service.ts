@@ -35,6 +35,8 @@ export interface ActionAActualiser {
   a_un_suivi: boolean;
   actualise_par: string | null;
   actualise_le: string | null;
+  /** #920 — choix repris d'un passage annulé (la note dit lequel). */
+  repris?: boolean;
 }
 
 export interface PlanAActualiser {
@@ -144,6 +146,9 @@ export interface RapportPassage {
   a_arbitrer_par_code: [string, number][];
   plans: { plan: string | null; statut: string | null; sure?: number; probable?: number; a_arbitrer?: number }[];
   plans_sans_destinataire: string[];
+  /** #920 — choix d'un passage annulé vers cette version : repris, ou devenus caducs. */
+  choix_repris?: number;
+  choix_non_repris?: number;
 }
 
 /** Bandeau affiché sur toutes les pages tant qu'il reste des actions à actualiser. */
@@ -163,6 +168,8 @@ export interface ElementAActualiser {
   note: string;
   actualise_par: string | null;
   actualise_le: string | null;
+  /** #920 — choix repris d'un passage annulé (la note dit lequel). */
+  repris?: boolean;
 }
 
 export interface PlanElements {

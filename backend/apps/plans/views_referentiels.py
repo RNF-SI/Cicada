@@ -18,6 +18,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models_referentiel import PassageReferentielObjet
+from .referentiel_actions import est_repris
 from .referentiels import moteur
 from .referentiels.cibles import CIBLES
 
@@ -42,6 +43,7 @@ class ElementAActualiserSerializer(serializers.Serializer):
     note = serializers.CharField(allow_blank=True)
     actualise_par = serializers.CharField(allow_null=True)
     actualise_le = serializers.DateTimeField(allow_null=True)
+    repris = serializers.BooleanField(help_text="#920 — choix repris d'un passage annulé")
 
 
 class PlanElementsSerializer(serializers.Serializer):
@@ -95,6 +97,7 @@ def _element(ref, obj) -> dict:
         'options': moteur.options_de(ref, obj), 'note': obj.note,
         'actualise_par': obj.actualise_par.get_full_name() if obj.actualise_par else None,
         'actualise_le': obj.actualise_le,
+        'repris': est_repris(obj),
     }
 
 

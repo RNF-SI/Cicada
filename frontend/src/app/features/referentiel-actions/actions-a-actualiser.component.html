@@ -116,6 +116,7 @@
                 <span class="note">
                   {{ 'referentielActions.par' | translate:{ qui: a.actualise_par || '—', date: (a.actualise_le | date:'dd/MM/yyyy') } }}
                 </span>
+                @if (a.repris) { <span class="note" data-testid="a-actualiser-repris">{{ a.note }}</span> }
               </li>
             }
           </ul>

@@ -132,6 +132,7 @@ plans.PassageReferentielObjet.nouvelle_categorie -> core.Nomenclature : SET_NULL
 plans.PassageReferentielObjet.operation -> plans.Operation : CASCADE
 plans.PassageReferentielObjet.passage -> plans.PassageReferentielActions : CASCADE
 plans.PassageReferentielObjet.plan -> plans.PlanGestion : SET_NULL
+plans.PassageReferentielObjet.precedent -> plans.PassageReferentielObjet : SET_NULL
 plans.PassageReferentielObjet.suivi -> plans.SuiviInventaire : CASCADE
 plans.PassageReferentielObjet.type_choisi -> core.Nomenclature : SET_NULL
 plans.PlanGestion.next_rang_plan -> plans.PlanGestion : SET_NULL

@@ -48,6 +48,7 @@ class ActionAActualiserSerializer(serializers.Serializer):
     a_un_suivi = serializers.BooleanField()
     actualise_par = serializers.CharField(allow_null=True)
     actualise_le = serializers.DateTimeField(allow_null=True)
+    repris = serializers.BooleanField(help_text="#920 — choix repris d'un passage annulé")
 
 
 class PlanAActualiserSerializer(serializers.Serializer):
@@ -89,6 +90,7 @@ def _item(obj, types_par_code, codes_du_plan):
         'a_un_suivi': bool(op.id_suivi_id),
         'actualise_par': obj.actualise_par.get_full_name() if obj.actualise_par else None,
         'actualise_le': obj.actualise_le,
+        'repris': ref.est_repris(obj),
     }
 
 

@@ -58,6 +58,7 @@
             <span class="code">{{ e.ancien_code }}</span> → <span class="code">{{ e.code_actuel }}</span>
             {{ e.libelle_actuel }} — {{ e.contexte }}
             <span class="note">{{ 'referentielActions.par' | translate:{ qui: e.actualise_par || '—', date: (e.actualise_le | date:'dd/MM/yyyy') } }}</span>
+            @if (e.repris) { <span class="note">{{ e.note }}</span> }
           </li>
         }
       </ul>

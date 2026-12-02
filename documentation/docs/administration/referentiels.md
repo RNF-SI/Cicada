@@ -154,7 +154,7 @@ sudo docker exec cicada_prod_web python manage.py passage_referentiel <pressref|
   sudo docker exec cicada_prod_web ls /app/nomenclatures_data/referentiels_types_action /app/nomenclatures_data/referentiels_versions/taxref
   ```
 
-- Seul le dernier passage appliqué s'annule, et annuler défait aussi les choix déjà faits par les référents.
+- Seul le dernier passage appliqué s'annule. Annuler défait aussi les choix déjà faits par les référents ; réappliquer le passage vers la même version les reprend ([§ 6.10.4](../admin-instance/referentiels.md#6104-annuler-un-passage)).
 - Une instance « en retard de plusieurs versions » passe quand même, sans conversion automatique : la simulation l'annonce.
 
 ### Nouvelle version de TaxRef
