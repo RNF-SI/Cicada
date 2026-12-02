@@ -48,7 +48,7 @@ Une grille actions × années pour saisir la réalisation des actions, ainsi que
 - **Onglets Budget et RH :** pour l'année de référence choisie, la période écoulée (du début du plan jusqu'à l'année de référence incluse) et le total du plan, trois colonnes :
     - le **prévu du plan de gestion** ;
     - le **prévu ajusté** par la planification annuelle ([§ 4.9.4](#494-lajustement-de-la-planification-annuelle)), en relief quand il s'écarte du plan ; les années non ajustées reprennent le plan ;
-    - le **réalisé**, avec l'écart au prévu ajusté (montant restant en vert, dépassé en rouge).
+    - le **réalisé**, avec l'écart au prévu ajusté : « + » en vert pour ce qu'il reste du prévu, « − » en rouge pour ce dont le réalisé le dépasse.
 
     Pour une action programmée globalement sur sa période, le prévu du plan de gestion ne se répartit pas par année : il est noté « / » sur l'année et la période écoulée, et ne figure que dans le total du plan. Son prévu ajusté est celui saisi pour chaque année ajustée. L'onglet RH ne compte que le temps des agents : le temps bénévole ou partenaire n'entre pas dans ces totaux, ni dans ceux de la vue globale d'une action.
 - **Planification mensuelle** : vue Agenda (ce mois-ci, le mois prochain, cette année) ou vue Calendrier (une ligne par action, douze mois).

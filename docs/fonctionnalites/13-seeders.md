@@ -85,6 +85,7 @@ Un plan **par mode de ventilation** (`Operation.ventilation_mode`) : *aucune ven
 - **Réglages couverts** (#600) : coûts non détaillés dans *par type de budget* et *par organisme et type de budget* ; coût salarial **saisi** (`cout_salarial_auto=False`) dans le seul plan *par organisme, type de budget et type de poste*, à la valeur du calcul. Support de la reprise du paramétrage d'une action à l'autre (#641).
 - L'action CS porte un suivi et deux protocoles, un standardisé et un libre (#642).
 - Codes `CAM-VENT-…` : `RealisationsSeeder` les ignore, le seeder pose lui-même un suivi cohérent avec le mode.
+- **Dépassement** (#916) : `CAM-SE01` (Camargue), année N−1, réalisé à 115 % du prévu — seul écart négatif (« − » rouge) des onglets Budget et RH du suivi des actions (`_DEPASSEMENT`).
 
 | Cas | Ce qu'il permet de recetter |
 |---|---|

@@ -63,6 +63,14 @@ interface ExportGrid {
 type AggregationPeriod = 'current' | 'past' | 'total';
 
 /** Cellule prévi/réalisé pour le tableau Budget/RH. */
+/** #916 — écart entre le prévu et le réalisé d'une cellule. */
+export interface EcartPrevuRealise {
+  /** `positive` : il reste du prévu ; `negative` : il est dépassé. */
+  sens: 'positive' | 'negative' | 'egal';
+  signe: '+' | '−' | '';
+  valeur: number;
+}
+
 interface AggregatedCell {
   /** #794 — prévu de la planification annuelle ajustée (le plan de gestion
    *  pour les années non ajustées). */
@@ -544,6 +552,19 @@ export class PlanSuiviActionsComponent implements OnInit {
 
   // #379 — légende partagée (util action-status)
   legendItems = ACTION_LEGEND_ITEMS;
+
+  /**
+   * #916 — Écart d'une cellule Budget ou RH : ce qu'il reste du prévu (« + »)
+   * ou ce dont le réalisé le dépasse (« − »). Comparé au centième, pour qu'un
+   * résidu de virgule flottante ne passe pas pour un reste ou un dépassement.
+   */
+  ecart(cell: Pick<AggregatedCell, 'previsionnel' | 'realise'>): EcartPrevuRealise {
+    const restant = Math.round((cell.previsionnel - cell.realise) * 100) / 100;
+    if (restant === 0) return { sens: 'egal', signe: '', valeur: 0 };
+    return restant > 0
+      ? { sens: 'positive', signe: '+', valeur: restant }
+      : { sens: 'negative', signe: '−', valeur: -restant };
+  }
 
   getActionIcon(status: ActionStatus | null): string {
     return getActionIcon(status);

@@ -291,7 +291,22 @@
   td.col-agg.col-realise {
     border-right: 2px solid $primary-bg-focus;
 
-    .ecart { display: block; margin-top: 2px; }
+    // #916 — écart avec le prévu : « + » vert s'il en reste, « − » rouge s'il
+    // est dépassé. Pastille blanche : le texte coloré reste lisible (AA) sur
+    // les lignes de total, au fond vert pâle.
+    .ecart {
+      display: inline-block;
+      margin-top: 2px;
+      padding: 1px 8px;
+      border-radius: $border-radius-pill;
+      background: $white;
+      font-weight: $font-weight-bold;
+      font-size: 0.8rem;
+
+      &.positive { color: $success-color; }
+      &.negative { color: $error-color; }
+      &.egal { color: $gray-dark; }
+    }
   }
 
   // #379 — gros trait (bleu-vert) après la colonne titre
@@ -362,37 +377,6 @@
       color: $black;
 
       &.agg-main-empty { color: $gray-dark; font-weight: 400; }
-    }
-    .agg-sub {
-      margin-top: $spacing-xxs;
-      font-size: 0.8rem;
-      color: $gray-dark;
-      display: inline-flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      align-items: center;
-      gap: $spacing-xxs;
-
-      .ecart {
-        display: inline-flex;
-        align-items: center;
-        gap: 2px;
-        padding: 1px 6px;
-        border-radius: $border-radius-pill;
-        font-weight: 700;
-        font-size: 0.75rem;
-
-        &.positive {
-          background: rgba($success-color, 0.15);
-          color: $success-color;
-        }
-        &.negative {
-          background: rgba($secondary-terra-cotta, 0.15);
-          color: $secondary-terra-cotta;
-        }
-
-        i { font-size: 0.7rem; }
-      }
     }
   }
 }

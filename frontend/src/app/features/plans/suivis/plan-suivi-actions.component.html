@@ -654,11 +654,11 @@
     @if (cell.hasRealise) {
       <div class="agg-main">{{ cell.realise | number:format:'fr-FR' }} {{ unite }}</div>
       @if (!cell.prevSansObjet) {
-        @let restant = cell.previsionnel - cell.realise;
-        <span class="ecart" [class.positive]="restant >= 0" [class.negative]="restant < 0"
-              [matTooltip]="(restant >= 0 ? 'plans.suivis.actions.restantTooltip' : 'plans.suivis.actions.depasseTooltip') | translate">
-          <i class="fi" [class.fi-rr-arrow-up]="restant >= 0" [class.fi-rr-arrow-down]="restant < 0"></i>
-          {{ (restant >= 0 ? restant : -restant) | number:format:'fr-FR' }} {{ unite }}
+        <!-- #916 — « + » vert : il reste du prévu ; « − » rouge : il est dépassé. -->
+        @let e = ecart(cell);
+        <span class="ecart" [class]="e.sens"
+              [matTooltip]="('plans.suivis.actions.' + (e.sens === 'negative' ? 'depasseTooltip' : e.sens === 'egal' ? 'egalTooltip' : 'restantTooltip')) | translate">
+          {{ e.signe }} {{ e.valeur | number:format:'fr-FR' }} {{ unite }}
         </span>
       }
     } @else {
