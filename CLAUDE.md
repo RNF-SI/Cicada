@@ -266,6 +266,8 @@ Description complète : [17. Actions](docs/fonctionnalites/17-actions.md) · [18
 - `equivalences.py` existe en deux exemplaires (CICADA, hub) : les garder alignés.
 - **Protocoles CAMPanule** : à l'écran on dit « protocole standardisé », jamais « Campanule ». Les protocoles MhéO et RNF, hors INPN, sont ajoutés dans les mêmes tables (`data_mheo.py`, `data_rnf.py`, codes à partir de `MHEO_BASE` / `RNF_BASE`) ; voir [20-referentiels.md](docs/fonctionnalites/20-referentiels.md).
 
+**Indicateurs : état, pression, réponse.** La sorte d'un indicateur se lit par `sorte_indicateur()` / `libelle_sorte_indicateur()` (`apps/plans/models_indicateurs.py`), jamais par son seul `type_indicateur` (un indicateur créé à l'écran n'en a pas : sa place le qualifie, NE → état, RA → pression) ni par sa seule place (un indicateur de réponse, typé `REPONSE`, est rangé sous le parent de son action). Un affichage qui parcourt l'arborescence par ses indicateurs écarte les indicateurs de réponse (`ids_indicateurs_reponse()`, `apps/plans/access.py`). Voir [16-arborescence.md](docs/fonctionnalites/16-arborescence.md).
+
 **Types d'action (#792).** Le type principal fait le code, le Bilan, les totaux et les exports par catégorie. Un suivi : `Operation.type_de_suivi()` (un seul type CS suffit). Libellé obligatoire dès qu'un type complémentaire est posé.
 
 **Suivi partagé (#715).** La fiche action fait référence pour un `SuiviInventaire`. Renvoyer la liste complète des protocoles, fusionnée par `id_protocole` (`protocolesDepuisAction()`) ; « Suivi existant ? » Oui → Non crée un nouveau suivi, n'écrase jamais.

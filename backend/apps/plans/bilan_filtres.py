@@ -21,6 +21,7 @@ règles vivent donc ici, une seule fois.
 
 from __future__ import annotations
 
+from .models_indicateurs import sorte_indicateur
 from .services_export_fiche_action import oo_enjeux
 
 TYPES_BILAN = ("ETAT", "PRESSION")
@@ -90,15 +91,7 @@ def enjeux_indicateur(ind) -> set[int]:
 
 def type_indicateur(ind) -> str | None:
     """ETAT / PRESSION / REPONSE ; à défaut de type saisi, déduit de la branche."""
-    t = getattr(ind, "type_indicateur", None)
-    mnemo = (getattr(t, "mnemonique", "") or "").upper()
-    if mnemo:
-        return mnemo
-    if getattr(ind, "id_ne_id", None):
-        return "ETAT"
-    if getattr(ind, "id_resultat_attendu_id", None):
-        return "PRESSION"
-    return None
+    return sorte_indicateur(ind)
 
 
 def enjeux_operation(op) -> set[int]:

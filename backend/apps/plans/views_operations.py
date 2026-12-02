@@ -1,6 +1,8 @@
 """
 Vues API REST pour les Opérations (Actions).
 """
+import logging
+
 from django.db import transaction
 from django.db.models import Q, Prefetch
 from django.shortcuts import get_object_or_404
@@ -98,6 +100,9 @@ def payload_operations_du_plan(plan, operations):
         'groups': groups,
         'total': operations.count(),
     }
+
+
+logger = logging.getLogger(__name__)
 
 
 class OperationViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin, viewsets.ModelViewSet):
@@ -776,11 +781,25 @@ class OperationViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Récupère le type indicateur "réponse" si possible, sinon réutilise celui du parent.
+        # Un indicateur de réponse se reconnaît à son type, et à lui seul : sans
+        # lui — ou avec celui de son parent, l'ancien repli —, il passerait pour
+        # un indicateur d'état ou de pression du niveau d'exigence ou du résultat
+        # attendu sous lequel il est rangé. Le type est livré avec les
+        # nomenclatures, rechargées à chaque démarrage : s'il manque, on refuse.
         from apps.core.models import Nomenclature
         type_ind_reponse = Nomenclature.objects.filter(
             id_type__mnemonique='TYPE_INDICATEUR', mnemonique='REPONSE',
         ).first()
+        if type_ind_reponse is None:
+            logger.error(
+                "Nomenclature TYPE_INDICATEUR / REPONSE absente : indicateur de "
+                "réponse non créé (action %s)", operation.pk)
+            return Response(
+                {'detail': "Le type d'indicateur « Réponse » est absent des "
+                           "nomenclatures de l'instance : l'indicateur de réponse "
+                           "n'a pas été créé. Prévenez l'administrateur."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 
         # #477 — un indicateur ne doit avoir QU'UN seul parent (cf. Indicateur.clean()).
         # On recopie donc le parent NE/RA de l'indicateur source en privilégiant le NE
@@ -795,7 +814,7 @@ class OperationViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin
         with transaction.atomic():
             new_ind = Indicateur.objects.create(
                 nom_indicateur=nom_indicateur,
-                type_indicateur=type_ind_reponse or parent_ind.type_indicateur,
+                type_indicateur=type_ind_reponse,
                 id_utilisateur_ajout=request.user,
                 **parent_kwargs,
             )

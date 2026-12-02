@@ -429,7 +429,7 @@ reprend. Pour une nouvelle version des extracteurs, incrémenter
 | Organismes gestionnaires | `organisme_ids` — gestionnaires des sites du plan (`cor_ep_og`) |
 | Types d'aires protégées | `type_site_codes` — nomenclature `Espace naturel` (RNN, RNR, PNR, ENS…) |
 | Enjeux : écologiques / socio-économiques | `sous_type` d'une ligne `enjeu` (`ecologique` / `socioeco`) |
-| Indicateurs : état / pression / réponse | `sous_type` d'une ligne `indicateur` (nomenclature `TYPE_INDICATEUR`) |
+| Indicateurs : état / pression / réponse | `sous_type` d'une ligne `indicateur` : type saisi (nomenclature `TYPE_INDICATEUR`), sinon déduit de la place de l'indicateur (`sorte_indicateur()`) — un indicateur créé à l'écran n'a pas de type |
 | Objectifs : opérationnels / à long terme | `type_contenu` (`objectif_op` / `objectif_lt`) |
 | Actions de gestion | `sous_type` d'une ligne `action` (nomenclature `CATEGORIE_ACTION_RESERVE` : SP, CS, EI, IP…) |
 | Statut du plan de gestion | `statut_pg` + `annee_debut` / `annee_fin` / `annees_extension` (« en cours » = plan validé dont l'année courante est dans la période, prolongation comprise — #676) |

@@ -41,6 +41,10 @@ def operation_test_data(db):
 
     # Nomenclatures
     cat_enjeu = NomenclatureEnjeuFactory()
+    # Type « Réponse » : livré avec les nomenclatures de toute instance, et seul
+    # repère d'un indicateur de réponse (create-indicator le refuse sans lui).
+    NomenclatureTypeIndicateurFactory(
+        mnemonique='REPONSE', cd_nomenclature='REPONSE', label='Réponse')
     priorite_1 = NomenclaturePrioriteOperationFactory(
         mnemonique='PRIORITE_1', cd_nomenclature='P1', label='Priorité 1'
     )
@@ -1099,6 +1103,28 @@ class TestOperationCreateIndicator:
         from apps.plans.models_indicateurs import Indicateur
         new_ind = Indicateur.objects.get(pk=new_ind_id)
         assert new_ind.id_ne_id == operation_test_data['indicateur1'].id_ne_id
+        # Rangé sous le niveau d'exigence de l'action, il reste un indicateur de
+        # réponse : son type le dit, pas celui de l'indicateur d'état voisin.
+        assert new_ind.type_indicateur.mnemonique == 'REPONSE'
+
+    def test_create_indicator_sans_type_reponse_est_refuse(self, api_client, operation_test_data):
+        """Sans le type « Réponse », l'indicateur passerait pour un indicateur
+        d'état du même niveau d'exigence : rien n'est créé."""
+        from apps.core.models import Nomenclature
+        from apps.plans.models_indicateurs import Indicateur
+
+        Nomenclature.objects.filter(
+            id_type__mnemonique='TYPE_INDICATEUR', mnemonique='REPONSE').delete()
+        avant = Indicateur.objects.count()
+        api_client.force_authenticate(user=operation_test_data['super_admin'])
+        op = operation_test_data['op1']
+        response = api_client.post(
+            f'/api/plans/operations/{op.id_operation}/create-indicator/',
+            {'nom_indicateur': 'Indicateur de réponse A'}, format='json',
+        )
+        assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+        assert 'Réponse' in response.data['detail']
+        assert Indicateur.objects.count() == avant
 
     def test_create_indicator_defaults_to_empty_metric_name(self, api_client, operation_test_data):
         """#398 — sans `nom_metrique`, la métrique reste sans nom (au lieu d'hériter

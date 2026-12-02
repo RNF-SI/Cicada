@@ -12,6 +12,7 @@ from drf_spectacular.types import OpenApiTypes
 from config.spectacular import geojson_geometry_schema
 
 from .rh_total import est_temps_total_unique, fusionner_annee, fusionner_temps_total
+from .models_indicateurs import sorte_indicateur
 from .models_operations import (
     Protocole, SuiviInventaire,
     Operation, CorOperationSite, CorOperationMetrique,
@@ -1252,7 +1253,9 @@ class MetriqueLieeSerializer(serializers.Serializer):
     nom_metrique = serializers.CharField()
     indicateur_id = serializers.IntegerField(allow_null=True)
     indicateur_nom = serializers.CharField(allow_null=True)
-    indicateur_type = serializers.CharField(allow_null=True, help_text="Mnémonique du type d'indicateur")
+    indicateur_type = serializers.CharField(
+        allow_null=True,
+        help_text="ETAT, PRESSION ou REPONSE : type saisi, sinon déduit de la place de l'indicateur")
     etat_reference = serializers.CharField(required=False)
     type_metrique_id = serializers.IntegerField(required=False, allow_null=True)
     type_metrique_label = serializers.CharField(required=False, allow_null=True)
@@ -1475,14 +1478,16 @@ class OperationSerializer(serializers.ModelSerializer):
         # Use prefetched data if available — avoids extra query
         result = []
         for m in obj.metriques.all():
-            ind_type = getattr(getattr(m.id_indicateur, 'type_indicateur', None), 'mnemonique', None) if m.id_indicateur_id else None
+            ind_type = sorte_indicateur(m.id_indicateur) if m.id_indicateur_id else None
             data = {
                 'id_metrique': m.id_metrique,
                 'nom_metrique': m.nom_metrique,
                 'indicateur_id': m.id_indicateur_id,
                 'indicateur_nom': getattr(m.id_indicateur, 'nom_indicateur', None) if m.id_indicateur_id else None,
-                # #347/réponse — type de l'indicateur (ETAT/PRESSION/REPONSE) pour
+                # #347/réponse — sorte de l'indicateur (ETAT/PRESSION/REPONSE) pour
                 # distinguer les indicateurs de réponse des métriques associées.
+                # Sans type saisi, sa place la donne (`sorte_indicateur`) : sinon
+                # un indicateur d'état créé à l'écran arrive sans sorte.
                 'indicateur_type': ind_type,
                 'etat_reference': m.etat_reference or '',
                 'type_metrique_id': m.type_metrique_id,
@@ -1614,7 +1619,7 @@ class OperationListSerializer(serializers.ModelSerializer):
     def get_metriques(self, obj):
         result = []
         for m in obj.metriques.all():
-            ind_type = getattr(getattr(m.id_indicateur, 'type_indicateur', None), 'mnemonique', None) if m.id_indicateur_id else None
+            ind_type = sorte_indicateur(m.id_indicateur) if m.id_indicateur_id else None
             data = {
                 'id_metrique': m.id_metrique,
                 'nom_metrique': m.nom_metrique,

@@ -17,6 +17,7 @@ from django.db.models import Max
 from .models_indicateurs import (
     Indicateur, Metrique, Mesure, IndicateurMesure, IndicateurRealisationGlobale,
     CorIndicateurGeologie, CorIndicateurNe, CorIndicateurRa,
+    libelle_sorte_indicateur, sorte_indicateur,
 )
 from .models_enjeux import NiveauExigence, ResultatAttendu
 from .permissions import CanModifyOnlyDraftPlan, IsReferentOrReadOnly, PeutEcrireLePlan
@@ -212,8 +213,10 @@ class IndicateurViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixi
         return Response({
             'id_indicateur': ind.id_indicateur,
             'nom_indicateur': ind.nom_indicateur,
-            'type_indicateur': getattr(ind.type_indicateur, 'mnemonique', None),
-            'type_indicateur_label': getattr(ind.type_indicateur, 'label', None),
+            # Sorte de l'indicateur : type saisi, sinon sa place (un indicateur
+            # créé à l'écran n'a pas de type).
+            'type_indicateur': sorte_indicateur(ind),
+            'type_indicateur_label': libelle_sorte_indicateur(ind),
             'metriques': metriques_payload,
             'serie': ind_series,
             'etat_courant_score': etat_courant_score,

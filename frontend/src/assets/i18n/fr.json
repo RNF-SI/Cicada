@@ -3243,6 +3243,7 @@
           "indicateursAutres": "Autres indicateurs liés (état / pression)",
           "cadreIndicateurEtat": "Indicateurs d'état",
           "cadreIndicateurPression": "Indicateurs de pression",
+          "cadreIndicateurEtatPression": "Indicateurs d'état / de pression",
           "cadreMetriques": "Métriques",
           "programmation": "Programmation",
           "annee": "Année",

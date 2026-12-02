@@ -11,6 +11,45 @@ from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils.translation import gettext_lazy as _
 
 
+#: Les trois sortes d'indicateurs, avec le libellé de la nomenclature
+#: `TYPE_INDICATEUR`.
+SORTES_INDICATEUR = {'ETAT': 'État', 'PRESSION': 'Pression', 'REPONSE': 'Réponse'}
+
+
+def sorte_indicateur(ind):
+    """ETAT, PRESSION ou REPONSE — la sorte d'un indicateur, ou ``None``.
+
+    Seule règle à suivre pour nommer un indicateur :
+
+    - le **type saisi** fait foi. Un indicateur de réponse porte toujours le
+      sien (`REPONSE`, posé à sa création dans l'action) : rangé sous le niveau
+      d'exigence ou le résultat attendu de son action, il n'est pas pour autant
+      un indicateur d'état ou de pression ;
+    - **sans type saisi** — le cas de tout indicateur créé à l'écran —, la place
+      qualifie : sous un niveau d'exigence, indicateur d'état ; sous un résultat
+      attendu, indicateur de pression.
+
+    Lire le seul type fait passer un indicateur d'état pour « sans sorte » ; lire
+    la seule place fait passer un indicateur de réponse pour un indicateur d'état.
+    """
+    type_saisi = getattr(ind, 'type_indicateur', None)
+    mnemonique = (getattr(type_saisi, 'mnemonique', '') or '').upper()
+    if mnemonique:
+        return mnemonique
+    if getattr(ind, 'id_ne_id', None):
+        return 'ETAT'
+    if getattr(ind, 'id_resultat_attendu_id', None):
+        return 'PRESSION'
+    return None
+
+
+def libelle_sorte_indicateur(ind):
+    """Libellé de la sorte d'un indicateur (« État », « Pression », « Réponse »)."""
+    type_saisi = getattr(ind, 'type_indicateur', None)
+    libelle = getattr(type_saisi, 'label', None)
+    return libelle or SORTES_INDICATEUR.get(sorte_indicateur(ind))
+
+
 class Indicateur(models.Model):
     """
     Indicateur rattaché à un niveau d'exigence (OLT) ou un résultat attendu (OO).

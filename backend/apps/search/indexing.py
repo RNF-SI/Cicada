@@ -24,7 +24,9 @@ from apps.plans.models import PlanGestion
 from apps.plans.models_enjeux import (
     Enjeu, FacteurInfluence, ObjectifLongTerme, ObjectifOperationnel, Pression,
 )
-from apps.plans.models_indicateurs import Indicateur
+from apps.plans.models_indicateurs import (
+    Indicateur, libelle_sorte_indicateur, sorte_indicateur,
+)
 from apps.plans.models_operations import Operation
 from apps.users.models import CorOgSite
 
@@ -53,8 +55,9 @@ INDEXED_STATUSES = PlanGestion.VALIDATED_STATUSES
 #: protocoles / habitats / géologie / PressRef + héritage de l'enjeu par les
 #: actions), 3 = #681/#682 (ascendance `chemin`, `enjeu_slug`, descendance
 #: `enfants`), 4 = #780 (`codes_referentiel` : type d'action, PressRef, taxons,
-#: habitats, pour relier les versions de référentiel).
-INDEX_VERSION = 4
+#: habitats, pour relier les versions de référentiel), 5 = sorte d'un
+#: indicateur (`sous_type`) déduite de sa place quand aucun type n'est saisi.
+INDEX_VERSION = 5
 
 
 def _maillon(type_contenu, objet, libelle=None):
@@ -460,8 +463,7 @@ def _documents_indicateurs(plan, facettes, branche):
             titre=indicateur.nom_indicateur,
             description=indicateur.description or '',
             rattachements=_texte(
-                indicateur.type_indicateur.label
-                if indicateur.type_indicateur_id else None,
+                libelle_sorte_indicateur(indicateur),
                 *(g.nom for g in indicateur.geologies.all()),
                 *(g.id_inpg for g in indicateur.geologies.all()),
                 _herite(branche, [enjeu_id], 'rattachements'),
@@ -475,14 +477,10 @@ def _documents_indicateurs(plan, facettes, branche):
             parent_libelle=objectif.libelle if objectif else None,
             chemin=chemin,
             enjeu_slug=slug,
-            sous_type=(
-                indicateur.type_indicateur.mnemonique
-                if indicateur.type_indicateur_id else None
-            ),
-            sous_type_libelle=(
-                indicateur.type_indicateur.label
-                if indicateur.type_indicateur_id else None
-            ),
+            # Type saisi, sinon la place : un indicateur créé à l'écran n'a pas
+            # de type, et le filtre « Indicateur d'état » ne le trouvait pas.
+            sous_type=sorte_indicateur(indicateur),
+            sous_type_libelle=libelle_sorte_indicateur(indicateur),
             **facettes,
         ))
     return documents
