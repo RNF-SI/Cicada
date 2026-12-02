@@ -146,6 +146,8 @@ class TestPassage:
         assert rapport['actions']['probable'] == 1
         assert rapport['actions']['a_arbitrer'] == 3
         assert rapport['devient_cs']['total'] == 1
+        # EI3 est à arbitrer : il ne passe pas en CS d'office, le référent choisira.
+        assert rapport['devient_cs']['automatiques'] == 0
         plans['op_sure'].refresh_from_db()
         assert plans['op_sure'].id_type_action == referentiel['cs14']
         assert not Nomenclature.objects.filter(cd_nomenclature='CS.1.1').exists()

@@ -17,7 +17,7 @@ Ouvrez *Administration › Référentiels*. La page présente un bloc par réfé
 
 ## 6.10.2. Passer à une nouvelle version
 
-1. **Simuler.** Cliquez sur « **Simuler** » à côté de la version livrée. Un rapport indique le nombre de changements **sûrs** et **probables**, qui seront posés automatiquement, et le nombre d'éléments **à arbitrer**, qui garderont leur ancienne valeur en attendant le choix des référents. Un tableau détaille ces nombres plan par plan. Le rapport signale aussi les actions qui deviendraient des suivis (CS), et les plans qui n'ont ni référent ni administrateur à prévenir. Rien n'est écrit : vous pouvez simuler autant de fois que vous le voulez.
+1. **Simuler.** Cliquez sur « **Simuler** » à côté de la version livrée. Un rapport indique le nombre de changements **sûrs** et **probables**, qui seront posés automatiquement, et le nombre d'éléments **à arbitrer**, qui garderont leur ancienne valeur en attendant le choix des référents. Un tableau détaille ces nombres plan par plan. Le rapport signale aussi les actions qui deviendraient des suivis (CS) : celles dont le changement est sûr ou probable y passent automatiquement, sans suivi rattaché ; pour les autres, le référent répond aux questions du suivi en choisissant le type. Il signale enfin les plans qui n'ont ni référent ni administrateur à prévenir. Rien n'est écrit : vous pouvez simuler autant de fois que vous le voulez.
 2. **Choisir le mode de notification.** Par défaut, les référents qui ont des choix à faire reçoivent une notification dans l'application et un e-mail. Cochez « **Notifications dans l'application seulement** » pour ne pas envoyer d'e-mail.
 3. **Appliquer.** Le bouton « **Appliquer le passage** » n'est actif qu'après une simulation. Une fenêtre récapitule le passage et le nombre de changements ; confirmez. C'est seulement à ce moment que les plans changent :
     - correspondance **sûre** ou **probable** : le nouveau code est posé d'office. Le référent peut le corriger ensuite, même dans un plan validé ou archivé ;
@@ -34,7 +34,7 @@ Pendant ce temps, les éléments non encore actualisés gardent leur ancienne va
 
 ## 6.10.4. Annuler un passage
 
-Le bouton « **Annuler le passage** » ramène l'instance à la version de départ, après confirmation. **Les choix déjà faits par les référents sont aussi défaits** : la fenêtre de confirmation en donne le nombre.
+Le bouton « **Annuler le passage** » ramène l'instance à la version de départ, après confirmation. **Les choix et corrections déjà faits par les référents sont perdus**, sans qu'ils en soient prévenus : la fenêtre de confirmation en donne le nombre et demande de cocher « **J'ai compris que ces choix seront perdus** ». Si le passage est appliqué de nouveau, les référents devront refaire leurs choix. Les suivis créés lors de ces choix restent en place. Réservez donc l'annulation à un passage raté, défait aussitôt.
 
 Seul le dernier passage appliqué s'annule. Si une version suivante a été appliquée depuis, annulez-la d'abord.
 

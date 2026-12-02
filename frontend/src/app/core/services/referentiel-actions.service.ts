@@ -140,7 +140,8 @@ export interface RapportPassage {
   actions?: Record<string, number>;
   objets?: Record<string, number>;
   suivis?: Record<string, number>;
-  devient_cs?: { total: number; sans_suivi: number };
+  /** `automatiques` : sans suivi et passées en CS d'office (sûres ou probables). */
+  devient_cs?: { total: number; sans_suivi: number; automatiques?: number };
   a_arbitrer_par_code: [string, number][];
   plans: { plan: string | null; statut: string | null; sure?: number; probable?: number; a_arbitrer?: number }[];
   plans_sans_destinataire: string[];

@@ -51,7 +51,7 @@ Sans `tables`, `correspondance.csv` est la table de `depuis`. Entre deux version
    - plans validés **et archivés** compris ;
    - anciens codes **désactivés**, jamais supprimés : l'historique et l'annulation en ont besoin ;
    - une notification `referentiel_actions` par référent et par passage (à défaut l'admin de l'organisme), jamais une par action. Quand un autre référent actualise, notification de suivi regroupée (`referentiel_actions_suivi`).
-3. **Annulation** : revient à la version de départ du dernier passage, à partir du journal. Refusée si un passage suivant a eu lieu : l'annuler d'abord.
+3. **Annulation** : revient à la version de départ du dernier passage, à partir du journal. Refusée si un passage suivant a eu lieu : l'annuler d'abord. Les choix des référents (lignes « actualisé ») sont défaits avec le reste et leurs notifications retirées ; les suivis créés lors d'un choix restent. À l'écran, une case « J'ai compris » est exigée dès qu'un choix serait perdu (`acknowledgeText` de `ConfirmDialogComponent`).
 
 Journal commun : `PassageReferentielObjet` (cible, objet, ancien et nouveau code, qui a actualisé). Les versions de tous les référentiels vivent dans `VersionReferentielActions`, distinguées par `referentiel` : toute requête sur les types d'action filtre `referentiel='TYPE_ACTION'`.
 
@@ -69,7 +69,7 @@ Journal commun : `PassageReferentielObjet` (cible, objet, ancien et nouveau code
 - **Page `/actions-a-actualiser`** : un onglet par référentiel. Choisir un code, ou accepter les propositions (« … de ce plan » dans chaque bloc, « … de tous les plans » en tête quand plusieurs plans sont concernés ; `plan` passé à `accepter-propositions/`) : seules les actions à équivalent unique, et qui ne deviendraient pas CS sans suivi. Chaque bloc renvoie au plan.
 - Le choix est **permis hors brouillon**, type seul : c'est la seule modification d'un plan validé ou archivé (#248).
 - **Concurrence** : `actualiser-type` répond 409 `type_deja_modifie` (et l'actualisation générique 409 `code_deja_modifie`) si le type a changé entre-temps ; le `PATCH` du formulaire accepte `id_type_action_attendu` (400 si périmé).
-- Une action qui **devient CS** sans suivi en reçoit un, existant ou nouveau (400 `suivi_requis` sinon). Un complémentaire CS suffit à garder le suivi (`devient_cs()`, `actualiser_type()`).
+- Une action qui **devient CS** sans suivi en reçoit un, existant ou nouveau (400 `suivi_requis` sinon). Un complémentaire CS suffit à garder le suivi (`devient_cs()`, `actualiser_type()`). Au passage, une correspondance sûre ou probable vers CS est appliquée d'office, sans suivi : la simulation les compte à part (`devient_cs.automatiques`).
 
 ## Référentiels génériques (#779)
 

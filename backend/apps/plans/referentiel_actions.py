@@ -608,7 +608,11 @@ def simuler(definition: DefinitionVersion) -> dict:
         },
         'suivis': dict(Counter(p.corr.confiance for p in suivis)),
         'devient_cs': {'total': len(devient_cs),
-                       'sans_suivi': sum(1 for p in devient_cs if not p.objet.id_suivi_id)},
+                       'sans_suivi': sum(1 for p in devient_cs if not p.objet.id_suivi_id),
+                       # Sûres ou probables : passent en CS d'office, sans suivi
+                       # rattaché ; les autres posent les questions du suivi au choix.
+                       'automatiques': sum(1 for p in devient_cs if not p.objet.id_suivi_id
+                                           and p.corr.confiance in CONFIANCES_APPLIQUEES)},
         'a_arbitrer_par_code': a_arbitrer.most_common(),
         'plans': sorted(
             ({'plan': pl.nom if pl else None, 'statut': pl.statut if pl else None,

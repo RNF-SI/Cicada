@@ -1661,7 +1661,9 @@
       "appliquer": "Appliquer le passage",
       "annuler": "Annuler le passage",
       "rapport": "Simulation : {{sure}} changement(s) sûr(s) et {{probable}} probable(s), posés automatiquement ; {{choix}} élément(s) à arbitrer, qui gardent leur ancienne valeur en attendant le choix des référents.",
-      "devientCs": "{{n}} action(s) deviendraient des suivis (CS), dont {{sans}} sans suivi : leurs référents répondront aux questions du suivi en choisissant le type.",
+      "devientCs": "{{n}} action(s) deviendraient des suivis (CS), dont {{sans}} sans suivi.",
+      "devientCsAuto": "{{n}} y passeront automatiquement, sans suivi rattaché.",
+      "devientCsChoix": "Pour {{n}} autre(s), le référent répondra aux questions du suivi en choisissant le type.",
       "sansDestinataire": "Plans sans référent ni administrateur à prévenir : {{plans}}.",
       "horsPlan": "Hors plan",
       "colonnes": {
@@ -1681,7 +1683,11 @@
       },
       "confirmerAnnuler": {
         "titre": "Annuler le passage ?",
-        "message": "Retour de « {{vers}} » à « {{depuis}} ». Les {{actualises}} choix déjà faits par les référents seront aussi défaits."
+        "message": "Retour de « {{vers}} » à « {{depuis}} » : chaque élément reprend sa valeur d'avant le passage.",
+        "rienAPerdre": "Aucun référent n'a encore choisi ni corrigé de valeur : rien ne sera perdu.",
+        "perte": "Les {{n}} choix et corrections des référents seront perdus, sans qu'ils en soient prévenus. Si le passage est appliqué de nouveau, ils devront les refaire.",
+        "perteSuivis": "Les suivis créés lors de ces choix restent en place.",
+        "compris": "J'ai compris que ces choix seront perdus"
       },
       "appliquerFait": "Passage appliqué. Les référents concernés ont été prévenus.",
       "annulerFait": "Passage annulé.",

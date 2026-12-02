@@ -103,11 +103,20 @@ export class AdminReferentielsComponent implements OnInit {
     const p = ref.passage!;
     const v = ref.versions.find(x => x.code === p.vers_code);
     if (!v) return;
+    // Choix et corrections des référents : perdus à l'annulation, sans qu'ils
+    // en soient prévenus. Une case à cocher les fait reconnaître ; sans eux
+    // (passage raté qu'on défait aussitôt), la fenêtre reste simple.
+    const cle = 'admin.referentiels.confirmerAnnuler';
+    const perte = p.actualises > 0;
+    const retour = this.translate.instant(`${cle}.message`, { depuis: p.depuis, vers: p.vers });
     this.confirmer({
-      title: this.translate.instant('admin.referentiels.confirmerAnnuler.titre'),
-      message: this.translate.instant('admin.referentiels.confirmerAnnuler.message', {
-        depuis: p.depuis, vers: p.vers, actualises: p.actualises,
-      }),
+      title: this.translate.instant(`${cle}.titre`),
+      message: perte ? retour : `${retour} ${this.translate.instant(`${cle}.rienAPerdre`)}`,
+      warningText: perte
+        ? this.translate.instant(`${cle}.perte`, { n: p.actualises })
+          + (ref.code === 'TYPE_ACTION' ? ' ' + this.translate.instant(`${cle}.perteSuivis`) : '')
+        : undefined,
+      acknowledgeText: perte ? this.translate.instant(`${cle}.compris`) : undefined,
       confirmText: this.translate.instant('admin.referentiels.annuler'),
       destructive: true,
     }, () => this.lancer(ref, 'annuler', v.nom));

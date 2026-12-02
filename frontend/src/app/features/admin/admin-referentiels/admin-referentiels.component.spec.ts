@@ -80,4 +80,18 @@ describe('AdminReferentielsComponent (#777)', () => {
     expect(avertissement()).not.toBeNull();
     expect(fixture.nativeElement.querySelector('[data-testid="referentiel-simuler"]')).not.toBeNull();
   });
+
+  it('annuler : la case « J\'ai compris » n\'est demandée que si des choix seraient perdus', () => {
+    const passage = { id: 1, depuis: 'Eden 62', vers: 'Gestref V1', vers_code: 'GESTREF_V1',
+                      date: '2026-12-02', a_actualiser: 3, automatiques: 5, actualises: 0 };
+    component.annuler({ ...ETAT[0], passage });
+    let data = dialog.open.mock.calls.at(-1)[1].data;
+    expect(data.acknowledgeText).toBeUndefined();
+    expect(data.warningText).toBeUndefined();
+
+    component.annuler({ ...ETAT[0], passage: { ...passage, actualises: 4 } });
+    data = dialog.open.mock.calls.at(-1)[1].data;
+    expect(data.acknowledgeText).toBeTruthy();
+    expect(data.warningText).toContain('admin.referentiels.confirmerAnnuler.perteSuivis');
+  });
 });

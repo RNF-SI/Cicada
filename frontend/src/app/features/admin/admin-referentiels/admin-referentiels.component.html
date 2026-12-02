@@ -95,7 +95,15 @@
                   {{ 'admin.referentiels.rapport' | translate:{ sure: compte(r, 'sure'), probable: compte(r, 'probable'), choix: compte(r, 'a_arbitrer') } }}
                 </p>
                 @if (r.devient_cs?.total) {
-                  <p class="text-small">{{ 'admin.referentiels.devientCs' | translate:{ n: r.devient_cs!.total, sans: r.devient_cs!.sans_suivi } }}</p>
+                  <p class="text-small" data-testid="referentiel-devient-cs">
+                    {{ 'admin.referentiels.devientCs' | translate:{ n: r.devient_cs!.total, sans: r.devient_cs!.sans_suivi } }}
+                    @if (r.devient_cs!.automatiques) {
+                      {{ 'admin.referentiels.devientCsAuto' | translate:{ n: r.devient_cs!.automatiques } }}
+                    }
+                    @if (r.devient_cs!.sans_suivi - (r.devient_cs!.automatiques ?? 0) > 0) {
+                      {{ 'admin.referentiels.devientCsChoix' | translate:{ n: r.devient_cs!.sans_suivi - (r.devient_cs!.automatiques ?? 0) } }}
+                    }
+                  </p>
                 }
                 @if (r.plans_sans_destinataire.length) {
                   <p class="text-small text-error">{{ 'admin.referentiels.sansDestinataire' | translate:{ plans: r.plans_sans_destinataire.join(', ') } }}</p>
