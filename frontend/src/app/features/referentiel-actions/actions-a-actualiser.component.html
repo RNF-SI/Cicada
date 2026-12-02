@@ -87,7 +87,14 @@
                       {{ a.libelle }}
                     }
                   </td>
-                  <td><span class="code">{{ a.ancien_code }}</span> {{ a.ancien_libelle }}</td>
+                  <td>
+                    <span class="code">{{ a.ancien_code }}</span> {{ a.ancien_libelle }}
+                    @if (a.en_attente_depuis) {
+                      <span class="note" data-testid="a-actualiser-depuis">
+                        {{ 'referentielActions.enAttenteDepuis' | translate:{ date: (a.en_attente_depuis | date:'dd/MM/yyyy') } }}
+                      </span>
+                    }
+                  </td>
                   <td>
                     @for (o of a.options; track o.id) {
                       <span class="option"><span class="code">{{ o.code }}</span> {{ o.libelle }}</span>

@@ -1676,6 +1676,11 @@
         "confirmerMessage": "Chaque référent dont un plan attend encore un choix ({{referentiel}}) recevra une notification et un e-mail de rappel.",
         "relances": "{{n}} personne(s) relancée(s)."
       },
+      "enAttente": {
+        "titre": "{{n}} action(s) ou élément(s) attendent encore un choix du passage vers {{vers}} depuis le {{date}}. Ils resteront à actualiser : leurs équivalents seront convertis vers la nouvelle version.",
+        "optionsGardees": "{{n}} gardent au moins un équivalent proposé.",
+        "suggestionsPerdues": "{{n}} perdent leur suggestion, sans équivalent dans la nouvelle version (la note de l'élément le dira)."
+      },
       "choixRepris": "{{n}} choix d'un passage annulé vers cette version seront repris.",
       "choixNonRepris": "{{n}} ne peuvent plus l'être (élément modifié depuis, type disparu ou suivi supprimé) : ils seront de nouveau à actualiser.",
       "horsPlan": "Hors plan",
@@ -6041,6 +6046,7 @@
     "ancienType": "Ancien type",
     "suggestion": "Proposition",
     "choisir": "Choisir le type",
+    "enAttenteDepuis": "En attente depuis le passage du {{date}}",
     "enregistre": "Type d'action enregistré",
     "par": "par {{qui}} le {{date}}",
     "automatiquesAide": "Ces actions ont reçu le type le plus proche de l'ancien. Si l'appariement ne convient pas, « Modifier » permet d'en choisir un autre.",

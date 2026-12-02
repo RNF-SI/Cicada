@@ -166,6 +166,22 @@
                     }
                   </p>
                 }
+                @if (r.attente; as at) {
+                  <div class="text-small" data-testid="referentiel-simulation-attente">
+                    <p>{{ 'admin.referentiels.enAttente.titre' | translate:{ n: at.total, vers: at.vers, date: (at.depuis | date:'dd/MM/yyyy') } }}</p>
+                    <p>
+                      {{ 'admin.referentiels.enAttente.optionsGardees' | translate:{ n: at.options_gardees } }}
+                      @if (at.suggestions_perdues) {
+                        {{ 'admin.referentiels.enAttente.suggestionsPerdues' | translate:{ n: at.suggestions_perdues } }}
+                      }
+                    </p>
+                    <ul class="list-custom">
+                      @for (pl of at.plans; track pl.plan) {
+                        <li>{{ pl.plan ?? ('admin.referentiels.horsPlan' | translate) }} : {{ pl.n }}</li>
+                      }
+                    </ul>
+                  </div>
+                }
                 @if (r.plans_sans_destinataire.length) {
                   <p class="text-small text-error">{{ 'admin.referentiels.sansDestinataire' | translate:{ plans: r.plans_sans_destinataire.join(', ') } }}</p>
                 }

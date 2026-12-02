@@ -105,6 +105,20 @@ describe('AdminReferentielsComponent (#777)', () => {
     expect(reprise().textContent).toContain('admin.referentiels.choixNonRepris');
   });
 
+  it('#921 — la simulation annonce les actions qui attendent encore un choix', () => {
+    service.simulerAdmin.mockReturnValue(of({ rapport: { depuis: 'GESTREF_V1', vers: 'GESTREF_V2',
+      actions: { a_arbitrer: 3 }, a_arbitrer_par_code: [], plans: [], plans_sans_destinataire: [],
+      attente: { total: 3, vers: 'Gestref V1', depuis: '2026-10-05T10:00:00Z', options_gardees: 3,
+                 suggestions_perdues: 1, plans: [{ plan: 'RN des Marais', n: 2 }, { plan: 'RN du Lac', n: 1 }] } } }));
+    component.simuler(ETAT[0], ETAT[0].versions[0]);
+    fixture.detectChanges();
+    const bloc = fixture.nativeElement.querySelector('[data-testid="referentiel-simulation-attente"]');
+    expect(bloc).not.toBeNull();
+    expect(bloc.textContent).toContain('admin.referentiels.enAttente.titre');
+    expect(bloc.textContent).toContain('admin.referentiels.enAttente.suggestionsPerdues');
+    expect(bloc.textContent).toContain('RN des Marais');
+  });
+
   it('#921 — vue de suivi : plans en attente, plans sans destinataire, relance', () => {
     const passage = { id: 1, depuis: 'Eden 62', vers: 'Gestref V1', vers_code: 'GESTREF_V1',
                       date: '2026-12-02', a_actualiser: 3, automatiques: 5, actualises: 0 };

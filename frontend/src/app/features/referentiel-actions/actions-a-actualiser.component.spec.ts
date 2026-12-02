@@ -103,4 +103,12 @@ describe('ActionsAActualiserComponent', () => {
     const el = await creer([plan(7, 'lacs', [action(1, 3)])]);
     expect(el.querySelector('[data-testid="a-actualiser-accepter-plan"]')).toBeNull();
   });
+
+  it('#921 — une action qui attend depuis le passage précédent le dit', async () => {
+    const ancienne = { ...action(1, 2), en_attente_depuis: '2026-10-05T10:00:00Z' };
+    const el = await creer([plan(1, 'rn-a', [ancienne, action(2, 1)])]);
+    const mentions = el.querySelectorAll('[data-testid="a-actualiser-depuis"]');
+    expect(mentions.length).toBe(1);
+    expect(mentions[0].textContent).toContain('En attente depuis le passage du 05/10/2026');
+  });
 });

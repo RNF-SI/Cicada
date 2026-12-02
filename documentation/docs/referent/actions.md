@@ -116,5 +116,8 @@ Les autres référentiels portés par les plans suivent la même règle quand il
 !!! tip "Le passage a été annulé : dois-je refaire mes choix ?"
     Non. Si l'administrateur annule un passage, vous en êtes prévenu par une notification « **Passage de référentiel annulé** », et les actions reprennent leur ancien type. Vos choix sont gardés : s'il applique de nouveau le passage, ils sont repris. Seules les actions modifiées entre-temps redeviennent à actualiser, avec une note qui le dit.
 
+!!! tip "Une nouvelle version arrive avant que j'aie choisi : qu'advient-il de mes actions ?"
+    Elles restent à actualiser, avec leur ancien type. Les équivalents qui vous étaient proposés sont traduits dans la nouvelle version, et la proposition est gardée quand elle y a un seul équivalent ; la note de l'action retrace les deux passages. La page indique « **En attente depuis le passage du** … » à côté de l'ancien type. Vous ne recevez qu'une notification, celle du nouveau passage.
+
 !!! tip "Plusieurs référents sur la même action"
     Dès qu'un référent choisit le type d'une action, elle quitte la liste de tous, et les autres référents du plan reçoivent une notification de suivi qui se complète au fil des choix (une seule par plan, tant qu'elle n'est pas lue). Si quelqu'un a choisi le type pendant que vous le choisissiez, CICADA vous le signale et conserve son choix au lieu de l'écraser : rouvrez l'action pour le modifier si besoin.

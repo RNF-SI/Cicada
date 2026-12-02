@@ -37,6 +37,8 @@ export interface ActionAActualiser {
   actualise_le: string | null;
   /** #920 — choix repris d'un passage annulé (la note dit lequel). */
   repris?: boolean;
+  /** #921 — date du passage précédent dont l'attente se poursuit. */
+  en_attente_depuis?: string | null;
 }
 
 export interface PlanAActualiser {
@@ -167,6 +169,11 @@ export interface RapportPassage {
   /** #920 — choix d'un passage annulé vers cette version : repris, ou devenus caducs. */
   choix_repris?: number;
   choix_non_repris?: number;
+  /** #921 — éléments qui attendent encore un choix du passage en service. */
+  attente?: {
+    total: number; vers: string; depuis: string; options_gardees: number;
+    suggestions_perdues: number; plans: { plan: string | null; n: number }[];
+  } | null;
 }
 
 /** Bandeau affiché sur toutes les pages tant qu'il reste des actions à actualiser. */
@@ -188,6 +195,8 @@ export interface ElementAActualiser {
   actualise_le: string | null;
   /** #920 — choix repris d'un passage annulé (la note dit lequel). */
   repris?: boolean;
+  /** #921 — date du passage précédent dont l'attente se poursuit. */
+  en_attente_depuis?: string | null;
 }
 
 export interface PlanElements {

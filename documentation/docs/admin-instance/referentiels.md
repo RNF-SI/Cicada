@@ -17,7 +17,7 @@ Ouvrez *Administration › Référentiels*. La page présente un bloc par réfé
 
 ## 6.10.2. Passer à une nouvelle version
 
-1. **Simuler.** Cliquez sur « **Simuler** » à côté de la version livrée. Un rapport indique le nombre de changements **sûrs** et **probables**, qui seront posés automatiquement, et le nombre d'éléments **à arbitrer**, qui garderont leur ancienne valeur en attendant le choix des référents. Un tableau détaille ces nombres plan par plan. Le rapport signale aussi les actions qui deviendraient des suivis (CS) : celles dont le changement est sûr ou probable y passent automatiquement, sans suivi rattaché ; pour les autres, le référent répond aux questions du suivi en choisissant le type. Il signale enfin les plans qui n'ont ni référent ni administrateur à prévenir. Rien n'est écrit : vous pouvez simuler autant de fois que vous le voulez.
+1. **Simuler.** Cliquez sur « **Simuler** » à côté de la version livrée. Un rapport indique le nombre de changements **sûrs** et **probables**, qui seront posés automatiquement, et le nombre d'éléments **à arbitrer**, qui garderont leur ancienne valeur en attendant le choix des référents. Un tableau détaille ces nombres plan par plan. Le rapport signale aussi les actions qui deviendraient des suivis (CS) : celles dont le changement est sûr ou probable y passent automatiquement, sans suivi rattaché ; pour les autres, le référent répond aux questions du suivi en choisissant le type. Il signale enfin les plans qui n'ont ni référent ni administrateur à prévenir. Si des éléments attendent encore le choix d'un référent depuis le passage précédent, le rapport l'annonce (« … attendent encore un choix du passage vers … depuis le … »), plan par plan, avec le nombre d'éléments qui gardent un équivalent proposé et de ceux qui perdent leur suggestion ([§ 6.10.6](#6106-une-version-arrive-avant-la-fin-de-la-précédente)). Rien n'est écrit : vous pouvez simuler autant de fois que vous le voulez.
 2. **Choisir le mode de notification.** Par défaut, les référents qui ont des choix à faire reçoivent une notification dans l'application et un e-mail. Cochez « **Notifications dans l'application seulement** » pour ne pas envoyer d'e-mail.
 3. **Appliquer.** Le bouton « **Appliquer le passage** » n'est actif qu'après une simulation. Une fenêtre récapitule le passage et le nombre de changements ; confirmez. C'est seulement à ce moment que les plans changent :
     - correspondance **sûre** ou **probable** : le nouveau code est posé d'office. Le référent peut le corriger ensuite, même dans un plan validé ou archivé ;
@@ -34,7 +34,7 @@ Pendant ce temps, les éléments non encore actualisés gardent leur ancienne va
 
 Tant que des éléments attendent un choix, le bouton « **Voir les plans en attente** » affiche, plan par plan, le nombre d'éléments en attente et les personnes prévenues (référents du plan, à défaut administrateurs de ses organismes gestionnaires). Un plan sans personne à prévenir est signalé en rouge : « **Personne : ni référent ni administrateur d'organisme** ». Désignez-lui un référent, sinon ses éléments resteront en attente. Le nom du plan ouvre la page « Référentiels : éléments à actualiser » limitée à ce plan.
 
-Le bouton « **Relancer les référents** » envoie à chaque personne concernée **une** notification de rappel, avec un e-mail, qui compte ses éléments en attente, tous plans confondus. Relancez-les avant d'appliquer une version suivante : les choix encore en attente y seront repris, mais il vaut mieux les avoir faits.
+Le bouton « **Relancer les référents** » envoie à chaque personne concernée **une** notification de rappel, avec un e-mail, qui compte ses éléments en attente, tous plans confondus. Relancez-les avant d'appliquer une version suivante : les éléments encore en attente le resteront, avec des équivalents traduits ([§ 6.10.6](#6106-une-version-arrive-avant-la-fin-de-la-précédente)), mais il vaut mieux que les choix soient faits.
 
 ## 6.10.4. Annuler un passage
 
@@ -45,6 +45,8 @@ Chaque référent concerné reçoit une notification dans l'application, sans e-
 **Si vous appliquez de nouveau le passage vers la même version**, les choix sont repris : l'élément reçoit la valeur choisie, avec le nom de son auteur et la date d'origine. Un choix n'est pas repris quand l'élément a été modifié depuis l'annulation, quand la valeur choisie n'existe plus dans la version, ou quand le suivi qu'une action avait reçu à ce moment a été supprimé : l'élément est alors de nouveau à actualiser, et une note dit pourquoi. La simulation annonce combien de choix seront repris et combien ne peuvent plus l'être.
 
 Seul le dernier passage appliqué s'annule. Si une version suivante a été appliquée depuis, annulez-la d'abord.
+
+**Si vous appliquez ensuite une autre version**, partie de la même version que le passage annulé, les choix faits dans ce passage sont repris quand la nouvelle version leur donne un seul équivalent ; la note de l'élément indique « Repris du passage annulé vers … ». Les autres sont à refaire.
 
 ## 6.10.5. D'où part votre instance
 
@@ -57,3 +59,15 @@ Toutes les instances ne sont pas dans la même version. Une version livrée cont
 
 - Le quatrième niveau de Gestref n'est pas proposé comme type d'action : il sert à la **recherche**. Dans une fiche action, taper « fauche » propose « Interventions mécaniques sur la végétation » et indique « Comprend : Fauche » ;
 - si votre version en service s'appelle « Gestref bêta (octobre 2026) », il s'agit d'une version d'essai. Passez à Gestref V1 : les actions que la version d'essai avait converties d'office sont reclassées à partir de leur type d'origine, et les types choisis par vos référents sont conservés et traduits.
+
+## 6.10.6. Une version arrive avant la fin de la précédente
+
+Une nouvelle version peut être livrée alors que des référents n'ont pas encore choisi tous les nouveaux codes de la précédente. Vous pouvez l'appliquer : rien n'est perdu.
+
+- **Les éléments en attente le restent.** Ils gardent leur valeur d'origine. Les équivalents qui leur étaient proposés sont traduits par la table de la nouvelle version, dans le même ordre ; la proposition est gardée quand elle y a un seul équivalent. Un équivalent qui n'existe plus est retiré, et la note de l'élément le dit. Si la version livrée a une table qui part directement de la version d'origine de l'élément, c'est elle qui sert.
+- **Les référents ne reçoivent qu'une notification**, celle du nouveau passage, qui compte les éléments déjà en attente. Leur page indique « **En attente depuis le passage du** … ».
+- **Un élément dont la valeur vient d'une version plus ancienne** (repris d'un ancien classeur, par exemple) suit les tables des versions successives jusqu'à la nouvelle. Il reçoit sa valeur d'office si chaque étape est sûre ou probable et mène à un seul équivalent ; sinon il est à actualiser.
+- **Annuler le nouveau passage** remet ces éléments en attente dans la version précédente, avec leurs équivalents d'alors.
+
+Pour cela, chaque passage garde en base les tables de correspondance de sa version : seul le dossier de la dernière version est livré avec CICADA. Les versions appliquées avant cette évolution les reçoivent à la mise à jour de l'instance, sans geste de votre part.
+

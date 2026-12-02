@@ -49,6 +49,8 @@ class ActionAActualiserSerializer(serializers.Serializer):
     actualise_par = serializers.CharField(allow_null=True)
     actualise_le = serializers.DateTimeField(allow_null=True)
     repris = serializers.BooleanField(help_text="#920 — choix repris d'un passage annulé")
+    en_attente_depuis = serializers.DateTimeField(
+        allow_null=True, help_text="#921 — date du passage précédent dont l'attente se poursuit")
 
 
 class PlanAActualiserSerializer(serializers.Serializer):
@@ -91,6 +93,7 @@ def _item(obj, types_par_code, codes_du_plan):
         'actualise_par': obj.actualise_par.get_full_name() if obj.actualise_par else None,
         'actualise_le': obj.actualise_le,
         'repris': ref.est_repris(obj),
+        'en_attente_depuis': ref.en_attente_depuis(obj),
     }
 
 
@@ -120,7 +123,7 @@ class ActionsAActualiserView(APIView):
 
         objets = (passage.objets.filter(operation__isnull=False)
                   .select_related('operation__id_type_action', 'operation__id_categorie_action_reserve',
-                                  'plan', 'actualise_par')
+                                  'plan', 'actualise_par', 'precedent__passage')
                   .order_by('plan__nom', 'operation_id'))
         q = ref.plans_q_pour(request.user)
         if q is not None:

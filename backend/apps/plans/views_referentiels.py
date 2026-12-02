@@ -18,7 +18,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models_referentiel import PassageReferentielObjet
-from .referentiel_actions import est_repris
+from .referentiel_actions import en_attente_depuis, est_repris
 from .referentiels import moteur
 from .referentiels.cibles import CIBLES
 
@@ -44,6 +44,8 @@ class ElementAActualiserSerializer(serializers.Serializer):
     actualise_par = serializers.CharField(allow_null=True)
     actualise_le = serializers.DateTimeField(allow_null=True)
     repris = serializers.BooleanField(help_text="#920 — choix repris d'un passage annulé")
+    en_attente_depuis = serializers.DateTimeField(
+        allow_null=True, help_text="#921 — date du passage précédent dont l'attente se poursuit")
 
 
 class PlanElementsSerializer(serializers.Serializer):
@@ -98,6 +100,7 @@ def _element(ref, obj) -> dict:
         'actualise_par': obj.actualise_par.get_full_name() if obj.actualise_par else None,
         'actualise_le': obj.actualise_le,
         'repris': est_repris(obj),
+        'en_attente_depuis': en_attente_depuis(obj),
     }
 
 
@@ -106,7 +109,8 @@ def _objets_visibles(ref, user, plan_id=None):
     from .referentiel_actions import plans_q_pour
 
     objets = (moteur.objets_courants(ref)
-              .select_related('plan', 'actualise_par', 'passage__cible', 'passage__source')
+              .select_related('plan', 'actualise_par', 'passage__cible', 'passage__source',
+                              'precedent__passage')
               .order_by('plan__nom', 'cible', 'pk'))
     q = plans_q_pour(user)
     if q is not None:
