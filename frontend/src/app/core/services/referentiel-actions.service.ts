@@ -19,7 +19,6 @@ export interface ActionAActualiser {
   id_operation: number;
   libelle: string;
   code_affichage: string | null;
-  enjeu_slug: string | null;
   statut: 'applique' | 'a_actualiser' | 'actualise';
   confiance: 'sure' | 'probable' | 'a_arbitrer';
   ancien_code: string;

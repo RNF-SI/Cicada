@@ -78,6 +78,17 @@ export class ActionsAActualiserComponent implements OnInit {
     });
   }
 
+  /**
+   * Après un choix : relit la seule liste des types d'action, sans vider la
+   * page (la position dans la liste et les blocs repliés sont gardés).
+   */
+  rechargerTypes(): void {
+    this.service.aActualiser(this.planFiltre()).subscribe({
+      next: d => this.donnees.set(d),
+      error: () => this.erreur.set(true),
+    });
+  }
+
   ficheLink(plan: PlanAActualiser, a: ActionAActualiser): unknown[] | null {
     return plan.slug ? ['/plans', plan.slug, 'enjeux', 'operations', a.id_operation, 'fiche'] : null;
   }
@@ -102,7 +113,7 @@ export class ActionsAActualiserComponent implements OnInit {
         this.snackBar.open(this.translate.instant('referentielActions.accepterToutBilan', {
           acceptees: b.acceptees, plusieurs: b.plusieurs_options, suivi: b.suivi_requis,
         }), this.translate.instant('common.actions.close'), { duration: 6000 });
-        this.charger();
+        this.rechargerTypes();
       },
       error: () => {
         this.acceptation.set(false);
@@ -135,7 +146,7 @@ export class ActionsAActualiserComponent implements OnInit {
           this.translate.instant('common.actions.close'), { duration: 3000 });
       }
       // Choix enregistré ou fait par un autre : la liste a changé dans les deux cas.
-      this.charger();
+      this.rechargerTypes();
     });
   }
 }

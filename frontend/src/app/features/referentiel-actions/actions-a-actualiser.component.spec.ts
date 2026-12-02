@@ -24,7 +24,7 @@ class HeaderStub {}
 
 function action(id: number, options: number): ActionAActualiser {
   return {
-    id_operation: id, libelle: `Action ${id}`, code_affichage: null, enjeu_slug: null,
+    id_operation: id, libelle: `Action ${id}`, code_affichage: null,
     statut: 'a_actualiser', confiance: 'a_arbitrer', ancien_code: 'CS14', ancien_libelle: 'Suivi',
     suggestion_code: '', suggestion_libelle: '', suggestion_id: null, note: '',
     type_actuel_id: 1, type_actuel_code: 'CS14', type_actuel_libelle: 'Suivi',
@@ -79,6 +79,11 @@ describe('ActionsAActualiserComponent', () => {
     expect(boutons.length).toBe(1);  // la Camargue n'a pas d'action à un seul équivalent
     boutons[0].click();
     expect(service.accepterPropositions).toHaveBeenCalledWith(7);
+    // Rechargement discret : seule la liste des types est relue, la page reste affichée.
+    expect(service.aActualiser).toHaveBeenCalledTimes(2);
+    expect(service.referentielsAActualiser).toHaveBeenCalledTimes(1);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="a-actualiser-ouvrir-plan"]')).not.toBeNull();
   });
 
   it('le bouton pour tous les plans ne paraît que si plusieurs plans attendent', async () => {

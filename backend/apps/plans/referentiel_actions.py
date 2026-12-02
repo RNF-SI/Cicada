@@ -1018,11 +1018,13 @@ def actualiser_type(operation, nouveau_type, user, *, type_attendu_id,
         return noter_actualisation(op, user)
 
 
-def options_de(obj) -> list[Nomenclature]:
-    """Équivalents proposés (types actifs), dans l'ordre de la table."""
+def options_de(obj, types_par_code: dict | None = None) -> list[Nomenclature]:
+    """Équivalents proposés (types actifs), dans l'ordre de la table.
+    `types_par_code` : {code: type actif} déjà lus, pour une liste d'objets."""
     codes = obj.options or ([obj.suggestion_code] if obj.suggestion_code else [])
-    par_code = {n.cd_nomenclature: n for n in Nomenclature.objects.filter(
-        id_type__mnemonique=TYPE_ACTION, actif=True, cd_nomenclature__in=codes)}
+    par_code = types_par_code if types_par_code is not None else {
+        n.cd_nomenclature: n for n in Nomenclature.objects.filter(
+            id_type__mnemonique=TYPE_ACTION, actif=True, cd_nomenclature__in=codes)}
     return [par_code[c] for c in codes if c in par_code]
 
 
