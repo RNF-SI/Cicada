@@ -113,3 +113,10 @@ plans.0161_mesure_unique_metrique_date : RunPython au retour vide
 # retire les contraintes et garde ces corrections.
 plans.0162_regles_en_base : RunPython au retour vide
 notifications.0014_regles_en_base : RunPython au retour vide
+# #921 — relevé des tables de correspondance des versions déjà appliquées :
+# le retour retire la colonne, qui emporte ce relevé ; rien d'autre à défaire.
+plans.0165_referentiel_enchainement : RunPython au retour vide
+# #931 — OO directs recopiés dans les versions en brouillon créées avant le
+# correctif, rattachements croisés reposés, référents prévenus. Le retour garde
+# ce contenu : c'est du contenu ordinaire du brouillon, supprimable à l'écran.
+plans.0166_completer_oo_directs_versions : RunPython au retour vide
