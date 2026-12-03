@@ -274,6 +274,31 @@ Role.objects.filter(email='$TEMOIN_EMAIL').update(email='modifie@bench.test')" >
     check "Application en $to après la restauration" images_sur "$to"
 
     # ------------------------------------------------------------------
+    step "Fichiers déposés incrémentaux (#922)"
+    docker exec cicada_prod_web sh -c 'mkdir -p /app/media/banc922 && head -c 2000000 /dev/urandom > /app/media/banc922/doc.pdf'
+    empreinte="$(docker exec cicada_prod_web sha256sum /app/media/banc922/doc.pdf | cut -d' ' -f1)"
+    sa="$(basename "$(cicada-backup --raison banc922a 2>/dev/null | tail -1)")"
+    sb="$(basename "$(cicada-backup --raison banc922b 2>/dev/null | tail -1)")"
+    check "Deux sauvegardes faites" test -n "$sa" -a -n "$sb" -a "$sa" != "$sb"
+    check "Document inchangé partagé (même inode)" test \
+        "$(stat -c %i "/var/backups/cicada/$sa/fichiers/banc922/doc.pdf")" = \
+        "$(stat -c %i "/var/backups/cicada/$sb/fichiers/banc922/doc.pdf")"
+    check "Seconde sauvegarde : référence = la première" python3 -c \
+        "import json,sys;m=json.load(open('/var/backups/cicada/$sb/fichiers.json'));sys.exit(0 if m['reference']=='$sa' and m['nouveaux']==0 else 1)"
+    check "--liste : place réelle et total" bash -c "cicada-backup --liste | grep -q 'Total sur le disque'"
+    check "backups.json : place totale" bash -c \
+        "docker exec cicada_prod_web python -c \"import json;print(json.load(open('/var/lib/cicada/backups.json'))['place_totale'])\""
+    rm -rf "/var/backups/cicada/$sa"          # élagage de la référence
+    docker exec cicada_prod_web rm -f /app/media/banc922/doc.pdf
+    check "cicada-backup --verifier après élagage de la référence" cicada-backup --verifier "$sb"
+    out="$(cicada-restore "$sb" --fichiers --oui 2>&1)"; rc=$?
+    echo "$out" | tail -3 | sed 's/^/   /'
+    check "cicada-restore --fichiers --oui" test "$rc" = 0
+    wait_for 120 test "$(http_code "http://127.0.0.1:$FRONTEND_PORT/")" = 200
+    check "Document restauré à l'identique" test \
+        "$(docker exec cicada_prod_web sha256sum /app/media/banc922/doc.pdf | cut -d' ' -f1)" = "$empreinte"
+
+    # ------------------------------------------------------------------
     retour_version_checks "$from" "$to"
 
     # ------------------------------------------------------------------

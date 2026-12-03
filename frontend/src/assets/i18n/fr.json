@@ -1532,6 +1532,7 @@
       "backup": {
         "title": "Dernière sauvegarde :",
         "last": "{{date}} ({{taille}}) — {{nombre}} conservée(s) sur le serveur",
+        "place": "({{total}} sur le disque au total : un document inchangé n'est stocké qu'une fois)",
         "none": "aucune pour l'instant",
         "hint": "La base, les fichiers déposés et la configuration sont sauvegardés et vérifiés chaque nuit et avant chaque mise à jour. Copiez-les régulièrement hors du serveur.",
         "alerteEchec": "La dernière sauvegarde a échoué le {{date}} : {{erreur}}",

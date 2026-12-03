@@ -143,6 +143,18 @@ describe('AdminUpdateComponent', () => {
     const ligne = page.querySelector('[data-testid="update-last-backup"]')?.textContent ?? '';
     expect(ligne).toContain('46 Mo');
     expect(ligne).toContain('3 conservée(s)');
+    expect(ligne).not.toContain('sur le disque');
+  });
+
+  it('#922 — affiche la place réellement occupée par les sauvegardes', () => {
+    const page = creer(info({
+      last_backup: { nombre: 17, dossier: '/var/backups/cicada', place_totale: 90 * 1024 ** 3, derniere: {
+        nom: 'x', date: '2026-12-03T00:52:00+01:00', raison: 'quotidienne', version: '0.1.78',
+        taille: 80 * 1024 ** 3, place: 30 * 1024 ** 2 } },
+    }));
+    const ligne = page.querySelector('[data-testid="update-last-backup"]')?.textContent ?? '';
+    expect(ligne).toContain('17 conservée(s)');
+    expect(ligne).toContain('90 Go sur le disque');
   });
 
   it("alerte : la dernière sauvegarde a échoué, avec sa cause (#845)", () => {

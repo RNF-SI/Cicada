@@ -5,7 +5,7 @@
 Ouvrez *Administration › Mise à jour*. La page « **Mise à jour** » réunit, dans le bloc « Version de l'application » :
 
 - la version installée (« Version actuelle : ») ;
-- la dernière sauvegarde (« Dernière sauvegarde : »), avec sa date, sa taille et le nombre de sauvegardes conservées sur le serveur ;
+- la dernière sauvegarde (« Dernière sauvegarde : »), avec sa date, sa taille, le nombre de sauvegardes conservées sur le serveur et la place qu'elles occupent ensemble sur le disque (un document inchangé d'une sauvegarde à l'autre n'y est stocké qu'une fois) ;
 - les alertes sur les sauvegardes et sur les tâches de fond, quand il y en a ;
 - la mise à jour disponible, s'il en existe une, ou le message « L'application est à jour ».
 

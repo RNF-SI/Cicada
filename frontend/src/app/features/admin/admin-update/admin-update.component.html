@@ -31,6 +31,10 @@
               taille: formatSize(derniere.taille),
               nombre: versionInfo()?.last_backup?.nombre
             } }}
+            @if (versionInfo()?.last_backup?.place_totale != null) {
+              {{ 'admin.update.backup.place' | translate:{
+                total: formatSize(versionInfo()?.last_backup?.place_totale) } }}
+            }
           } @else {
             {{ 'admin.update.backup.none' | translate }}
           }

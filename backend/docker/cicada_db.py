@@ -27,6 +27,15 @@ l'application sont supprimés puis recréés depuis l'archive, et le nombre de
 lignes de chaque table est comparé à celui de la sauvegarde **avant** le COMMIT.
 Une archive abîmée, un manque de droits ou un écart laissent la base intacte.
 
+Fichiers déposés (#922) : un dossier `fichiers/` en clair et un manifeste
+(`fichiers.json` : taille, date de modification et empreinte de chaque
+fichier). L'hôte pré-lie l'arborescence de la sauvegarde précédente (liens
+physiques, même système de fichiers) et dépose son manifeste dans
+`fichiers.precedent.json` : seuls les fichiers nouveaux ou modifiés sont
+recopiés, chacun dans un fichier neuf (jamais d'écriture dans un fichier
+partagé). Chaque sauvegarde reste complète et autonome. L'ancien format
+(`fichiers.tar.gz`) se vérifie et se restaure toujours.
+
 Sortie : messages lisibles sur stderr, une ligne JSON de résultat sur stdout.
 """
 import argparse
@@ -35,18 +44,27 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
 import tempfile
 from datetime import datetime, timezone
 
-VERSION_OUTIL = 1
+#: 2 : fichiers déposés en dossier, sauvegarde incrémentale (#922).
+VERSION_OUTIL = 2
 
 FICHIER_BASE = 'base.dump'
 MANIFESTE_BASE = 'base.json'
 FICHIER_FICHIERS = 'fichiers.tar.gz'
 MANIFESTE_FICHIERS = 'fichiers.json'
+DOSSIER_FICHIERS = 'fichiers'
+FORMAT_DOSSIER = 'dossier'
+#: Manifeste de la sauvegarde précédente, déposé par l'hôte avec la
+#: pré-liaison ; lu puis retiré par la sauvegarde.
+REFERENCE_FICHIERS = 'fichiers.precedent.json'
+#: Fichier en cours d'écriture : renommé sur sa destination une fois complet.
+SUFFIXE_PARTIEL = '.cicada-partiel'
 
 # Schémas de l'application : au compte de l'application, hors système, hors
 # `public` (partagé avec les extensions) et hors schémas d'extension (tiger,
@@ -326,27 +344,173 @@ def _dernieres_migrations(conn, schemas):
 
 
 def sauvegarder_fichiers(dossier, racine):
+    """Fichiers déposés, en dossier (#922). Seuls les fichiers nouveaux ou
+    modifiés (taille ou date de modification) sont recopiés ; les autres sont
+    ceux que l'hôte a pré-liés depuis la sauvegarde précédente."""
     if not os.path.isdir(racine):
         raise Erreur(f"Dossier des fichiers déposés introuvable : {racine}")
-    cible = os.path.join(dossier, FICHIER_FICHIERS)
-    partiel = cible + '.partiel'
-    nombre = 0
-    with tarfile.open(partiel, 'w:gz') as tar:
-        for nom in sorted(os.listdir(racine)):
-            if nom.startswith('.restauration'):
-                continue
-            tar.add(os.path.join(racine, nom), arcname=nom)
-    with tarfile.open(partiel, 'r:gz') as tar:  # relecture complète
-        for membre in tar:
-            if membre.isfile():
-                nombre += 1
-                tar.extractfile(membre).read()
-    os.replace(partiel, cible)
-    manifeste = {'outil': VERSION_OUTIL, 'date': maintenant(), 'fichier': FICHIER_FICHIERS,
-                 'taille': os.path.getsize(cible), 'sha256': sha256(cible), 'nombre': nombre}
+    cible = os.path.join(dossier, DOSSIER_FICHIERS)
+    reference, nom_reference, repli = _lire_reference(dossier)
+    os.makedirs(cible, exist_ok=True)
+    dossiers, fichiers, liens = _parcourir(racine)
+
+    # 1. Ce qui n'est plus (ou plus du même type) dans les fichiers déposés
+    #    quitte la sauvegarde : un lien retiré, jamais un fichier modifié.
+    attendus = {**{d: 'd' for d in dossiers}, **{f: 'f' for f in fichiers}, **{lien: 'l' for lien in liens}}
+    for haut, sous, noms in os.walk(cible, topdown=False):
+        for nom in noms + sous:
+            chemin = os.path.join(haut, nom)
+            rel = os.path.relpath(chemin, cible)
+            if attendus.get(rel) != _type(chemin):
+                _retirer(chemin)
+
+    # 2. Arborescence, puis fichiers.
+    for rel in dossiers:
+        os.makedirs(os.path.join(cible, rel), exist_ok=True)
+    entrees, nouveaux, octets_nouveaux, partages = {}, [], 0, 0
+    for rel, st in fichiers.items():
+        dest = os.path.join(cible, rel)
+        connu = reference.get(rel)
+        if (connu and connu[0] == st.st_size and connu[1] == st.st_mtime_ns
+                and _type(dest) == 'f' and os.lstat(dest).st_size == st.st_size):
+            entrees[rel] = list(connu)
+            partages += 1
+            continue
+        entrees[rel] = [st.st_size, st.st_mtime_ns, _copier(os.path.join(racine, rel), dest, st)]
+        nouveaux.append(rel)
+        octets_nouveaux += st.st_size
+    for rel, lien in liens.items():
+        dest = os.path.join(cible, rel)
+        if not (os.path.islink(dest) and os.readlink(dest) == lien):
+            _retirer(dest)
+            os.symlink(lien, dest)
+
+    # 3. Relecture de ce qui vient d'être écrit (les fichiers partagés ont été
+    #    relus quand ils l'ont été, et le sont par `verifier`).
+    for rel in nouveaux:
+        if sha256(os.path.join(cible, rel)) != entrees[rel][2]:
+            raise Erreur(f"Fichier déposé mal recopié dans la sauvegarde : {rel}")
+
+    manifeste = {
+        'outil': VERSION_OUTIL, 'outil_minimum': 2, 'format': FORMAT_DOSSIER, 'date': maintenant(),
+        'dossier': DOSSIER_FICHIERS, 'nombre': len(entrees), 'taille': sum(e[0] for e in entrees.values()),
+        'nouveaux': len(nouveaux), 'octets_nouveaux': octets_nouveaux, 'partages': partages,
+        'reference': nom_reference, 'repli': repli,
+        'fichiers': entrees, 'liens': liens, 'dossiers': dossiers,
+    }
+    manifeste['sha256'] = _empreinte_arborescence(manifeste)
     ecrire_json(os.path.join(dossier, MANIFESTE_FICHIERS), manifeste)
-    info(f"  fichiers déposés : {nombre} fichiers, {manifeste['taille'] // 1024} Kio")
-    return {k: manifeste[k] for k in ('taille', 'sha256', 'nombre')}
+    _supprimer(os.path.join(dossier, REFERENCE_FICHIERS))
+    info(f"  fichiers déposés : {len(entrees)} fichiers, {len(nouveaux)} nouveaux ou modifiés "
+         f"({octets_nouveaux // 1024} Kio recopiés), {partages} repris de la sauvegarde {nom_reference or '—'}"
+         + (f" ; {repli}" if repli else ''))
+    return _resume_fichiers(manifeste)
+
+
+def _lire_reference(dossier):
+    """(entrées, nom, repli) de la sauvegarde précédente déposée par l'hôte.
+    Une référence d'un autre format, abîmée ou absente : copie complète."""
+    chemin = os.path.join(dossier, REFERENCE_FICHIERS)
+    try:
+        with open(chemin) as f:
+            ref = json.load(f)
+    except (FileNotFoundError, ValueError):
+        return {}, None, None
+    if not isinstance(ref, dict):
+        return {}, None, None
+    repli = ref.get('repli') or None
+    entrees = ref.get('fichiers') if ref.get('format') == FORMAT_DOSSIER else None
+    if repli or not isinstance(entrees, dict):
+        return {}, None, repli
+    valides = {rel: e for rel, e in entrees.items()
+               if isinstance(e, list) and len(e) == 3 and _relatif_sur(rel)}
+    return valides, ref.get('sauvegarde'), None
+
+
+def _parcourir(racine):
+    """(dossiers, {fichier: stat}, {lien symbolique: cible}), chemins relatifs
+    triés ; ignore les restes d'une restauration interrompue."""
+    dossiers, fichiers, liens = [], {}, {}
+    for haut, sous, noms in os.walk(racine):
+        rel_haut = os.path.relpath(haut, racine)
+        if rel_haut == '.':
+            sous[:] = [d for d in sous if not d.startswith('.restauration')]
+            noms = [n for n in noms if not n.startswith('.restauration')]
+        sous.sort()
+        for nom in list(sous):
+            chemin = os.path.join(haut, nom)
+            rel = os.path.normpath(os.path.join(rel_haut, nom))
+            if os.path.islink(chemin):
+                liens[rel] = os.readlink(chemin)
+                sous.remove(nom)
+            else:
+                dossiers.append(rel)
+        for nom in sorted(noms):
+            chemin = os.path.join(haut, nom)
+            rel = os.path.normpath(os.path.join(rel_haut, nom))
+            st = os.lstat(chemin)
+            if stat.S_ISLNK(st.st_mode):
+                liens[rel] = os.readlink(chemin)
+            elif stat.S_ISREG(st.st_mode):
+                fichiers[rel] = st
+    return dossiers, dict(sorted(fichiers.items())), dict(sorted(liens.items()))
+
+
+def _type(chemin):
+    try:
+        mode = os.lstat(chemin).st_mode
+    except FileNotFoundError:
+        return None
+    if stat.S_ISLNK(mode):
+        return 'l'
+    if stat.S_ISDIR(mode):
+        return 'd'
+    return 'f' if stat.S_ISREG(mode) else '?'
+
+
+def _retirer(chemin):
+    """Retire une entrée de la sauvegarde en cours : un fichier partagé n'y est
+    qu'un lien, le retirer ne touche pas les autres sauvegardes."""
+    if _type(chemin) == 'd':
+        shutil.rmtree(chemin)
+    else:
+        _supprimer(chemin)
+
+
+def _copier(source, dest, st):
+    """Copie dans un fichier **neuf** puis renommage : si `dest` est partagé
+    avec une autre sauvegarde, seul son lien est remplacé. Renvoie l'empreinte."""
+    partiel = dest + SUFFIXE_PARTIEL
+    _supprimer(partiel)
+    h = hashlib.sha256()
+    with open(source, 'rb') as s, open(partiel, 'xb') as d:
+        for bloc in iter(lambda: s.read(1024 * 1024), b''):
+            h.update(bloc)
+            d.write(bloc)
+    # Mode d'origine (comme l'archive le gardait), rendu par la restauration.
+    os.chmod(partiel, stat.S_IMODE(st.st_mode))
+    os.utime(partiel, ns=(st.st_atime_ns, st.st_mtime_ns))
+    os.replace(partiel, dest)
+    return h.hexdigest()
+
+
+def _empreinte_arborescence(m):
+    """Empreinte du contenu décrit par le manifeste : une entrée retouchée à la
+    main (taille, empreinte d'un fichier, lien) se voit à la vérification."""
+    contenu = json.dumps([sorted(m.get('fichiers', {}).items()), sorted(m.get('liens', {}).items()),
+                          sorted(m.get('dossiers', []))], ensure_ascii=False, separators=(',', ':'))
+    return hashlib.sha256(contenu.encode()).hexdigest()
+
+
+def _relatif_sur(rel):
+    """Chemin relatif qui reste dans son dossier (manifeste non fiable)."""
+    return (isinstance(rel, str) and rel and not os.path.isabs(rel)
+            and os.path.normpath(rel) == rel and not rel.startswith('..'))
+
+
+def _resume_fichiers(m):
+    cles = ('taille', 'sha256', 'nombre', 'format', 'nouveaux', 'octets_nouveaux', 'partages', 'reference', 'repli')
+    return {k: m.get(k) for k in cles if k in m or k in ('taille', 'sha256', 'nombre')}
 
 
 def _supprimer(chemin):
@@ -380,12 +544,39 @@ def verifier(dossier, avec_fichiers=None):
     resultat = {'base': _resume(manifeste)}
     chemin_f = os.path.join(dossier, MANIFESTE_FICHIERS)
     if avec_fichiers or (avec_fichiers is None and os.path.exists(chemin_f)):
-        mf = lire_json(chemin_f)
+        resultat['fichiers'] = verifier_fichiers(dossier)
+    return resultat
+
+
+def verifier_fichiers(dossier):
+    """Fichiers déposés : chaque fichier relu et comparé à son empreinte
+    (dossier, #922), ou l'archive entière (ancien format)."""
+    mf = lire_json(os.path.join(dossier, MANIFESTE_FICHIERS))
+    if int(mf.get('outil_minimum') or 1) > VERSION_OUTIL:
+        raise Erreur(f"Fichiers déposés sauvegardés par un outil plus récent (version {mf.get('outil_minimum')} "
+                     f"au moins, celui-ci est en version {VERSION_OUTIL}) : restaurer avec la version de CICADA "
+                     "installée sur le serveur")
+    if mf.get('format') != FORMAT_DOSSIER:
         archive_f = os.path.join(dossier, mf.get('fichier', FICHIER_FICHIERS))
         if not os.path.isfile(archive_f) or sha256(archive_f) != mf.get('sha256'):
             raise Erreur("Archive des fichiers déposés absente ou abîmée (empreinte différente)")
-        resultat['fichiers'] = {k: mf[k] for k in ('taille', 'sha256', 'nombre')}
-    return resultat
+        return {k: mf[k] for k in ('taille', 'sha256', 'nombre')}
+    racine = os.path.join(dossier, mf.get('dossier', DOSSIER_FICHIERS))
+    if not os.path.isdir(racine):
+        raise Erreur("Dossier des fichiers déposés absent de la sauvegarde : sauvegarde incomplète")
+    if _empreinte_arborescence(mf) != mf.get('sha256'):
+        raise Erreur("Manifeste des fichiers déposés modifié depuis la sauvegarde (empreinte différente)")
+    for rel in [*mf.get('fichiers', {}), *mf.get('liens', {}), *mf.get('dossiers', [])]:
+        if not _relatif_sur(rel):
+            raise Erreur(f"Manifeste des fichiers déposés invalide : chemin {rel!r} hors de la sauvegarde")
+    for rel, (taille, _mtime, empreinte) in mf.get('fichiers', {}).items():
+        chemin = os.path.join(racine, rel)
+        if _type(chemin) != 'f' or os.path.getsize(chemin) != taille or sha256(chemin) != empreinte:
+            raise Erreur(f"Fichier déposé absent ou abîmé dans la sauvegarde : {rel}")
+    for rel, lien in mf.get('liens', {}).items():
+        if not os.path.islink(os.path.join(racine, rel)) or os.readlink(os.path.join(racine, rel)) != lien:
+            raise Erreur(f"Lien absent ou modifié dans la sauvegarde : {rel}")
+    return _resume_fichiers(mf)
 
 
 # ---------------------------------------------------------------------------
@@ -478,8 +669,10 @@ def _controle_lignes(tables):
 
 
 def restaurer_fichiers(dossier, racine):
+    """Remplace les fichiers déposés par ceux de la sauvegarde. Toujours une
+    **copie** (#922) : un fichier de sauvegarde partagé par lien physique avec
+    d'autres sauvegardes ne doit jamais pouvoir être modifié par l'application."""
     mf = lire_json(os.path.join(dossier, MANIFESTE_FICHIERS))
-    archive = os.path.join(dossier, mf.get('fichier', FICHIER_FICHIERS))
     if not os.path.isdir(racine):
         raise Erreur(f"Dossier des fichiers déposés introuvable : {racine}")
     # Extraction à côté, puis remplacement : une archive qui casse en route
@@ -487,8 +680,24 @@ def restaurer_fichiers(dossier, racine):
     temp = os.path.join(racine, '.restauration')
     shutil.rmtree(temp, ignore_errors=True)
     os.makedirs(temp)
-    with tarfile.open(archive, 'r:gz') as tar:
-        tar.extractall(temp, filter='data')
+    if mf.get('format') == FORMAT_DOSSIER:
+        source = os.path.join(dossier, mf.get('dossier', DOSSIER_FICHIERS))
+        for rel in mf.get('dossiers', []):
+            os.makedirs(os.path.join(temp, rel), exist_ok=True)
+        for rel, (taille, _mtime, _empreinte) in mf.get('fichiers', {}).items():
+            dest = os.path.join(temp, rel)
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            shutil.copy2(os.path.join(source, rel), dest, follow_symlinks=False)
+            if os.path.getsize(dest) != taille:
+                shutil.rmtree(temp, ignore_errors=True)
+                raise Erreur(f"Fichier déposé mal restauré : {rel} — fichiers actuels laissés en place")
+        for rel, lien in mf.get('liens', {}).items():
+            os.makedirs(os.path.dirname(os.path.join(temp, rel)), exist_ok=True)
+            os.symlink(lien, os.path.join(temp, rel))
+    else:
+        archive = os.path.join(dossier, mf.get('fichier', FICHIER_FICHIERS))
+        with tarfile.open(archive, 'r:gz') as tar:
+            tar.extractall(temp, filter='data')
     for nom in os.listdir(racine):
         if nom == '.restauration':
             continue

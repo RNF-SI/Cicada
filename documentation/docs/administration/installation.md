@@ -403,7 +403,13 @@ Une sauvegarde contient **la base** (celle que l'application utilise réellement
 
 Elle est faite **chaque nuit** vers 0 h 45 (`cicada-backup.timer`) et **avant chaque mise à jour**. Les sauvegardes sont dans `/var/backups/cicada/`, un dossier par sauvegarde, lisible par root seulement.
 
-**Surveillance (#845)** : chaque tentative, réussie ou non, est notée et lue par la page *Administration › Mise à jour*, qui affiche une **alerte** quand la dernière sauvegarde a échoué (avec sa cause) ou quand aucune n'a réussi depuis plus de 48 h. Avant d'écrire, la sauvegarde vérifie qu'il reste assez de place (deux fois la précédente, 1 Go au moins) : sinon elle s'arrête proprement, sans dossier à moitié écrit. Un dossier laissé sans manifeste par une sauvegarde interrompue (redémarrage, mémoire) est supprimé au bout de 24 h.
+**Place occupée (#922)** : la base est sauvegardée en entier à chaque fois (elle reste petite). Les fichiers déposés sont rangés en clair dans le dossier `fichiers/` de chaque sauvegarde, et **seuls les fichiers nouveaux ou modifiés** depuis la sauvegarde précédente sont recopiés : un document inchangé est partagé avec elle par un lien physique, et n'occupe le disque qu'une fois. Chaque sauvegarde reste **complète et autonome** : en supprimer une ne touche pas aux autres, et une restauration ne lit que son propre dossier. Un fichier est tenu pour modifié dès que sa taille ou sa date de modification change.
+
+- `sudo cicada-backup --liste` donne, pour chaque sauvegarde, son contenu et la place qu'elle ajoute réellement sur le disque, puis le total du dossier ; la page *Administration › Mise à jour* affiche ce total.
+- Les liens physiques supposent que les sauvegardes soient sur un même système de fichiers qui les accepte (ext4, xfs…). Sinon, chaque sauvegarde recopie tous les fichiers ; elle le signale, et `--liste` le montre.
+- Les sauvegardes faites avant ce format (archive `fichiers.tar.gz`) se vérifient et se restaurent toujours. Une sauvegarde au nouveau format exige une version de CICADA qui le connaît : un outil plus ancien la refuse avant de toucher à quoi que ce soit.
+
+**Surveillance (#845)** : chaque tentative, réussie ou non, est notée et lue par la page *Administration › Mise à jour*, qui affiche une **alerte** quand la dernière sauvegarde a échoué (avec sa cause) ou quand aucune n'a réussi depuis plus de 48 h. Avant d'écrire, la sauvegarde vérifie qu'il reste assez de place (deux fois ce que la précédente a réellement écrit, 1 Go au moins) : sinon elle s'arrête proprement, sans dossier à moitié écrit. Un dossier laissé sans manifeste par une sauvegarde interrompue (redémarrage, mémoire) est supprimé au bout de 24 h.
 
 | Réglage (`/var/lib/cicada/.env`) | Défaut | Rôle |
 |---|---|---|
@@ -413,7 +419,9 @@ Elle est faite **chaque nuit** vers 0 h 45 (`cicada-backup.timer`) et **avant ch
 | `CICADA_MAJ_DELAI_DEMARRAGE` | `1800` | secondes laissées à l'application pour démarrer après une mise à jour |
 
 !!! warning "Copiez les sauvegardes hors du serveur, chiffrées"
-    Elles protègent d'une mise à jour ratée ou d'une erreur de manipulation, pas de la perte du serveur. Copiez régulièrement `/var/backups/cicada/` ailleurs (rsync, outil de sauvegarde de votre structure), de préférence vers un stockage où le serveur **ne peut pas effacer** (mode « ajout seul » de restic ou borg, partage sans droit de suppression).
+    Elles sont sur le même disque que l'application : elles protègent d'une mise à jour ratée ou d'une erreur de manipulation, pas d'une panne du serveur. Copiez régulièrement `/var/backups/cicada/` ailleurs (rsync, outil de sauvegarde de votre structure), de préférence vers un stockage où le serveur **ne peut pas effacer** (mode « ajout seul » de restic ou borg, partage sans droit de suppression).
+
+    Copiez en gardant les liens physiques (`rsync -aH`, ou restic / borg qui dédupliquent d'eux-mêmes) : sans eux, chaque copie de sauvegarde reprend tous les documents.
 
     Chaque sauvegarde contient la configuration, donc des **secrets** : `SECRET_KEY` (qui suffit à se faire passer pour n'importe quel compte de l'instance), mots de passe de la base, du serveur de courriel, de UsersHub, jetons du hub. Hors du serveur, chiffrez-les (age, gpg) avec une clé gardée ailleurs. Rangez aussi dans votre coffre `/etc/cicada/instance_token` : il n'est pas dans les sauvegardes, et il identifie l'instance auprès du serveur de suivi.
 

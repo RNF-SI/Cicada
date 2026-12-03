@@ -176,9 +176,11 @@ ETAT_MISE_A_JOUR = inline_serializer('SystemVersion', fields={
                   "échec avant la mise à jour, toujours en échec après)."),
     'last_backup': serializers.DictField(
         allow_null=True,
-        help_text="Sauvegardes de l'instance (`nombre`, `dossier`, `derniere` : `nom`, `date`, "
-                  "`raison`, `version`, `taille` ; `derniere_tentative` : `date`, `raison`, `ok`, "
-                  "`erreur`), ou nul si aucune n'est connue."),
+        help_text="Sauvegardes de l'instance (`nombre`, `dossier`, `place_totale` — #922, place "
+                  "réellement occupée sur le disque, fichiers partagés comptés une fois —, `derniere` : "
+                  "`nom`, `date`, `raison`, `version`, `taille` (contenu), `place` (ce qu'elle ajoute "
+                  "sur le disque) ; `derniere_tentative` : `date`, `raison`, `ok`, `erreur`), ou nul si "
+                  "aucune n'est connue."),
     'taches_alerte': serializers.DictField(
         allow_null=True,
         help_text="#844 — tâches de fond arrêtées, ou nul : `code` `worker` (le worker Celery ne "

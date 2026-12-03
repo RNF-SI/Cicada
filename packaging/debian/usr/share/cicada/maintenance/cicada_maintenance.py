@@ -160,6 +160,29 @@ def horodatage():
     return datetime.now().astimezone().isoformat(timespec='seconds')
 
 
+#: #922 — fichiers déposés sauvegardés en dossier (liens physiques entre
+#: sauvegardes) ; manifeste de la précédente déposé pour l'outil.
+FORMAT_FICHIERS_DOSSIER = 'dossier'
+REFERENCE_FICHIERS = 'fichiers.precedent.json'
+
+
+def lier_arborescence(source, cible):
+    """Recrée l'arborescence `source` dans `cible`, chaque fichier par un lien
+    physique (même inode : aucune place prise). Les liens symboliques sont
+    recréés par l'outil. Lève OSError si un lien est impossible."""
+    nombre = 0
+    for haut, _sous, noms in os.walk(source):
+        rel = os.path.relpath(haut, source)
+        os.makedirs(os.path.join(cible, rel), mode=0o700, exist_ok=True)
+        for nom in noms:
+            chemin = os.path.join(haut, nom)
+            if os.path.islink(chemin) or not os.path.isfile(chemin):
+                continue
+            os.link(chemin, os.path.join(cible, rel, nom))
+            nombre += 1
+    return nombre
+
+
 class Instance:
     """Une instance CICADA installée par le paquet. Les appels au système
     (commandes, horloge, espace disque) sont injectables pour les tests."""
@@ -411,6 +434,9 @@ class Instance:
         # Lecture seule hors sauvegarde : le conteneur (son image) ne doit pas
         # pouvoir réécrire une sauvegarde existante — ses fichiers compose sont
         # ensuite exécutés par root (cicada-restore --avec-sa-version).
+        # #922 — en sauvegarde, le dossier contient les fichiers déposés
+        # pré-liés depuis la précédente (mêmes inodes) : cicada-db n'écrit
+        # jamais dans un fichier existant, il le remplace par un fichier neuf.
         montage = f'{dossier}:/sauvegarde' + ('' if action == 'sauvegarder' else ':ro')
         args = ['run', '--rm', '--no-deps', '-T', '--name', OUTILS, '-l', 'traefik.enable=false',
                 '-v', montage, '--entrypoint', 'cicada-db', 'web', action, '/sauvegarde']
@@ -474,6 +500,8 @@ class Instance:
         dossier.mkdir(mode=0o700)
         self.dire(f"Sauvegarde {nom} (dans {racine})…")
         try:
+            if fichiers:
+                self.preparer_reference_fichiers(dossier)
             self.demarrer_base()
             resultat = self.outil_base('sauvegarder', dossier, fichiers, version_outil)
             if self.c.env.exists():
@@ -496,11 +524,80 @@ class Instance:
             shutil.rmtree(dossier, ignore_errors=True)
             raise
         base = manifeste['base'] or {}
+        f = manifeste['fichiers'] or {}
+        detail = ''
+        if f:
+            detail = f", {f.get('nombre')} fichiers déposés"
+            if f.get('format') == FORMAT_FICHIERS_DOSSIER:
+                detail += (f" ({f.get('nouveaux')} nouveaux ou modifiés, "
+                           f"{(f.get('octets_nouveaux') or 0) // (1024 * 1024)} Mio recopiés)")
         self.dire(f"  ✓ sauvegarde vérifiée : base {base.get('taille', 0) // (1024 * 1024)} Mio "
-                  f"({base.get('lignes')} lignes)" + (f", {manifeste['fichiers']['nombre']} fichiers déposés"
-                                                       if manifeste['fichiers'] else ''))
+                  f"({base.get('lignes')} lignes){detail}")
         self.elaguer()
         return dossier
+
+    def reference_fichiers(self):
+        """#922 — Sauvegarde complète la plus récente dont les fichiers déposés
+        sont en dossier : base des liens de la suivante. Jamais une sauvegarde
+        interrompue (sans manifeste), ni une à l'ancien format (archive)."""
+        for m in self.sauvegardes():
+            chemin = Path(m['chemin'])
+            if ((m.get('fichiers') or {}).get('format') == FORMAT_FICHIERS_DOSSIER
+                    and (chemin / 'fichiers.json').is_file() and (chemin / 'fichiers').is_dir()):
+                return chemin
+        return None
+
+    def preparer_reference_fichiers(self, dossier):
+        """#922 — Pré-lie l'arborescence des fichiers déposés de la sauvegarde
+        précédente dans le nouveau dossier, et y dépose son manifeste : l'outil
+        (conteneur) ne recopie ensuite que les fichiers nouveaux ou modifiés.
+
+        Fait ici, côté serveur : un lien physique ne se crée pas d'un point de
+        montage à un autre, et le conteneur ne voit que le dossier de la
+        nouvelle sauvegarde (jamais les précédentes). Liens impossibles (autre
+        système de fichiers) : copie complète, signalée."""
+        precedente = self.reference_fichiers()
+        if precedente is None:
+            self.dire("  fichiers déposés : aucune sauvegarde précédente à reprendre, copie complète")
+            return None
+        try:
+            reference = json.loads((precedente / 'fichiers.json').read_text())
+        except (OSError, ValueError):
+            self.dire(f"  ! manifeste des fichiers de {precedente.name} illisible : copie complète")
+            return None
+        reference['sauvegarde'] = precedente.name
+        try:
+            lier_arborescence(precedente / 'fichiers', dossier / 'fichiers')
+        except OSError as e:
+            shutil.rmtree(dossier / 'fichiers', ignore_errors=True)
+            raison = f"liens physiques impossibles ({e.strerror or e})"
+            self.dire(f"  ! {raison} vers {precedente.name} : copie complète des fichiers déposés")
+            reference = {'sauvegarde': precedente.name, 'repli': raison}
+        (dossier / REFERENCE_FICHIERS).write_text(json.dumps(reference, ensure_ascii=False))
+        return precedente
+
+    def places_occupees(self, liste=None):
+        """#922 — Place réellement occupée sur le disque, par sauvegarde et au
+        total : un fichier partagé par liens physiques ne compte qu'une fois,
+        dans la plus ancienne sauvegarde qui le contient (chaque sauvegarde
+        compte ce qu'elle a ajouté). {nom: octets, '': total}."""
+        liste = self.sauvegardes() if liste is None else liste
+        vus, places = set(), {}
+        for m in reversed(liste):  # la plus ancienne d'abord
+            place = 0
+            for haut, _sous, noms in os.walk(m['chemin']):
+                for nom in noms:
+                    try:
+                        st = os.lstat(os.path.join(haut, nom))
+                    except OSError:
+                        continue
+                    if (st.st_dev, st.st_ino) in vus:
+                        continue
+                    vus.add((st.st_dev, st.st_ino))
+                    place += getattr(st, 'st_blocks', 0) * 512 or st.st_size
+            places[m['nom']] = place
+        places[''] = sum(places.values())
+        return places
 
     def sauvegardes(self):
         """Sauvegardes complètes, la plus récente d'abord."""
@@ -591,6 +688,7 @@ class Instance:
         dernière tentative — ``tentative`` la remplace, sinon elle est gardée."""
         liste = self.sauvegardes()
         derniere = liste[0] if liste else None
+        places = self.places_occupees(liste)
         fichier = self.c.echanges / 'backups.json'
         if tentative is None:
             try:
@@ -601,10 +699,14 @@ class Instance:
             'derniere_tentative': tentative,
             'nombre': len(liste),
             'dossier': str(self.dossier_sauvegardes()),
+            # #922 — place réellement occupée par toutes les sauvegardes
+            # (fichiers partagés comptés une fois), pas la somme de leurs contenus.
+            'place_totale': places[''],
             'derniere': {
                 'nom': derniere['nom'], 'date': derniere['date'], 'raison': derniere.get('raison'),
                 'version': derniere.get('version'),
-                'taille': (derniere.get('base') or {}).get('taille', 0) + ((derniere.get('fichiers') or {}).get('taille', 0)),
+                'taille': taille_contenu(derniere),
+                'place': places.get(derniere['nom'], 0),
             } if derniere else None,
         }
         try:
@@ -800,7 +902,11 @@ class Instance:
         besoin = 1024 ** 3
         if precedente:
             p = precedente[0]
-            besoin = max(besoin, 2 * ((p.get('base') or {}).get('taille', 0) + (p.get('fichiers') or {}).get('taille', 0)))
+            # #922 — ce que la précédente a réellement écrit : sa base et ses
+            # fichiers nouveaux (les autres sont partagés par liens physiques).
+            f = p.get('fichiers') or {}
+            fichiers = f.get('octets_nouveaux', 0) if f.get('format') == FORMAT_FICHIERS_DOSSIER else f.get('taille', 0)
+            besoin = max(besoin, 2 * ((p.get('base') or {}).get('taille', 0) + (fichiers or 0)))
         cible = self.dossier_sauvegardes()
         existant = cible if cible.exists() else cible.parent
         libre_sv = self.espace_libre(str(existant))
@@ -1215,14 +1321,27 @@ def afficher_etat(e, sortie=sys.stdout):
         p(f"Que faire : {GUIDE_MAJ}")
 
 
-def afficher_sauvegardes(liste, dossier, sortie=sys.stdout):
+def taille_contenu(m):
+    """Taille de ce que contient une sauvegarde (base + fichiers déposés)."""
+    return (m.get('base') or {}).get('taille', 0) + (m.get('fichiers') or {}).get('taille', 0)
+
+
+def afficher_sauvegardes(liste, dossier, sortie=sys.stdout, places=None):
+    """Contenu de chaque sauvegarde et, #922, la place qu'elle occupe
+    réellement sur le disque (fichiers partagés avec une plus ancienne non
+    recomptés), puis le total du dossier."""
     print(f"Sauvegardes ({dossier}) :", file=sortie)
     if not liste:
         print("  aucune", file=sortie)
+    mio = 1024 ** 2
     for m in liste:
-        taille = ((m.get('base') or {}).get('taille', 0) + (m.get('fichiers') or {}).get('taille', 0)) / 1024 ** 2
-        print(f"  {m['nom']:52} CICADA {m.get('version') or '?':8} {taille:8.1f} Mio"
-              + ('' if m.get('fichiers') else '  (base seule)'), file=sortie)
+        ligne = f"  {m['nom']:52} CICADA {m.get('version') or '?':8} {taille_contenu(m) / mio:9.1f} Mio"
+        if places is not None:
+            ligne += f", {places.get(m['nom'], 0) / mio:9.1f} Mio sur le disque"
+        print(ligne + ('' if m.get('fichiers') else '  (base seule)'), file=sortie)
+    if places is not None and liste:
+        print(f"  Total sur le disque : {places[''] / mio:.1f} Mio "
+              "(un fichier déposé partagé par plusieurs sauvegardes n'y compte qu'une fois)", file=sortie)
 
 
 def main_update(argv=None, instance=None):
@@ -1294,7 +1413,8 @@ def main_backup(argv=None, instance=None):
         return 1
     try:
         if args.liste:
-            afficher_sauvegardes(i.sauvegardes(), i.dossier_sauvegardes())
+            liste = i.sauvegardes()
+            afficher_sauvegardes(liste, i.dossier_sauvegardes(), places=i.places_occupees(liste))
             return 0
         if not i.installee():
             raise ErreurMaintenance("Instance pas encore installée : rien à sauvegarder")

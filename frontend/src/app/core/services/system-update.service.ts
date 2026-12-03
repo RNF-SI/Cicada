@@ -35,12 +35,17 @@ export interface SystemUpdateResult {
 export interface SystemBackupInfo {
   nombre: number;
   dossier: string;
+  /** #922 — place réellement occupée par toutes les sauvegardes (fichiers partagés comptés une fois). */
+  place_totale?: number;
   derniere: {
     nom: string;
     date: string;
     raison?: string | null;
     version?: string | null;
+    /** Contenu de la sauvegarde (base + fichiers déposés). */
     taille: number;
+    /** #922 — ce qu'elle ajoute réellement sur le disque. */
+    place?: number;
   } | null;
   /** #845 — dernière tentative, réussie ou non (nuit, avant mise à jour, manuelle). */
   derniere_tentative?: {
