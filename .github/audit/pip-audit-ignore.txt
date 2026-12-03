@@ -1,0 +1,9 @@
+# Failles Python connues et sans effet dans CICADA, que pip-audit ne doit pas
+# faire échouer (audit-dependances.yml, #925).
+#
+# Une ligne par faille : son identifiant (PYSEC-…, GHSA-…, CVE-…), précédé d'un
+# commentaire qui dit POURQUOI elle est sans effet ici (fonction jamais appelée,
+# réglage absent…) et ce qui la fera retirer. « Pas de correctif » n'est pas une
+# raison : une faille atteignable se traite, elle ne s'ignore pas.
+#
+# Aucune exception aujourd'hui.

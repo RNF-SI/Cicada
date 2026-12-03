@@ -1,7 +1,14 @@
-# Audit des dépendances connues comme vulnérables, à chaque PR et chaque lundi.
-# Informatif (ne bloque pas la PR) : les alertes se qualifient une par une —
-# beaucoup ne concernent pas l'usage qu'en fait CICADA. Le suivi de fond reste
-# Dependency-Track (SBOM envoyés au tag).
+# Failles connues des bibliothèques et des images : à chaque PR, chaque lundi et
+# à la demande.
+#
+# Une faille trouvée fait ÉCHOUER le passage (#925). Le workflow a longtemps été
+# en `continue-on-error` : il restait vert quoi qu'il trouve, et un passage
+# « réussi » ne prouvait rien. Ne pas le remettre.
+#
+# Une faille sans effet dans CICADA s'inscrit, avec sa raison, dans
+# `.github/audit/` ; toutes les autres se corrigent (montée de version, nouvelle
+# publication des images). Conduite à tenir : site d'aide, « Publier une
+# version » § 10.1. Le suivi de fond reste Dependency-Track (SBOM envoyés au tag).
 name: Audit des dépendances
 
 on:
@@ -14,12 +21,13 @@ permissions:
   contents: read
 
 jobs:
+  # Toute faille connue échoue : pip-audit ne connaît pas de seuil de gravité.
   python:
     runs-on: ubuntu-24.04
-    continue-on-error: true
     strategy:
+      fail-fast: false
       matrix:
-        projet: [backend, hub, tracking-api]
+        projet: [backend, hub, tracking-api, documentation]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
@@ -28,16 +36,51 @@ jobs:
       - name: pip-audit
         run: |
           pip install --quiet pip-audit
-          pip-audit -r ${{ matrix.projet }}/requirements.txt --progress-spinner off
+          exceptions=$(awk '!/^[[:space:]]*(#|$)/ {print "--ignore-vuln " $1}' .github/audit/pip-audit-ignore.txt)
+          # shellcheck disable=SC2086
+          pip-audit -r ${{ matrix.projet }}/requirements.txt --progress-spinner off $exceptions
 
   npm:
     runs-on: ubuntu-24.04
-    continue-on-error: true
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
         with:
           node-version: '22'
-      - name: npm audit (dépendances de production)
+      - name: Dépendances livrées aux navigateurs (gravité haute ou critique)
         working-directory: frontend
         run: npm audit --omit=dev --audit-level=high
+      # L'outillage (Angular CLI, Jest, Playwright) ne tourne pas en production,
+      # mais c'est lui qui fabrique ce qui est livré.
+      - name: Outillage de build et de test (gravité haute ou critique)
+        if: always()
+        working-directory: frontend
+        run: npm audit --audit-level=high
+      - name: Relevé complet, gravité modérée comprise (information)
+        if: always()
+        working-directory: frontend
+        run: npm audit --audit-level=moderate || true
+
+  # Paquets système et bibliothèques des images réellement publiées. Un
+  # correctif d'Alpine ou de Debian n'entre dans une image qu'à sa publication
+  # suivante : ce job dit quand elle est due. Sans objet sur une PR (l'image
+  # scannée est celle de la dernière version).
+  images:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [backend, frontend, hub]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      # Trivy 0.77.0, épinglé par son empreinte : une étiquette se déplace.
+      # --ignore-unfixed : seules les failles qui ont un correctif publié
+      # comptent, les autres ne se règlent pas en republiant l'image.
+      - name: Trivy (gravité haute ou critique, correctif disponible)
+        run: |
+          docker run --rm -v "$PWD/.github/audit:/audit:ro" \
+            aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+            --ignorefile /audit/trivyignore --exit-code 1 --no-progress \
+            ghcr.io/rnf-si/cicada-${{ matrix.image }}:latest

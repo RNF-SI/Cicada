@@ -26,7 +26,10 @@ WORKDIR /app
 
 # PostGIS : ref_geo porte les contours des départements et des régions.
 # build-essential sert aux dépendances Python à compiler, puis disparaît.
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# apt-get upgrade : correctifs de sécurité de Debian parus depuis la publication de
+# l'image de base (#925) — sans lui, l'image garde les paquets du jour où
+# python:3.11-slim a été construite.
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     build-essential \
     libpq-dev \
     gdal-bin \

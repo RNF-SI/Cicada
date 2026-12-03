@@ -19,7 +19,10 @@ WORKDIR /app
 # postgresql-client-17 : pg_dump / pg_restore / psql de cicada-db (sauvegarde
 # avant mise a jour et retour arriere, #796). Meme version majeure que la base
 # en conteneur ; couvre aussi un PostgreSQL existant en 15 ou 16.
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# apt-get upgrade : correctifs de sécurité de Debian parus depuis la publication de
+# l'image de base (#925) — sans lui, l'image garde les paquets du jour où
+# python:3.11-slim a été construite.
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     build-essential \
     libpq-dev \
     gdal-bin \
