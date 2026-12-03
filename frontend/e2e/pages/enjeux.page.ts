@@ -328,8 +328,9 @@ export class EnjeuxPage {
     const countBefore = await facteur.locator('.pression-card').count();
     await this.clickAddPression(facteurIndex);
     const form = this.page.locator('.inline-form').filter({ has: this.page.locator('.pression-bullet') });
-    // Le libellé est le 2e input (après le PressRef autocomplete)
-    await form.locator('input').nth(1).fill(libelle);
+    // Le libellé par son data-testid : le formulaire porte aussi les champs
+    // PressRef (principal et complémentaires, #929), placés avant ou après.
+    await form.getByTestId('pression-libelle').fill(libelle);
     if (description) {
       await form.locator('textarea').fill(description);
     }
@@ -355,7 +356,7 @@ export class EnjeuxPage {
     await this.clickEditPression(facteurIndex, pressionIndex);
     const facteur = this.facteurCards.nth(facteurIndex);
     const form = facteur.locator('.pression-card').nth(pressionIndex).locator('.inline-form, .edit-inline-form').first();
-    await form.locator('input').first().fill(libelle);
+    await form.getByTestId('pression-libelle').fill(libelle);
     if (description !== undefined) {
       await form.locator('textarea').fill(description);
     }

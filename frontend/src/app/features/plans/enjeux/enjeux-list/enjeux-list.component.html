@@ -524,7 +524,7 @@
                                   </div>
                                   <div class="inline-form-body">
                                     <app-form-field class="full-width" [label]="'enjeux.pression.libelleLabel' | translate">
-  <input [(ngModel)]="editPressionLibelle">
+  <input [(ngModel)]="editPressionLibelle" data-testid="pression-libelle">
 </app-form-field>
                                     <!-- PressRef autocomplete (edit) -->
                                     <label class="app-mat-label">{{ 'enjeux.pression.pressrefLabel' | translate }}</label>
@@ -722,7 +722,7 @@
                                 [(selection)]="newPressrefComplementaires" />
                               <!-- Libellé de la pression -->
                               <app-form-field [label]="'enjeux.pression.libelleLabel' | translate">
-  <input [(ngModel)]="newPressionLibelle">
+  <input [(ngModel)]="newPressionLibelle" data-testid="pression-libelle">
 </app-form-field>
                               <app-form-field [label]="'enjeux.pression.descriptionLabel' | translate">
   <textarea [(ngModel)]="newPressionDescription" rows="3"></textarea>
