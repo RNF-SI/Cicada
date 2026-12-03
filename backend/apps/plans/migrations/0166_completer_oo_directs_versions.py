@@ -23,7 +23,6 @@ Copie **figée** : écrite avec les modèles de cet état, elle ne suit pas les
 évolutions de ``PlanDuplicationService`` (``services.py``), qui fait foi pour
 les nouvelles versions. Retour : rien à défaire.
 """
-import copy
 import uuid
 
 from django.db import migrations
@@ -38,12 +37,12 @@ def _cle(texte):
 def _cloner(ancien, **valeurs):
     """Clone d'une instance (modèle historique) : nouvel identifiant, champs
     d'audit conservés, origine et séries comme dans PlanDuplicationService."""
-    nouveau = copy.copy(ancien)
-    nouveau._state = copy.copy(ancien._state)
-    nouveau._state.adding = True
-    nouveau._state.db = None
-    nouveau._state.fields_cache = {}
-    nouveau._prefetched_objects_cache = {}
+    # Construit par la classe historique : ``copy.copy`` d'une instance de
+    # modèle passe par ``Model.__reduce__``, qui résout la classe dans le
+    # registre global et rend une instance du modèle ACTUEL (colonnes
+    # postérieures à cette migration comprises).
+    modele = type(ancien)
+    nouveau = modele(**{f.attname: getattr(ancien, f.attname) for f in modele._meta.concrete_fields})
     nouveau.pk = None
     champs = {f.name for f in ancien._meta.concrete_fields}
     if 'origine' in champs:
