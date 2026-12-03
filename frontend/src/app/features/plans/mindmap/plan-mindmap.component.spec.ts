@@ -125,6 +125,101 @@ describe('PlanMindmapComponent (#591)', () => {
     });
   });
 
+  describe('OO rattaché directement à un FCR, sans facteur ni pression (#931)', () => {
+    const arbre = (): { racine: MindmapNode; fcr: MindmapNode; oo: MindmapNode } => {
+      const oo: MindmapNode = {
+        name: 'OO du FCR', entityType: 'oo', id: 7,
+        children: [{
+          name: 'RA', entityType: 'resultat_attendu', id: 8,
+          children: [{
+            name: 'Indicateur', entityType: 'indicateur', branche: 'pression', id: 9,
+            children: [{
+              name: 'Métrique', entityType: 'metrique', branche: 'pression', id: 10,
+              children: [{ name: 'Action', entityType: 'operation', id: 11 }],
+            }],
+          }],
+        }],
+      };
+      const fcr: MindmapNode = {
+        name: 'Gouvernance', entityType: 'fcr', id: 1, slug: 'gouvernance',
+        children: [{ name: 'État', entityType: 'etat_enjeu', id: 1, children: [] }, oo],
+      };
+      return { racine: { name: 'Plan', entityType: 'plan', id: 1, children: [fcr] }, fcr, oo };
+    };
+
+    const charger = (racine: MindmapNode, inverse?: MindmapNode): void => {
+      component.treeData.set(racine);
+      component.inverseTreeData.set(inverse ?? { name: 'Plan', entityType: 'plan', children: [] });
+      component['buildParentMap'](racine);
+      if (inverse) component['buildParentMap'](inverse);
+      component.loading.set(false);
+    };
+
+    it('décale l\'OO de deux colonnes, sous la colonne des OO', () => {
+      const { racine, fcr, oo } = arbre();
+      charger(racine);
+      expect(component.getOffset(oo)).toBe(2);
+      expect(component.getOffset(fcr)).toBe(0);
+      expect(component.getOffset(oo.children![0])).toBe(0);
+    });
+
+    it('termine la branche sur la colonne Action, comme les autres', () => {
+      const { racine, fcr } = arbre();
+      charger(racine);
+      // FCR + (2 colonnes vides + OO + RA + indicateur + métrique + action)
+      expect(component['subtreeColumns'](fcr)).toBe(8);
+    });
+
+    it('ne décale pas un OO rangé sous une pression', () => {
+      const oo: MindmapNode = { name: 'OO', entityType: 'oo', id: 3 };
+      const racine: MindmapNode = {
+        name: 'Plan', entityType: 'plan', children: [{
+          name: 'Enjeu', entityType: 'enjeu', id: 1, children: [{
+            name: 'Facteur', entityType: 'facteur', id: 1, children: [{
+              name: 'Pression', entityType: 'pression', id: 2, children: [oo],
+            }],
+          }],
+        }],
+      };
+      charger(racine);
+      expect(component.getOffset(oo)).toBe(0);
+    });
+
+    it('ne décale plus l\'OO sur lequel on a zoomé', () => {
+      const { racine, oo } = arbre();
+      charger(racine);
+      component.focusNode.set(oo);
+      expect(component.getOffset(oo)).toBe(0);
+    });
+
+    it('vue par actions : le FCR reste dans la colonne des enjeux', () => {
+      const fcr: MindmapNode = { name: 'Gouvernance', entityType: 'fcr', id: 1 };
+      const inverse: MindmapNode = {
+        name: 'Plan', entityType: 'plan', children: [{
+          name: 'Action', entityType: 'operation', id: 11, children: [{
+            name: 'OO du FCR', entityType: 'oo', id: 7, children: [fcr],
+          }],
+        }],
+      };
+      charger({ name: 'Plan', entityType: 'plan', children: [] }, inverse);
+      expect(component.getOffset(fcr)).toBe(2);
+    });
+
+    it('affiche l\'emplacement vide avant la case de l\'OO', () => {
+      const { racine } = arbre();
+      charger(racine);
+      fixture.detectChanges();
+      const lignes: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.tree-row'));
+      const ligneOo = lignes.find(l => l.querySelector(':scope > .tree-cell .cell-name')?.textContent === 'OO du FCR');
+      expect(ligneOo).toBeTruthy();
+      const vide = ligneOo!.querySelector(':scope > .tree-gap') as HTMLElement;
+      expect(vide).toBeTruthy();
+      expect(vide.style.getPropertyValue('--cell-span')).toBe('2');
+      expect(vide.getAttribute('aria-hidden')).toBe('true');
+      expect(fixture.nativeElement.querySelectorAll('.tree-gap').length).toBe(1);
+    });
+  });
+
   describe('légende (item 4)', () => {
     it('n\'expose plus de légende', () => {
       expect((component as unknown as Record<string, unknown>)['legendItems']).toBeUndefined();

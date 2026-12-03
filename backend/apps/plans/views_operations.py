@@ -67,14 +67,13 @@ def _apply_metrique_grid(metrique, data):
 
 
 def operations_du_plan(plan, queryset):
-    """Opérations d'un plan, par métrique ou par indicateur (cf. `_operations_of_plan`)."""
-    return queryset.filter(
-        Q(metriques__id_indicateur__id_ne__id_olt__id_enjeu__id_pg=plan) |
-        Q(metriques__id_indicateur__id_resultat_attendu__id_oo__pressions__id_facteur_influence__enjeux__id_pg=plan) |
-        # #367 — actions rattachées directement à un indicateur (sans métrique)
-        Q(id_indicateur__id_ne__id_olt__id_enjeu__id_pg=plan) |
-        Q(id_indicateur__id_resultat_attendu__id_oo__pressions__id_facteur_influence__enjeux__id_pg=plan)
-    ).distinct()
+    """Opérations d'un plan, par tous les chemins de l'arborescence.
+
+    Même règle que les exports et le Bilan (`plan_operation_ids()`) : une action
+    d'un OO rattaché directement à un FCR, sans pression, est une action du plan
+    (#931).
+    """
+    return queryset.filter(pk__in=plan_operation_ids(plan))
 
 
 def payload_operations_du_plan(plan, operations):

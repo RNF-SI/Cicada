@@ -44,6 +44,7 @@ def compute_operation_codes_for_plan(plan_id, overrides=None, pending=None):
       Enjeu → OLT → NE → Indicateur → Métrique → Action
               (puis branche OO/RA en parallèle)
               Facteur → Pression → OO → RA → Indicateur → Métrique → Action
+              (puis les OO rattachés directement à l'enjeu / FCR, #337)
 
     À chaque niveau, le tri se fait par `(ordre, id)`. Une Operation
     rattachée à plusieurs métriques (M2M) est comptée **une seule fois**
@@ -146,6 +147,8 @@ def compute_operation_codes_for_plan(plan_id, overrides=None, pending=None):
         .prefetch_related(
             Prefetch('objectifs_long_terme', queryset=olt_qs),
             Prefetch('cor_facteurs', queryset=cor_facteur_qs),
+            # #337 / #931 — OO rattachés directement à l'enjeu / FCR, sans pression.
+            Prefetch('objectifs_operationnels_directs', queryset=oo_qs),
         )
     )
 
@@ -184,6 +187,14 @@ def compute_operation_codes_for_plan(plan_id, overrides=None, pending=None):
             seen_op_ids.append(op.pk)
         append_pending_if_parent('indicateur', indicateur.pk)
 
+    def visit_oo(oo):
+        if oo.pk in seen_oos:
+            return
+        seen_oos.add(oo.pk)
+        for ra in oo.resultats_attendus.all():
+            for indicateur in ra.indicateurs.all():
+                visit_indicateur_metriques(indicateur)
+
     for enjeu in enjeux:
         # Branche NE : Enjeu → OLT → NE → Indicateur → Métrique → Action
         for olt in enjeu.objectifs_long_terme.all():
@@ -197,12 +208,11 @@ def compute_operation_codes_for_plan(plan_id, overrides=None, pending=None):
             facteur = cor_facteur.id_facteur_influence
             for pression in facteur.pressions.all():
                 for oo in pression.objectifs_operationnels.all():
-                    if oo.pk in seen_oos:
-                        continue
-                    seen_oos.add(oo.pk)
-                    for ra in oo.resultats_attendus.all():
-                        for indicateur in ra.indicateurs.all():
-                            visit_indicateur_metriques(indicateur)
+                    visit_oo(oo)
+        # OO rattachés directement à l'enjeu / FCR (#337), après ses facteurs :
+        # sans ce passage, leurs actions n'avaient pas de numéro (#931).
+        for oo in enjeu.objectifs_operationnels_directs.all():
+            visit_oo(oo)
 
     # #486 — L'action en création dont le parent n'a pas été atteint (métrique
     # orpheline, indicateur hors arbre…) est tout de même numérotée, en fin de

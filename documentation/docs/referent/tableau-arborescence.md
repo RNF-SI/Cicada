@@ -4,6 +4,8 @@ Le **tableau d'arborescence** offre une vue d'ensemble cartographiée du plan : 
 
 Un indicateur placé sous un niveau d'exigence y est un « Indicateur d'état », un indicateur placé sous un résultat attendu un « Indicateur de pression ». Les indicateurs de réponse appartiennent à leur action : ils ne forment pas de colonne et se lisent dans la fiche de l'action ([§ 4.8](actions.md)).
 
+Un facteur clé de réussite se saisit sans facteur d'influence ni pression obligatoires ([§ 4.5](enjeux.md)). Son objectif opérationnel s'affiche alors dans la colonne des objectifs opérationnels, comme les autres : les colonnes « Facteur d'influence » et « Pression » restent vides devant lui.
+
 Ouvrez-le depuis la barre latérale (« **Tableau d'arborescence** ») ou par le bouton « **Voir le tableau d'arborescence** » de la vue d'ensemble du plan.
 
 ## 4.10.1. Deux sens de lecture

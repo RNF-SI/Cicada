@@ -35,6 +35,8 @@ flowchart TD
 
 Les liens transverses sont des tables `Cor…` : un facteur ou un OO peut servir plusieurs enjeux (`CorFacteurEnjeu`, `CorOoEnjeu`), un OO répond à des pressions (`CorOoPression`). Un OO de FCR relié à aucune pression déclenche une alerte persistante dans « Stratégie opérationnelle » (#731).
 
+**Un OO tient à son enjeu par deux chemins** (#337) : par ses pressions (OO → pression → facteur → enjeux), ou directement (`ObjectifOperationnel.id_enjeu`, `Enjeu.objectifs_operationnels_directs`) quand un FCR est saisi sans facteur ni pression. Tout parcours de l'arborescence suit **les deux** — tableau d'arborescence, numérotation des actions, copie d'une version, exports — et un OO déjà rencontré sous une pression n'est pas répété. Les actions d'un plan se listent par `plan_operation_ids()` (`apps/plans/access.py`), jamais par un filtre réécrit. Un parcours qui ne suit que les pressions perd l'OO, son résultat attendu, ses indicateurs et ses actions (#931 : ils manquaient au tableau, à la liste des actions, et n'étaient pas copiés dans une nouvelle version). Dans le tableau, l'OO direct est l'enfant de son FCR ; l'écran laisse vides les colonnes « facteur » et « pression » (`mindmapOffset()`, `core/models/mindmap.model.ts`).
+
 Un enjeu porte aussi ses taxons (TaxRef), habitats (HabRef), objets géologiques et documents (`CorEnjeu…`).
 
 ### Métriques et grilles de scores

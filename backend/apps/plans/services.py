@@ -469,6 +469,25 @@ class PlanDuplicationService:
                     new_blk.save()
             return new_ind
 
+        def _copy_oo(old_oo):
+            """Copie un OO une seule fois (#552), avec ses RA et leurs indicateurs.
+
+            Le rattachement direct à un enjeu / FCR (#337) est reposé après la
+            boucle, quand tous les enjeux sont copiés : laissé tel quel, la copie
+            pointerait sur le FCR du plan source (#931).
+            """
+            if old_oo.id_oo in oo_map:
+                return oo_map[old_oo.id_oo]
+            new_oo = dup(old_oo, user, id_enjeu=None)
+            new_oo.save()
+            oo_map[old_oo.id_oo] = new_oo
+            for old_ra in ResultatAttendu.objects.filter(id_oo=old_oo):
+                new_ra = dup(old_ra, user, id_oo=new_oo)
+                new_ra.save()
+                for old_ind in Indicateur.objects.filter(id_resultat_attendu=old_ra):
+                    _copy_indicateur(old_ind, id_ne=None, id_resultat_attendu=new_ra)
+            return new_oo
+
         for old_enjeu in Enjeu.objects.filter(id_pg_id=source_plan_id):
             new_enjeu = dup(old_enjeu, user, id_pg=new_plan, slug='')
             new_enjeu.save()
@@ -519,18 +538,7 @@ class PlanDuplicationService:
                     new_pr = dup(old_pr, user, id_facteur_influence=new_fi)
                     new_pr.save()
                     for old_oo in old_pr.objectifs_operationnels.all():
-                        if old_oo.id_oo not in oo_map:
-                            new_oo = dup(old_oo, user)
-                            new_oo.save()
-                            oo_map[old_oo.id_oo] = new_oo
-                            for old_ra in ResultatAttendu.objects.filter(id_oo=old_oo):
-                                new_ra = dup(old_ra, user, id_oo=new_oo)
-                                new_ra.save()
-                                for old_ind in Indicateur.objects.filter(id_resultat_attendu=old_ra):
-                                    _copy_indicateur(
-                                        old_ind, id_ne=None, id_resultat_attendu=new_ra
-                                    )
-                        oo_map[old_oo.id_oo].pressions.add(new_pr)
+                        _copy_oo(old_oo).pressions.add(new_pr)
 
             # OLT → Niveaux d'exigence → Indicateurs
             for old_olt in ObjectifLongTerme.objects.filter(id_enjeu=old_enjeu):
@@ -541,6 +549,18 @@ class PlanDuplicationService:
                     new_ne.save()
                     for old_ind in Indicateur.objects.filter(id_ne=old_ne):
                         _copy_indicateur(old_ind, id_ne=new_ne, id_resultat_attendu=None)
+
+        # #337 / #931 — OO rattachés directement à un enjeu / FCR, sans pression :
+        # aucun facteur n'y mène, la boucle ci-dessus ne les rencontre pas. Ceux
+        # qui ont aussi une pression sont déjà copiés : seul le lien est reposé.
+        if copy_sub_elements and enjeu_map:
+            directs = ObjectifOperationnel.objects.filter(
+                id_enjeu_id__in=enjeu_map.keys()
+            ).order_by('ordre', 'id_oo')
+            for old_oo in directs:
+                new_oo = _copy_oo(old_oo)
+                new_oo.id_enjeu = enjeu_map[old_oo.id_enjeu_id]
+                new_oo.save(update_fields=['id_enjeu'])
 
         # #552 — Ordre des OO propre à chaque enjeu (CorOoEnjeu). Recopié en
         # dernier, une fois OO et enjeux créés, via les deux maps. Sans ça, une

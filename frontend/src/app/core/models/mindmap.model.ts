@@ -118,6 +118,28 @@ export const MINDMAP_SPANS: Partial<Record<MindmapStyleKey, number>> = {
   etat_enjeu: 2,
 };
 
+/**
+ * Nombre de colonnes laissées vides avant la case d'un nœud (#931).
+ *
+ * Un FCR se saisit sans facteur d'influence ni pression : son objectif
+ * opérationnel est alors l'enfant direct du FCR. Pour qu'il reste dans la
+ * colonne des OO — et que sa branche finisse sur la colonne « Action » comme les
+ * autres —, les deux colonnes « facteur » et « pression » restent vides devant
+ * lui. Dans la vue par actions, lue dans l'autre sens, c'est l'enjeu ou le FCR
+ * qui suit directement l'OO.
+ */
+export function mindmapOffset(
+  node: Pick<MindmapNode, 'entityType'>,
+  parent: Pick<MindmapNode, 'entityType'> | null | undefined,
+): number {
+  if (!parent) return 0;
+  const estEnjeu = (n: Pick<MindmapNode, 'entityType'>) =>
+    n.entityType === 'enjeu' || n.entityType === 'fcr';
+  if (node.entityType === 'oo' && estEnjeu(parent)) return 2;
+  if (estEnjeu(node) && parent.entityType === 'oo') return 2;
+  return 0;
+}
+
 /** Clés i18n des libellés de type (`plans.mindmap.entities.*`). */
 export const MINDMAP_LABEL_KEYS: Record<MindmapStyleKey, string> = {
   plan: 'plans.mindmap.entities.plan',

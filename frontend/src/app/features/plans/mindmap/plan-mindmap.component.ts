@@ -18,7 +18,7 @@ import { EnjeuService } from '../../../core/services/enjeu.service';
 import {
   MindmapNode,
   MINDMAP_COLORS, MINDMAP_TEXT_COLORS, MINDMAP_SPANS, MINDMAP_LABEL_KEYS,
-  mindmapStyleKey
+  mindmapStyleKey, mindmapOffset
 } from '../../../core/models/mindmap.model';
 
 /**
@@ -139,6 +139,16 @@ export class PlanMindmapComponent implements OnInit, OnDestroy {
   getSpan(node: MindmapNode | null | undefined): number {
     if (!node?.entityType) return 1;
     return MINDMAP_SPANS[mindmapStyleKey(node)] ?? 1;
+  }
+
+  /**
+   * Colonnes laissées vides avant la case (#931) : l'OO rattaché directement à
+   * un FCR saute les colonnes « facteur » et « pression ». Aucune sur le nœud
+   * zoomé, qui devient la première colonne.
+   */
+  getOffset(node: MindmapNode | null | undefined): number {
+    if (!node?.entityType || node === this.focusNode()) return 0;
+    return mindmapOffset(node, this.parentMap.get(node));
   }
 
   ngOnInit(): void {
@@ -299,10 +309,11 @@ export class PlanMindmapComponent implements OnInit, OnDestroy {
 
   /**
    * Largeur d'un sous-arbre en nombre de colonnes, en tenant compte des cases
-   * qui en occupent plusieurs (#591 : l'état actuel en occupe deux).
+   * qui en occupent plusieurs (#591 : l'état actuel en occupe deux) et des
+   * colonnes laissées vides devant un OO rattaché directement à un FCR (#931).
    */
   private subtreeColumns(node: MindmapNode): number {
-    const span = this.getSpan(node);
+    const span = this.getSpan(node) + this.getOffset(node);
     const children = node.children;
     if (!children || children.length === 0) return span;
     let max = 0;

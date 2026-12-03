@@ -115,6 +115,10 @@
   <!-- Gabarit récursif d'un nœud : [case du nœud | pile verticale des enfants] -->
   <ng-template #nodeTpl let-node>
     <div class="tree-row">
+      <!-- #931 : colonnes laissées vides (facteur, pression) devant un OO de FCR -->
+      @if (getOffset(node); as vide) {
+        <span class="tree-gap" aria-hidden="true" [style.--cell-span]="vide"></span>
+      }
       <button type="button" class="tree-cell"
               [style.background-color]="getEntityColor(node)"
               [style.color]="getTextColor(node)"

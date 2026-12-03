@@ -77,8 +77,8 @@ from apps.users.permissions import (
 from apps.users.pagination import StandardPagination
 from .permissions import CanCreatePlan, CanModifyOnlyDraftPlan, PeutEcrireLePlan
 from .access import (
-    ids_indicateurs_reponse, user_can_access_plan, user_can_manage_plan,
-    user_can_write_plan,
+    ids_indicateurs_reponse, plan_operation_ids, user_can_access_plan,
+    user_can_manage_plan, user_can_write_plan,
 )
 from .exploration import LectureExplorationMixin
 
@@ -1311,6 +1311,10 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                     'facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__metriques__mesures',
                     'facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__metriques__operations',
                     'facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__operations',
+                    # #337 / #931 — OO rattachés directement à l'enjeu / FCR, sans pression.
+                    'objectifs_operationnels_directs__resultats_attendus__indicateurs__metriques__mesures',
+                    'objectifs_operationnels_directs__resultats_attendus__indicateurs__metriques__operations',
+                    'objectifs_operationnels_directs__resultats_attendus__indicateurs__operations',
                 )
                 .order_by('id_enjeu')
             )
@@ -1374,6 +1378,28 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                     })
                 return ind_node
 
+            def build_oo_node(oo):
+                """OO → RA → indicateurs de pression (→ métriques → actions)."""
+                oo_node = {
+                    'name': oo.libelle,
+                    'entityType': 'oo',
+                    'id': oo.id_oo,
+                    'children': []
+                }
+                for ra in oo.resultats_attendus.all():
+                    ra_node = {
+                        'name': ra.libelle,
+                        'entityType': 'resultat_attendu',
+                        'id': ra.id_ra,
+                        'children': []
+                    }
+                    for ind in ra.indicateurs.all():
+                        if ind.pk in ids_reponse:
+                            continue
+                        ra_node['children'].append(build_indicateur_node(ind, 'pression'))
+                    oo_node['children'].append(ra_node)
+                return oo_node
+
             for enjeu in enjeux:
                 is_fcr = enjeu.id_categorie and enjeu.id_categorie.mnemonique == 'FCR'
                 enjeu_node = {
@@ -1388,6 +1414,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 # #416 — on construit d'abord les facteurs dans une liste, mais
                 # on les rattache APRÈS l'état de l'enjeu (état actuel en premier).
                 facteur_nodes = []
+                oo_ranges = set()
                 for facteur in enjeu.facteurs_influence.all():
                     facteur_node = {
                         'name': facteur.libelle,
@@ -1404,27 +1431,24 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                         }
                         # OO branch (nested under pression)
                         for oo in pression.objectifs_operationnels.all():
-                            oo_node = {
-                                'name': oo.libelle,
-                                'entityType': 'oo',
-                                'id': oo.id_oo,
-                                'children': []
-                            }
-                            for ra in oo.resultats_attendus.all():
-                                ra_node = {
-                                    'name': ra.libelle,
-                                    'entityType': 'resultat_attendu',
-                                    'id': ra.id_ra,
-                                    'children': []
-                                }
-                                for ind in ra.indicateurs.all():
-                                    if ind.pk in ids_reponse:
-                                        continue
-                                    ra_node['children'].append(build_indicateur_node(ind, 'pression'))
-                                oo_node['children'].append(ra_node)
-                            pression_node['children'].append(oo_node)
+                            oo_ranges.add(oo.id_oo)
+                            pression_node['children'].append(build_oo_node(oo))
                         facteur_node['children'].append(pression_node)
                     facteur_nodes.append(facteur_node)
+
+                # #931 — OO rattachés directement à l'enjeu / FCR (#337) : un FCR
+                # se saisit sans facteur d'influence ni pression. Enfants directs
+                # de l'enjeu, après les facteurs ; l'écran les aligne sur la
+                # colonne des OO. Un OO déjà rangé sous une pression de cet
+                # enjeu n'est pas répété (même règle que l'export).
+                oo_directs_nodes = [
+                    build_oo_node(oo)
+                    for oo in sorted(
+                        enjeu.objectifs_operationnels_directs.all(),
+                        key=lambda o: (o.ordre, o.id_oo),
+                    )
+                    if oo.id_oo not in oo_ranges
+                ]
 
                 # État de l'enjeu -> OLT branch
                 # Build a virtual "état de l'enjeu" node from the etat_enjeu text field
@@ -1460,6 +1484,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 # #416 — état actuel d'abord, puis les facteurs d'influence
                 enjeu_node['children'].append(etat_node)
                 enjeu_node['children'].extend(facteur_nodes)
+                enjeu_node['children'].extend(oo_directs_nodes)
 
                 root['children'].append(enjeu_node)
 
@@ -1508,21 +1533,15 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
             ObjectifLongTerme, NiveauExigence,
             ObjectifOperationnel, ResultatAttendu,
         )
-        from django.db.models import Q, Prefetch
+        from django.db.models import Prefetch
         from .models_indicateurs import Indicateur, Metrique
         from .models_operations import Operation
 
-        # Collect all operations belonging to this plan (via M2M metriques)
+        # Actions du plan par tous les chemins de l'arborescence — OO rattaché
+        # directement à un FCR compris (#931) : même règle que les exports.
         operations = (
             Operation.objects
-            .filter(
-                Q(metriques__id_indicateur__id_ne__id_olt__id_enjeu__id_pg=plan) |
-                Q(metriques__id_indicateur__id_resultat_attendu__id_oo__pressions__id_facteur_influence__enjeux__id_pg=plan) |
-                # #567 — actions rattachées directement à un indicateur (#367)
-                Q(id_indicateur__id_ne__id_olt__id_enjeu__id_pg=plan) |
-                Q(id_indicateur__id_resultat_attendu__id_oo__pressions__id_facteur_influence__enjeux__id_pg=plan)
-            )
-            .distinct()
+            .filter(pk__in=plan_operation_ids(plan))
             .select_related(
                 'id_indicateur',
                 'id_indicateur__id_ne',
@@ -1531,6 +1550,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 'id_indicateur__id_ne__id_olt__id_enjeu__id_categorie',
                 'id_indicateur__id_resultat_attendu',
                 'id_indicateur__id_resultat_attendu__id_oo',
+                'id_indicateur__id_resultat_attendu__id_oo__id_enjeu__id_categorie',
             )
             .prefetch_related(
                 'id_indicateur__id_resultat_attendu__id_oo__pressions__id_facteur_influence__enjeux',
@@ -1542,6 +1562,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                     'id_indicateur__id_ne__id_olt__id_enjeu__id_categorie',
                     'id_indicateur__id_resultat_attendu',
                     'id_indicateur__id_resultat_attendu__id_oo',
+                    'id_indicateur__id_resultat_attendu__id_oo__id_enjeu__id_categorie',
                 ).prefetch_related(
                     'id_indicateur__id_resultat_attendu__id_oo__pressions__id_facteur_influence__enjeux',
                 ))
@@ -1607,15 +1628,38 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
             # M2M: pick first pression (prefetched)
             oo_pressions = list(oo.pressions.all())
             pression = oo_pressions[0] if oo_pressions else None
-            if not pression:
-                return None
-            facteur = pression.id_facteur_influence
-            # #552 — facteur partagé entre plusieurs enjeux (M2M) : on retient le
-            # premier lié, comme pour la pression ci-dessus (chemin d'ascendance).
-            enjeu = facteur.enjeux.first()
+            if pression:
+                facteur = pression.id_facteur_influence
+                # #552 — facteur partagé entre plusieurs enjeux (M2M) : on retient le
+                # premier lié, comme pour la pression ci-dessus (chemin d'ascendance).
+                enjeu = facteur.enjeux.first()
+            else:
+                # #337 / #931 — OO rattaché directement à l'enjeu / FCR : le
+                # chemin remonte de l'OO à l'enjeu, sans facteur ni pression.
+                facteur = None
+                enjeu = oo.id_enjeu
             if not enjeu:
                 return None
             is_fcr = enjeu.id_categorie and enjeu.id_categorie.mnemonique == 'FCR'
+            enjeu_node = {
+                'name': enjeu.intitule_court or enjeu.libelle,
+                'entityType': 'fcr' if is_fcr else 'enjeu',
+                'id': enjeu.id_enjeu,
+            }
+            if pression:
+                parents_oo = [{
+                    'name': pression.libelle,
+                    'entityType': 'pression',
+                    'id': pression.id_pression,
+                    'children': [{
+                        'name': facteur.libelle,
+                        'entityType': 'facteur',
+                        'id': facteur.id_facteur_influence,
+                        'children': [enjeu_node],
+                    }]
+                }]
+            else:
+                parents_oo = [enjeu_node]
 
             return {
                 'name': ind.nom_indicateur,
@@ -1630,21 +1674,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                         'name': oo.libelle,
                         'entityType': 'oo',
                         'id': oo.id_oo,
-                        'children': [{
-                            'name': pression.libelle,
-                            'entityType': 'pression',
-                            'id': pression.id_pression,
-                            'children': [{
-                                'name': facteur.libelle,
-                                'entityType': 'facteur',
-                                'id': facteur.id_facteur_influence,
-                                'children': [{
-                                    'name': enjeu.intitule_court or enjeu.libelle,
-                                    'entityType': 'fcr' if is_fcr else 'enjeu',
-                                    'id': enjeu.id_enjeu,
-                                }]
-                            }]
-                        }]
+                        'children': parents_oo,
                     }]
                 }]
             }
