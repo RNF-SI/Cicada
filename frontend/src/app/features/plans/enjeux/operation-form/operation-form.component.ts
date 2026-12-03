@@ -691,6 +691,8 @@ export class OperationFormComponent implements OnInit, AvecSaisieNonEnregistree 
 
   /** Mode de ventilation (#600) : + « type de poste » qui décline le temps de travail. */
   ventilationMode = signal<VentilationMode>('none');
+  /** #930 — action dont le paramétrage de programmation a été repris (création). */
+  parametrageRepris = signal<{ libelle: string; planParent: boolean } | null>(null);
 
   /**
    * #600 (retour 08/2026) — « Déclinaison par type de coût », cochée par
@@ -1306,6 +1308,7 @@ export class OperationFormComponent implements OnInit, AvecSaisieNonEnregistree 
     this.useSiteEmprise.set(false);
     this.empriseAvantSites = null;
     this.ventilationMode.set('none');
+    this.parametrageRepris.set(null);
     this.declinaisonParPoste.set(false);
     // #600 — réglages du tableau budgétaire : cochés par défaut.
     this.declinaisonParTypeCout.set(true);
@@ -1658,7 +1661,9 @@ export class OperationFormComponent implements OnInit, AvecSaisieNonEnregistree 
    * #641 — À la création d'une action, pré-remplit le paramétrage du tableau de
    * programmation — mode de ventilation + les deux cases « déclinaison par type
    * de coût » et « coût salarial automatique » (#600) — avec celui de la
-   * dernière action saisie du plan : ce paramétrage est en pratique commun à
+   * dernière action du plan dont la programmation a été enregistrée (#930 :
+   * lier une action ne compte pas ; sans action, la version précédente) : ce
+   * paramétrage est en pratique commun à
    * toutes les actions d'un même plan, le re-saisir action par action est une
    * perte de temps (et une source d'incohérence dans les totaux).
    *
@@ -1671,6 +1676,10 @@ export class OperationFormComponent implements OnInit, AvecSaisieNonEnregistree 
       next: (defaults) => {
         // Aucune action dans le plan : rien à hériter.
         if (!defaults || defaults.source_operation_id == null) return;
+        this.parametrageRepris.set({
+          libelle: defaults.source_operation_libelle ?? '',
+          planParent: !!defaults.source_plan_parent,
+        });
         this.declinaisonParTypeCout.set(defaults.declinaison_par_type_cout !== false);
         this.coutSalarialAuto.set(defaults.cout_salarial_auto !== false);
         // #855 — réglages hérités appliqués : ils font partie de la référence.

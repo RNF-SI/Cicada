@@ -5304,6 +5304,8 @@
       "totalLabel": "TOTAL",
       "duplicateFirstCol": "Dupliquer valeurs de la 1ère colonne",
       "modeVentilationLabel": "Mode de ventilation",
+      "parametrageRepris": "Paramétrage repris de la dernière action enregistrée : « {{libelle}} ». Vous pouvez le changer pour cette action.",
+      "parametrageReprisParent": "Paramétrage repris de la version précédente du plan (action « {{libelle}} »). Vous pouvez le changer pour cette action.",
       "modeNone": "Pas de ventilation",
       "modeByOrg": "Par organisme",
       "modeByType": "Par type de budget",

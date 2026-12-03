@@ -49,6 +49,9 @@ MODELES_HORS_INVENTAIRE = {
 CHAMPS_VOLATILS = {
     'date_maj', 'id_utilisateur_maj', 'date_modification', 'updated_at',
     'derniere_activite', 'last_login', 'actualise_le', 'actualise_par',
+    # #930 — date d'enregistrement de la programmation d'une action : elle
+    # bouge à chaque enregistrement du formulaire, c'est son rôle.
+    'date_maj_programmation',
     # Copie à l'écriture (protocoles d'un suivi) : la copie a pour auteur celui
     # qui enregistre ; le contenu, lui, est comparé.
     'id_utilisateur_ajout',

@@ -1641,6 +1641,7 @@ describe('OperationFormComponent — paramétrage de ventilation par défaut (#6
       const m = (comp as any).ventilationMode();
       return m === 'by_type_poste' || m === 'by_org_type_poste';
     });
+    (comp as any).parametrageRepris = signal(null);
     (comp as any).enjeuService = { getVentilationDefaults };
     (comp as any).syncRhLines = syncRhLines;
     return { comp, getVentilationDefaults, syncRhLines };
@@ -1680,6 +1681,33 @@ describe('OperationFormComponent — paramétrage de ventilation par défaut (#6
     expect((comp as any).ventilationMode()).toBe('none');
     expect((comp as any).declinaisonParTypeCout()).toBe(true);
     expect((comp as any).coutSalarialAuto()).toBe(true);
+  });
+
+  it('dit de quelle action le paramétrage est repris (#930)', () => {
+    const { comp } = makeInstance({
+      plan_id: 7, source_operation_id: 12, source_operation_libelle: 'Fauche tardive',
+      source_plan_parent: false, ventilation_mode: 'by_type',
+      declinaison_par_type_cout: true, cout_salarial_auto: true,
+    });
+    (comp as any).applyVentilationDefaults();
+    expect((comp as any).parametrageRepris()).toEqual({ libelle: 'Fauche tardive', planParent: false });
+  });
+
+  it('signale un paramétrage repris de la version précédente (#930)', () => {
+    const { comp } = makeInstance({
+      plan_id: 7, source_operation_id: 40, source_operation_libelle: 'Pâturage',
+      source_plan_parent: true, ventilation_mode: 'by_org',
+      declinaison_par_type_cout: true, cout_salarial_auto: true,
+    });
+    (comp as any).applyVentilationDefaults();
+    expect((comp as any).parametrageRepris()).toEqual({ libelle: 'Pâturage', planParent: true });
+    expect((comp as any).ventilationMode()).toBe('by_org');
+  });
+
+  it('ne dit rien quand rien n\'est repris (#930)', () => {
+    const { comp } = makeInstance({ plan_id: 7, source_operation_id: null, ventilation_mode: 'none' });
+    (comp as any).applyVentilationDefaults();
+    expect((comp as any).parametrageRepris()).toBeNull();
   });
 
   it('ne réclame rien au serveur sans plan résolu, en édition ou en lecture seule', () => {

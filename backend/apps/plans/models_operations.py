@@ -767,6 +767,14 @@ class Operation(models.Model):
     # Audit
     date_ajout = models.DateTimeField(_("Date d'ajout"), auto_now_add=True)
     date_maj = models.DateTimeField(_("Date de modification"), auto_now=True)
+    # #930 — dernière fois que la programmation de l'action (mode de
+    # ventilation, cases du tableau, années) a été enregistrée par le
+    # formulaire ou un import. `date_maj`, lui, bouge aussi quand on lie
+    # l'action à un indicateur : il ne dit pas quel paramétrage reprendre pour
+    # une nouvelle action (`ventilation-defaults`). Vide avant #930.
+    date_maj_programmation = models.DateTimeField(
+        _("Programmation enregistrée le"), null=True, blank=True, editable=False,
+    )
     id_utilisateur_ajout = models.ForeignKey(
         'users.Role',
         on_delete=models.PROTECT,

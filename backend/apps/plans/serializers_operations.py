@@ -4,6 +4,7 @@ Serializers pour l'API REST Opérations (Actions).
 from django.db import transaction
 
 from apps.core.serializer_mixins import SansValeurParDefautEnMiseAJourMixin
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
@@ -907,6 +908,19 @@ class SuiviDefaultsSerializer(serializers.Serializer):
     source_operation_id = serializers.IntegerField(allow_null=True)
     declinaison_par_type_cout_realise = serializers.BooleanField(allow_null=True)
     declinaison_par_poste_realise = serializers.BooleanField(allow_null=True)
+
+
+class VentilationDefaultsSerializer(serializers.Serializer):
+    """#641 / #930 — paramétrage de programmation proposé à une nouvelle action."""
+    plan_id = serializers.IntegerField()
+    source_operation_id = serializers.IntegerField(allow_null=True)
+    source_operation_libelle = serializers.CharField(allow_null=True)
+    source_plan_parent = serializers.BooleanField(
+        help_text="Repris de la version précédente du plan (le plan n'a pas encore d'action).")
+    ventilation_mode = serializers.CharField()
+    declinaison_par_type_cout = serializers.BooleanField()
+    declinaison_par_poste = serializers.BooleanField()
+    cout_salarial_auto = serializers.BooleanField()
 
 
 class OperationAnneeOrganismeSerializer(serializers.ModelSerializer):
@@ -1823,6 +1837,14 @@ class OperationAnneeGlobaleWriteSerializer(OperationAnneeWriteSerializer):
     geom = None
 
 
+# #930 — champs dont l'enregistrement fait d'une action la référence du
+# paramétrage proposé aux nouvelles actions du plan (`ventilation-defaults`).
+CHAMPS_PROGRAMMATION = frozenset({
+    'ventilation_mode', 'declinaison_par_type_cout', 'declinaison_par_poste', 'cout_salarial_auto',
+    'operation_annees', 'operation_annee_globale', 'programmation_globale',
+})
+
+
 class OperationCreateSerializer(SansValeurParDefautEnMiseAJourMixin, serializers.ModelSerializer):
     """Serializer pour la création/modification d'une Opération."""
     site_ids = serializers.ListField(
@@ -2139,6 +2161,7 @@ class OperationCreateSerializer(SansValeurParDefautEnMiseAJourMixin, serializers
     @transaction.atomic
     def create(self, validated_data):
         validated_data.pop('id_type_action_attendu', None)
+        validated_data['date_maj_programmation'] = timezone.now()  # #930
         validated_data.pop('types_action_complementaires_ids', None)
         complementaires = validated_data.pop('_types_complementaires', [])
         site_ids = validated_data.pop('site_ids', [])
@@ -2239,6 +2262,10 @@ class OperationCreateSerializer(SansValeurParDefautEnMiseAJourMixin, serializers
 
     @transaction.atomic
     def update(self, instance, validated_data):
+        # #930 — seule une écriture qui porte la programmation en fait la
+        # référence des nouvelles actions ; lier l'action à un indicateur non.
+        if CHAMPS_PROGRAMMATION & validated_data.keys():
+            validated_data['date_maj_programmation'] = timezone.now()
         site_ids = validated_data.pop('site_ids', None)
         metrique_ids = validated_data.pop('metrique_ids', None)
         annees_data = validated_data.pop('operation_annees', None)

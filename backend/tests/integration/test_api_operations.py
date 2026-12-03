@@ -1470,6 +1470,61 @@ class TestOperationVentilationDefaults:
         assert response.data['declinaison_par_type_cout'] is True
         assert response.data['cout_salarial_auto'] is True
 
+    def _creer(self, api_client, data, libelle, mode):
+        response = api_client.post('/api/plans/operations/', {
+            'libelle': libelle, 'ventilation_mode': mode,
+            'metrique_ids': [data['metrique1'].id_metrique],
+        }, format='json')
+        assert response.status_code == status.HTTP_201_CREATED, response.data
+        return response.data['id_operation']
+
+    def test_lier_une_action_ne_la_rend_pas_derniere(self, api_client, operation_test_data):
+        """#930 — lier une ancienne action à un indicateur l'enregistre, mais ne
+        change pas sa programmation : elle ne devient pas la référence."""
+        api_client.force_authenticate(user=operation_test_data['referent'])
+        ancienne = self._creer(api_client, operation_test_data, 'Ancienne', 'none')
+        recente = self._creer(api_client, operation_test_data, 'Récente', 'by_type')
+
+        response = api_client.patch(f'/api/plans/operations/{ancienne}/', {
+            'id_indicateur': operation_test_data['indicateur2'].id_indicateur,
+        }, format='json')
+        assert response.status_code == status.HTTP_200_OK, response.data
+
+        response = api_client.get(self._url(operation_test_data['plan']))
+        assert response.data['source_operation_id'] == recente
+        assert response.data['source_operation_libelle'] == 'Récente'
+        assert response.data['ventilation_mode'] == 'by_type'
+        assert response.data['source_plan_parent'] is False
+
+    def test_modifier_la_programmation_la_rend_derniere(self, api_client, operation_test_data):
+        """#930 — enregistrer la programmation d'une action en fait la référence."""
+        api_client.force_authenticate(user=operation_test_data['referent'])
+        ancienne = self._creer(api_client, operation_test_data, 'Ancienne', 'none')
+        self._creer(api_client, operation_test_data, 'Récente', 'by_type')
+
+        response = api_client.patch(f'/api/plans/operations/{ancienne}/', {
+            'ventilation_mode': 'by_type_poste',
+        }, format='json')
+        assert response.status_code == status.HTTP_200_OK, response.data
+
+        response = api_client.get(self._url(operation_test_data['plan']))
+        assert response.data['source_operation_id'] == ancienne
+        assert response.data['ventilation_mode'] == 'by_type_poste'
+
+    def test_plan_sans_action_reprend_la_version_precedente(self, api_client, operation_test_data):
+        """#930 — une version sans action reprend le paramétrage de son plan parent."""
+        api_client.force_authenticate(user=operation_test_data['referent'])
+        source = self._creer(api_client, operation_test_data, 'Du parent', 'by_type')
+        plan = operation_test_data['plan']
+        enfant = PlanGestionFactory(nom='Version suivante', statut='draft', plan_parent=plan)
+        enfant.referents.add(operation_test_data['referent'])
+
+        response = api_client.get(self._url(enfant))
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data['source_operation_id'] == source
+        assert response.data['ventilation_mode'] == 'by_type'
+        assert response.data['source_plan_parent'] is True
+
     def test_user_without_access_is_denied(self, api_client, operation_test_data):
         """Un utilisateur sans accès au plan n'obtient pas son paramétrage."""
         api_client.force_authenticate(user=operation_test_data['user'])

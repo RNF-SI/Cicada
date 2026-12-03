@@ -4,7 +4,7 @@ Vues API REST pour les Opérations (Actions).
 import logging
 
 from django.db import transaction
-from django.db.models import Q, Prefetch
+from django.db.models import F, Q, Prefetch
 from django.shortcuts import get_object_or_404
 
 from rest_framework import viewsets, permissions, status
@@ -39,7 +39,7 @@ from .reorder import do_reorder
 from .serializers_operations import (
     OperationSerializer, OperationListSerializer, OperationCreateSerializer,
     RealisationOperationAnneeSerializer, RealisationOperationAnneeOrganismeSerializer,
-    FonctionSerializer, FinanceurSerializer, PosteSerializer, PosteWriteSerializer, SuiviReglagesSerializer, SuiviDefaultsSerializer,
+    FonctionSerializer, FinanceurSerializer, PosteSerializer, PosteWriteSerializer, SuiviReglagesSerializer, SuiviDefaultsSerializer, VentilationDefaultsSerializer,
 )
 from .filters_operations import OperationFilter
 from drf_spectacular.types import OpenApiTypes
@@ -281,6 +281,7 @@ class OperationViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin
         """
         return operations_du_plan(plan, self.queryset)
 
+    @extend_schema(responses=VentilationDefaultsSerializer)
     @action(detail=False, methods=['get'], url_path=r'ventilation-defaults/(?P<plan_id>\d+)')
     def ventilation_defaults(self, request, plan_id=None):
         """
@@ -291,18 +292,33 @@ class OperationViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin
         « déclinaison par type de coût », « déclinaison par type de poste » et
         « coût salarial automatique ») est
         en pratique le même pour toutes les actions d'un plan : on renvoie donc
-        celui de la dernière action saisie / modifiée, pour que le formulaire de
-        création n'ait pas à le re-saisir à chaque fois. Sans action existante,
-        renvoie les valeurs par défaut du modèle.
+        celui de la dernière action dont la programmation a été enregistrée, pour
+        que le formulaire de création n'ait pas à le re-saisir à chaque fois
+        (#930). Sans action dans le plan : celui de la version précédente ; sans
+        rien à reprendre, les valeurs par défaut du modèle.
 
         GET /api/plans/operations/ventilation-defaults/{plan_id}/
         """
         plan = get_object_or_404(PlanGestion, id_pg=plan_id)
         assert_plan_access(request.user, plan)
-        last = self._operations_of_plan(plan).order_by('-date_maj', '-id_operation').first()
+        # #930 — la référence est la dernière action dont la PROGRAMMATION a été
+        # enregistrée (formulaire, import) : lier une action à un indicateur la
+        # modifie sans la rendre « dernière ». Les actions d'avant #930 n'ont pas
+        # cette date : elles passent après, départagées par leur modification.
+        # Plan sans action : la version précédente (plan parent), puis la sienne.
+        ordre = (F('date_maj_programmation').desc(nulls_last=True), '-date_maj', '-id_operation')
+        last, source, vus = None, plan, set()
+        while source is not None and source.pk not in vus:
+            vus.add(source.pk)
+            last = self._operations_of_plan(source).order_by(*ordre).first()
+            if last is not None:
+                break
+            source = source.plan_parent
         return Response({
             'plan_id': int(plan_id),
             'source_operation_id': last.id_operation if last else None,
+            'source_operation_libelle': last.libelle if last else None,
+            'source_plan_parent': bool(last) and source.pk != plan.pk,
             'ventilation_mode': last.ventilation_mode if last else 'none',
             'declinaison_par_type_cout': last.declinaison_par_type_cout if last else True,
             'declinaison_par_poste': last.temps_par_poste() if last else False,

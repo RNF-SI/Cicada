@@ -689,6 +689,12 @@
                   </mat-button-toggle>
                 </mat-button-toggle-group>
               </div>
+              @if (parametrageRepris(); as repris) {
+                <p class="parametrage-repris" data-testid="parametrage-repris">
+                  {{ (repris.planParent ? 'enjeux.operations.parametrageReprisParent' : 'enjeux.operations.parametrageRepris')
+                     | translate: { libelle: repris.libelle } }}
+                </p>
+              }
 
               <!-- #735 — saisie du budget et du temps de travail : par année ou
                    globale sur la période de l'action. -->

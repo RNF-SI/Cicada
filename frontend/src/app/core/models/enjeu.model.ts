@@ -904,6 +904,10 @@ export interface VentilationDefaults {
   plan_id: number;
   /** Action dont proviennent les réglages (null si le plan n'a aucune action). */
   source_operation_id: number | null;
+  /** #930 — intitulé de l'action dont le paramétrage est repris. */
+  source_operation_libelle?: string | null;
+  /** #930 — repris de la version précédente (le plan n'a pas encore d'action). */
+  source_plan_parent?: boolean;
   ventilation_mode: 'none' | 'by_org' | 'by_type' | 'by_org_type' | 'by_type_poste' | 'by_org_type_poste';
   declinaison_par_type_cout: boolean;
   /** Temps de travail décliné par poste (absent des réponses antérieures). */
