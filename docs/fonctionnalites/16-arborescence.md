@@ -27,7 +27,7 @@ flowchart TD
 | Niveau | Modèle | Rôle |
 |--------|--------|------|
 | Enjeu / FCR | `Enjeu` (catégorie `ENJEU` ou `FCR`, `is_enjeu()` / `is_fcr()`) | Ce que le plan protège, ou ce qui conditionne sa réussite |
-| Facteur d'influence, pression | `FacteurInfluence`, `Pression` | Ce qui agit sur l'enjeu (pressions typées PressRef) |
+| Facteur d'influence, pression | `FacteurInfluence`, `Pression` | Ce qui agit sur l'enjeu (pressions typées PressRef : un code principal `id_type_pression`, seul retenu pour les regroupements — Bilan, exports par catégorie, exploration —, et des codes complémentaires `types_pression_complementaires` / `CorPressionTypePression`, #929, recopiés avec la pression et repris par le classeur d'arborescence, colonne « codes PressRef complémentaires » séparés par « ; ») |
 | OLT, NE | `ObjectifLongTerme`, `NiveauExigence` | État visé à long terme et seuil mesurable |
 | OO, RA | `ObjectifOperationnel`, `ResultatAttendu` | Réponse opérationnelle à une pression, et résultat attendu |
 | Indicateur | `Indicateur` (`type_indicateur` : ÉTAT, PRESSION, RÉPONSE) | Ce que l'on suit |

@@ -538,6 +538,8 @@ class PlanDuplicationService:
                 for old_pr in Pression.objects.filter(id_facteur_influence=old_fi):
                     new_pr = dup(old_pr, user, id_facteur_influence=new_fi)
                     new_pr.save()
+                    new_pr.types_pression_complementaires.set(  # #929
+                        old_pr.types_pression_complementaires.all())
                     pression_map[old_pr.pk] = new_pr
                     for old_oo in old_pr.objectifs_operationnels.all():
                         _copy_oo(old_oo).pressions.add(new_pr)

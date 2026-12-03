@@ -580,6 +580,15 @@ class Pression(models.Model):
         help_text=_("Référence PressRef CARET V1"),
         limit_choices_to={'id_type__mnemonique': 'TYPE_PRESSION'}
     )
+    # #929 — codes PressRef complémentaires : le principal (``id_type_pression``)
+    # fait les regroupements (Bilan, exports par catégorie, exploration).
+    types_pression_complementaires = models.ManyToManyField(
+        'core.Nomenclature',
+        through='CorPressionTypePression',
+        related_name='pressions_complementaires',
+        blank=True,
+        verbose_name=_("Codes PressRef complémentaires"),
+    )
     libelle = models.CharField(
         _("Intitulé"),
         max_length=500,
@@ -641,6 +650,36 @@ class Pression(models.Model):
             c.id_facteur_influence_id for c in self.cor_facteurs.all()
             if c.id_facteur_influence_id != self.id_facteur_influence_id
         ]
+
+
+class CorPressionTypePression(models.Model):
+    """#929 — Code PressRef complémentaire d'une pression (le principal est
+    ``Pression.id_type_pression``)."""
+
+    id = models.AutoField(primary_key=True)
+    id_pression = models.ForeignKey(
+        Pression, on_delete=models.CASCADE, db_column='id_pression',
+        related_name='cor_types_complementaires', verbose_name=_("Pression"),
+    )
+    id_type_pression = models.ForeignKey(
+        'core.Nomenclature', on_delete=models.CASCADE, db_column='id_type_pression',
+        related_name='+', verbose_name=_("Type de pression (PressRef)"),
+        limit_choices_to={'id_type__mnemonique': 'TYPE_PRESSION'},
+    )
+
+    class Meta:
+        db_table = '"general"."cor_pression_type_pression"'
+        db_table_comment = "Codes PressRef complémentaires d'une pression (#929)"
+        unique_together = [('id_pression', 'id_type_pression')]
+        ordering = ['id']
+        verbose_name = _("Code PressRef complémentaire")
+        verbose_name_plural = _("Codes PressRef complémentaires")
+
+    def __str__(self):
+        return f"{self.id_pression_id} → {self.id_type_pression_id}"
+
+    def get_plan_de_gestion(self):
+        return self.id_pression.get_plan_de_gestion()
 
 
 class CorPressionFacteur(models.Model):

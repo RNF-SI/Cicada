@@ -561,6 +561,10 @@
                                       </mat-autocomplete>
                                       <mat-hint>{{ 'enjeux.pression.pressrefHint' | translate }}</mat-hint>
                                     </mat-form-field>
+                                    <app-pressref-complementaires
+                                      [options]="pressrefOptions()"
+                                      [principalId]="editSelectedPressref()?.id_nomenclature"
+                                      [(selection)]="editPressrefComplementaires" />
                                     <app-form-field class="full-width" [label]="'enjeux.pression.descriptionLabel' | translate">
   <textarea [(ngModel)]="editPressionDescription" rows="2"></textarea>
 </app-form-field>
@@ -607,6 +611,16 @@
                                   @if (pression.pressref_label) {
                                     <div class="pression-card-type">
                                       <span class="pressref-label">{{ pression.pressref_label }}</span>
+                                    </div>
+                                  }
+                                  @if (pression.pressref_complementaires?.length) {
+                                    <div class="pression-card-type pression-card-type--complementaires" data-testid="pression-pressref-complementaires">
+                                      <span class="pressref-label">
+                                        {{ 'enjeux.pression.pressrefComplementairesShort' | translate }}
+                                        @for (c of pression.pressref_complementaires; track c.id; let dernier = $last) {
+                                          <span [title]="c.label">{{ c.code }} {{ c.label }}</span>@if (!dernier) {<span> ; </span>}
+                                        }
+                                      </span>
                                     </div>
                                   }
                                 </div>
@@ -702,6 +716,10 @@
                                 </mat-autocomplete>
                                 <mat-hint>{{ 'enjeux.pression.pressrefHint' | translate }}</mat-hint>
                               </mat-form-field>
+                              <app-pressref-complementaires
+                                [options]="pressrefOptions()"
+                                [principalId]="selectedPressref()?.id_nomenclature"
+                                [(selection)]="newPressrefComplementaires" />
                               <!-- Libellé de la pression -->
                               <app-form-field [label]="'enjeux.pression.libelleLabel' | translate">
   <input [(ngModel)]="newPressionLibelle">

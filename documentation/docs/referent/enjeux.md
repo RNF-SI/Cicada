@@ -15,7 +15,7 @@ Pour un **enjeu socio-économique,** vous indiquez s'il est lié à la valeur pa
 
 Une fois un enjeu ou un FCR créé, son nom court apparaît dans la barre latérale, cliquez dessus. Chacun se décline alors selon trois onglets :
 
-- **Détail enjeu** : les facteurs d'influence → les pressions qui pèsent sur l'enjeu (le type de pression peut être choisi dans le référentiel PressRef) ;
+- **Détail enjeu** : les facteurs d'influence → les pressions qui pèsent sur l'enjeu. Le **« Type de pression (PressRef) »** est le code principal de la pression : c'est lui qui la range dans les regroupements (Bilan, exports par catégorie, exploration des données). Les **« Codes PressRef complémentaires »** précisent la pression quand elle relève de plusieurs types ; ils s'affichent sous son intitulé, qu'ils ne changent pas ;
 - **Vision à long terme** : la hiérarchie Objectif long terme → Niveau d'exigence → Indicateur d'état → Métrique, puis les actions ;
 - **Stratégie opérationnelle** : les objectifs opérationnels (associés à une ou plusieurs pressions), les résultats attendus, les indicateurs de pression et leurs actions.
 

@@ -118,7 +118,7 @@ class PressRef(Referentiel):
     code = 'PRESSREF'
     libelle = "Types de pression (PressRef)"
     dossier = 'pressref'
-    cibles = ('pression',)
+    cibles = ('pression', 'pression_complementaire')  # #929
     nomenclature = 'TYPE_PRESSION'
 
     def version_initiale(self):

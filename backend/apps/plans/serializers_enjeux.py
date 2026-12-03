@@ -667,6 +667,13 @@ class ObjectifLongTermeCreateSerializer(serializers.ModelSerializer):
 # Serializers pour les Pressions
 # =============================================================================
 
+def _types_complementaires(pression):
+    """#929 — codes PressRef complémentaires, dans l'ordre des codes (lit le
+    prefetch ``types_pression_complementaires`` s'il est posé)."""
+    return sorted(pression.types_pression_complementaires.all(),
+                  key=lambda t: (t.cd_nomenclature or '', t.pk))
+
+
 class PressionSerializer(serializers.ModelSerializer):
     """Serializer pour la lecture d'une Pression avec OO imbriqués."""
     objectifs_operationnels = ObjectifOperationnelSerializer(many=True, read_only=True)
@@ -681,12 +688,17 @@ class PressionSerializer(serializers.ModelSerializer):
     # #932 — vrai quand la pression est rendue sous un facteur auquel elle
     # n'est que liée (pas son facteur d'origine).
     lien = serializers.SerializerMethodField()
+    # #929 — codes PressRef complémentaires (le principal reste
+    # ``id_type_pression``, seul retenu pour les regroupements).
+    types_pression_complementaires = serializers.SerializerMethodField()
+    pressref_complementaires = serializers.SerializerMethodField()
 
     class Meta:
         model = Pression
         fields = [
             'id_pression', 'id_facteur_influence', 'facteur_ids', 'lien', 'id_pressref',
             'id_type_pression', 'pressref_code', 'pressref_label', 'pressref_definition',
+            'types_pression_complementaires', 'pressref_complementaires',
             'libelle', 'description', 'ordre',
             'objectifs_operationnels', 'nb_objectifs_operationnels',
             'date_ajout', 'date_maj', 'createur_nom'
@@ -705,17 +717,52 @@ class PressionSerializer(serializers.ModelSerializer):
     def get_lien(self, obj):
         return bool(getattr(obj, '_lien_facteur', False))
 
+    @extend_schema_field(serializers.ListField(child=serializers.IntegerField()))
+    def get_types_pression_complementaires(self, obj):
+        return [t.pk for t in _types_complementaires(obj)]
+
+    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
+    def get_pressref_complementaires(self, obj):
+        return [{'id': t.pk, 'code': t.cd_nomenclature, 'label': t.label}
+                for t in _types_complementaires(obj)]
+
 
 class PressionCreateSerializer(serializers.ModelSerializer):
     """Serializer pour la création/modification d'une Pression."""
+    # #929 — absent de la requête : inchangé ; liste vide : retirés.
+    types_pression_complementaires = serializers.PrimaryKeyRelatedField(
+        many=True, required=False,
+        queryset=Nomenclature.objects.filter(id_type__mnemonique='TYPE_PRESSION'),
+    )
 
     class Meta:
         model = Pression
         fields = [
             'id_pression', 'id_facteur_influence', 'id_pressref',
-            'id_type_pression', 'libelle', 'description', 'ordre'
+            'id_type_pression', 'types_pression_complementaires', 'libelle', 'description', 'ordre'
         ]
         read_only_fields = ['id_pression']
+
+    def _poser_complementaires(self, pression, types):
+        """Le code principal n'est jamais repris en complémentaire."""
+        if types is None:
+            types = list(pression.types_pression_complementaires.all())
+        pression.types_pression_complementaires.set(
+            [t for t in types if t.pk != pression.id_type_pression_id])
+
+    @transaction.atomic
+    def create(self, validated_data):
+        types = validated_data.pop('types_pression_complementaires', [])
+        pression = super().create(validated_data)
+        self._poser_complementaires(pression, types)
+        return pression
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        types = validated_data.pop('types_pression_complementaires', None)
+        pression = super().update(instance, validated_data)
+        self._poser_complementaires(pression, types)
+        return pression
 
 
 # =============================================================================

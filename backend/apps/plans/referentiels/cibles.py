@@ -67,10 +67,59 @@ class PressionType(Cible):
         t = (Nomenclature.objects.filter(id_type__mnemonique='TYPE_PRESSION', cd_nomenclature=code)
              .order_by('-actif', 'id_nomenclature').first())
         self._qs().filter(pk=objet_id).update(id_type_pression=t)
+        if t is not None:
+            # #929 — un code complémentaire devenu le principal ne fait pas doublon.
+            from apps.plans.models_enjeux import CorPressionTypePression
+            CorPressionTypePression.objects.filter(id_pression_id=objet_id, id_type_pression=t).delete()
 
     def plan(self, objet_id):
         p = self._qs().filter(pk=objet_id).first()
         return p.get_plan_de_gestion() if p else None
+
+
+class PressionTypeComplementaire(Cible):
+    """#929 — code PressRef complémentaire d'une pression (une ligne de
+    ``CorPressionTypePression`` par code). Devenu identique au principal ou à
+    un autre complémentaire, il est retiré (doublon)."""
+    nom = 'pression_complementaire'
+    libelle = "Code PressRef complémentaire d'une pression"
+
+    def _qs(self):
+        from apps.plans.models_enjeux import CorPressionTypePression
+        return CorPressionTypePression.objects.select_related('id_pression', 'id_type_pression')
+
+    def objets(self):
+        for cor in self._qs().order_by('pk'):
+            t, p = cor.id_type_pression, cor.id_pression
+            yield ObjetCible(self, cor.pk, p.get_plan_de_gestion(),
+                             t.cd_nomenclature or t.mnemonique or '', t.label or '',
+                             f"{p.libelle or f'Pression {p.pk}'} (code complémentaire)")
+
+    def valeur(self, objet_id, ancien_code=None):
+        cor = self._qs().filter(pk=objet_id).first()
+        return (cor.id_type_pression.cd_nomenclature or cor.id_type_pression.mnemonique) if cor else None
+
+    def poser(self, objet_id, code, libelle, ancien_code):
+        from apps.core.models import Nomenclature
+        cor = self._qs().filter(pk=objet_id).first()
+        if cor is None:
+            return
+        t = (Nomenclature.objects.filter(id_type__mnemonique='TYPE_PRESSION', cd_nomenclature=code)
+             .order_by('-actif', 'id_nomenclature').first())
+        if t is None:
+            return
+        doublon = (cor.id_pression.id_type_pression_id == t.pk
+                   or self._qs().filter(id_pression_id=cor.id_pression_id, id_type_pression=t)
+                   .exclude(pk=cor.pk).exists())
+        if doublon:
+            cor.delete()
+            return
+        cor.id_type_pression = t
+        cor.save(update_fields=['id_type_pression'])
+
+    def plan(self, objet_id):
+        cor = self._qs().filter(pk=objet_id).first()
+        return cor.id_pression.get_plan_de_gestion() if cor else None
 
 
 # ---------------------------------------------------------------------------
@@ -215,5 +264,5 @@ class SuiviHabitat(Cible):
         return s.id_pg if s else None
 
 
-CIBLES = {c.nom: c for c in (PressionType(), EnjeuTaxon(), ResponsabiliteTaxon(),
+CIBLES = {c.nom: c for c in (PressionType(), PressionTypeComplementaire(), EnjeuTaxon(), ResponsabiliteTaxon(),
                              EnjeuHabitat(), ResponsabiliteHabitat(), SuiviHabitat())}

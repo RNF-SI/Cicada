@@ -87,6 +87,7 @@ import { planEndYear } from '../../../../shared/utils/plan-periode';
 type TabType = 'detail' | 'olt' | 'operations';
 
 import { SurlignerDirective } from '../../../../shared/directives/surligner.directive';
+import { PressrefComplementairesComponent } from '../../../../shared/components/pressref-complementaires/pressref-complementaires.component';
 import { PlanGenerateMenuComponent } from '../../exports/plan-generate-menu/plan-generate-menu.component';
 import { ouvrirSiSuppressionRefusee } from '../../../../shared/components/modals/suppression-refusee-dialog/suppression-refusee-dialog.component';
 import { messageErreur, messageErreurApi } from '../../../../shared/utils/erreur-api';
@@ -108,6 +109,7 @@ interface BilanMetriques {
   imports: [
     PlanGenerateMenuComponent,
     SurlignerDirective,
+    PressrefComplementairesComponent,
     CommonModule,
     RouterModule,
     PriorityBadgeComponent,
@@ -254,6 +256,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
   pressrefSearchCtrl = new FormControl('');
   pressrefSearchText = signal('');
   selectedPressref = signal<NomenclatureOption | null>(null);
+  /** #929 — codes PressRef complémentaires de la pression en création. */
+  newPressrefComplementaires = signal<number[]>([]);
   pressrefGroups = computed<NomenclatureGroup[]>(() => {
     return buildNomenclatureGroups(this.pressrefOptions(), this.pressrefSearchText(), { searchInDefinition: true });
   });
@@ -263,6 +267,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
   editPressrefSearchCtrl = new FormControl('');
   editPressrefSearchText = signal('');
   editSelectedPressref = signal<NomenclatureOption | null>(null);
+  /** #929 — codes PressRef complémentaires de la pression en modification. */
+  editPressrefComplementaires = signal<number[]>([]);
   editPressrefGroups = computed<NomenclatureGroup[]>(() => {
     return buildNomenclatureGroups(this.pressrefOptions(), this.editPressrefSearchText(), { searchInDefinition: true });
   });
@@ -1817,6 +1823,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     this.selectedPressref.set(null);
     this.pressrefSearchCtrl.setValue('', { emitEvent: false });
     this.pressrefSearchText.set('');
+    this.newPressrefComplementaires.set([]);
   }
 
   cancelAddPression(): void {
@@ -1826,10 +1833,13 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     this.selectedPressref.set(null);
     this.pressrefSearchCtrl.setValue('', { emitEvent: false });
     this.pressrefSearchText.set('');
+    this.newPressrefComplementaires.set([]);
   }
 
   onPressrefSelected(option: NomenclatureOption): void {
     this.selectedPressref.set(option);
+    // #929 — le principal n'est pas aussi complémentaire.
+    this.newPressrefComplementaires.update(ids => ids.filter(id => id !== option.id_nomenclature));
     // Pré-remplir l'intitulé seulement s'il est vide
     if (!this.newPressionLibelle.trim()) {
       this.newPressionLibelle = option.label;
@@ -1844,6 +1854,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
 
   onEditPressrefSelected(option: NomenclatureOption): void {
     this.editSelectedPressref.set(option);
+    this.editPressrefComplementaires.update(ids => ids.filter(id => id !== option.id_nomenclature));
   }
 
   clearEditPressref(): void {
@@ -1860,6 +1871,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     this.unSeulEnvoi('pression', () => this.enjeuService.createPression({
       id_facteur_influence: facteur.id_facteur_influence,
       id_type_pression: this.selectedPressref()?.id_nomenclature || undefined,
+      types_pression_complementaires: this.newPressrefComplementaires(),
       libelle: this.newPressionLibelle.trim(),
       description: this.newPressionDescription.trim() || undefined
     })).subscribe({
@@ -2582,6 +2594,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
       this.editPressrefSearchCtrl.setValue('', { emitEvent: false });
     }
     this.editPressrefSearchText.set('');
+    this.editPressrefComplementaires.set([...(pression.types_pression_complementaires ?? [])]);
   }
 
   cancelEditPression(): void {
@@ -2591,6 +2604,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     this.editSelectedPressref.set(null);
     this.editPressrefSearchCtrl.setValue('', { emitEvent: false });
     this.editPressrefSearchText.set('');
+    this.editPressrefComplementaires.set([]);
   }
 
   saveEditPression(pression: Pression): void {
@@ -2601,6 +2615,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
 
     this.enjeuService.updatePression(pression.id_pression, {
       id_type_pression: newTypePression as any,
+      types_pression_complementaires: this.editPressrefComplementaires(),
       libelle: newLibelle,
       description: newDescription
     }).subscribe({

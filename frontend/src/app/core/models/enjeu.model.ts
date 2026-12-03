@@ -205,6 +205,9 @@ export interface Pression {
   pressref_code?: string;
   pressref_label?: string;
   pressref_definition?: string;
+  /** #929 — Codes PressRef complémentaires (le principal fait les regroupements). */
+  types_pression_complementaires?: number[];
+  pressref_complementaires?: { id: number; code: string; label: string }[];
   libelle: string;
   description?: string;
   objectifs_operationnels?: ObjectifOperationnel[];
@@ -250,6 +253,8 @@ export interface FacteurInfluenceCreatePayload {
 export interface PressionCreatePayload {
   id_facteur_influence: number;
   id_type_pression?: number;
+  /** #929 — Codes PressRef complémentaires (absent : inchangés). */
+  types_pression_complementaires?: number[];
   libelle: string;
   description?: string;
 }

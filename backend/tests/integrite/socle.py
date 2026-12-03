@@ -145,6 +145,11 @@ def _arbre(metrique, site):
             mnemonique=mnemonique, defaults={'label': mnemonique})
         return NomenclatureFactory(id_type=type_)
 
+    # #929 — un code PressRef principal et un complémentaire.
+    pression.id_type_pression = nomenclature('TYPE_PRESSION')
+    pression.save(update_fields=['id_type_pression'])
+    pression.types_pression_complementaires.add(nomenclature('TYPE_PRESSION'))
+
     responsabilite = Responsabilite.objects.create(
         id_site=site, description='Tourbière haute active',
         id_type_responsabilite=nomenclature('TYPE_RESPONSABILITE'),

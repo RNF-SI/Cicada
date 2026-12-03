@@ -324,6 +324,7 @@ def _extract_plan(plan) -> _PlanRows:
                             "facteur": facteurs_codes,
                             "libelle": pr.libelle,
                             "type_pression": _nom_label(pr.id_type_pression),
+                            "types_complementaires": _codes_complementaires(pr),
                             "description": pr.description or "",
                         }
                     )
@@ -946,6 +947,14 @@ def _build_schema() -> list[Sheet]:
                     nomenclature="TYPE_PRESSION",
                     width=30,
                     help="Type PressRef (facultatif).",
+                ),
+                Column(
+                    "types_complementaires",
+                    "codes PressRef complémentaires",
+                    multi=True,
+                    width=30,
+                    help="Codes PressRef complémentaires (facultatif), séparés par « ; » "
+                    "(ex : 2.1 ; 3.4). Le type de pression reste le code principal.",
                 ),
                 Column("description", "description", width=40),
             ],
@@ -1756,6 +1765,19 @@ def _is_example_row(value) -> bool:
     return s.startswith("exemple")
 
 
+def _codes_complementaires(pression) -> str:
+    """#929 — codes PressRef complémentaires d'une pression, séparés par « ; »."""
+    return " ; ".join(sorted(
+        t.cd_nomenclature or t.label for t in pression.types_pression_complementaires.all()))
+
+
+def _split_point_virgule(value) -> list[str]:
+    """#929 — cellule à plusieurs valeurs séparées par « ; » seulement (un
+    libellé PressRef peut contenir une virgule)."""
+    raw = _cell_str(value)
+    return [p.strip() for p in raw.split(";") if p.strip()] if raw else []
+
+
 def _split_multi(value) -> list[str]:
     """Découpe une cellule multi-valeurs (codes séparés par des virgules)."""
     raw = _cell_str(value)
@@ -2431,6 +2453,10 @@ def validate_import(
         _nomenclature(
             "pressions", row, "type_pression", "TYPE_PRESSION", "type de pression"
         )
+        for valeur in _split_point_virgule(row.get("types_complementaires")):
+            _nomenclature("pressions", {**row, "types_complementaires": valeur},
+                          "types_complementaires", "TYPE_PRESSION",
+                          "codes PressRef complémentaires")
 
     # --- OLT ---
     for row in parsed.get("olt", []):
@@ -2788,6 +2814,13 @@ def execute_import(
             ordre=i,
             id_utilisateur_ajout=user,
         )
+        # #929 — codes complémentaires (le principal n'y est pas repris).
+        complementaires = {
+            t.pk: t for t in (nom("TYPE_PRESSION", v)
+                              for v in _split_point_virgule(row.get("types_complementaires")))
+            if t is not None and t.pk != pression.id_type_pression_id}
+        if complementaires:
+            pression.types_pression_complementaires.set(complementaires.values())
         for lie in facteurs[1:]:
             if lie.pk != facteur.pk:
                 CorPressionFacteur.objects.get_or_create(

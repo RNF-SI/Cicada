@@ -88,7 +88,7 @@ PressRef, TaxRef et HabRef suivent le même moteur : `apps/plans/referentiels/mo
 
 | Référentiel | Ce qui est remappé | Version de départ (relevée en base au premier passage) |
 |---|---|---|
-| PressRef | type de pression des pressions (nomenclature `TYPE_PRESSION`) | `PRESSREF_CARET_V1` |
+| PressRef | type de pression des pressions (nomenclature `TYPE_PRESSION`) et leurs codes complémentaires (`CorPressionTypePression`, cible `pression_complementaire`, #929 : un complémentaire devenu identique au principal ou à un autre complémentaire est retiré) | `PRESSREF_CARET_V1` |
 | TaxRef | taxons des enjeux (`CorEnjeuTaxon`) et des responsabilités de site (`CorResponsabiliteTaxon`) | `TAXREF_V<version importée>` |
 | HabRef | habitats des enjeux, des responsabilités de site et des suivis (`SuiviInventaire.habitats`) | `HABREF_V<version importée>` |
 

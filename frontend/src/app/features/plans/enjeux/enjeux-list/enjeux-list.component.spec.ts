@@ -1379,6 +1379,55 @@ describe('EnjeuxListComponent', () => {
     });
 
     // #932 — Pression liée à plusieurs facteurs d'influence.
+    describe('codes PressRef complémentaires (#929)', () => {
+      const facteur: FacteurInfluence = {
+        id_facteur_influence: 101, id_enjeu: 1, libelle: 'Fréquentation', date_ajout: '', date_maj: '',
+      };
+      const opt = (id: number, code: string) =>
+        ({ id_nomenclature: id, cd_nomenclature: code, label: `Pression ${code}`, mnemonique: code }) as any;
+
+      beforeEach(() => component.pressrefOptions.set([opt(1, '1.1'), opt(2, '1.2'), opt(3, '2.1')]));
+
+      it('envoie les codes complémentaires à la création', () => {
+        component.startAddPression(101);
+        component.newPressionLibelle = 'Drainage';
+        component.onPressrefSelected(opt(1, '1.1'));
+        component.newPressrefComplementaires.set([2, 3]);
+        component.savePression(facteur);
+        expect(mockEnjeuService.createPression).toHaveBeenCalledWith(expect.objectContaining({
+          id_type_pression: 1, types_pression_complementaires: [2, 3],
+        }));
+      });
+
+      it('retire un complémentaire choisi ensuite comme principal', () => {
+        component.startAddPression(101);
+        component.newPressrefComplementaires.set([2, 3]);
+        component.onPressrefSelected(opt(2, '1.2'));
+        expect(component.newPressrefComplementaires()).toEqual([3]);
+      });
+
+      it('reprend les codes de la pression en modification et les renvoie', () => {
+        const pression = {
+          id_pression: 301, id_facteur_influence: 101, libelle: 'Drainage', id_type_pression: 1,
+          types_pression_complementaires: [3], date_ajout: '', date_maj: '',
+        } as Pression;
+        component.startEditPression(pression);
+        expect(component.editPressrefComplementaires()).toEqual([3]);
+        component.editPressrefComplementaires.set([3, 2]);
+        component.saveEditPression(pression);
+        expect(mockEnjeuService.updatePression).toHaveBeenCalledWith(301, expect.objectContaining({
+          id_type_pression: 1, types_pression_complementaires: [3, 2],
+        }));
+      });
+
+      it('vide la sélection à l\'abandon', () => {
+        component.startAddPression(101);
+        component.newPressrefComplementaires.set([2]);
+        component.cancelAddPression();
+        expect(component.newPressrefComplementaires()).toEqual([]);
+      });
+    });
+
     describe('pression liée à plusieurs facteurs (#932)', () => {
       const facteur: FacteurInfluence = {
         id_facteur_influence: 101, id_enjeu: 1, libelle: 'Fréquentation', date_ajout: '', date_maj: '',
@@ -1607,6 +1656,8 @@ describe('EnjeuxListComponent', () => {
 
       expect(mockEnjeuService.createPression).toHaveBeenCalledWith({
         id_facteur_influence: 101,
+        // #929 — la liste des codes complémentaires est toujours envoyée.
+        types_pression_complementaires: [],
         libelle: 'Nouvelle pression',
         description: 'Desc',
       });
@@ -1700,6 +1751,7 @@ describe('EnjeuxListComponent', () => {
 
       expect(mockEnjeuService.updatePression).toHaveBeenCalledWith(301, {
         id_type_pression: null,
+        types_pression_complementaires: [],
         libelle: 'Pression modifiée',
         description: 'Nouvelle desc',
       });

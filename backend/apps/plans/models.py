@@ -23,6 +23,7 @@ from .models_enjeux import (
     CorOoPression,
     CorFacteurEnjeu,
     CorPressionFacteur,
+    CorPressionTypePression,
     CorResponsabiliteTaxon,
     CorResponsabiliteHabitat,
     CorResponsabiliteGeologie,

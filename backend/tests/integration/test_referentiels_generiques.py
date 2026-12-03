@@ -103,6 +103,17 @@ class TestMoteur:
         assert Nomenclature.objects.get(id_type__mnemonique='TYPE_PRESSION', cd_nomenclature='1.4').actif
         assert moteur.version_en_service(moteur.referentiel('PRESSREF'))[0] == 'PRESSREF_V2'
 
+    def test_pressref_codes_complementaires(self, donnees):
+        """#929 — Les codes complémentaires suivent le passage comme le
+        principal."""
+        p11, p21 = donnees['pressions']['1.1'], donnees['pressions']['2.1']
+        t = {n.cd_nomenclature: n for n in Nomenclature.objects.filter(id_type__mnemonique='TYPE_PRESSION')}
+        p11.types_pression_complementaires.add(t['1.2'])
+        p21.types_pression_complementaires.add(t['1.1'])
+        _appliquer('PRESSREF', 'v2')
+        assert list(p11.types_pression_complementaires.values_list('cd_nomenclature', flat=True)) == ['1.3']
+        assert list(p21.types_pression_complementaires.values_list('cd_nomenclature', flat=True)) == ['1.1']
+
     def test_taxref_fusion_scission(self, donnees):
         _appliquer('TAXREF', 'v19')
         cds = sorted(CorEnjeuTaxon.objects.filter(id_enjeu=donnees['enjeu']).values_list('cd_nom', flat=True))

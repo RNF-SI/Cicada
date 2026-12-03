@@ -1,0 +1,67 @@
+@import 'variables';
+
+// Même puce que la liste de références (code + libellé + croix).
+.chips-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-xs;
+  margin-bottom: $spacing-xs;
+}
+
+.item-chip {
+  display: inline-flex;
+  align-items: center;
+  background-color: rgba($primary-color, 0.06);
+  border: 1px solid rgba($primary-color, 0.15);
+  border-radius: $border-radius-pill;
+  overflow: hidden;
+  max-width: 100%;
+  font-size: $font-size-small;
+  color: $primary-color;
+
+  &__badge {
+    font-weight: $font-weight-bold;
+    font-size: 11px;
+    background-color: rgba($primary-color, 0.12);
+    padding: 0 6px;
+    margin: 3px 0 3px $spacing-xs;
+    border-radius: $border-radius-sm;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  &__name {
+    padding: 3px $spacing-xs;
+    font-weight: $font-weight-medium;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  &__remove {
+    display: inline-flex;
+    align-items: center;
+    align-self: stretch;
+    padding: 0 $spacing-xs;
+    background: transparent;
+    border: none;
+    border-left: 1px solid rgba($primary-color, 0.15);
+    color: $primary-color;
+    cursor: pointer;
+    flex-shrink: 0;
+
+    &:hover {
+      background-color: rgba($error-color, 0.12);
+      color: $error-color;
+    }
+
+    i {
+      font-size: 12px;
+    }
+  }
+}
+
+.full-width {
+  width: 100%;
+}

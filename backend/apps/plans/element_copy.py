@@ -184,6 +184,7 @@ class ElementCopyService:
         for old_pr in pressions_du_facteur(old_facteur):
             new_pr = dup(old_pr, user, id_facteur_influence=new_fi)
             new_pr.save()
+            new_pr.types_pression_complementaires.set(old_pr.types_pression_complementaires.all())  # #929
             for old_oo in old_pr.objectifs_operationnels.all():
                 new_oo = oo_map.get(old_oo.id_oo)
                 if new_oo is None:
@@ -203,6 +204,7 @@ class ElementCopyService:
         new_pr = PlanDuplicationService._dup(
             old_pr, user, id_facteur_influence=target_facteur, ordre=dernier + 1)
         new_pr.save()
+        new_pr.types_pression_complementaires.set(old_pr.types_pression_complementaires.all())  # #929
         for old_oo in old_pr.objectifs_operationnels.all():
             ElementCopyService._copy_oo_core(old_oo, user).pressions.add(new_pr)
         return new_pr

@@ -78,6 +78,10 @@ def _contexte(obj) -> str:
         if obj.cible == 'pression':
             p = apps.get_model('plans', 'Pression').objects.filter(pk=obj.objet_id).first()
             return p.libelle if p else ''
+        if obj.cible == 'pression_complementaire':  # #929
+            cor = (apps.get_model('plans', 'CorPressionTypePression').objects
+                   .select_related('id_pression').filter(pk=obj.objet_id).first())
+            return f"{cor.id_pression.libelle} (code complémentaire)" if cor else ''
         if obj.cible == 'suivi_habitat':
             s = apps.get_model('plans', 'SuiviInventaire').objects.filter(pk=obj.objet_id).first()
             return f"Suivi « {s.intitule} »" if s else ''

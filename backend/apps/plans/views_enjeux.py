@@ -276,7 +276,7 @@ class EnjeuViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin, vi
             'id_type_pression', 'id_facteur_influence', 'id_utilisateur_ajout',
         ).prefetch_related(
             Prefetch('objectifs_operationnels', queryset=oo_qs),
-            'cor_facteurs',
+            'cor_facteurs', 'types_pression_complementaires',
         )
         # #932 — pressions liées au facteur (autre facteur d'origine), avec
         # le même sous-arbre.
@@ -284,7 +284,7 @@ class EnjeuViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin, vi
             'id_pression', 'id_pression__id_type_pression', 'id_pression__id_utilisateur_ajout',
         ).prefetch_related(
             Prefetch('id_pression__objectifs_operationnels', queryset=oo_qs),
-            'id_pression__cor_facteurs',
+            'id_pression__cor_facteurs', 'id_pression__types_pression_complementaires',
         )
 
         # #552 — le facteur est désormais partagé (M2M enjeux) et son ordre est
@@ -944,6 +944,7 @@ class PressionViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin,
         'id_facteur_influence', 'id_utilisateur_ajout', 'id_utilisateur_maj',
         'id_type_pression'
     ).prefetch_related(
+        'types_pression_complementaires',
         'objectifs_operationnels', 'objectifs_operationnels__id_utilisateur_ajout',
         'objectifs_operationnels__pressions', 'objectifs_operationnels__pressions__id_facteur_influence',
         'objectifs_operationnels__resultats_attendus',
