@@ -72,7 +72,7 @@ def compute_operation_codes_for_plan(plan_id, overrides=None, pending=None):
     from django.db.models import Prefetch
     from .models import PlanGestion
     from .models_enjeux import (
-        Enjeu, CorFacteurEnjeu, Pression,
+        Enjeu, CorFacteurEnjeu, CorPressionFacteur, Pression, pressions_du_facteur,
         ObjectifLongTerme, NiveauExigence,
         ObjectifOperationnel, ResultatAttendu,
     )
@@ -138,7 +138,11 @@ def compute_operation_codes_for_plan(plan_id, overrides=None, pending=None):
         .order_by('ordre', 'id')
         .select_related('id_facteur_influence')
         .prefetch_related(
-            Prefetch('id_facteur_influence__pressions', queryset=pression_qs)
+            Prefetch('id_facteur_influence__pressions', queryset=pression_qs),
+            # #932 — pressions liées au facteur.
+            Prefetch('id_facteur_influence__cor_pressions', queryset=CorPressionFacteur.objects
+                     .select_related('id_pression')
+                     .prefetch_related(Prefetch('id_pression__objectifs_operationnels', queryset=oo_qs))),
         )
     )
     enjeux = (
@@ -207,7 +211,7 @@ def compute_operation_codes_for_plan(plan_id, overrides=None, pending=None):
         # (#552 — via CorFacteurEnjeu, trié par l'ordre propre à cet enjeu)
         for cor_facteur in enjeu.cor_facteurs.all():
             facteur = cor_facteur.id_facteur_influence
-            for pression in facteur.pressions.all():
+            for pression in pressions_du_facteur(facteur):  # #932
                 for oo in pression.objectifs_operationnels.all():
                     visit_oo(oo)
         # OO rattachés directement à l'enjeu / FCR (#337), après ses facteurs :

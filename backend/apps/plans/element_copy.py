@@ -162,7 +162,7 @@ class ElementCopyService:
     @transaction.atomic
     def copy_facteur(old_facteur, user, *, target_enjeu):
         """Copie un facteur + tout son sous-arbre, rattaché à ``target_enjeu``."""
-        from .models_enjeux import Pression, CorFacteurEnjeu
+        from .models_enjeux import CorFacteurEnjeu, pressions_du_facteur
         from django.db.models import Max
 
         dup = PlanDuplicationService._dup
@@ -178,8 +178,10 @@ class ElementCopyService:
         )
 
         # Un OO partagé entre 2 pressions du MÊME facteur n'est copié qu'une fois.
+        # #932 — les pressions liées au facteur sont copiées comme les siennes :
+        # la copie ressemble à ce qu'on voit sous le facteur.
         oo_map = {}
-        for old_pr in Pression.objects.filter(id_facteur_influence=old_facteur):
+        for old_pr in pressions_du_facteur(old_facteur):
             new_pr = dup(old_pr, user, id_facteur_influence=new_fi)
             new_pr.save()
             for old_oo in old_pr.objectifs_operationnels.all():
@@ -189,6 +191,21 @@ class ElementCopyService:
                     oo_map[old_oo.id_oo] = new_oo
                 new_oo.pressions.add(new_pr)
         return new_fi
+
+    @staticmethod
+    @transaction.atomic
+    def copy_pression(old_pr, user, *, target_facteur):
+        """#932 — Copie une pression + ses OO (et leur sous-arbre) sous
+        ``target_facteur``, en dernière position. La copie est indépendante."""
+        from .models_enjeux import pressions_du_facteur
+
+        dernier = max([p.ordre for p in pressions_du_facteur(target_facteur)], default=-1)
+        new_pr = PlanDuplicationService._dup(
+            old_pr, user, id_facteur_influence=target_facteur, ordre=dernier + 1)
+        new_pr.save()
+        for old_oo in old_pr.objectifs_operationnels.all():
+            ElementCopyService._copy_oo_core(old_oo, user).pressions.add(new_pr)
+        return new_pr
 
     @staticmethod
     @transaction.atomic

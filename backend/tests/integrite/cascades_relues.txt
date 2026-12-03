@@ -58,6 +58,8 @@ plans.CorOoEnjeu.id_enjeu -> plans.Enjeu : CASCADE
 plans.CorOoEnjeu.id_oo -> plans.ObjectifOperationnel : CASCADE
 plans.CorOoPression.id_oo -> plans.ObjectifOperationnel : CASCADE
 plans.CorOoPression.id_pression -> plans.Pression : CASCADE
+plans.CorPressionFacteur.id_facteur_influence -> plans.FacteurInfluence : CASCADE  # #932 : le lien seul ; la pression reste sous son facteur d'origine
+plans.CorPressionFacteur.id_pression -> plans.Pression : CASCADE  # #932 : le lien part avec la pression
 plans.CorOperationMetrique.id_metrique -> plans.Metrique : CASCADE
 plans.CorOperationMetrique.id_operation -> plans.Operation : CASCADE
 plans.CorOperationSite.id_operation -> plans.Operation : CASCADE
@@ -140,7 +142,7 @@ plans.PlanGestion.plan_parent -> plans.PlanGestion : SET_NULL
 plans.Poste.id_organisme -> users.BibOrganismes : SET_NULL
 plans.Poste.id_pg -> plans.PlanGestion : CASCADE
 plans.PosteFonction.id_poste -> plans.Poste : CASCADE
-plans.Pression.id_facteur_influence -> plans.FacteurInfluence : CASCADE
+plans.Pression.id_facteur_influence -> plans.FacteurInfluence : CASCADE_SAUF_LIEES  # #932 : une pression liée à un autre facteur passe sous lui
 plans.Pression.id_type_pression -> core.Nomenclature : SET_NULL
 plans.Pression.id_utilisateur_maj -> users.Role : SET_NULL
 plans.Protocole.id_utilisateur_maj -> users.Role : SET_NULL

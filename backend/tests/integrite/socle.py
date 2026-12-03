@@ -126,13 +126,16 @@ def _arbre(metrique, site):
     """#867 — Le reste de l'arborescence : facteur, pression, objectif
     opérationnel et son résultat attendu, responsabilité du site."""
     from apps.core.models import TypeNomenclature
-    from apps.plans.models_enjeux import CorOoPression, Responsabilite
+    from apps.plans.models_enjeux import CorOoPression, CorPressionFacteur, Responsabilite
     from tests.factories.core import NomenclatureFactory
 
     ne = metrique.id_indicateur.id_ne
     enjeu = ne.id_olt.id_enjeu
     facteur = FacteurInfluenceFactory(id_enjeu=enjeu, libelle='Assèchement')
     pression = PressionFactory(id_facteur_influence=facteur, libelle='Drainage agricole')
+    # #932 — la pression est aussi liée à un second facteur du même enjeu.
+    facteur_lie = FacteurInfluenceFactory(id_enjeu=enjeu, libelle='Assèchement estival')
+    CorPressionFacteur.objects.create(id_pression=pression, id_facteur_influence=facteur_lie)
     oo = ObjectifOperationnelFactory(libelle='Restaurer le fonctionnement hydraulique')
     CorOoPression.objects.create(id_oo=oo, id_pression=pression)
     ra = ResultatAttenduFactory(id_oo=oo, libelle='Niveau d’eau maintenu au printemps')
@@ -147,7 +150,8 @@ def _arbre(metrique, site):
         id_type_responsabilite=nomenclature('TYPE_RESPONSABILITE'),
         id_niveau_responsabilite=nomenclature('NIVEAU_RESPONSABILITE'),
         id_utilisateur_ajout=RoleFactory())
-    return {'enjeu': enjeu, 'olt': ne.id_olt, 'ne': ne, 'facteur': facteur, 'pression': pression,
+    return {'enjeu': enjeu, 'olt': ne.id_olt, 'ne': ne, 'facteur': facteur, 'facteur_lie': facteur_lie,
+            'pression': pression,
             'oo': oo, 'ra': ra, 'responsabilite': responsabilite}
 
 

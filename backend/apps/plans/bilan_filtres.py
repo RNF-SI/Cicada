@@ -111,6 +111,9 @@ OPERATION_PREFETCH = (
     "metriques__id_indicateur__id_ne__id_olt",
     "metriques__id_indicateur__id_resultat_attendu__id_oo__pressions"
     "__id_facteur_influence__enjeux",
+    # #932 — facteurs liés à la pression.
+    "metriques__id_indicateur__id_resultat_attendu__id_oo__pressions"
+    "__cor_facteurs__id_facteur_influence__enjeux",
 )
 
 
@@ -125,6 +128,7 @@ def indicateurs_du_plan(plan, types=TYPES_BILAN, enjeu_ids=()):
     qs = (Indicateur.objects.filter(pk__in=ids)
           .select_related("type_indicateur", "id_ne__id_olt", "id_resultat_attendu__id_oo")
           .prefetch_related("id_resultat_attendu__id_oo__pressions__id_facteur_influence__enjeux",
+                            "id_resultat_attendu__id_oo__pressions__cor_facteurs__id_facteur_influence__enjeux",
                             "metriques__mesures", "metriques__score_blocks")
           .order_by("pk"))
     plan_enjeux = {e["enjeu_id"] for e in enjeux_du_plan(plan)}

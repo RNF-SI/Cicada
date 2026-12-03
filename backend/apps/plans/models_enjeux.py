@@ -469,19 +469,98 @@ class FacteurInfluence(models.Model):
         return first.id_pg if first is not None else None
 
 
+def garder_les_pressions_liees(collector, field, sub_objs, using):
+    """#932 — ``on_delete`` du facteur d'origine d'une pression.
+
+    Une pression liée à d'autres facteurs survit à la suppression de son
+    facteur d'origine : elle passe sous le premier de ses autres facteurs (qui
+    ne sont pas supprimés dans la même opération). Les autres partent en
+    cascade, comme avant.
+
+    Rien n'est écrit pendant la collecte : le changement de facteur est une
+    mise à jour programmée (``add_field_update``), appliquée par
+    ``Collector.delete()`` avant les suppressions. La garde du suivi
+    (``suivi_porte``) collecte sans supprimer : elle ne doit rien modifier.
+    Les modèles se lisent sur le champ, pour servir aussi les modèles
+    historiques des migrations.
+    """
+    pression_model = field.model
+    facteur_model = field.related_model
+    liaison = pression_model._meta.get_field('facteurs_lies').remote_field.through
+    champ_ordre = pression_model._meta.get_field('ordre')
+    supprimes = {f.pk for f in collector.data.get(facteur_model, ())}
+    a_supprimer = []
+    for pression in sub_objs:
+        lien = (liaison._default_manager.using(using)
+                .filter(id_pression_id=pression.pk)
+                .exclude(id_facteur_influence_id__in=supprimes)
+                .order_by('ordre', 'pk').first())
+        if lien is None:
+            a_supprimer.append(pression)
+            continue
+        collector.add_field_update(field, lien.id_facteur_influence_id, [pression])
+        collector.add_field_update(champ_ordre, lien.ordre, [pression])
+        collector.collect([lien])
+    if a_supprimer:
+        models.CASCADE(collector, field, a_supprimer, using)
+
+
+def pressions_du_facteur(facteur):
+    """#932 — Pressions affichées sous un facteur : les siennes et celles qui
+    lui sont liées, dans l'ordre propre à ce facteur.
+
+    Lit les préchargements ``pressions`` et ``cor_pressions__id_pression``
+    quand ils existent. Chaque pression porte ``_lien_facteur`` : vrai si elle
+    n'est sous ce facteur que par un lien.
+    """
+    resultat = []
+    for pression in facteur.pressions.all():
+        pression._lien_facteur = False
+        resultat.append((pression.ordre, pression.pk, pression))
+    for cor in facteur.cor_pressions.all():
+        pression = cor.id_pression
+        pression._lien_facteur = True
+        resultat.append((cor.ordre, pression.pk, pression))
+    return [p for _o, _pk, p in sorted(resultat, key=lambda t: (t[0], t[1]))]
+
+
+def enjeu_ids_de_la_pression(pression):
+    """#932 — Enjeux sous lesquels une pression apparaît : ceux de son facteur
+    d'origine et ceux des facteurs auxquels elle est liée (préchargements
+    ``id_facteur_influence__enjeux`` et ``cor_facteurs__id_facteur_influence__enjeux``)."""
+    ids = set()
+    facteurs = [pression.id_facteur_influence] + [
+        c.id_facteur_influence for c in pression.cor_facteurs.all()]
+    for facteur in facteurs:
+        if facteur is not None:
+            ids.update(e.pk for e in facteur.enjeux.all())
+    return ids
+
+
 class Pression(models.Model):
     """
     Pression rattachée à un facteur d'influence.
+
+    #932 — ``id_facteur_influence`` est son facteur d'origine ; elle peut être
+    liée à d'autres facteurs du même plan (``facteurs_lies``) et apparaît sous
+    chacun (``pressions_du_facteur()``).
     Représente une pression concrète exercée sur l'enjeu via un facteur d'influence.
     """
 
     id_pression = models.AutoField(primary_key=True)
     id_facteur_influence = models.ForeignKey(
         FacteurInfluence,
-        on_delete=models.CASCADE,
+        on_delete=garder_les_pressions_liees,
         related_name='pressions',
         db_column='id_facteur_influence',
         verbose_name=_("Facteur d'influence")
+    )
+    facteurs_lies = models.ManyToManyField(
+        FacteurInfluence,
+        through='CorPressionFacteur',
+        related_name='pressions_liees',
+        blank=True,
+        verbose_name=_("Facteurs d'influence liés"),
     )
     id_pressref = models.CharField(
         _("Référence pression"),
@@ -554,6 +633,43 @@ class Pression(models.Model):
 
     def get_plan_de_gestion(self):
         """Implémente l'interface utilisée par CanModifyOnlyDraftPlan (#248)."""
+        return self.id_facteur_influence.get_plan_de_gestion()
+
+    def facteur_ids(self):
+        """#932 — Facteur d'origine puis facteurs liés (préchargement ``cor_facteurs``)."""
+        return [self.id_facteur_influence_id] + [
+            c.id_facteur_influence_id for c in self.cor_facteurs.all()
+            if c.id_facteur_influence_id != self.id_facteur_influence_id
+        ]
+
+
+class CorPressionFacteur(models.Model):
+    """#932 — Pression liée à un facteur d'influence autre que son facteur
+    d'origine (même plan). Porte l'ordre de la pression sous ce facteur."""
+
+    id = models.AutoField(primary_key=True)
+    id_pression = models.ForeignKey(
+        Pression, on_delete=models.CASCADE, db_column='id_pression',
+        related_name='cor_facteurs', verbose_name=_("Pression"),
+    )
+    id_facteur_influence = models.ForeignKey(
+        FacteurInfluence, on_delete=models.CASCADE, db_column='id_facteur_influence',
+        related_name='cor_pressions', verbose_name=_("Facteur d'influence"),
+    )
+    ordre = models.PositiveIntegerField(_("Ordre"), default=0)
+
+    class Meta:
+        db_table = '"general"."cor_pression_facteur"'
+        db_table_comment = "Pressions liées à d'autres facteurs d'influence (#932)"
+        unique_together = [('id_pression', 'id_facteur_influence')]
+        ordering = ['ordre', 'id']
+        verbose_name = _("Pression liée à un facteur")
+        verbose_name_plural = _("Pressions liées à des facteurs")
+
+    def __str__(self):
+        return f"{self.id_pression_id} → {self.id_facteur_influence_id}"
+
+    def get_plan_de_gestion(self):
         return self.id_facteur_influence.get_plan_de_gestion()
 
 

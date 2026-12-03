@@ -302,6 +302,9 @@ describe('EnjeuxListComponent', () => {
       updateFacteurInfluence: jest.fn().mockReturnValue(of({ id_facteur_influence: 101, id_enjeu: 1, libelle: 'Modifié', date_ajout: '', date_maj: '' })),
       deleteFacteurInfluence: jest.fn().mockReturnValue(of(void 0)),
       unlinkFacteurFromEnjeu: jest.fn().mockReturnValue(of(void 0)),
+      unlinkPressionFromFacteur: jest.fn().mockReturnValue(of(void 0)),
+      linkPressionToFacteur: jest.fn().mockReturnValue(of({})),
+      copyPressionToFacteur: jest.fn().mockReturnValue(of({})),
       // Pressions
       createPression: jest.fn().mockReturnValue(of({ id_pression: 888, id_facteur_influence: 101, libelle: 'Nouvelle', date_ajout: '', date_maj: '' })),
       updatePression: jest.fn().mockReturnValue(of({ id_pression: 301, id_facteur_influence: 101, libelle: 'Modifiée', date_ajout: '', date_maj: '' })),
@@ -1372,6 +1375,82 @@ describe('EnjeuxListComponent', () => {
         ouvrir({ action: 'cancel' });
         expect(mockEnjeuService.deleteFacteurInfluence).not.toHaveBeenCalled();
         expect(mockEnjeuService['unlinkFacteurFromEnjeu']).not.toHaveBeenCalled();
+      });
+    });
+
+    // #932 — Pression liée à plusieurs facteurs d'influence.
+    describe('pression liée à plusieurs facteurs (#932)', () => {
+      const facteur: FacteurInfluence = {
+        id_facteur_influence: 101, id_enjeu: 1, libelle: 'Fréquentation', date_ajout: '', date_maj: '',
+      };
+      const liee = {
+        id_pression: 501, id_facteur_influence: 101, facteur_ids: [101, 102],
+        libelle: 'Piétinement', date_ajout: '', date_maj: '',
+      } as any;
+      const seule = { ...liee, id_pression: 502, facteur_ids: [101] };
+
+      function supprimer(pression: any, resultat: unknown): void {
+        const ref = { afterClosed: () => of(resultat) } as MatDialogRef<any>;
+        mockDialogOpen = jest.spyOn(MatDialog.prototype, 'open').mockReturnValue(ref);
+        component.deletePression(pression, facteur);
+      }
+
+      it('signale la pression liée', () => {
+        expect(component.isPressionShared(liee)).toBe(true);
+        expect(component.isPressionShared(seule)).toBe(false);
+      });
+
+      it('propose de la retirer du seul facteur affiché', () => {
+        supprimer(liee, { action: 'unlink' });
+        expect(mockDialogOpen.mock.calls[0][0]).toBe(DeleteFacteurDialogComponent);
+        expect(mockDialogOpen.mock.calls[0][1].data).toEqual(expect.objectContaining({
+          libelle: 'Piétinement', enjeuLibelle: 'Fréquentation', nbEnjeux: 2,
+          cle: 'enjeux.pression.deleteDialog',
+        }));
+        expect(mockEnjeuService['unlinkPressionFromFacteur']).toHaveBeenCalledWith(501, 101);
+        expect(mockEnjeuService.deletePression).not.toHaveBeenCalled();
+      });
+
+      it('la supprime partout sur demande', () => {
+        supprimer(liee, { action: 'delete' });
+        expect(mockEnjeuService.deletePression).toHaveBeenCalledWith(501);
+        expect(mockEnjeuService['unlinkPressionFromFacteur']).not.toHaveBeenCalled();
+      });
+
+      it('garde la confirmation simple pour une pression non liée', () => {
+        supprimer(seule, true);
+        expect(mockDialogOpen.mock.calls[0][0]).toBe(ConfirmDialogComponent);
+        expect(mockEnjeuService.deletePression).toHaveBeenCalledWith(502);
+      });
+
+      function partager(mode: 'link' | 'copy', resultat: unknown): any {
+        jest.spyOn(component as any, 'canEditPlan').mockReturnValue(true);
+        jest.spyOn(component as any, 'allEnjeuxAndFcr').mockReturnValue([
+          { id_enjeu: 1, libelle: 'Tourbière', facteurs_influence: [facteur] },
+          { id_enjeu: 2, libelle: 'Pelouses', facteurs_influence: [
+            { id_facteur_influence: 102, libelle: 'Surpâturage' },
+            { id_facteur_influence: 103, libelle: 'Abandon pastoral' },
+          ] },
+        ]);
+        const ref = { afterClosed: () => of(resultat) } as MatDialogRef<any>;
+        mockDialogOpen = jest.spyOn(MatDialog.prototype, 'open').mockReturnValue(ref);
+        component.openSharePression(liee, mode);
+        return mockDialogOpen.mock.calls[0][1].data;
+      }
+
+      it('lier : propose les facteurs où elle n\'est pas encore', () => {
+        const data = partager('link', { mode: 'link', targetParentId: 103 });
+        expect(data.elementType).toBe('pression');
+        expect(data.enjeux).toEqual([
+          { id_enjeu: 2, libelle: 'Pelouses', parents: [{ id: 103, libelle: 'Abandon pastoral' }] },
+        ]);
+        expect(mockEnjeuService['linkPressionToFacteur']).toHaveBeenCalledWith(501, 103);
+      });
+
+      it('copier : vers n\'importe quel facteur, y compris le sien', () => {
+        const data = partager('copy', { mode: 'copy', targetParentId: 101 });
+        expect(data.enjeux.flatMap((e: any) => e.parents.map((p: any) => p.id))).toEqual([101, 102, 103]);
+        expect(mockEnjeuService['copyPressionToFacteur']).toHaveBeenCalledWith(501, 101);
       });
     });
 

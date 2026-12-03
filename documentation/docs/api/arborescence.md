@@ -23,7 +23,7 @@ Chaque niveau a son ViewSet, sur le même modèle :
 
 - **`POST …/reorder/`** sur chaque niveau : `{ "parent_id": …, "ordered_ids": [...] }` réordonne les enfants d'un parent, ce qui recalcule la numérotation automatique.
 - **`POST …/{id}/move/`** (pressions, indicateurs, actions) : déplace un élément vers un autre parent.
-- **Lier / copier / détacher** (`link/`, `copy/`, `unlink/`) sur les facteurs d'influence, objectifs opérationnels, résultats attendus et indicateurs : un élément lié reste unique et s'affiche sous plusieurs parents ; une copie est un duplicata indépendant. `duplicate/` joue ce rôle pour un indicateur.
+- **Lier / copier / détacher** (`link/`, `copy/`, `unlink/`) sur les facteurs d'influence, pressions (corps `{"facteur_id": …}`, #932), objectifs opérationnels, résultats attendus et indicateurs : un élément lié reste unique et s'affiche sous plusieurs parents ; une copie est un duplicata indépendant. `duplicate/` joue ce rôle pour un indicateur.
 - **Espèces et habitats** d'un enjeu : `POST …/enjeux/{id}/add_taxon/` (`cd_nom` TaxRef), `DELETE …/remove_taxon/{cd_nom}/`, `add_habitat/` (`cd_hab` HabRef), `remove_habitat/{cd_hab}/`. Les référentiels se consultent dans [Référentiels](referentiels.md).
 - **Numéro fixé** : chaque élément numéroté accepte un `numero_fixe` qui gèle son numéro ; les autres sautent cette valeur.
 

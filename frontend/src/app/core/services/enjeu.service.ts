@@ -516,6 +516,24 @@ export class EnjeuService {
     return this.http.post<FacteurInfluence>(`${this.apiUrl}/facteurs-influence/${id}/copy/`, { enjeu_id: enjeuId });
   }
 
+  /** #932 — Lie une pression à un autre facteur d'influence du plan (élément unique). */
+  linkPressionToFacteur(id: number, facteurId: number): Observable<Pression> {
+    return this.http.post<Pression>(`${this.apiUrl}/pressions/${id}/link/`, { facteur_id: facteurId });
+  }
+
+  /**
+   * #932 — Retire une pression d'un de ses facteurs (elle reste sous les
+   * autres ; supprimée si c'était le dernier).
+   */
+  unlinkPressionFromFacteur(id: number, facteurId: number): Observable<Pression | void> {
+    return this.http.post<Pression | void>(`${this.apiUrl}/pressions/${id}/unlink/`, { facteur_id: facteurId });
+  }
+
+  /** #932 — Copie une pression (et ses objectifs) sous un autre facteur : copie indépendante. */
+  copyPressionToFacteur(id: number, facteurId: number): Observable<Pression> {
+    return this.http.post<Pression>(`${this.apiUrl}/pressions/${id}/copy/`, { facteur_id: facteurId });
+  }
+
   // ==========================================================================
   // Pressions CRUD
   // ==========================================================================

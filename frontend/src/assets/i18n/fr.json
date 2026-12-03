@@ -5621,6 +5621,22 @@
         "unlinkConfirmTitle": "Retirer cet indicateur ?",
         "unlinkConfirmMessage": "« {{label}} » restera rattaché à ses autres emplacements. Ses métriques et ses actions ne sont pas supprimées.",
         "unlinkPorteur": "Cet indicateur a été créé ici : il ne peut pas en être retiré. Supprimez-le, déplacez-le, ou retirez-le d'un emplacement avec lequel il est partagé."
+      },
+      "pression": {
+        "title": "Lier ou copier cette pression",
+        "subtitle": "« {{label}} » — choisissez de la lier à un autre facteur d'influence (élément unique partagé) ou d'en créer une copie indépendante.",
+        "linkDescription": "La pression reste UN SEUL élément, affichée sous plusieurs facteurs d'influence. Toute modification (intitulé, objectifs, actions…) se répercute partout.",
+        "copyDescription": "Crée un duplicata indépendant de la pression et de ses objectifs opérationnels, rattaché au facteur choisi. Modifiable séparément, sans impacter l'original.",
+        "targetLabel": "Facteur d'influence de destination",
+        "noTarget": "Aucun autre facteur d'influence disponible dans ce plan.",
+        "linkAction": "Lier à un autre facteur d'influence",
+        "copyAction": "Copier vers un autre facteur d'influence",
+        "linkSuccess": "Pression liée au facteur d'influence (élément partagé).",
+        "linkError": "Erreur lors de la liaison de la pression.",
+        "copySuccess": "Pression copiée vers le facteur d'influence (copie indépendante).",
+        "copyError": "Erreur lors de la copie de la pression.",
+        "sharedBadge": "Élément lié",
+        "sharedBanner": "Cette pression est liée à {{count}} facteurs d'influence. Toute modification s'applique partout."
       }
     },
     "facteurInfluence": {
@@ -5673,7 +5689,18 @@
       "pressrefPlaceholder": "Rechercher un type de pression...",
       "pressrefHint": "Optionnel - Référentiel PressRef CARET V1",
       "pressrefDefinition": "DÉFINITION PRESSREF",
-      "pressrefExamples": "EXEMPLES EN AIRES PROTÉGÉES"
+      "pressrefExamples": "EXEMPLES EN AIRES PROTÉGÉES",
+      "unlinkSuccess": "Pression retirée de ce facteur d'influence",
+      "deleteDialog": {
+        "title": "Supprimer la pression",
+        "subtitle": "La pression « {{libelle}} » est liée à {{count}} facteurs d'influence. Que souhaitez-vous faire ?",
+        "unlinkLabel": "La retirer du facteur « {{enjeu}} » seulement",
+        "unlinkDescription": "La pression et ses objectifs opérationnels restent sous les autres facteurs d'influence.",
+        "deleteLabel": "La supprimer de tous les facteurs ({{count}})",
+        "deleteDescription": "La pression est supprimée définitivement, avec ses objectifs opérationnels, sous chacun des facteurs.",
+        "confirmUnlink": "Retirer de ce facteur",
+        "confirmDelete": "Supprimer partout"
+      }
     },
     "indicateurs": {
       "label": "Indicateur d'état",

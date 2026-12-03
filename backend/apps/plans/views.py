@@ -1280,7 +1280,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         plan = self.get_object()
 
         from .models_enjeux import (
-            Enjeu, FacteurInfluence, Pression,
+            Enjeu, FacteurInfluence, Pression, pressions_du_facteur,
             ObjectifLongTerme, NiveauExigence,
             ObjectifOperationnel, ResultatAttendu
         )
@@ -1311,6 +1311,12 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                     'facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__metriques__mesures',
                     'facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__metriques__operations',
                     'facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__operations',
+                    # #932 — pressions liées au facteur.
+                    'facteurs_influence__pressions__cor_facteurs',
+                    'facteurs_influence__cor_pressions__id_pression__cor_facteurs',
+                    'facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__metriques__mesures',
+                    'facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__metriques__operations',
+                    'facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__operations',
                     # #337 / #931 — OO rattachés directement à l'enjeu / FCR, sans pression.
                     'objectifs_operationnels_directs__resultats_attendus__indicateurs__metriques__mesures',
                     'objectifs_operationnels_directs__resultats_attendus__indicateurs__metriques__operations',
@@ -1422,7 +1428,8 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                         'id': facteur.id_facteur_influence,
                         'children': []
                     }
-                    for pression in facteur.pressions.all():
+                    # #932 — et les pressions liées à ce facteur.
+                    for pression in pressions_du_facteur(facteur):
                         pression_node = {
                             'name': pression.libelle,
                             'entityType': 'pression',

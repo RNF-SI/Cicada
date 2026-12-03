@@ -287,3 +287,37 @@ describe('ShareElementDialogComponent — action (#585)', () => {
     expect(component.filteredIndicateurs()[0].metriques).toHaveLength(2);
   });
 });
+
+describe('ShareElementDialogComponent — pression (#932)', () => {
+  const data: ShareElementDialogData = {
+    elementType: 'pression',
+    elementLabel: 'Piétinement',
+    mode: 'link',
+    enjeux: [
+      { id_enjeu: 10, libelle: 'Pelouses', parents: [{ id: 102, libelle: 'Surpâturage' }, { id: 103, libelle: 'Abandon pastoral' }] },
+    ],
+  };
+
+  it('affiche le choix Lier / Copier et les facteurs de chaque enjeu', () => {
+    const { component, fixture } = setup(data);
+    expect(component.showModeChoice).toBe(true);
+    const libelles = Array.from(fixture.nativeElement.querySelectorAll('.target-item-label'))
+      .map((el: any) => el.textContent.trim());
+    expect(libelles).toEqual(['Surpâturage', 'Abandon pastoral']);
+  });
+
+  it('rend le facteur choisi et le mode', () => {
+    const { component, dialogRef } = setup(data);
+    expect(component.canConfirm()).toBe(false);
+    component.selectParent(103);
+    component.setMode('copy');
+    component.confirm();
+    expect(dialogRef.close).toHaveBeenCalledWith({ mode: 'copy', targetParentId: 103 } as ShareElementDialogResult);
+  });
+
+  it('filtre les facteurs par la recherche', () => {
+    const { component } = setup(data);
+    component.onSearchChange('abandon');
+    expect(component.filteredEnjeux()[0].parents).toEqual([{ id: 103, libelle: 'Abandon pastoral' }]);
+  });
+});

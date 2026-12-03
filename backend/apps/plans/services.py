@@ -423,7 +423,7 @@ class PlanDuplicationService:
             ObjectifLongTerme, NiveauExigence,
             ObjectifOperationnel, ResultatAttendu,
             CorEnjeuTaxon, CorEnjeuHabitat, CorEnjeuGeologie,
-            CorFacteurEnjeu, CorOoEnjeu,
+            CorFacteurEnjeu, CorOoEnjeu, CorPressionFacteur,
         )
         from .models_indicateurs import (
             Indicateur, Metrique, MetriqueScoreBlock,
@@ -442,6 +442,7 @@ class PlanDuplicationService:
         #   - OO partagé       → M2M `pressions`, un même OO pouvant être
         #     rattaché aux pressions de DEUX facteurs, donc de deux enjeux.
         facteur_map = {}
+        pression_map = {}  # #932 — pour reposer les liens pression ↔ facteur
         oo_map = {}
         # #552 — ancien enjeu → nouvel enjeu, pour recopier l'ordre des OO
         # propre à chaque enjeu (CorOoEnjeu) une fois tous les OO créés.
@@ -537,6 +538,7 @@ class PlanDuplicationService:
                 for old_pr in Pression.objects.filter(id_facteur_influence=old_fi):
                     new_pr = dup(old_pr, user, id_facteur_influence=new_fi)
                     new_pr.save()
+                    pression_map[old_pr.pk] = new_pr
                     for old_oo in old_pr.objectifs_operationnels.all():
                         _copy_oo(old_oo).pressions.add(new_pr)
 
@@ -549,6 +551,18 @@ class PlanDuplicationService:
                     new_ne.save()
                     for old_ind in Indicateur.objects.filter(id_ne=old_ne):
                         _copy_indicateur(old_ind, id_ne=new_ne, id_resultat_attendu=None)
+
+        # #932 — pressions liées à d'autres facteurs : le lien suit, entre les
+        # copies, quand la pression et le facteur ont tous deux été copiés.
+        for cor in CorPressionFacteur.objects.filter(
+            id_pression_id__in=pression_map.keys(),
+            id_facteur_influence_id__in=facteur_map.keys(),
+        ):
+            CorPressionFacteur.objects.get_or_create(
+                id_pression=pression_map[cor.id_pression_id],
+                id_facteur_influence=facteur_map[cor.id_facteur_influence_id],
+                defaults={'ordre': cor.ordre},
+            )
 
         # #337 / #931 — OO rattachés directement à un enjeu / FCR, sans pression :
         # aucun facteur n'y mène, la boucle ci-dessus ne les rencontre pas. Ceux

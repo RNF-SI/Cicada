@@ -595,6 +595,14 @@
                                        [matTooltip]="'enjeux.pression.tooltip' | translate"
                                        matTooltipPosition="right"
                                        (click)="$event.stopPropagation()"></i>
+                                    @if (isPressionShared(pression)) {
+                                      <span class="shared-badge" data-testid="pression-shared-badge"
+                                            [matTooltip]="'enjeux.share.pression.sharedBanner' | translate:{ count: pressionFacteurIds(pression).length }"
+                                            (click)="$event.stopPropagation()">
+                                        <i class="fi fi-rr-link-alt"></i>
+                                        {{ 'enjeux.share.pression.sharedBadge' | translate }}
+                                      </span>
+                                    }
                                   </h4>
                                   @if (pression.pressref_label) {
                                     <div class="pression-card-type">
@@ -605,10 +613,16 @@
                               </div>
                               <div class="pression-card-actions">
                                 @if (canEditPlan()) {
+                                  <button class="icon-btn-flat" data-testid="pression-link" (click)="openSharePression(pression, 'link'); $event.stopPropagation()" [title]="'enjeux.share.pression.linkAction' | translate">
+                                    <i class="fi fi-rr-link-alt"></i>
+                                  </button>
+                                  <button class="icon-btn-flat" data-testid="pression-copy" (click)="openSharePression(pression, 'copy'); $event.stopPropagation()" [title]="'enjeux.share.pression.copyAction' | translate">
+                                    <i class="fi fi-rr-copy-alt"></i>
+                                  </button>
                                   <button class="icon-btn-flat" (click)="startEditPression(pression); $event.stopPropagation()" [title]="'common.actions.edit' | translate">
                                     <i class="fi fi-rr-pencil"></i>
                                   </button>
-                                  <button class="icon-btn-flat" (click)="deletePression(pression); $event.stopPropagation()" [title]="'common.actions.delete' | translate">
+                                  <button class="icon-btn-flat" (click)="deletePression(pression, facteur); $event.stopPropagation()" [title]="'common.actions.delete' | translate">
                                     <i class="fi fi-rr-trash"></i>
                                   </button>
                                 }

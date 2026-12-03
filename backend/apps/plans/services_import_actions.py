@@ -50,6 +50,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 
 from apps.core.models import Nomenclature
 
+from .models_enjeux import pressions_du_facteur
 from .models_indicateurs import Indicateur
 from .models_operations import (
     CategorieDepense,
@@ -142,7 +143,7 @@ def _plan_indicateurs(plan) -> list[tuple[Indicateur, str]]:
     for enjeu in enjeux:
         for cor in enjeu.cor_facteurs.all().order_by("ordre", "id"):
             facteur = cor.id_facteur_influence
-            for pr in facteur.pressions.all().order_by("ordre", "id_pression"):
+            for pr in pressions_du_facteur(facteur):  # #932 — pressions liées comprises
                 for oo in pr.objectifs_operationnels.all().order_by("ordre", "id_oo"):
                     for ra in oo.resultats_attendus.all().order_by("ordre", "id_ra"):
                         for ind in ra.indicateurs.all().order_by(

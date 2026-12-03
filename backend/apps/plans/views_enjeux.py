@@ -19,7 +19,7 @@ from .models_enjeux import (
     ObjectifLongTerme, NiveauExigence,
     ObjectifOperationnel, ResultatAttendu,
     CorEnjeuTaxon, CorEnjeuHabitat, CorEnjeuGeologie, CorEnjeuFichier,
-    CorFacteurEnjeu, CorOoEnjeu, CorRaOo,
+    CorFacteurEnjeu, CorOoEnjeu, CorPressionFacteur, CorRaOo, pressions_du_facteur,
     CorResponsabiliteTaxon, CorResponsabiliteHabitat, CorResponsabiliteGeologie
 )
 from .models import PlanGestion
@@ -264,6 +264,7 @@ class EnjeuViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin, vi
                 # ``shared_enjeu_ids`` (bandeau « élément lié ») sans N+1.
                 queryset=Pression.objects.select_related('id_facteur_influence').prefetch_related(
                     'id_facteur_influence__enjeux',
+                    'cor_facteurs__id_facteur_influence__enjeux',  # #932
                 ),
             ),
             # #585 — via la liaison partagée : un RA lié à cet objectif doit
@@ -275,6 +276,15 @@ class EnjeuViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin, vi
             'id_type_pression', 'id_facteur_influence', 'id_utilisateur_ajout',
         ).prefetch_related(
             Prefetch('objectifs_operationnels', queryset=oo_qs),
+            'cor_facteurs',
+        )
+        # #932 — pressions liées au facteur (autre facteur d'origine), avec
+        # le même sous-arbre.
+        cor_pressions_qs = CorPressionFacteur.objects.select_related(
+            'id_pression', 'id_pression__id_type_pression', 'id_pression__id_utilisateur_ajout',
+        ).prefetch_related(
+            Prefetch('id_pression__objectifs_operationnels', queryset=oo_qs),
+            'id_pression__cor_facteurs',
         )
 
         # #552 — le facteur est désormais partagé (M2M enjeux) et son ordre est
@@ -286,6 +296,7 @@ class EnjeuViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin, vi
         ).prefetch_related(
             'id_facteur_influence__enjeux',
             Prefetch('id_facteur_influence__pressions', queryset=pression_qs),
+            Prefetch('id_facteur_influence__cor_pressions', queryset=cor_pressions_qs),
         ).order_by('ordre', 'id')
 
         olt_qs = ObjectifLongTerme.objects.select_related('id_utilisateur_ajout').prefetch_related(
@@ -986,7 +997,19 @@ class PressionViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin,
 
         Payload: { "parent_id": <id_facteur_influence>, "ordered_ids": [id1, id2, ...] }
         """
-        return do_reorder(self, request, parent_filter='id_facteur_influence')
+        # #932 — les pressions liées au facteur se réordonnent avec les siennes ;
+        # leur ordre sous ce facteur est porté par le lien.
+        def ordre_writer(parent_id, pk, pos):
+            if not Pression.objects.filter(pk=pk, id_facteur_influence_id=parent_id).update(ordre=pos):
+                CorPressionFacteur.objects.filter(
+                    id_pression_id=pk, id_facteur_influence_id=parent_id).update(ordre=pos)
+
+        return do_reorder(
+            self, request,
+            parent_filter=lambda pid, _r: (Q(id_facteur_influence_id=pid)
+                                           | Q(cor_facteurs__id_facteur_influence_id=pid)),
+            ordre_writer=ordre_writer,
+        )
 
     @action(detail=True, methods=['post'], url_path='move')
     def move(self, request, pk=None):
@@ -1050,7 +1073,28 @@ class PressionViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin,
                 status=status.HTTP_403_FORBIDDEN,
             )
 
+        # #932 — déplacer une pression affichée sous un facteur auquel elle
+        # n'est que liée déplace ce lien, pas son facteur d'origine.
+        depuis = request.data.get('from_facteur_id')
+        try:
+            depuis = int(depuis) if depuis is not None else None
+        except (TypeError, ValueError):
+            depuis = None
+        if depuis is not None and depuis != pression.id_facteur_influence_id:
+            with transaction.atomic():
+                CorPressionFacteur.objects.filter(
+                    id_pression=pression, id_facteur_influence_id=depuis).delete()
+                if new_facteur.pk != pression.id_facteur_influence_id:
+                    CorPressionFacteur.objects.update_or_create(
+                        id_pression=pression, id_facteur_influence=new_facteur,
+                        defaults={'ordre': position},
+                    )
+            return Response(PressionSerializer(self.get_queryset().get(pk=pression.pk)).data)
+
         with transaction.atomic():
+            # Déjà liée au facteur cible : il devient son facteur d'origine.
+            CorPressionFacteur.objects.filter(
+                id_pression=pression, id_facteur_influence=new_facteur).delete()
             pression.id_facteur_influence = new_facteur
             pression.ordre = position
             pression.id_utilisateur_maj = request.user
@@ -1081,13 +1125,120 @@ class PressionViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin,
         """
         facteur = get_object_or_404(FacteurInfluence, id_facteur_influence=facteur_id)
         self.ancrer(facteur)
-        pressions = self.get_queryset().filter(id_facteur_influence=facteur)
+        # #932 — ses pressions et celles qui lui sont liées.
+        visibles = set(self.get_queryset().values_list('pk', flat=True))
+        pressions = [p for p in pressions_du_facteur(facteur) if p.pk in visibles]
         return Response({
             'facteur_id': int(facteur_id),
             'facteur_libelle': facteur.libelle,
             'pressions': PressionSerializer(pressions, many=True).data,
-            'total': pressions.count()
+            'total': len(pressions)
         })
+
+    # -------------------------------------------------------------- #932
+    @staticmethod
+    def _assert_draft_or_403(plan):
+        """#248 — 403 si le plan n'est pas éditable (hors brouillon)."""
+        if plan is None or plan.statut not in CanModifyOnlyDraftPlan.EDITABLE_STATUSES:
+            return Response(
+                {'detail': CanModifyOnlyDraftPlan.message},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        return None
+
+    def _facteur_cible(self, request, pression, verbe):
+        """Facteur reçu (``facteur_id``) : du même plan que la pression, plan en
+        brouillon. Renvoie ``(facteur, None)`` ou ``(None, réponse d'erreur)``."""
+        facteur_id = request.data.get('facteur_id')
+        if not facteur_id:
+            return None, Response({'detail': "facteur_id requis."}, status=status.HTTP_400_BAD_REQUEST)
+        facteur = get_object_or_404(FacteurInfluence, pk=facteur_id)
+        plan = pression.get_plan_de_gestion()
+        if plan is None or facteur.get_plan_de_gestion() != plan:
+            return None, Response(
+                {'detail': f"Une pression ne peut être {verbe} qu'à un facteur d'influence du même plan de gestion."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return facteur, self._assert_draft_or_403(plan)
+
+    def _rendu(self, pression, code=status.HTTP_200_OK):
+        pression = self.get_queryset().prefetch_related('cor_facteurs').get(pk=pression.pk)
+        return Response(PressionSerializer(pression, context=self.get_serializer_context()).data, status=code)
+
+    @action(detail=True, methods=['post'], url_path='link')
+    def link(self, request, pk=None):
+        """
+        #932 — Lie cette pression à un autre facteur d'influence du même plan :
+        c'est la même pression (et le même sous-arbre) sous les deux facteurs.
+
+        POST /api/plans/pressions/{id}/link/  body: { "facteur_id": <int> }
+        """
+        pression = self.get_object()
+        facteur, refus = self._facteur_cible(request, pression, 'liée')
+        if refus:
+            return refus
+        if facteur.pk != pression.id_facteur_influence_id:
+            dernier = max(
+                [p.ordre for p in pressions_du_facteur(facteur)], default=-1)
+            CorPressionFacteur.objects.get_or_create(
+                id_pression=pression, id_facteur_influence=facteur,
+                defaults={'ordre': dernier + 1},
+            )
+        pression.id_utilisateur_maj = request.user
+        pression.save(update_fields=['id_utilisateur_maj', 'date_maj'])
+        return self._rendu(pression)
+
+    @action(detail=True, methods=['post'], url_path='copy')
+    def copy(self, request, pk=None):
+        """
+        #932 — Copie cette pression (et son sous-arbre) sous un autre facteur
+        d'influence du même plan : la copie est indépendante.
+
+        POST /api/plans/pressions/{id}/copy/  body: { "facteur_id": <int> }
+        """
+        from .element_copy import ElementCopyService
+
+        pression = self.get_object()
+        facteur, refus = self._facteur_cible(request, pression, 'copiée')
+        if refus:
+            return refus
+        copie = ElementCopyService.copy_pression(pression, request.user, target_facteur=facteur)
+        return self._rendu(copie, status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'], url_path='unlink')
+    def unlink(self, request, pk=None):
+        """
+        #932 — Retire cette pression d'un de ses facteurs. Elle reste sous les
+        autres ; retirée de son dernier facteur, elle est supprimée.
+
+        POST /api/plans/pressions/{id}/unlink/  body: { "facteur_id": <int> }
+        """
+        pression = self.get_object()
+        facteur_id = request.data.get('facteur_id')
+        try:
+            facteur_id = int(facteur_id)
+        except (TypeError, ValueError):
+            return Response({'detail': "facteur_id requis."}, status=status.HTTP_400_BAD_REQUEST)
+        refus = self._assert_draft_or_403(pression.get_plan_de_gestion())
+        if refus:
+            return refus
+
+        with transaction.atomic():
+            liens = CorPressionFacteur.objects.filter(id_pression=pression).order_by('ordre', 'pk')
+            if facteur_id != pression.id_facteur_influence_id:
+                liens.filter(id_facteur_influence_id=facteur_id).delete()
+            else:
+                suivant = liens.first()
+                if suivant is None:
+                    # Dernier facteur : la pression part, avec les mêmes
+                    # garde-fous qu'une suppression (#829, #919).
+                    return self.destroy(request, pk=pk)
+                pression.id_facteur_influence_id = suivant.id_facteur_influence_id
+                pression.ordre = suivant.ordre
+                suivant.delete()
+            pression.id_utilisateur_maj = request.user
+            pression.save(update_fields=['id_facteur_influence', 'ordre', 'id_utilisateur_maj', 'date_maj'])
+        return self._rendu(pression)
 
 
 class ObjectifLongTermeViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin, viewsets.ModelViewSet):

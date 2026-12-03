@@ -44,6 +44,10 @@ _THEME = {
 }
 
 
+# #932 — mention d'une pression liée à plusieurs facteurs (libellé de l'écran).
+ELEMENT_LIE = "élément lié"
+
+
 def _tint(base: tuple[int, int, int], tint: float) -> str:
     """Applique une teinte OOXML (approximation linéaire par canal) → 'FFrrggbb'."""
     out = []
@@ -408,20 +412,27 @@ def _collect_bottom(enjeu, codes):
             })
 
     # Via facteurs → pressions → OO
+    # #932 — une pression liée à plusieurs facteurs apparaît sous chacun,
+    # avec la mention « élément lié ».
+    from .models_enjeux import pressions_du_facteur
+
     for facteur in enjeu.facteurs_influence.all():
-        for pression in facteur.pressions.all():
+        for pression in pressions_du_facteur(facteur):
+            pression_lbl = pression.libelle
+            if len(pression.facteur_ids()) > 1:
+                pression_lbl = f"{pression_lbl} ({ELEMENT_LIE})"
             oos = list(pression.objectifs_operationnels.all())
             if not oos:
                 rows.append({
                     "path": (("f", facteur.id_facteur_influence), ("p", pression.id_pression)),
-                    "facteur": facteur.libelle, "pression": pression.libelle,
+                    "facteur": facteur.libelle, "pression": pression_lbl,
                     "oo": "", "ra": "", "ind": "", "met": "", "code": "",
                     "action": "", "priorite": "", "reponse": "",
                 })
                 continue
             for oo in oos:
                 seen_oo.add(oo.id_oo)
-                emit_oo(oo, facteur.libelle, pression.libelle,
+                emit_oo(oo, facteur.libelle, pression_lbl,
                         (("f", facteur.id_facteur_influence), ("p", pression.id_pression)))
 
     # OO rattachés directement à l'enjeu (cas FCR notamment)
@@ -714,6 +725,12 @@ def _prefetched_enjeux(plan):
             "facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__type_indicateur",
             "facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__metriques__operations",
             "facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__metriques__score_blocks",
+            # #932 — pressions liées au facteur, et facteurs de chaque pression.
+            "facteurs_influence__pressions__cor_facteurs",
+            "facteurs_influence__cor_pressions__id_pression__cor_facteurs",
+            "facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__type_indicateur",
+            "facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__metriques__operations",
+            "facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__metriques__score_blocks",
         )
     )
     enjeux = list(qs)

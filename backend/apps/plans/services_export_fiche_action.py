@@ -545,10 +545,13 @@ def oo_enjeux(oo):
         return [oo.id_enjeu]
     out = []
     for pr in oo.pressions.all():
-        fi = getattr(pr, "id_facteur_influence", None)
-        for enj in (fi.enjeux.all() if fi else []):
-            if enj not in out:
-                out.append(enj)
+        # #932 — facteur d'origine puis facteurs liés.
+        facteurs = [getattr(pr, "id_facteur_influence", None)] + [
+            c.id_facteur_influence for c in pr.cor_facteurs.all()]
+        for fi in facteurs:
+            for enj in (fi.enjeux.all() if fi else []):
+                if enj not in out:
+                    out.append(enj)
     return out
 
 

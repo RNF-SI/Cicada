@@ -1878,7 +1878,32 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     });
   }
 
-  deletePression(pression: Pression): void {
+  deletePression(pression: Pression, facteur?: FacteurInfluence): void {
+    // #932 — pression liée à plusieurs facteurs : proposer de la retirer du
+    // seul facteur affiché plutôt que de tout supprimer (comme un facteur, #730).
+    if (facteur && this.isPressionShared(pression)) {
+      this.dialog.open(DeleteFacteurDialogComponent, {
+        width: '520px', maxWidth: '95vw',
+        data: {
+          libelle: pression.libelle,
+          enjeuLibelle: facteur.libelle,
+          nbEnjeux: this.pressionFacteurIds(pression).length,
+          cle: 'enjeux.pression.deleteDialog',
+        } as DeleteFacteurDialogData,
+      }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((result: DeleteFacteurDialogResult | undefined) => {
+          if (result?.action === 'unlink') {
+            this.runShareCall(
+              this.enjeuService.unlinkPressionFromFacteur(pression.id_pression, facteur.id_facteur_influence),
+              'enjeux.pression.unlinkSuccess', 'enjeux.messages.deleteError',
+            );
+          } else if (result?.action === 'delete') {
+            this.performDeletePression(pression);
+          }
+        });
+      return;
+    }
+
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       width: '450px',
       data: {
@@ -1892,20 +1917,25 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
 
     dialogRef.afterClosed().subscribe(confirmed => {
       if (confirmed) {
-        this.enjeuService.deletePression(pression.id_pression).subscribe({
-          next: () => {
-            this.snackBar.open(
-              this.translate.instant('enjeux.pression.deleteSuccess'),
-              this.translate.instant('common.actions.close'),
-              { duration: 3000 }
-            );
-            this.loadPlanData(true);
-          },
-          error: (err) => {
-            if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
-            this.signalerEchec(err, 'enjeux.messages.deleteError');
-          }
-        });
+        this.performDeletePression(pression);
+      }
+    });
+  }
+
+  /** Suppression de la pression et de son sous-arbre, sous tous ses facteurs. */
+  private performDeletePression(pression: Pression): void {
+    this.enjeuService.deletePression(pression.id_pression).subscribe({
+      next: () => {
+        this.snackBar.open(
+          this.translate.instant('enjeux.pression.deleteSuccess'),
+          this.translate.instant('common.actions.close'),
+          { duration: 3000 }
+        );
+        this.loadPlanData(true);
+      },
+      error: (err) => {
+        if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
+        this.signalerEchec(err, 'enjeux.messages.deleteError');
       }
     });
   }
@@ -1927,6 +1957,53 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
   /** #552 — Vrai si le facteur est partagé entre plusieurs enjeux. */
   isFacteurShared(facteur: FacteurInfluence): boolean {
     return this.facteurEnjeuIds(facteur).length > 1;
+  }
+
+  /** #932 — Facteurs sous lesquels une pression est présente (origine puis liens). */
+  pressionFacteurIds(pression: Pression): number[] {
+    return pression.facteur_ids?.length ? pression.facteur_ids : [pression.id_facteur_influence];
+  }
+
+  /** #932 — Vrai si la pression est liée à plusieurs facteurs d'influence. */
+  isPressionShared(pression: Pression): boolean {
+    return this.pressionFacteurIds(pression).length > 1;
+  }
+
+  /**
+   * #932 — Dialogue « Lier / Copier » d'une pression vers un autre facteur
+   * d'influence du plan (élément unique partagé, ou copie indépendante).
+   */
+  openSharePression(pression: Pression, mode: 'link' | 'copy'): void {
+    if (!this.canEditPlan()) return;
+    const presents = new Set(this.pressionFacteurIds(pression));
+    const vus = new Set<number>();
+    const targets: ShareEnjeuTarget[] = [];
+    for (const e of this.allEnjeuxAndFcr()) {
+      const parents = (e.facteurs_influence || [])
+        .filter((fi) => !(mode === 'link' && presents.has(fi.id_facteur_influence)))
+        .filter((fi) => !vus.has(fi.id_facteur_influence))
+        .map((fi) => {
+          vus.add(fi.id_facteur_influence);
+          return { id: fi.id_facteur_influence, libelle: fi.libelle };
+        });
+      if (parents.length) {
+        targets.push({ id_enjeu: e.id_enjeu, libelle: e.libelle, parents });
+      }
+    }
+
+    this.dialog.open(ShareElementDialogComponent, {
+      width: '640px', maxWidth: '95vw', maxHeight: '90vh',
+      data: { elementType: 'pression', elementLabel: pression.libelle, mode, enjeux: targets } as ShareElementDialogData,
+    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((result: ShareElementDialogResult | null) => {
+        if (!result || result.targetParentId == null) return;
+        const isCopy = result.mode === 'copy';
+        const call$ = isCopy
+          ? this.enjeuService.copyPressionToFacteur(pression.id_pression, result.targetParentId)
+          : this.enjeuService.linkPressionToFacteur(pression.id_pression, result.targetParentId);
+        this.runShareCall(call$, isCopy ? 'enjeux.share.pression.copySuccess' : 'enjeux.share.pression.linkSuccess',
+          isCopy ? 'enjeux.share.pression.copyError' : 'enjeux.share.pression.linkError');
+      });
   }
 
   /** #552 — Vrai si l'OO est partagé entre plusieurs enjeux. */
@@ -3901,16 +3978,25 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
       item['ordre'] = i;
     });
 
+    // #932 — facteur d'où part la pression : si elle n'y était que liée,
+    // c'est ce lien qui se déplace, pas son facteur d'origine.
+    const depuis = Number(String(event.previousContainer.id).replace('pressions-droplist-', ''));
+    const lienDeplace = !!pression.lien;
     this.reorderService.movePression(pressionId, {
       new_facteur_id: newFacteurId,
       position: event.currentIndex,
+      ...(Number.isFinite(depuis) ? { from_facteur_id: depuis } : {}),
     }).pipe(
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {
         // #472 — le nouveau facteur doit se voir SANS recharger la page, y
         // compris sous les OO (onglet « Stratégie opérationnelle »).
-        this.propagateFacteurToPressionCopies(pressionId, newFacteurId);
+        if (lienDeplace) {
+          this.loadPlanData(true);
+        } else {
+          this.propagateFacteurToPressionCopies(pressionId, newFacteurId);
+        }
         this.snackBar.open(
           this.translate.instant('enjeux.dnd.moveSuccess'),
           this.translate.instant('common.actions.close'),

@@ -311,10 +311,17 @@ def _extract_plan(plan) -> _PlanRows:
                 )
                 for pr in facteur.pressions.all().order_by("ordre", "id_pression"):
                     p_code = alloc.code("pression", pr.id_pression)
+                    # #932 — facteur d'origine puis facteurs liés.
+                    facteurs_codes = ",".join(
+                        [f_code] + [
+                            alloc.code("facteur", c.id_facteur_influence_id)
+                            for c in pr.cor_facteurs.all().order_by("ordre", "id")
+                        ]
+                    )
                     rows.pressions.append(
                         {
                             "code": p_code,
-                            "facteur": f_code,
+                            "facteur": facteurs_codes,
                             "libelle": pr.libelle,
                             "type_pression": _nom_label(pr.id_type_pression),
                             "description": pr.description or "",
@@ -925,9 +932,12 @@ def _build_schema() -> list[Sheet]:
                     "facteur",
                     "facteur",
                     required=True,
+                    multi=True,
                     ref="facteurs",
                     width=12,
-                    help="Code du facteur parent (ex : F1).",
+                    help="Code du facteur parent ; plusieurs codes séparés par des virgules "
+                    "pour une pression liée à plusieurs facteurs (ex : F1,F3), le "
+                    "premier étant son facteur d'origine.",
                 ),
                 Column("libelle", "libellé", required=True, width=45),
                 Column(
@@ -1694,6 +1704,7 @@ from .models_enjeux import (
     Enjeu,
     FacteurInfluence,
     CorFacteurEnjeu,
+    CorPressionFacteur,
     Pression,
     ObjectifLongTerme,
     NiveauExigence,
@@ -2411,7 +2422,12 @@ def validate_import(
     # --- Pressions ---
     for row in parsed.get("pressions", []):
         _req("pressions", row, "libelle", "libellé")
-        _ref("pressions", row, "facteur", "facteurs", "facteur")
+        # #932 — un ou plusieurs facteurs (le premier est le facteur d'origine).
+        codes = _split_multi(row.get("facteur"))
+        if not codes:
+            _ref("pressions", row, "facteur", "facteurs", "facteur")
+        for c in codes:
+            _ref("pressions", {**row, "facteur": c}, "facteur", "facteurs", "facteur")
         _nomenclature(
             "pressions", row, "type_pression", "TYPE_PRESSION", "type de pression"
         )
@@ -2761,7 +2777,9 @@ def execute_import(
     # --- Pressions ---
     pression_map: dict[str, Pression] = {}
     for i, row in enumerate(parsed.get("pressions", [])):
-        facteur = facteur_map.get(_cell_str(row.get("facteur")))
+        # #932 — premier code : facteur d'origine ; les suivants : facteurs liés.
+        facteurs = [facteur_map[c] for c in _split_multi(row.get("facteur")) if c in facteur_map]
+        facteur = facteurs[0] if facteurs else None
         pression = Pression.objects.create(
             id_facteur_influence=facteur,
             libelle=_cell_str(row.get("libelle")),
@@ -2770,6 +2788,12 @@ def execute_import(
             ordre=i,
             id_utilisateur_ajout=user,
         )
+        for lie in facteurs[1:]:
+            if lie.pk != facteur.pk:
+                CorPressionFacteur.objects.get_or_create(
+                    id_pression=pression, id_facteur_influence=lie,
+                    defaults={"ordre": i},
+                )
         pression_map[_cell_str(row.get("code"))] = pression
     counts["pressions"] = len(pression_map)
 

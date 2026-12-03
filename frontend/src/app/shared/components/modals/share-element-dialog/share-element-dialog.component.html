@@ -132,9 +132,10 @@
                 </div>
               }
             </div>
-          } @else if (isIndicateur) {
+          } @else if (usesParents) {
             <!-- Indicateur (#585) : on choisit un niveau d'exigence (état) ou un
-                 résultat attendu (pression) sous chaque enjeu -->
+                 résultat attendu (pression) sous chaque enjeu ; pression (#932) :
+                 un facteur d'influence -->
             <div class="target-group">
               <span class="target-group-title">{{ enjeu.libelle }}</span>
               @for (parent of enjeu.parents; track parent.id) {

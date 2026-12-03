@@ -12,9 +12,15 @@ from pathlib import Path
 from django.apps import apps
 from django.db import models
 
+from apps.plans.models_enjeux import garder_les_pressions_liees
+
 FICHIER = Path(__file__).with_name('cascades_relues.txt')
 APPLICATIONS = ('plans', 'users', 'core', 'notifications')
-SURVEILLES = {models.CASCADE: 'CASCADE', models.SET_NULL: 'SET_NULL'}
+SURVEILLES = {
+    models.CASCADE: 'CASCADE', models.SET_NULL: 'SET_NULL',
+    # #932 — cascade, sauf pour une pression liée à un autre facteur.
+    garder_les_pressions_liees: 'CASCADE_SAUF_LIEES',
+}
 
 
 def carte_actuelle():

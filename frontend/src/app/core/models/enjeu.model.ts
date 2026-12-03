@@ -194,7 +194,12 @@ export interface Enjeu {
  */
 export interface Pression {
   id_pression: number;
+  /** Facteur d'origine. */
   id_facteur_influence: number;
+  /** #932 — Facteur d'origine puis facteurs liés (partagée si plus d'un). */
+  facteur_ids?: number[];
+  /** #932 — Rendue sous un facteur auquel elle n'est que liée. */
+  lien?: boolean;
   id_pressref?: string;
   id_type_pression?: number;
   pressref_code?: string;
