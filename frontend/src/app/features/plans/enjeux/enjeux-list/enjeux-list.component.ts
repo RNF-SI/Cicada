@@ -92,6 +92,7 @@ import { PlanGenerateMenuComponent } from '../../exports/plan-generate-menu/plan
 import { ouvrirSiSuppressionRefusee } from '../../../../shared/components/modals/suppression-refusee-dialog/suppression-refusee-dialog.component';
 import { messageErreur, messageErreurApi } from '../../../../shared/utils/erreur-api';
 import { inclusiviteBornes } from '../../../../shared/utils/metrique-bornes';
+import { facteursDeOO, regrouperPressions } from './oo-pressions';
 
 /** #497/#574 — résultat de l'enregistrement des métriques d'un indicateur. */
 interface BilanMetriques {
@@ -1306,6 +1307,15 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     return this.selectedEnjeu()?.facteurs_influence || [];
   });
 
+  /**
+   * #932 — Pressions proposées au rattachement d'un OO d'enjeu, groupées par
+   * facteur d'influence. Une pression liée à plusieurs facteurs n'apparaît
+   * qu'une fois, dans un groupe qui les nomme tous.
+   */
+  ooPressionGroups = computed(() => regrouperPressions(
+    this.selectedFacteurs().map(fi => ({ label: fi.libelle, pressions: fi.pressions || [] })),
+  ));
+
   // #474 — pressions proposées (de façon FACULTATIVE) au rattachement d'un OO de
   // FCR, groupées par « enjeu › facteur d'influence » pour le sélecteur.
   // Retour 02/07/2026 : un FCR PEUT porter ses propres pressions ; on les
@@ -1337,7 +1347,9 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
       pushGroups(enjeu);
     }
 
-    return groups;
+    // #932 — une pression liée à plusieurs facteurs (ou sous un facteur
+    // partagé entre enjeux, #552) n'est proposée qu'une fois.
+    return regrouperPressions(groups);
   });
 
   // Computed pour le nombre d'OLT de l'enjeu sélectionné
@@ -4131,20 +4143,12 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
 
   /**
    * #236 — Extrait les libellés uniques des facteurs d'influence rattachés
-   * aux pressions d'un OO. Préserve l'ordre d'apparition (premier rencontré
+   * aux pressions d'un OO (#932 : facteurs liés compris). Préserve l'ordre d'apparition (premier rencontré
    * = premier affiché).
    */
   uniqueFacteursFromOO(oo: ObjectifOperationnel): string[] {
-    const seen = new Set<string>();
-    const out: string[] = [];
-    for (const p of (oo.pressions || [])) {
-      const lib = (p as any).facteur_influence_libelle;
-      if (lib && !seen.has(lib)) {
-        seen.add(lib);
-        out.push(lib);
-      }
-    }
-    return out;
+    // #932 — facteurs liés d'une pression compris.
+    return facteursDeOO(oo);
   }
 
   /**

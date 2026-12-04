@@ -947,6 +947,7 @@ class PressionViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin,
         'types_pression_complementaires',
         'objectifs_operationnels', 'objectifs_operationnels__id_utilisateur_ajout',
         'objectifs_operationnels__pressions', 'objectifs_operationnels__pressions__id_facteur_influence',
+        'objectifs_operationnels__pressions__cor_facteurs__id_facteur_influence',  # #932
         'objectifs_operationnels__resultats_attendus',
         'objectifs_operationnels__resultats_attendus__id_utilisateur_ajout',
         'objectifs_operationnels__resultats_attendus__indicateurs',
@@ -1422,6 +1423,7 @@ class ObjectifOperationnelViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplo
     ).prefetch_related(
         'pressions', 'pressions__id_facteur_influence',
         'pressions__id_facteur_influence__enjeux',
+        'pressions__cor_facteurs__id_facteur_influence',  # #932
         'resultats_attendus', 'resultats_attendus__id_utilisateur_ajout',
         'resultats_attendus__indicateurs',
         'resultats_attendus__indicateurs__type_indicateur',

@@ -299,6 +299,8 @@ export interface PressionLight {
   id_pression: number;
   libelle: string;
   facteur_influence_libelle?: string;
+  /** #932 — facteur d'origine puis facteurs liés. */
+  facteurs_influence_libelles?: string[];
 }
 
 /**

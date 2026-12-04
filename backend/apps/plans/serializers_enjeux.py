@@ -314,6 +314,7 @@ class PressionLightSerializer(serializers.Serializer):
     id_pression = serializers.IntegerField()
     libelle = serializers.CharField()
     facteur_influence_libelle = serializers.SerializerMethodField()
+    facteurs_influence_libelles = serializers.SerializerMethodField()
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_facteur_influence_libelle(self, obj):
@@ -321,6 +322,20 @@ class PressionLightSerializer(serializers.Serializer):
             return obj.id_facteur_influence.libelle
         except AttributeError:
             return None
+
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_facteurs_influence_libelles(self, obj):
+        """#932 — Facteur d'origine puis facteurs liés : le résumé d'un OO
+        cite tous les facteurs de ses pressions, pas le seul facteur d'origine."""
+        libelles = []
+        origine = getattr(obj, 'id_facteur_influence', None)
+        if origine is not None:
+            libelles.append(origine.libelle)
+        cor = getattr(obj, 'cor_facteurs', None)
+        for lien in (cor.all() if cor is not None else []):
+            if lien.id_facteur_influence_id != obj.id_facteur_influence_id:
+                libelles.append(lien.id_facteur_influence.libelle)
+        return libelles
 
 
 def _oo_shared_enjeu_ids(obj):

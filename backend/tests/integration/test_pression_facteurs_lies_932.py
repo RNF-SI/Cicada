@@ -73,6 +73,18 @@ class TestLier:
         assert _pressions_sous(client, plan, f2)[0]['lien'] is True
         assert _pressions_sous(client, plan, f1)[0]['lien'] is False
 
+    def test_l_oo_cite_tous_les_facteurs_de_sa_pression(self, client):
+        """Retour du 04/12 : le résumé d'un OO ne citait que le facteur
+        d'origine d'une pression liée à deux facteurs."""
+        plan, _e1, _e2, f1, f2, pression = _arbre()
+        client.post(f'/api/plans/pressions/{pression.pk}/link/',
+                    {'facteur_id': f2.pk}, format='json')
+
+        for facteur in (f1, f2):
+            oo = _pressions_sous(client, plan, facteur)[0]['objectifs_operationnels'][0]
+            assert oo['pressions'][0]['facteurs_influence_libelles'] == [
+                f1.libelle, f2.libelle]
+
     def test_facteur_d_un_autre_plan_refuse(self, client):
         *_, pression = _arbre()
         _p, _a, _b, ailleurs, _c, _d = _arbre()

@@ -1655,9 +1655,9 @@
       <mat-form-field class="full-width app-mat-form-field" appearance="outline">
                         <mat-label></mat-label>
                         <mat-select [(ngModel)]="editOoPressionIds" multiple required>
-                          @for (fi of selectedFacteurs(); track fi.id_facteur_influence) {
-                            <mat-optgroup [label]="fi.libelle">
-                              @for (p of fi.pressions || []; track p.id_pression) {
+                          @for (group of ooPressionGroups(); track group.label) {
+                            <mat-optgroup [label]="group.label">
+                              @for (p of group.pressions; track p.id_pression) {
                                 <mat-option [value]="p.id_pression">{{ p.libelle }}</mat-option>
                               }
                             </mat-optgroup>
@@ -2461,9 +2461,9 @@
       <mat-form-field class="full-width app-mat-form-field" appearance="outline">
                       <mat-label></mat-label>
                       <mat-select [(ngModel)]="newOoPressionIds" multiple required>
-                        @for (fi of selectedFacteurs(); track fi.id_facteur_influence) {
-                          <mat-optgroup [label]="fi.libelle">
-                            @for (p of fi.pressions || []; track p.id_pression) {
+                        @for (group of ooPressionGroups(); track group.label) {
+                          <mat-optgroup [label]="group.label">
+                            @for (p of group.pressions; track p.id_pression) {
                               <mat-option [value]="p.id_pression">{{ p.libelle }}</mat-option>
                             }
                           </mat-optgroup>
