@@ -84,10 +84,16 @@ def payload_operations_du_plan(plan, operations):
     #683), pour que la page d'un plan distant lise la même forme que l'API
     locale.
     """
+    from .serializers_operations import compute_operation_codes_for_plan
+
+    # #943 — un seul contexte pour toutes les actions : la numérotation du plan
+    # est calculée une fois (sans elle, chaque action la recalculait en entier)
+    # et les caches du sérialiseur (`_ops_a_actualiser`…) servent à toutes.
+    contexte = {'operation_codes': compute_operation_codes_for_plan(plan.pk)}
     grouped = defaultdict(list)
     for op in operations:
         key = op.id_type_action.label if op.id_type_action else 'Autre'
-        grouped[key].append(OperationListSerializer(op).data)
+        grouped[key].append(OperationListSerializer(op, context=contexte).data)
 
     groups = [
         {'type_action': key, 'operations': ops, 'count': len(ops)}
