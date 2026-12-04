@@ -1432,27 +1432,62 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 # on les rattache APRÈS l'état de l'enjeu (état actuel en premier).
                 facteur_nodes = []
                 oo_ranges = set()
+
+                # #948 — un OO rattaché à plusieurs couples facteur / pression
+                # de cet enjeu n'est pas répété (avec tout son sous-arbre) sous
+                # chacun : il forme un nœud `liens_oo` qui porte ses couples,
+                # affichés à sa gauche, puis l'OO une seule fois.
+                couples = []  # (facteur, pression) dans l'ordre d'affichage
                 for facteur in enjeu.facteurs_influence.all():
-                    facteur_node = {
-                        'name': facteur.libelle,
-                        'entityType': 'facteur',
-                        'id': facteur.id_facteur_influence,
-                        'children': []
-                    }
                     # #932 — et les pressions liées à ce facteur.
-                    for pression in pressions_du_facteur(facteur):
-                        pression_node = {
-                            'name': pression.libelle,
-                            'entityType': 'pression',
-                            'id': pression.id_pression,
-                            'children': []
-                        }
-                        # OO branch (nested under pression)
+                    pressions = list(pressions_du_facteur(facteur))
+                    couples.append((facteur, pressions))
+                liens_par_oo, oos = {}, {}
+                for facteur, pressions in couples:
+                    for pression in pressions:
                         for oo in pression.objectifs_operationnels.all():
+                            oos.setdefault(oo.id_oo, oo)
+                            liens_par_oo.setdefault(oo.id_oo, []).append((facteur, pression))
+                partages = {i for i, liens in liens_par_oo.items() if len(liens) > 1}
+
+                def noeud_simple(type_, objet, nom):
+                    return {'name': nom, 'entityType': type_, 'id': objet, 'children': []}
+
+                for facteur, pressions in couples:
+                    facteur_node = noeud_simple('facteur', facteur.id_facteur_influence, facteur.libelle)
+                    for pression in pressions:
+                        pression_node = noeud_simple('pression', pression.id_pression, pression.libelle)
+                        oos_pression = list(pression.objectifs_operationnels.all())
+                        # OO branch (nested under pression)
+                        for oo in oos_pression:
                             oo_ranges.add(oo.id_oo)
-                            pression_node['children'].append(build_oo_node(oo))
+                            if oo.id_oo not in partages:
+                                pression_node['children'].append(build_oo_node(oo))
+                        # Pression dont tous les OO sont partagés : elle figure
+                        # dans leurs groupes, pas une fois de plus vide ici.
+                        if oos_pression and not pression_node['children']:
+                            continue
                         facteur_node['children'].append(pression_node)
+                    if pressions and not facteur_node['children']:
+                        continue
                     facteur_nodes.append(facteur_node)
+
+                for id_oo in liens_par_oo:  # ordre de première apparition
+                    if id_oo not in partages:
+                        continue
+                    facteur_nodes.append({
+                        'name': oos[id_oo].libelle,
+                        'entityType': 'liens_oo',
+                        'id': id_oo,
+                        'liens': [
+                            {
+                                'facteur': noeud_simple('facteur', f.id_facteur_influence, f.libelle),
+                                'pression': noeud_simple('pression', p.id_pression, p.libelle),
+                            }
+                            for f, p in liens_par_oo[id_oo]
+                        ],
+                        'children': [build_oo_node(oos[id_oo])],
+                    })
 
                 # #931 — OO rattachés directement à l'enjeu / FCR (#337) : un FCR
                 # se saisit sans facteur d'influence ni pression. Enfants directs

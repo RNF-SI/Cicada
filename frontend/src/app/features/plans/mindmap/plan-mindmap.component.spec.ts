@@ -220,6 +220,45 @@ describe('PlanMindmapComponent (#591)', () => {
     });
   });
 
+  // #948 — OO rattaché à plusieurs pressions : l'OO une fois, ses couples
+  // facteur / pression répétés à sa gauche.
+  describe('OO rattaché à plusieurs pressions (#948)', () => {
+    const lien = (i: number) => ({
+      facteur: { name: `Facteur ${i}`, entityType: 'facteur', id: i } as MindmapNode,
+      pression: { name: `Pression ${i}`, entityType: 'pression', id: 10 + i } as MindmapNode,
+    });
+    const oo: MindmapNode = {
+      name: 'F.1', entityType: 'oo', id: 7,
+      children: [{ name: 'RA', entityType: 'resultat_attendu', id: 8, children: [] }],
+    };
+    const groupe = { name: 'F.1', entityType: 'liens_oo', id: 7, liens: [lien(1), lien(2), lien(3)], children: [oo] } as MindmapNode;
+    const enjeu: MindmapNode = { name: 'Forêt', entityType: 'enjeu', id: 1, slug: 'foret', children: [groupe] };
+    const racine: MindmapNode = { name: 'Plan', entityType: 'plan', id: 1, children: [enjeu] };
+
+    beforeEach(() => {
+      component.treeData.set(racine);
+      component.inverseTreeData.set({ name: 'Plan', entityType: 'plan', children: [] });
+      component['buildParentMap'](racine);
+      component.loading.set(false);
+      fixture.detectChanges();
+    });
+
+    it('affiche l\'OO une seule fois et ses trois couples facteur / pression', () => {
+      const noms = (Array.from(fixture.nativeElement.querySelectorAll('.cell-name')) as HTMLElement[])
+        .map(e => e.textContent?.trim());
+      expect(noms.filter(n => n === 'F.1')).toHaveLength(1);
+      expect(fixture.nativeElement.querySelectorAll('[data-testid="mindmap-lien-facteur"]')).toHaveLength(3);
+      expect(fixture.nativeElement.querySelectorAll('[data-testid="mindmap-lien-pression"]')).toHaveLength(3);
+    });
+
+    it('garde l\'OO dans sa colonne, et le double-clic d\'un facteur remonte à l\'enjeu', () => {
+      expect(component.getOffset(oo)).toBe(0);
+      // Enjeu + 2 colonnes (facteur, pression) + OO + RA
+      expect(component['subtreeColumns'](enjeu)).toBe(5);
+      expect(component['parentMap'].get(groupe.liens![0].facteur)).toBe(groupe);
+    });
+  });
+
   describe('légende (item 4)', () => {
     it('n\'expose plus de légende', () => {
       expect((component as unknown as Record<string, unknown>)['legendItems']).toBeUndefined();

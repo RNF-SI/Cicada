@@ -381,6 +381,21 @@ $tree-row-min: 56px;
   box-shadow: inset 0 0 0 1px rgba($white, 0.55);
 }
 
+// #948 — couples facteur / pression d'un OO rattaché à plusieurs pressions,
+// empilés sur les deux colonnes ; ils se partagent la hauteur de l'OO.
+.tree-liens {
+  flex: 0 0 calc(var(--col-w, #{$tree-col-width}) * var(--cell-span, 2));
+  width: calc(var(--col-w, #{$tree-col-width}) * var(--cell-span, 2));
+  display: flex;
+  flex-direction: column;
+}
+
+.tree-lien {
+  display: flex;
+  flex: 1;
+  min-height: $tree-row-min;
+}
+
 .tree-children {
   display: flex;
   flex-direction: column;

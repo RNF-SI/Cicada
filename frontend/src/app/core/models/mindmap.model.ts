@@ -14,6 +14,17 @@ export interface MindmapNode {
   branche?: MindmapBranche;
   children?: MindmapNode[];
   _children?: MindmapNode[];
+  /**
+   * #948 — Couples facteur / pression d'un OO rattaché à plusieurs pressions
+   * (nœud `liens_oo`) : affichés empilés à gauche de l'OO, qui n'apparaît
+   * qu'une fois (au lieu d'être répété sous chaque pression).
+   */
+  liens?: MindmapLien[];
+}
+
+export interface MindmapLien {
+  facteur: MindmapNode;
+  pression: MindmapNode;
 }
 
 export type MindmapBranche = 'etat' | 'pression';
@@ -24,7 +35,8 @@ export type MindmapEntityType =
   | 'oo' | 'resultat_attendu'
   | 'indicateur' | 'metrique' | 'mesure'
   | 'operation' | 'operation_annee' | 'finance'
-  | 'suivi' | 'protocole';
+  | 'suivi' | 'protocole'
+  | 'liens_oo';
 
 /**
  * Clé de style d'une case : le `entityType`, sauf pour les indicateurs et
@@ -83,6 +95,7 @@ export const MINDMAP_COLORS: Record<MindmapStyleKey, string> = {
   finance: '#FEC180',
   suivi: '#04854B',
   protocole: '#C0E3CF',
+  liens_oo: '#C0E3CF',
 };
 
 /**
@@ -116,6 +129,8 @@ export const MINDMAP_TEXT_COLORS: Partial<Record<MindmapStyleKey, string>> = {
  */
 export const MINDMAP_SPANS: Partial<Record<MindmapStyleKey, number>> = {
   etat_enjeu: 2,
+  // #948 — les couples facteur / pression occupent les deux colonnes.
+  liens_oo: 2,
 };
 
 /**
@@ -162,4 +177,5 @@ export const MINDMAP_LABEL_KEYS: Record<MindmapStyleKey, string> = {
   finance: 'plans.mindmap.entities.finance',
   suivi: 'plans.mindmap.entities.suivi',
   protocole: 'plans.mindmap.entities.protocole',
+  liens_oo: 'plans.mindmap.entities.facteur',
 };

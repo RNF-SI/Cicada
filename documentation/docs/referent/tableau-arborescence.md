@@ -6,6 +6,8 @@ Un indicateur placé sous un niveau d'exigence y est un « Indicateur d'état »
 
 Un facteur clé de réussite se saisit sans facteur d'influence ni pression obligatoires ([§ 4.5](enjeux.md)). Son objectif opérationnel s'affiche alors dans la colonne des objectifs opérationnels, comme les autres : les colonnes « Facteur d'influence » et « Pression » restent vides devant lui.
 
+Un objectif opérationnel rattaché à plusieurs pressions ([§ 4.6](lier-copier.md)) ne s'affiche qu'une fois, avec tout ce qui en dépend : ses couples facteur d'influence / pression se répètent à sa gauche, un par ligne. Une pression dont tous les objectifs sont dans ce cas n'apparaît que dans ces groupes.
+
 Ouvrez-le depuis la barre latérale (« **Tableau d'arborescence** ») ou par le bouton « **Voir le tableau d'arborescence** » de la vue d'ensemble du plan.
 
 ## 4.10.1. Deux sens de lecture

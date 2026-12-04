@@ -191,6 +191,12 @@ export class PlanMindmapComponent implements OnInit, OnDestroy {
   }
 
   private buildParentMap(node: MindmapNode): void {
+    // #948 — les cases facteur / pression d'un groupe `liens_oo` remontent à
+    // l'enjeu par le groupe (ouverture de la fiche au double-clic).
+    for (const lien of node.liens ?? []) {
+      this.parentMap.set(lien.facteur, node);
+      this.parentMap.set(lien.pression, node);
+    }
     for (const child of node.children ?? []) {
       this.parentMap.set(child, node);
       this.buildParentMap(child);
