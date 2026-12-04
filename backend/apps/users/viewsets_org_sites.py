@@ -230,8 +230,9 @@ class OrganismeViewSet(viewsets.ModelViewSet):
         obj = super().get_object()
         user = self.request.user
         
-        # Super admin peut tout faire
-        if user.is_super_admin():
+        # Super admin et rédacteur principal (#944) peuvent tout faire ; la
+        # suppression reste réservée au super admin (`get_permissions`).
+        if user.is_super_admin() or user.is_redacteur_principal():
             return obj
         
         # Admin organisme peut modifier son organisme et ses enfants
@@ -251,8 +252,9 @@ class OrganismeViewSet(viewsets.ModelViewSet):
         """Logique de création d'organisme."""
         user = self.request.user
         
-        # Admin organisme ne peut créer que des enfants de son organisme
-        if user.is_admin_organisme() and not user.is_super_admin():
+        # Admin organisme ne peut créer que des enfants de son organisme. Le
+        # rédacteur principal (#944), comme le super admin, choisit le parent.
+        if user.is_admin_organisme() and not (user.is_super_admin() or user.is_redacteur_principal()):
             # Forcer l'organisme parent
             serializer.save(id_parent=user.id_organisme)
         else:

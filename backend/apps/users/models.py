@@ -235,16 +235,25 @@ class Role(AbstractUser):
         return False
     
     def can_manage_organisme(self, organisme):
-        """Vérifie si l'utilisateur peut gérer un organisme donné."""
-        if self.is_super_admin():
+        """Vérifie si l'utilisateur peut gérer un organisme donné.
+
+        #944 — le rédacteur principal gère tous les organismes (fiche 23) ; il
+        passe pour un admin organisme dans `is_admin_organisme()`, d'où le test
+        d'accès global en premier.
+        """
+        if self.is_super_admin() or self.is_redacteur_principal():
             return True
         if self.is_admin_organisme() and self.id_organisme == organisme:
             return True
         return False
     
     def can_manage_site(self, site):
-        """Vérifie si l'utilisateur peut gérer un site donné."""
-        if self.is_super_admin():
+        """Vérifie si l'utilisateur peut gérer un site donné.
+
+        #944 — le rédacteur principal gère tous les sites (fiche 23), sauf la
+        suppression, refusée à part (`SiteViewSet.destroy`).
+        """
+        if self.is_super_admin() or self.is_redacteur_principal():
             return True
 
         # Vérifier si référent du site

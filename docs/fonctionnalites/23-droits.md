@@ -24,7 +24,7 @@
 
 ### Le piège du rédacteur principal
 
-- `is_admin_organisme()` est vrai pour l'admin organisme, **le rédacteur principal et le super admin**. Dans un `get_queryset()`, tester `is_super_admin()` ou `is_redacteur_principal()` **avant** `is_admin_organisme()`, sinon le RP est borné à son organisme.
+- `is_admin_organisme()` est vrai pour l'admin organisme, **le rédacteur principal et le super admin**. Dans un `get_queryset()`, tester `is_super_admin()` ou `is_redacteur_principal()` **avant** `is_admin_organisme()`, sinon le RP est borné à son organisme. `can_manage_site()` et `can_manage_organisme()` laissent passer le RP d'abord (#944) ; la suppression d'un site lui reste refusée à part, celle d'un organisme est réservée au super admin.
 - Côté écran, ne jamais écrire `!isSuperAdmin() && isAdminOrganisme()` pour borner à l'organisme : utiliser `!hasGlobalAccess() && isAdminOrganisme()` (`authService.hasGlobalAccess` = super admin ou RP).
 - Le rôle de RP s'attribue et se retire par le seul super admin (`set-redacteur-principal`, `remove-redacteur-principal`, page `/administration/redacteurs-principaux`). Le RP lie directement un site à un plan, sans validation.
 - La suppression d'un site lui est refusée (403).
