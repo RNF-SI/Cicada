@@ -84,6 +84,17 @@ Un compte CICADA ne se relie qu'à une identité par fournisseur. L'anonymisatio
 
 Le rattachement par adresse email couvre le cas courant : une personne qui a déjà un compte CICADA le retrouve, avec ses droits, à sa première connexion par le fournisseur. Pour un compte dont l'adresse diffère de celle du fournisseur, corriger l'adresse du compte CICADA (*Administration › Utilisateurs*) avant sa première connexion.
 
+### Ouvrir l'accès à toute une structure {#ouvrir-a-toute-une-structure}
+
+Quand le fournisseur décide seul qui entre (rôle exigé), ouvrir CICADA à toute une structure se fait en quatre gestes :
+
+1. **Chez le fournisseur**, donnez le rôle exigé aux personnes concernées. Avec Keycloak, le plus simple est de le porter par un groupe et d'y ajouter les comptes ;
+2. **Dans CICADA**, cochez « Créer le compte d'une personne inconnue de CICADA » sur le fournisseur, puis enregistrez ;
+3. **Prévenez les personnes** : l'adresse de CICADA et le bouton « Se connecter avec … » à utiliser. Une personne qui a déjà un compte CICADA à la même adresse email retrouve ce compte et ses droits ;
+4. **Rattachez les nouveaux comptes.** Un compte créé à la première connexion n'a ni organisme, ni site, ni plan : la personne ne voit que les plans validés, en lecture d'exploration, sans données sensibles. Chaque première connexion sans organisme crée une notification « **Première connexion : …** » pour les super administrateurs, dans la cloche de CICADA (pas d'email). Dans *Administration › Utilisateurs*, la colonne « Organisme » de ces comptes affiche « Aucun organisme » : « **Assigner un organisme** », puis donnez les sites, les plans et, si besoin, le rôle, par les gestes habituels.
+
+Tant que le rattachement n'est pas fait, la personne n'a aucun moyen de le demander depuis CICADA : convenez avec elle d'un contact (email de l'administrateur de l'instance).
+
 ## Masquer le formulaire de mot de passe
 
 La case « Proposer la connexion par identifiant et mot de passe » (cochée par défaut), une fois décochée, retire le formulaire de la page de connexion ; « Mot de passe oublié », l'inscription dans CICADA et le changement de mot de passe sont alors fermés, côté écran comme côté API. L'inscription sur une plateforme externe (*Fonctionnalités*), elle, reste proposée.
