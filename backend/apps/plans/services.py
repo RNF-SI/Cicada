@@ -427,8 +427,9 @@ class PlanDuplicationService:
         )
         from .models_indicateurs import (
             Indicateur, Metrique, MetriqueScoreBlock,
-            CorIndicateurGeologie,
+            CorIndicateurGeologie, CorIndicateurNe, CorIndicateurRa,
         )
+        from .models_enjeux import CorRaOo
 
         dup = PlanDuplicationService._dup
         indicateur_map = {}
@@ -447,6 +448,10 @@ class PlanDuplicationService:
         # #552 — ancien enjeu → nouvel enjeu, pour recopier l'ordre des OO
         # propre à chaque enjeu (CorOoEnjeu) une fois tous les OO créés.
         enjeu_map = {}
+        # #942 — RA et niveaux d'exigence copiés, pour reposer les partages
+        # #585 (un RA sous plusieurs OO, un indicateur sous plusieurs NE / RA).
+        ra_map = {}
+        ne_map = {}
 
         def _copy_indicateur(old_ind, **parent_override):
             # #803 — `origine` relie la copie à l'original : le suivi (mesures,
@@ -485,6 +490,7 @@ class PlanDuplicationService:
             for old_ra in ResultatAttendu.objects.filter(id_oo=old_oo):
                 new_ra = dup(old_ra, user, id_oo=new_oo)
                 new_ra.save()
+                ra_map[old_ra.pk] = new_ra
                 for old_ind in Indicateur.objects.filter(id_resultat_attendu=old_ra):
                     _copy_indicateur(old_ind, id_ne=None, id_resultat_attendu=new_ra)
             return new_oo
@@ -551,6 +557,7 @@ class PlanDuplicationService:
                 for old_ne in NiveauExigence.objects.filter(id_olt=old_olt):
                     new_ne = dup(old_ne, user, id_olt=new_olt)
                     new_ne.save()
+                    ne_map[old_ne.pk] = new_ne
                     for old_ind in Indicateur.objects.filter(id_ne=old_ne):
                         _copy_indicateur(old_ind, id_ne=new_ne, id_resultat_attendu=None)
 
@@ -590,6 +597,25 @@ class PlanDuplicationService:
                     CorOoEnjeu.objects.create(
                         id_oo=new_oo, id_enjeu=new_enjeu, ordre=cor.ordre,
                     )
+
+        # #942 — Partages #585 : la copie n'a créé que le lien au porteur (à
+        # l'enregistrement). Les autres liens, et l'ordre propre à chaque
+        # parent, sont reposés entre les copies.
+        for modele, enfant, parent, enfants, parents in (
+            (CorRaOo, 'id_ra', 'id_oo', ra_map, oo_map),
+            (CorIndicateurNe, 'id_indicateur', 'id_ne', indicateur_map, ne_map),
+            (CorIndicateurRa, 'id_indicateur', 'id_resultat_attendu', indicateur_map, ra_map),
+        ):
+            if not enfants or not parents:
+                continue
+            for cor in modele.objects.filter(**{f'{enfant}_id__in': list(enfants)}):
+                nouveau_parent = parents.get(getattr(cor, f'{parent}_id'))
+                if nouveau_parent is None:
+                    continue
+                modele.objects.update_or_create(
+                    **{enfant: enfants[getattr(cor, f'{enfant}_id')], parent: nouveau_parent},
+                    defaults={'ordre': cor.ordre},
+                )
 
         return indicateur_map, metrique_map
 
