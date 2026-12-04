@@ -1457,6 +1457,27 @@ class TestOperationVentilationDefaults:
         assert response.data['declinaison_par_type_cout'] is False
         assert response.data['cout_salarial_auto'] is False
 
+    def test_reprend_la_programmation_globale(self, api_client, operation_test_data):
+        """#930 (retour du 04/12) — le choix « Par année » / « Globale sur la
+        période » est repris de la dernière action, comme le mode."""
+        op1 = operation_test_data['op1']
+        op1.programmation_globale = False
+        op1.save()
+        op2 = operation_test_data['op2']
+        op2.programmation_globale = True
+        op2.save()
+
+        api_client.force_authenticate(user=operation_test_data['referent'])
+        response = api_client.get(self._url(operation_test_data['plan']))
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data['source_operation_id'] == op2.id_operation
+        assert response.data['programmation_globale'] is True
+
+        op1.save()  # op1 redevient la dernière enregistrée : « Par année »
+        response = api_client.get(self._url(operation_test_data['plan']))
+        assert response.data['programmation_globale'] is False
+
     def test_returns_model_defaults_when_plan_has_no_operation(self, api_client, operation_test_data):
         """Sans action dans le plan, on renvoie les valeurs par défaut du modèle."""
         Operation.objects.all().delete()
@@ -1469,6 +1490,7 @@ class TestOperationVentilationDefaults:
         assert response.data['ventilation_mode'] == 'none'
         assert response.data['declinaison_par_type_cout'] is True
         assert response.data['cout_salarial_auto'] is True
+        assert response.data['programmation_globale'] is False
 
     def _creer(self, api_client, data, libelle, mode):
         response = api_client.post('/api/plans/operations/', {

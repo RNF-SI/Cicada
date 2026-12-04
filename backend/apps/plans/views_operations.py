@@ -290,7 +290,8 @@ class OperationViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin
 
         Le paramétrage du tableau de programmation (mode de ventilation, cases
         « déclinaison par type de coût », « déclinaison par type de poste » et
-        « coût salarial automatique ») est
+        « coût salarial automatique », choix « Par année » / « Globale sur la
+        période ») est
         en pratique le même pour toutes les actions d'un plan : on renvoie donc
         celui de la dernière action dont la programmation a été enregistrée, pour
         que le formulaire de création n'ait pas à le re-saisir à chaque fois
@@ -323,6 +324,8 @@ class OperationViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin
             'declinaison_par_type_cout': last.declinaison_par_type_cout if last else True,
             'declinaison_par_poste': last.temps_par_poste() if last else False,
             'cout_salarial_auto': last.cout_salarial_auto if last else True,
+            # #930 (retour du 04/12) — « Par année » / « Globale sur la période ».
+            'programmation_globale': last.programmation_globale if last else False,
         })
 
     @extend_schema(responses=SuiviDefaultsSerializer)

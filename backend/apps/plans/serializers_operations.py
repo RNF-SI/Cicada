@@ -925,6 +925,8 @@ class VentilationDefaultsSerializer(serializers.Serializer):
     declinaison_par_type_cout = serializers.BooleanField()
     declinaison_par_poste = serializers.BooleanField()
     cout_salarial_auto = serializers.BooleanField()
+    programmation_globale = serializers.BooleanField(
+        help_text="Programmation « Globale sur la période » plutôt que « Par année » (#735).")
 
 
 class OperationAnneeOrganismeSerializer(serializers.ModelSerializer):

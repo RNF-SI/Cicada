@@ -1642,6 +1642,12 @@ describe('OperationFormComponent — paramétrage de ventilation par défaut (#6
       return m === 'by_type_poste' || m === 'by_org_type_poste';
     });
     (comp as any).parametrageRepris = signal(null);
+    // #930 — « Par année » / « Globale sur la période ».
+    (comp as any).programmationGlobale = signal(false);
+    (comp as any).operationAnnees = [];
+    (comp as any).mergeBudgetIntoFirstColumn = jest.fn();
+    (comp as any).clearYearBudget = jest.fn();
+    (comp as any).rhLines = [];
     (comp as any).enjeuService = { getVentilationDefaults };
     (comp as any).syncRhLines = syncRhLines;
     return { comp, getVentilationDefaults, syncRhLines };
@@ -1702,6 +1708,37 @@ describe('OperationFormComponent — paramétrage de ventilation par défaut (#6
     (comp as any).applyVentilationDefaults();
     expect((comp as any).parametrageRepris()).toEqual({ libelle: 'Pâturage', planParent: true });
     expect((comp as any).ventilationMode()).toBe('by_org');
+  });
+
+  it('reprend « Globale sur la période » de la dernière action (#930, retour du 04/12)', () => {
+    const { comp } = makeInstance({
+      plan_id: 7, source_operation_id: 12, source_operation_libelle: 'Fauche tardive',
+      ventilation_mode: 'by_type', programmation_globale: true,
+      declinaison_par_type_cout: true, cout_salarial_auto: true,
+    });
+    (comp as any).applyVentilationDefaults();
+    expect((comp as any).programmationGlobale()).toBe(true);
+  });
+
+  it('reprend « Par année » de la dernière action (#930)', () => {
+    const { comp } = makeInstance({
+      plan_id: 7, source_operation_id: 12, ventilation_mode: 'by_type',
+      programmation_globale: false,
+    });
+    (comp as any).programmationGlobale.set(true);
+    (comp as any).applyVentilationDefaults();
+    expect((comp as any).programmationGlobale()).toBe(false);
+  });
+
+  it('ne bascule pas « Par année » / « Globale » si un montant est déjà saisi (#930)', () => {
+    const { comp } = makeInstance({
+      plan_id: 7, source_operation_id: 12, ventilation_mode: 'by_type',
+      programmation_globale: true,
+    });
+    (comp as any).operationAnnees = [{ annee: 2026 }];
+    (comp as any).budgetIndexHasData = jest.fn().mockReturnValue(true);
+    (comp as any).applyVentilationDefaults();
+    expect((comp as any).programmationGlobale()).toBe(false);
   });
 
   it('ne dit rien quand rien n\'est repris (#930)', () => {

@@ -925,6 +925,8 @@ export interface VentilationDefaults {
   /** Temps de travail décliné par poste (absent des réponses antérieures). */
   declinaison_par_poste?: boolean;
   cout_salarial_auto: boolean;
+  /** #930 — « Globale sur la période » plutôt que « Par année ». */
+  programmation_globale?: boolean;
 }
 
 export interface Operation {

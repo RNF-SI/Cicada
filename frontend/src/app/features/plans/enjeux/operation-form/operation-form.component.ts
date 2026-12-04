@@ -1688,6 +1688,14 @@ export class OperationFormComponent implements OnInit, AvecSaisieNonEnregistree 
         // tableau RH sur le mode hérité.
         this.declinaisonParPoste.set(!!defaults.declinaison_par_poste);
         this.onModeToggle(defaults.ventilation_mode || 'none');
+        // #930 (retour du 04/12) — « Par année » / « Globale sur la période »
+        // aussi. Seulement sur un tableau encore vide : la bascule cumule ou
+        // vide des montants, jamais sans confirmation (`onProgrammationGlobaleToggle`).
+        const globale = !!defaults.programmation_globale;
+        const saisie = this.operationAnnees.some((_, i) => this.budgetIndexHasData(i));
+        if (globale !== this.programmationGlobale() && !saisie) {
+          this.applyProgrammationGlobale(globale);
+        }
       },
       error: () => {},
     });
