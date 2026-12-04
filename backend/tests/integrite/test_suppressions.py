@@ -168,7 +168,8 @@ def test_supprimer_un_plan_ne_laisse_aucune_ligne_de_son_arborescence():
     metrique = MetriqueFactory(id_indicateur=IndicateurFactory(id_ne=None, id_resultat_attendu=ra))
     enjeux = list(Enjeu.objects.filter(id_pg=pc.plan).values_list('pk', flat=True))
 
-    reponse = _client(pc.admin).delete(f'/api/plans/plans/{pc.plan.pk}/')
+    # Le plan complet porte du suivi : sa suppression se confirme (#940).
+    reponse = _client(pc.admin).delete(f'/api/plans/plans/{pc.plan.pk}/?effacer_suivi=1')
     assert reponse.status_code in (200, 204), reponse.content[:300]
 
     assert not Enjeu.objects.filter(pk__in=enjeux).exists()

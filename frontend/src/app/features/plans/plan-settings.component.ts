@@ -189,6 +189,9 @@ export class PlanSettingsComponent {
         const detail = err?.message || this.translate.instant('plans.settings.deleteError');
         this.snackBar.open(detail, this.translate.instant('common.actions.close'), { duration: 5000 });
       },
+      // #940 — suppression refusée car le plan porte du suivi, puis annulée
+      // dans la fenêtre de confirmation : l'appel se termine sans valeur.
+      complete: () => this.deleting.set(false),
     });
   }
 

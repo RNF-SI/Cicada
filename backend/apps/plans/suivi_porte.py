@@ -248,6 +248,60 @@ def _elements(lignes, plan):
     return elements
 
 
+def suivi_du_plan(plan):
+    """#940 — Suivi saisi sur les objets de ``plan`` (actions, métriques,
+    indicateurs), au format de :func:`_elements`. Appelé après
+    ``rendre_suivi()`` : ce qui reste partirait avec le plan."""
+    from .models_indicateurs import IndicateurMesure, IndicateurRealisationGlobale, Mesure
+    from .models_operations import (
+        OperationRealisationGlobale, RealisationOperationAnnee,
+        RealisationOperationAnneeOrganisme,
+    )
+    from .suivi_version import modeles, objets_du_plan
+
+    o = objets_du_plan(plan.pk, modeles())
+    ops, inds = o['operation'], o['indicateur']
+    lignes = {
+        RealisationOperationAnnee: list(RealisationOperationAnnee._base_manager.filter(
+            id_operation_annee__id_operation_id__in=ops)
+            .select_related('id_operation_annee__id_operation')),
+        RealisationOperationAnneeOrganisme: list(RealisationOperationAnneeOrganisme._base_manager.filter(
+            id_operation_annee_organisme__id_operation_annee__id_operation_id__in=ops)
+            .select_related('id_operation_annee_organisme__id_operation_annee__id_operation')),
+        OperationRealisationGlobale: list(OperationRealisationGlobale._base_manager.filter(
+            id_operation_id__in=ops).select_related('id_operation')),
+        Mesure: list(Mesure._base_manager.filter(id_metrique_id__in=o['metrique'])
+                     .select_related('id_metrique__id_indicateur')),
+        IndicateurMesure: list(IndicateurMesure._base_manager.filter(id_indicateur_id__in=inds)
+                               .select_related('id_indicateur')),
+        IndicateurRealisationGlobale: list(IndicateurRealisationGlobale._base_manager.filter(
+            id_indicateur_id__in=inds).select_related('id_indicateur')),
+    }
+    return _elements(lignes, plan)
+
+
+def refuser_suppression_plan_si_suivi(plan, confirme=False):
+    """#940 — Lève ``SuppressionBloqueeParLeSuivi`` (409) si supprimer ``plan``
+    effacerait du suivi qu'aucune autre version ne reprend, sans confirmation
+    (``?effacer_suivi=1``). À appeler dans la transaction de la suppression,
+    après ``rendre_suivi()`` : le refus annule aussi ce dernier."""
+    elements = suivi_du_plan(plan)
+    if not elements or confirme:
+        return
+    for element in elements:
+        element['ou'] = ''  # le plan disparaît : il n'y a rien à effacer avant
+    raise SuppressionBloqueeParLeSuivi({
+        'code': CODE,
+        'statut_plan': plan.statut,
+        'elements': elements,
+        'confirmation': PARAMETRE_CONFIRMATION,
+        'detail': (
+            f"Le plan « {plan.nom} » porte du suivi saisi qu'aucune autre version ne "
+            "reprend. Le supprimer effacera définitivement le suivi des éléments "
+            "ci-dessous."),
+    })
+
+
 def libelle_objet(instance):
     for champ in ('nom_metrique', 'nom_indicateur', 'libelle', 'intitule_court'):
         valeur = getattr(instance, champ, None)

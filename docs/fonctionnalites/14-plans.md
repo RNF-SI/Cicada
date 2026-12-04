@@ -154,7 +154,7 @@ Un plan repassé en brouillon redevient modifiable alors qu'il porte le suivi. `
 - Appliqué aux ViewSets enjeu, facteur, pression, OLT, NE, OO, RA, indicateur, métrique, action, et aux `unlink` qui suppriment le dernier rattachement (`refuser_si_suivi()`).
 - **Le refus se confirme (#919)** : sur un brouillon, la réponse porte `confirmation` (`effacer_suivi`) ; renvoyée avec `?effacer_suivi=1`, la suppression part avec son suivi, tracée au journal du plan. Détail : [16. Arborescence › Supprimer](16-arborescence.md#supprimer).
 - À l'écran : `suiviEmporteInterceptor` demande la confirmation et rejoue la requête ; `ouvrirSiSuppressionRefusee(dialog, err)` (`shared/components/modals/suppression-refusee-dialog/`) affiche un refus qui ne se confirme pas.
-- La suppression du plan lui-même n'y passe pas : elle relève du verrou brouillon et de `rendre_suivi()`.
+- La suppression du plan lui-même n'y passe pas : elle relève du verrou brouillon et de `rendre_suivi()`. Ce que `rendre_suivi()` n'a rendu à aucune version (suivi saisi sur un brouillon, version détachée de sa chaîne) refuse la suppression en 409 `porte_du_suivi` tant qu'elle n'est pas confirmée (`?effacer_suivi=1`, #940 : `refuser_suppression_plan_si_suivi()`, appelé par `destroy` et `delete-version` dans la transaction, après `rendre_suivi()`).
 
 ### Fichiers des documents (#833)
 

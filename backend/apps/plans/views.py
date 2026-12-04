@@ -273,9 +273,12 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         org_ids = list(plan.organismes_redacteurs.values_list('uuid_og', flat=True))
 
         from django.db import transaction
+        from .suivi_porte import confirmation_donnee, refuser_suppression_plan_si_suivi
         from .suivi_version import rendre_suivi
         with transaction.atomic():
             rendre_suivi(plan)  # #803 — le suivi du rang revient à la version précédente
+            # #940 — le suivi que personne ne reprend ne part pas sans confirmation.
+            refuser_suppression_plan_si_suivi(plan, confirme=confirmation_donnee(request))
             plan.delete()
 
         # #830 — le plan est supprimé : une notification en échec ne doit pas
@@ -3176,8 +3179,11 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
             # deviendraient des racines orphelines).
             # #803 — La version qui porte le suivi du rang le rend à la
             # précédente au lieu de l'emporter dans la cascade.
+            from .suivi_porte import confirmation_donnee, refuser_suppression_plan_si_suivi
             from .suivi_version import rendre_suivi
             rendre_suivi(plan)
+            # #940 — le suivi que personne ne reprend ne part pas sans confirmation.
+            refuser_suppression_plan_si_suivi(plan, confirme=confirmation_donnee(request))
             plan.children.update(plan_parent=parent)
             plan.delete()
             # Renuméroter les versions restantes de la chaîne, par rang.

@@ -35,7 +35,7 @@ Les statuts : `draft` (seul statut modifiable), `valide`, `modifie`, `archive`. 
 | `POST …/{id_pg}/create-next-rang/` | Brouillon du rang suivant, version 1 |
 | `POST …/{id_pg}/extend-duration/` `{ "years": 1 \| 2 }`, `…/remove-extension/` | Prolongation : crée un brouillon de version étendue (cumul maximal de 2 ans) |
 | `POST …/{id_pg}/start-revision/`, `…/end-revision/` | Marquer en cours de révision, éventuellement lié à un brouillon du rang suivant |
-| `POST …/{id_pg}/delete-version/` | Suppression définitive d'une version, renumérotation des suivantes. Si elle portait le suivi du rang, il revient à la version précédente (#803) |
+| `POST …/{id_pg}/delete-version/` | Suppression définitive d'une version, renumérotation des suivantes. Si elle portait le suivi du rang, il revient à la version précédente (#803). Le suivi qu'aucune version ne reprend refuse la suppression (`409 porte_du_suivi`) tant que `?effacer_suivi=1` ne la confirme pas (#940), comme `DELETE …/{id_pg}/` |
 
 Règles : **un seul brouillon enfant par parent** ; un brouillon ne se crée que sur un plan `valide`, `modifie` ou `archive` ; le retour en brouillon n'est possible que sur la feuille de la chaîne ; valider un brouillon valide en cascade ses parents encore en brouillon. Ces actions sont réservées aux référents du plan, à l'administrateur d'organisme, au rédacteur général et au super administrateur ; les autres écritures exigent le statut `draft`.
 

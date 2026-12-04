@@ -413,3 +413,59 @@ class TestRattrapage:
         rattraper()
         assert _comptes() == avant
         assert not PlanGestion.objects.exclude(suivi_poursuivi_dans=None).exists()
+
+
+class TestSuppressionDUnPlanQuiPorteDuSuivi:
+    """#940 — Supprimer un plan dont le suivi ne serait repris par aucune
+    autre version se confirme (409 `porte_du_suivi`, ``?effacer_suivi=1``)."""
+
+    def _saisir_sur(self, plan_v2, pc):
+        copie = _copie(pc.action, plan_v2)
+        oa = OperationAnnee.objects.get(id_operation=copie, annee=pc.annee)
+        RealisationOperationAnnee.objects.update_or_create(id_operation_annee=oa)
+        return copie
+
+    @pytest.mark.parametrize('route', ['delete-version', 'destroy'])
+    def test_un_brouillon_qui_porte_du_suivi_demande_confirmation(self, pc, v2, api_client, route):
+        copie = self._saisir_sur(v2, pc)
+        api_client.force_authenticate(user=pc.admin)
+
+        def supprimer(confirme=False):
+            suffixe = '?effacer_suivi=1' if confirme else ''
+            if route == 'destroy':
+                return api_client.delete(f'/api/plans/plans/{v2.pk}/{suffixe}')
+            return api_client.post(f'/api/plans/plans/{v2.pk}/delete-version/{suffixe}')
+
+        rep = supprimer()
+        assert rep.status_code == 409, rep.content
+        corps = rep.json()
+        assert corps['code'] == 'porte_du_suivi'
+        assert corps['confirmation'] == 'effacer_suivi'
+        assert any('Action' in e['libelle'] for e in corps['elements'])
+        assert PlanGestion.objects.filter(pk=v2.pk).exists()
+        assert _rea(copie, pc.annee) is not None
+
+        assert supprimer(confirme=True).status_code in (200, 204)
+        assert not PlanGestion.objects.filter(pk=v2.pk).exists()
+
+    def test_un_brouillon_sans_suivi_se_supprime_sans_confirmation(self, pc, v2, api_client):
+        api_client.force_authenticate(user=pc.admin)
+        assert api_client.post(f'/api/plans/plans/{v2.pk}/delete-version/').status_code == 200
+
+    def test_le_suivi_rendu_a_la_version_precedente_ne_bloque_pas(self, pc, v2, api_client):
+        """Le suivi de la v1 porté par la v2 validée lui revient : rien n'est perdu."""
+        _valider(api_client, v2, pc.admin)
+        api_client.force_authenticate(user=pc.admin)
+        assert api_client.post(f'/api/plans/plans/{v2.pk}/delete-version/').status_code == 200
+        assert _rea(pc.action, pc.annee - 1) is not None
+
+    def test_variante_version_detachee_son_suivi_transfere_demande_confirmation(
+            self, pc, v2, api_client):
+        """V2 validée (le suivi de V1 y passe), détachée de V1 : à sa suppression,
+        aucune version ne reprend ce suivi."""
+        _valider(api_client, v2, pc.admin)
+        PlanGestion.objects.filter(pk=v2.pk).update(plan_parent=None, statut='draft')
+        api_client.force_authenticate(user=pc.admin)
+        rep = api_client.post(f'/api/plans/plans/{v2.pk}/delete-version/')
+        assert rep.status_code == 409, rep.content
+        assert _rea(_copie(pc.action, v2), pc.annee - 1) is not None
