@@ -72,6 +72,7 @@ Une fiche (onglet) par action dont le suivi est saisi l'année choisie (`build_f
 - Plan **en brouillon** et droit d'écrire dans **ce** plan (`PeutEcrireLePlan` + `CanModifyOnlyDraftPlan` sur les `POST`, validation comprise) : référents du plan, admin d'un organisme gestionnaire, RP, super admin.
 - Chaque import passe d'abord par une **validation** qui n'écrit rien (rapport d'erreurs et d'avertissements, `…/validate/`), puis s'exécute dans **une transaction** : une erreur et rien n'est écrit (400, rapport joint).
 - Les classeurs **exemples** (`example-arborescence-xlsx`, `example-actions-xlsx`) sont fictifs et indépendants d'un plan.
+- **Le plan lui-même n'est dans aucun classeur** : nom, période, rang, sites et référents se saisissent à sa création. Reprendre un plan d'une autre instance enchaîne donc l'import des sites ([15. Import en masse](15-import-masse.md)), la création du plan, puis les deux classeurs. Parcours : notice référent, [§ 4.3.2](../../documentation/docs/referent/parametrage.md#432-importer-un-plan-depuis-un-fichier-excel). Un export et un import du plan complet en un seul fichier restent à faire (#912).
 
 #### 1. Contenu du plan (arborescence, #787)
 

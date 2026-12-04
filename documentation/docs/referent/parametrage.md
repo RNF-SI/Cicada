@@ -65,6 +65,17 @@ Si le plan contient déjà une arborescence, vous choisissez d'ajouter le conten
 
     A ce stade il n'est pas possible de permettre un import, à partir d'un modèle différent de celui fourni. Dans cette situation, il est recommandé de passer par la saisie manuelle du plan de gestion.
 
+!!! tip "Comment reprendre un plan saisi sur une autre instance de CICADA ?"
+
+    En quatre étapes, dans cet ordre. Le nom du plan, sa période, son rang et ses sites ne sont dans aucun fichier : le plan se crée à la main, entre l'import des sites et celui des deux classeurs.
+
+    1. **Les sites**, s'ils n'existent pas encore : dans l'instance d'origine, « **Exporter les sites affichés (GeoJSON)** » ([§ 3.4](../utilisateur/notice/consulter-sites.md)) ; dans la nouvelle, « **Import en masse de sites** » ([§ 5.4](../admin-organisme/import-masse.md)).
+    2. **Le plan** : créez-le sur ces sites ([§ 4.1](creer-plan.md)). Il reste en brouillon.
+    3. **Le contenu** : dans l'instance d'origine, « **Exporter le contenu de ce plan (Excel)** » ([§ 4.12](exports.md)) ; dans le nouveau plan, importez ce classeur comme une arborescence.
+    4. **Les actions** : dans l'instance d'origine, « **Exporter les actions (format réimportable, Excel)** » ; dans le nouveau plan, importez ce classeur comme des actions.
+
+    Le suivi (mesures, réalisations) et les documents joints ne sont pas repris.
+
 ## 4.3.3. Supprimer une version
 
 La suppression d'une version se fait aussi via la page « Paramètres », bouton « Supprimer cette version ». **Seule une version en brouillon se supprime** : une version validée ou terminée se retire de l'usage en la terminant depuis le cycle de vie ([§ 4.4](cycle-de-vie.md)). La suppression **efface définitivement son contenu** (enjeux, actions, suivis, fichiers) et ses liens ; les versions restantes sont renumérotées. <u>**Cette action est irréversible.**</u>
