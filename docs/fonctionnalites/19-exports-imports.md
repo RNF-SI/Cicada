@@ -54,7 +54,7 @@ Une seule action : `GET /api/plans/operations/{id}/export-fiche-xlsx/`, `export-
 
 Un onglet par enjeu et par FCR (`build_presentation_workbook()`), une ligne par action sous sa métrique ; une action rattachée à une métrique et à son indicateur ne sort qu'une fois, et la grille de lecture suit les lignes de ses métriques.
 
-- **Indicateurs de réponse** (#937) : chacun est écrit en face de **son** action (`_lignes_avec_reponses()`), jamais dans une case fusionnée sur tout le niveau d'exigence ou le résultat attendu. Une action qui en a plusieurs les réunit dans sa case (« ; »). Un indicateur de réponse dont aucune action n'est affichée sous ce niveau garde une ligne à lui.
+- **Indicateurs de réponse** (#937) : chacun est écrit en face de **son** action (`_lignes_avec_reponses()`), jamais dans une case fusionnée sur tout le niveau d'exigence ou le résultat attendu. Une action qui en a plusieurs les réunit dans sa case (« ; »). Ils sont lus pour tout le plan (`reponses_par_action()`) : une action rattachée à des métriques de plusieurs niveaux sort sur plusieurs lignes, et chacune porte ses indicateurs de réponse, même si un seul de ces niveaux les range. Un indicateur de réponse dont aucune action n'est affichée dans le plan garde une ligne à lui.
 
 #### Fiches de suivi (#727)
 

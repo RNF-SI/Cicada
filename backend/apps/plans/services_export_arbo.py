@@ -362,7 +362,25 @@ def _ids_actions_de(ind) -> set:
     return ids
 
 
-def _lignes_avec_reponses(leaf, rep, prefix):
+def reponses_par_action(plan) -> dict:
+    """#937 — ``{id action: [noms de ses indicateurs de réponse]}`` pour tout le
+    plan. Un indicateur de réponse n'est rangé que sous UN parent de son action
+    (niveau d'exigence ou résultat attendu) : une action rattachée à des
+    métriques de plusieurs parents sort sur plusieurs lignes, et chacune doit
+    porter ses indicateurs de réponse, pas seulement celle du parent qui les range."""
+    from .access import ids_indicateurs_reponse
+    from .models_indicateurs import Indicateur
+
+    resultat = {}
+    for ind in (Indicateur.objects.filter(pk__in=ids_indicateurs_reponse(plan))
+                .prefetch_related('operations', 'metriques__operations')
+                .order_by('id_indicateur')):
+        for op_id in sorted(_ids_actions_de(ind)):
+            resultat.setdefault(op_id, []).append(ind.nom_indicateur)
+    return resultat
+
+
+def _lignes_avec_reponses(leaf, rep, prefix, reponses=None, actions_du_plan=()):
     """#937 — Place chaque indicateur de réponse en face de SON action.
 
     Un indicateur de réponse appartient à une action (``create-indicator``) et
@@ -377,10 +395,15 @@ def _lignes_avec_reponses(leaf, rep, prefix):
     affichees = {r.get("op_id") for r in leaf} - {None}
     for r in leaf:
         op_id = r.get("op_id")
-        r["reponse"] = " ; ".join(
-            i.nom_indicateur for i, ids in actions_de if op_id is not None and op_id in ids)
+        if reponses is not None:
+            # Ceux de l'action, où qu'ils soient rangés dans le plan.
+            r["reponse"] = " ; ".join(reponses.get(op_id, [])) if op_id is not None else ""
+        else:
+            r["reponse"] = " ; ".join(
+                i.nom_indicateur for i, ids in actions_de if op_id is not None and op_id in ids)
     for i, ids in actions_de:
-        if ids & affichees:
+        # Déjà en face de son action, ici ou sous un autre parent du plan.
+        if ids & affichees or ids & set(actions_du_plan):
             continue
         leaf.append({
             "path": prefix + (("r", i.id_indicateur),), "ind": "", "met": "",
@@ -395,7 +418,7 @@ def _lignes_avec_reponses(leaf, rep, prefix):
     return leaf
 
 
-def _collect_top(enjeu, codes):
+def _collect_top(enjeu, codes, reponses=None):
     """Bloc haut (vision long terme / état). Retourne les lignes."""
     rows = []
     for olt in enjeu.objectifs_long_terme.all():
@@ -404,7 +427,8 @@ def _collect_top(enjeu, codes):
             non_rep, rep = _split_indicateurs(inds)
             prefix = (("o", olt.id_olt), ("n", ne.id_ne))
             leaf = _lignes_avec_reponses(
-                _leaf_rows_for_indicateurs(non_rep, prefix, codes), rep, prefix)
+                _leaf_rows_for_indicateurs(non_rep, prefix, codes), rep, prefix,
+                reponses, codes)
             for r in leaf:
                 r["olt"] = olt.libelle
                 r["ne"] = ne.libelle
@@ -413,7 +437,7 @@ def _collect_top(enjeu, codes):
     return rows
 
 
-def _collect_bottom(enjeu, codes):
+def _collect_bottom(enjeu, codes, reponses=None):
     """Bloc bas (stratégie d'action / pressions). Retourne les lignes."""
     from .models_enjeux import ObjectifOperationnel
 
@@ -426,7 +450,8 @@ def _collect_bottom(enjeu, codes):
             non_rep, rep = _split_indicateurs(inds)
             prefix = keyprefix + (("oo", oo.id_oo), ("ra", ra.id_ra))
             leaf = _lignes_avec_reponses(
-                _leaf_rows_for_indicateurs(non_rep, prefix, codes), rep, prefix)
+                _leaf_rows_for_indicateurs(non_rep, prefix, codes), rep, prefix,
+                reponses, codes)
             for r in leaf:
                 r["facteur"] = facteur_lbl
                 r["pression"] = pression_lbl
@@ -579,7 +604,7 @@ def _grille_subheader(ws, row, met_label):
         _set(ws, row, col, label, fill=_SCORE_FILLS[s], font=_FONT_HDR, align=_AL_CTR)
 
 
-def _render_enjeu_sheet(ws, enjeu, *, is_fcr, codes):
+def _render_enjeu_sheet(ws, enjeu, *, is_fcr, codes, reponses=None):
     for col, w in _COL_WIDTHS.items():
         ws.column_dimensions[get_column_letter(col)].width = w
 
@@ -602,8 +627,8 @@ def _render_enjeu_sheet(ws, enjeu, *, is_fcr, codes):
     _merge(ws, 2, COL_A, 2, COL_K, title, font=_FONT_TITLE, align=_AL_LEFT,
            border=Border())
 
-    top_rows = _collect_top(enjeu, codes)
-    bottom_rows = _collect_bottom(enjeu, codes)
+    top_rows = _collect_top(enjeu, codes, reponses)
+    bottom_rows = _collect_bottom(enjeu, codes, reponses)
 
     # ============================ BLOC HAUT ============================
     h1 = 4  # bandeau
@@ -787,6 +812,7 @@ def build_presentation_workbook(plan) -> bytes:
     used_titles: set = set()
 
     codes = compute_operation_codes_for_plan(plan.pk)
+    reponses = reponses_par_action(plan)
     enjeux = _prefetched_enjeux(plan)
     if not enjeux:
         ws = wb.create_sheet(_sanitize_sheet_title("Arborescence", used_titles))
@@ -799,7 +825,7 @@ def build_presentation_workbook(plan) -> bytes:
             prefix = "FCR" if is_fcr else "Enjeu"
             title = _sanitize_sheet_title(f"{prefix} - {label}", used_titles)
             ws = wb.create_sheet(title)
-            _render_enjeu_sheet(ws, enjeu, is_fcr=is_fcr, codes=codes)
+            _render_enjeu_sheet(ws, enjeu, is_fcr=is_fcr, codes=codes, reponses=reponses)
 
     buf = io.BytesIO()
     from .export_theme import neutraliser_formules

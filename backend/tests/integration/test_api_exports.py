@@ -794,6 +794,27 @@ class TestExportArborescencePresentation:
             '', 'Indicateur orphelin']
         assert [ws.cell(r, 9).value or '' for r in lignes][1] == ''
 
+    def test_action_sous_plusieurs_metriques_reponse_sur_chaque_ligne(self, plan_arbo):
+        """#937 (retour du 04/12) — une action rattachée à des métriques de deux
+        niveaux d'exigence sort sur deux lignes : son indicateur de réponse,
+        rangé sous un seul des deux niveaux, est sur les deux lignes."""
+        from tests.factories.enjeux import NiveauExigenceFactory
+        met = plan_arbo['met']
+        ind = met.id_indicateur
+        ne2 = NiveauExigenceFactory(id_olt=ind.id_ne.id_olt, libelle='Second niveau')
+        # Type posé : la fabrique tire parfois REPONSE, qui écarterait la ligne.
+        ind2 = IndicateurFactory(id_ne=ne2, nom_indicateur='Autre indicateur',
+                                 type_indicateur=None)
+        met2 = MetriqueFactory(id_indicateur=ind2, nom_metrique='Surface en bon état')
+        plan_arbo['op'].metriques.add(met2)
+        self._reponse(plan_arbo['op'], 'Étude réalisée', ind)
+
+        ws = self._sheet(plan_arbo['plan'])
+        lignes = list(self._lignes_bloc_haut(ws))
+        valeurs = {ws.cell(r, 7).value: ws.cell(r, 10).value or '' for r in lignes}
+        assert valeurs == {'Recouvrement': 'Étude réalisée',
+                           'Surface en bon état': 'Étude réalisée'}, valeurs
+
 
 
 # ---------------------------------------------------------------------------
