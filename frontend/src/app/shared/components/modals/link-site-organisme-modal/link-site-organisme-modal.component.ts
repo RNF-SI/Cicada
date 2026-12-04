@@ -13,6 +13,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AdminService } from '../../../../core/services/admin.service';
 import { AdminOrganisme, AdminSite, OrganismeSite } from '../../../../core/models/admin.model';
 import { SiteTypeDisplayPipe } from '../../../pipes/site-type-display.pipe';
+import { toutesLesPages } from '../../../utils/toutes-les-pages';
 
 // Interface for a site assignment in the modal
 interface SiteAssignment {
@@ -147,7 +148,8 @@ export class LinkSiteOrganismeModalComponent implements OnInit {
     this.isLoadingData.set(true);
 
     // Load all sites available for assignment (no organisme filtering)
-    this.adminService.getSitesAvailableForAssignment().subscribe({
+    // #945 — le serveur en renvoie 100 par défaut, 500 au plus.
+    this.adminService.getSitesAvailableForAssignment(undefined, 500).subscribe({
       next: (response) => {
         this.allSites.set(response.results);
 
@@ -196,7 +198,8 @@ export class LinkSiteOrganismeModalComponent implements OnInit {
     this.isLoadingData.set(true);
 
     // Load all organismes
-    this.adminService.getOrganismes().subscribe({
+    // #945 — toutes les pages : la recherche se fait à l'écran.
+    toutesLesPages((p) => this.adminService.getOrganismes(p)).subscribe({
       next: (response) => {
         this.allOrganismes.set(response.results);
 

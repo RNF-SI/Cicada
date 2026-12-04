@@ -12,6 +12,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AdminService } from '../../../../core/services/admin.service';
 import { AdminOrganisme, AdminUser } from '../../../../core/models/admin.model';
+import { toutesLesPages } from '../../../utils/toutes-les-pages';
 
 // Interface for a user assignment in the modal
 interface UserAssignment {
@@ -105,7 +106,8 @@ export class LinkUserOrganismeModalComponent implements OnInit {
     this.isLoadingData.set(true);
 
     // Load all users
-    this.adminService.getUsers().subscribe({
+    // #945 — toutes les pages : la recherche se fait à l'écran.
+    toutesLesPages((p) => this.adminService.getUsers(p)).subscribe({
       next: (response) => {
         this.allUsers.set(response.results);
 
@@ -144,7 +146,7 @@ export class LinkUserOrganismeModalComponent implements OnInit {
 
   private loadOrganismes(): void {
     this.isLoadingData.set(true);
-    this.adminService.getOrganismes().subscribe({
+    toutesLesPages((p) => this.adminService.getOrganismes(p)).subscribe({  // #945
       next: (response) => {
         this.organismes.set(response.results);
         this.isLoadingData.set(false);

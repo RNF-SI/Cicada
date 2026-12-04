@@ -13,6 +13,7 @@ import { AdminService } from '../../../core/services/admin.service';
 import { RgpdRequest } from '../../../core/models/admin.model';
 import { TagComponent } from '../../../shared/components/tag/tag.component';
 import { USER_STATUS_TAG } from '../../../shared/utils/tag-icons';
+import { toutesLesPages } from '../../../shared/utils/toutes-les-pages';
 
 @Component({
   selector: 'app-admin-rgpd',
@@ -78,7 +79,8 @@ export class AdminRgpdComponent implements OnInit {
 
   loadRequests(): void {
     this.loading.set(true);
-    this.adminService.getRgpdRequests().subscribe({
+    // #945 — toutes les demandes : les plus anciennes (délai légal) d'abord menacées.
+    toutesLesPages((p) => this.adminService.getRgpdRequests(p)).subscribe({
       next: (response) => {
         this.requests.set(response.results);
         this.loading.set(false);

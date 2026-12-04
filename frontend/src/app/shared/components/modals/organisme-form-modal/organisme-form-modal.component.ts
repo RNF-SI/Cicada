@@ -11,6 +11,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AdminService } from '../../../../core/services/admin.service';
 import { AdminOrganisme, OrganismeCreatePayload } from '../../../../core/models/admin.model';
 import { FormFieldComponent } from '../../form-field/form-field.component';
+import { toutesLesPages } from '../../../utils/toutes-les-pages';
 
 export interface OrganismeFormModalData {
   organisme?: AdminOrganisme; // If provided, edit mode
@@ -81,7 +82,7 @@ export class OrganismeFormModalComponent implements OnInit {
       this.parentOrganismes.set(filtered);
     } else {
       // Load from API
-      this.adminService.getOrganismes().subscribe({
+      toutesLesPages((p) => this.adminService.getOrganismes(p)).subscribe({  // #945
         next: (response) => {
           const filtered = this.isEditMode
             ? response.results.filter(o => o.id_organisme !== this.data.organisme!.id_organisme)

@@ -165,10 +165,13 @@ export class AdminService {
    * Get all sites available for assignment (no organisme filtering)
    * Used for adding sites to an organisme
    */
-  getSitesAvailableForAssignment(search?: string): Observable<PaginatedResponse<AdminSite>> {
+  getSitesAvailableForAssignment(search?: string, pageSize?: number): Observable<PaginatedResponse<AdminSite>> {
     let httpParams = new HttpParams();
     if (search) {
       httpParams = httpParams.set('search', search);
+    }
+    if (pageSize) {
+      httpParams = httpParams.set('page_size', pageSize.toString());
     }
 
     return this.http.get<PaginatedResponse<AdminSite>>(`${this.apiUrl}/sites/available_for_assignment/`, { params: httpParams })
@@ -1330,10 +1333,13 @@ export class AdminService {
    * Get list of RGPD deletion requests
    * GET /api/users/users/rgpd_requests/
    */
-  getRgpdRequests(params?: { page?: number }): Observable<PaginatedResponse<RgpdRequest>> {
+  getRgpdRequests(params?: { page?: number; page_size?: number }): Observable<PaginatedResponse<RgpdRequest>> {
     let httpParams = new HttpParams();
     if (params?.page) {
       httpParams = httpParams.set('page', params.page.toString());
+    }
+    if (params?.page_size) {
+      httpParams = httpParams.set('page_size', params.page_size.toString());
     }
     return this.http.get<PaginatedResponse<RgpdRequest>>(`${this.apiUrl}/users/rgpd_requests/`, { params: httpParams })
       .pipe(catchError(this.handleError));

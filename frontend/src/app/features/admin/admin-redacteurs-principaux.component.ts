@@ -9,6 +9,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AdminService } from '../../core/services/admin.service';
 import { AuthService } from '../../core/services/auth.service';
 import { SearchBarComponent } from '../../shared/components/search-bar/search-bar.component';
+import { toutesLesPages } from '../../shared/utils/toutes-les-pages';
 
 interface RedacteurPrincipal {
   id: number;
@@ -69,7 +70,7 @@ export class AdminRedacteursPrincipauxComponent implements OnInit {
 
   loadRedacteurs(): void {
     this.isLoading.set(true);
-    this.adminService.getUsers({ role: 'redacteur_principal' }).subscribe({
+    toutesLesPages((p) => this.adminService.getUsers(p), { role: 'redacteur_principal' }).subscribe({  // #945
       next: (response: any) => {
         const users = response.results || response;
         this.redacteurs.set(
