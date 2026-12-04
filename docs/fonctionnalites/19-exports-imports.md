@@ -50,6 +50,12 @@ Une seule action : `GET /api/plans/operations/{id}/export-fiche-xlsx/`, `export-
 - **Aucune cellule n'est une formule** : chaque classeur passe par `neutraliser_formules()` (`export_theme.py`) avant d'être écrit. Un libellé saisi « =HYPERLINK(…) » deviendrait sinon une formule active chez celui qui ouvre l'export. Les exports n'écrivent aucune formule volontaire.
 - La couleur des en-têtes suit le réglage de l'instance (`SiteConfiguration.export_color`, voir [11. Configuration](11-configuration.md)).
 
+#### Arborescence (présentation)
+
+Un onglet par enjeu et par FCR (`build_presentation_workbook()`), une ligne par action sous sa métrique ; une action rattachée à une métrique et à son indicateur ne sort qu'une fois, et la grille de lecture suit les lignes de ses métriques.
+
+- **Indicateurs de réponse** (#937) : chacun est écrit en face de **son** action (`_lignes_avec_reponses()`), jamais dans une case fusionnée sur tout le niveau d'exigence ou le résultat attendu. Une action qui en a plusieurs les réunit dans sa case (« ; »). Un indicateur de réponse dont aucune action n'est affichée sous ce niveau garde une ligne à lui.
+
 #### Fiches de suivi (#727)
 
 Une fiche (onglet) par action dont le suivi est saisi l'année choisie (`build_fiche_suivi_workbook()`).

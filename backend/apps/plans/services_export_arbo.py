@@ -321,7 +321,7 @@ def _leaf_rows_for_indicateurs(indicateurs, group_prefix, codes):
                 rows.append({
                     "path": base,
                     "ind": ind.nom_indicateur, "met": met.nom_metrique,
-                    "met_obj": met,
+                    "met_obj": met, "op_id": op.id_operation,
                     "code": _code_action(op, codes),
                     "action": op.libelle, "priorite": _priorite(op),
                 })
@@ -334,6 +334,7 @@ def _leaf_rows_for_indicateurs(indicateurs, group_prefix, codes):
             rows.append({
                 "path": group_prefix + (("i", ind.id_indicateur), ("m", 0)),
                 "ind": ind.nom_indicateur, "met": "", "met_obj": None,
+                "op_id": op.id_operation,
                 "code": _code_action(op, codes),
                 "action": op.libelle, "priorite": _priorite(op),
             })
@@ -353,6 +354,47 @@ def _split_indicateurs(indicateurs):
     return non_rep, rep
 
 
+def _ids_actions_de(ind) -> set:
+    """Actions d'un indicateur : par ses métriques ou rattachées à lui."""
+    ids = {op.id_operation for op in ind.operations.all()}
+    for met in ind.metriques.all():
+        ids.update(op.id_operation for op in met.operations.all())
+    return ids
+
+
+def _lignes_avec_reponses(leaf, rep, prefix):
+    """#937 — Place chaque indicateur de réponse en face de SON action.
+
+    Un indicateur de réponse appartient à une action (``create-indicator``) et
+    n'est rangé sous le niveau d'exigence ou le résultat attendu que pour le
+    contexte. La colonne réunissait tous ceux du niveau dans une case fusionnée
+    sur toutes ses lignes : on ne savait plus lequel répondait à quelle action.
+    Chaque ligne d'action porte maintenant les siens ; un indicateur dont
+    aucune action n'est affichée ici garde une ligne à lui, plutôt que de
+    disparaître de l'export ou de s'afficher en face d'une autre action.
+    """
+    actions_de = [(i, _ids_actions_de(i)) for i in rep]
+    affichees = {r.get("op_id") for r in leaf} - {None}
+    for r in leaf:
+        op_id = r.get("op_id")
+        r["reponse"] = " ; ".join(
+            i.nom_indicateur for i, ids in actions_de if op_id is not None and op_id in ids)
+    for i, ids in actions_de:
+        if ids & affichees:
+            continue
+        leaf.append({
+            "path": prefix + (("r", i.id_indicateur),), "ind": "", "met": "",
+            "met_obj": None, "code": "", "action": "", "priorite": "",
+            "reponse": i.nom_indicateur,
+        })
+    if not leaf:
+        leaf.append({
+            "path": prefix, "ind": "", "met": "", "met_obj": None,
+            "code": "", "action": "", "priorite": "", "reponse": "",
+        })
+    return leaf
+
+
 def _collect_top(enjeu, codes):
     """Bloc haut (vision long terme / état). Retourne les lignes."""
     rows = []
@@ -360,18 +402,12 @@ def _collect_top(enjeu, codes):
         for ne in olt.niveaux_exigence.all():
             inds = list(ne.indicateurs.all())
             non_rep, rep = _split_indicateurs(inds)
-            reponse = " ; ".join(i.nom_indicateur for i in rep)
             prefix = (("o", olt.id_olt), ("n", ne.id_ne))
-            leaf = _leaf_rows_for_indicateurs(non_rep, prefix, codes)
-            if not leaf:
-                leaf = [{
-                    "path": prefix, "ind": "", "met": "", "met_obj": None,
-                    "code": "", "action": "", "priorite": "",
-                }]
+            leaf = _lignes_avec_reponses(
+                _leaf_rows_for_indicateurs(non_rep, prefix, codes), rep, prefix)
             for r in leaf:
                 r["olt"] = olt.libelle
                 r["ne"] = ne.libelle
-                r["reponse"] = reponse
                 r["ne_key"] = prefix
             rows.extend(leaf)
     return rows
@@ -388,20 +424,14 @@ def _collect_bottom(enjeu, codes):
         for ra in oo.resultats_attendus.all():
             inds = list(ra.indicateurs.all())
             non_rep, rep = _split_indicateurs(inds)
-            reponse = " ; ".join(i.nom_indicateur for i in rep)
             prefix = keyprefix + (("oo", oo.id_oo), ("ra", ra.id_ra))
-            leaf = _leaf_rows_for_indicateurs(non_rep, prefix, codes)
-            if not leaf:
-                leaf = [{
-                    "path": prefix, "ind": "", "met": "", "met_obj": None,
-                    "code": "", "action": "", "priorite": "",
-                }]
+            leaf = _lignes_avec_reponses(
+                _leaf_rows_for_indicateurs(non_rep, prefix, codes), rep, prefix)
             for r in leaf:
                 r["facteur"] = facteur_lbl
                 r["pression"] = pression_lbl
                 r["oo"] = oo.libelle
                 r["ra"] = ra.libelle
-                r["reponse"] = reponse
             rows.extend(leaf)
         if not oo.resultats_attendus.all():
             prefix = keyprefix + (("oo", oo.id_oo),)
@@ -439,7 +469,9 @@ def _collect_bottom(enjeu, codes):
     direct = ObjectifOperationnel.objects.filter(id_enjeu=enjeu).exclude(
         id_oo__in=seen_oo
     ).prefetch_related(
-        "resultats_attendus__indicateurs__metriques",
+        "resultats_attendus__indicateurs__metriques__operations",
+        "resultats_attendus__indicateurs__metriques__score_blocks",
+        "resultats_attendus__indicateurs__operations",
         "resultats_attendus__indicateurs__type_indicateur",
     )
     for oo in direct:
@@ -627,9 +659,9 @@ def _render_enjeu_sheet(ws, enjeu, *, is_fcr, codes):
             rr = data_start + i
             _set(ws, rr, COL_H, r["code"], fill=_C_VLT_DATA, font=_FONT_CODE, align=_AL_CTR)
             _set(ws, rr, COL_I, r["action"], fill=_C_VLT_DATA, font=_FONT_ACTION)
+            # #937 — indicateurs de réponse de l'action de cette ligne
+            _set(ws, rr, COL_J, r["reponse"], fill=_C_VLT_DATA)
             _set(ws, rr, COL_K, r["priorite"], fill=_C_VLT_DATA, align=_AL_CTR)
-        _merge_runs(ws, COL_J, data_start, keys_ne, [r["reponse"] for r in top_rows],
-                    fill=_C_VLT_DATA)
 
     _write_grille(ws, data_start, top_rows)
 
@@ -697,9 +729,9 @@ def _render_enjeu_sheet(ws, enjeu, *, is_fcr, codes):
             _set(ws, rr, COL_H, r.get("code", ""), fill=_C_STRAT_DATA, font=_FONT_CODE,
                  align=_AL_CTR)
             _set(ws, rr, COL_I, r.get("action", ""), fill=_C_STRAT_DATA, font=_FONT_ACTION)
+            # #937 — indicateurs de réponse de l'action de cette ligne
+            _set(ws, rr, COL_J, r.get("reponse", ""), fill=_C_STRAT_DATA)
             _set(ws, rr, COL_K, r.get("priorite", ""), fill=_C_STRAT_DATA, align=_AL_CTR)
-        _merge_runs(ws, COL_J, b_data, keys_ra, [r.get("reponse", "") for r in bottom_rows],
-                    fill=_C_STRAT_DATA)
 
     _write_grille(ws, b_data, bottom_rows)
 
@@ -725,12 +757,14 @@ def _prefetched_enjeux(plan):
             "facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__type_indicateur",
             "facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__metriques__operations",
             "facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__metriques__score_blocks",
+            "facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__operations",
             # #932 — pressions liées au facteur, et facteurs de chaque pression.
             "facteurs_influence__pressions__cor_facteurs",
             "facteurs_influence__cor_pressions__id_pression__cor_facteurs",
             "facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__type_indicateur",
             "facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__metriques__operations",
             "facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__metriques__score_blocks",
+            "facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__operations",
         )
     )
     enjeux = list(qs)

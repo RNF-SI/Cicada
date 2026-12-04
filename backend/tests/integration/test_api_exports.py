@@ -695,6 +695,105 @@ class TestExportArborescencePresentation:
         col = get_column_letter(GR_MET)
         assert f'{col}{r_hauteur}:{col}{r_hauteur + 1}' in fusions, fusions
 
+    # ---- #937 : indicateurs de réponse en face de leur action -------------
+
+    def _reponse(self, action, nom, parent):
+        """Indicateur de réponse de `action`, rangé sous le même niveau
+        d'exigence que `parent` (comme `create-indicator`)."""
+        from apps.plans.models_operations import CorOperationMetrique
+        t_rep = _nomenclature('TYPE_INDICATEUR', 'REPONSE', 'Réponse')
+        ind = IndicateurFactory(
+            id_ne=parent.id_ne, type_indicateur=t_rep, nom_indicateur=nom)
+        met = MetriqueFactory(id_indicateur=ind, nom_metrique='')
+        CorOperationMetrique.objects.create(id_operation=action, id_metrique=met)
+        return ind
+
+    def test_indicateur_de_reponse_en_face_de_son_action(self, plan_arbo):
+        """#937 — sous un même niveau d'exigence, chaque indicateur de réponse
+        sort en face de SON action. La colonne réunissait tous ceux du niveau
+        d'exigence dans une seule case fusionnée sur toutes ses lignes."""
+        met = plan_arbo['met']
+        ind = met.id_indicateur
+        cs = plan_arbo['op'].id_categorie_action_reserve
+        autre = MetriqueFactory(id_indicateur=ind, nom_metrique='Hauteur')
+        MetriqueFactory(id_indicateur=ind, nom_metrique='Sans action')
+        op2 = OperationFactory(metriques=[autre], id_categorie_action_reserve=cs,
+                               libelle='Seconde action')
+        self._reponse(plan_arbo['op'], 'Liste des espèces', ind)
+        self._reponse(op2, 'Fait / pas fait', ind)
+
+        ws = self._sheet(plan_arbo['plan'])
+        lignes = list(self._lignes_bloc_haut(ws))
+        assert [ws.cell(r, 7).value for r in lignes] == [
+            'Recouvrement', 'Hauteur', 'Sans action']
+        assert [ws.cell(r, 10).value or '' for r in lignes] == [
+            'Liste des espèces', 'Fait / pas fait', '']
+        # plus de fusion dans la colonne des indicateurs de réponse
+        fusions_j = [str(m) for m in ws.merged_cells.ranges
+                     if m.min_col <= 10 <= m.max_col
+                     and lignes[0] <= m.min_row <= lignes[-1]]
+        assert fusions_j == [], fusions_j
+
+    def test_plusieurs_indicateurs_de_reponse_d_une_action(self, plan_arbo):
+        """#937 — une action à deux indicateurs de réponse les porte tous les
+        deux, dans sa case ; ils ne sortent pas en face d'une autre action."""
+        met = plan_arbo['met']
+        ind = met.id_indicateur
+        cs = plan_arbo['op'].id_categorie_action_reserve
+        autre = MetriqueFactory(id_indicateur=ind, nom_metrique='Hauteur')
+        OperationFactory(metriques=[autre], id_categorie_action_reserve=cs)
+        self._reponse(plan_arbo['op'], 'Liste des espèces', ind)
+        self._reponse(plan_arbo['op'], 'Nombre de stations', ind)
+
+        ws = self._sheet(plan_arbo['plan'])
+        lignes = list(self._lignes_bloc_haut(ws))
+        assert [ws.cell(r, 10).value or '' for r in lignes] == [
+            'Liste des espèces ; Nombre de stations', '']
+
+    def test_indicateur_de_reponse_dans_la_strategie_d_action(self, plan_arbo):
+        """#937 — même règle dans le bloc « Stratégie d'action » : sous un
+        résultat attendu, chaque indicateur de réponse est en face de son action."""
+        from apps.plans.models_operations import CorOperationMetrique
+        met_p = plan_arbo['met_pression']
+        ind_p = met_p.id_indicateur
+        cs = plan_arbo['op'].id_categorie_action_reserve
+        autre = MetriqueFactory(id_indicateur=ind_p, nom_metrique='Largeur')
+        OperationFactory(metriques=[met_p], id_categorie_action_reserve=cs,
+                         libelle='Canaliser')
+        op_b = OperationFactory(metriques=[autre], id_categorie_action_reserve=cs,
+                                libelle='Fermer')
+        t_rep = _nomenclature('TYPE_INDICATEUR', 'REPONSE', 'Réponse')
+        rep = IndicateurFactory(id_resultat_attendu=ind_p.id_resultat_attendu,
+                                id_ne=None, type_indicateur=t_rep,
+                                nom_indicateur='Linéaire fermé')
+        # l'indicateur répond à la SECONDE action : l'ancienne case fusionnée
+        # l'affichait en face de la première
+        CorOperationMetrique.objects.create(
+            id_operation=op_b, id_metrique=MetriqueFactory(id_indicateur=rep))
+
+        ws = self._sheet(plan_arbo['plan'])
+        r_a = _find_row(ws, 'Canaliser', col=9)
+        r_b = _find_row(ws, 'Fermer', col=9)
+        assert ws.cell(r_a, 10).value in (None, '')
+        assert ws.cell(r_b, 10).value == 'Linéaire fermé'
+
+    def test_indicateur_de_reponse_sans_action_affichee_reste_visible(self, plan_arbo):
+        """#937 — un indicateur de réponse dont l'action n'est plus rattachée
+        à ce niveau d'exigence garde une ligne à lui : il ne disparaît pas de
+        l'export, et ne se pose pas en face d'une action qui n'est pas la sienne."""
+        from apps.plans.models_operations import CorOperationMetrique
+        met = plan_arbo['met']
+        ind = met.id_indicateur
+        orphelin = self._reponse(plan_arbo['op'], 'Indicateur orphelin', ind)
+        CorOperationMetrique.objects.filter(
+            id_metrique__id_indicateur=orphelin).delete()
+
+        ws = self._sheet(plan_arbo['plan'])
+        lignes = list(self._lignes_bloc_haut(ws))
+        assert [ws.cell(r, 10).value or '' for r in lignes] == [
+            '', 'Indicateur orphelin']
+        assert [ws.cell(r, 9).value or '' for r in lignes][1] == ''
+
 
 
 # ---------------------------------------------------------------------------
