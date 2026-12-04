@@ -942,7 +942,9 @@ export class PlanDetailComponent implements OnInit, OnDestroy {
     const p = this.plan();
     if (!p) return false;
     const eligible = p.statut === 'valide' || p.statut === 'modifie';
-    return eligible && !this.chainHasMiParcours() && !p.has_draft_child;
+    // #939 — `can_create_modification` : pas de brouillon enfant ET dernière
+    // version de son rang (une version remplacée ne sert plus de départ).
+    return eligible && !this.chainHasMiParcours() && !!p.can_create_modification;
   });
 
   /** Vrai si on peut créer une nouvelle version (brouillon) à partir de

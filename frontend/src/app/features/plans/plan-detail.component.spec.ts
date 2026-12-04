@@ -682,7 +682,7 @@ describe('PlanDetailComponent', () => {
       beforeEach(() => {
         setup({
           isSuperAdmin: true,
-          plan: createMockPlan({ statut: 'valide' }),
+          plan: createMockPlan({ statut: 'valide', can_create_modification: true } as any),
         });
         fixture.detectChanges();
       });
@@ -716,11 +716,28 @@ describe('PlanDetailComponent', () => {
 
     // #278 — Plan validé ET en cours de révision : le bouton "Marquer en
     // cours de révision" devient "Annuler la révision".
+    // #939 — une version remplacée au même rang (can_create_modification
+    // faux) ne propose plus l'évaluation à mi-parcours.
+    describe('when plan.statut === valide but replaced by a later version', () => {
+      beforeEach(() => {
+        setup({
+          isSuperAdmin: true,
+          plan: createMockPlan({ statut: 'valide', can_create_modification: false } as any),
+        });
+        fixture.detectChanges();
+      });
+
+      it('should not offer startMiParcours', () => {
+        const banner = fixture.nativeElement as HTMLElement;
+        expect(banner.textContent).not.toContain('plans.lifecycle.actions.startMiParcours');
+      });
+    });
+
     describe('when plan.statut === valide and en_revision=true', () => {
       beforeEach(() => {
         setup({
           isSuperAdmin: true,
-          plan: createMockPlan({ statut: 'valide', en_revision: true } as any),
+          plan: createMockPlan({ statut: 'valide', en_revision: true, can_create_modification: true } as any),
         });
         fixture.detectChanges();
       });

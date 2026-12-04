@@ -543,7 +543,7 @@ class PlanGestionDetailSerializer(serializers.ModelSerializer):
             return False
         if (obj.annees_extension or 0) >= 2:
             return False
-        if obj.has_draft_child():
+        if obj.has_draft_child() or obj.est_remplacee():  # #939
             return False
         if not obj.annee_fin:
             return False

@@ -367,6 +367,9 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 # #840 — sinon `has_draft_child()` faisait une requête par plan.
                 _a_brouillon_enfant=Exists(PlanGestion.objects.filter(
                     plan_parent=OuterRef('pk'), statut='draft')),
+                # #939 — idem pour `est_remplacee()`.
+                _remplacee=Exists(PlanGestion.objects.filter(
+                    plan_parent=OuterRef('pk'), rang=OuterRef('rang'))),
             )
         else:
             queryset = self.queryset
@@ -1791,6 +1794,12 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        if plan.est_remplacee():  # #939
+            return Response(
+                {'error': PlanGestion.MESSAGE_VERSION_REMPLACEE},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         serializer = PlanDuplicateOptionsSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -2837,6 +2846,12 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
+        if plan.est_remplacee():  # #939
+            return Response(
+                {'error': PlanGestion.MESSAGE_VERSION_REMPLACEE},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         # Année de fin renseignée.
         if not plan.annee_fin:
             return Response(
@@ -3208,6 +3223,12 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
+        if plan.est_remplacee():  # #939
+            return Response(
+                {'error': PlanGestion.MESSAGE_VERSION_REMPLACEE},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         from apps.core.models import Nomenclature
         try:
             revise_type = Nomenclature.objects.get(mnemonique='PLAN_REVISE')
@@ -3292,6 +3313,12 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
             return Response(
                 {'error': "Un brouillon est déjà en cours sur ce plan. Validez ou supprimez le brouillon existant avant d'en créer un nouveau."},
                 status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if plan.est_remplacee():  # #939
+            return Response(
+                {'error': PlanGestion.MESSAGE_VERSION_REMPLACEE},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         # Récupérer la nomenclature EVAL_MI_PARCOURS
