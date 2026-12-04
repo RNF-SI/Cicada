@@ -1359,6 +1359,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                     'id': ind.id_indicateur,
                     'children': []
                 }
+                sous_metrique = set()
                 for met in ind.metriques.all():
                     met_node = {
                         'name': met.nom_metrique,
@@ -1368,6 +1369,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                         'children': [],
                     }
                     for op in met.operations.all():
+                        sous_metrique.add(op.id_operation)
                         met_node['children'].append({
                             'name': op.libelle,
                             'entityType': 'operation',
@@ -1376,7 +1378,13 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                     ind_node['children'].append(met_node)
                 # #567 — actions rattachées directement à l'indicateur (#367),
                 # sans passer par une métrique : les afficher aussi dans l'arbre.
+                # #936 — le formulaire rattache aussi à l'indicateur une action
+                # qui passe par une de ses métriques (#367/#398) : elle est déjà
+                # affichée sous la métrique, ne pas la répéter (même règle que
+                # l'export de l'arborescence).
                 for op in ind.operations.all():
+                    if op.id_operation in sous_metrique:
+                        continue
                     ind_node['children'].append({
                         'name': op.libelle,
                         'entityType': 'operation',
@@ -1714,10 +1722,12 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         # Build operation nodes — group all métriques under each operation
         for op in operations:
             ancestry_children = []
+            indicateurs_par_metrique = set()
             for met in op.metriques.all():
                 ind = met.id_indicateur
                 if not ind or ind.pk in ids_reponse:
                     continue
+                indicateurs_par_metrique.add(ind.pk)
                 if ind.id_ne:
                     ancestry_children.append(build_olt_ancestry(met))
                 elif ind.id_resultat_attendu:
@@ -1725,8 +1735,13 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                     if node:
                         ancestry_children.append(node)
             # #567 — action rattachée directement à un indicateur (#367), sans
-            # métrique : son ascendance part du nœud indicateur.
-            if op.id_indicateur and op.id_indicateur_id not in ids_reponse:
+            # métrique : son ascendance part du nœud indicateur. #936 — pas si
+            # une métrique de ce même indicateur porte déjà l'action.
+            if (
+                op.id_indicateur
+                and op.id_indicateur_id not in ids_reponse
+                and op.id_indicateur_id not in indicateurs_par_metrique
+            ):
                 node = build_ancestry_from_indicateur(op.id_indicateur)
                 if node:
                     ancestry_children.append(node)

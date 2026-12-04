@@ -1534,6 +1534,47 @@ class TestPlansMindmapEndpoint:
         assert self._find_operation(inverse.data, op_metrique.id_operation)
 
     @staticmethod
+    def _occurrences(node, op_id):
+        """Nombre de nœuds opération d'id ``op_id`` dans un arbre mindmap."""
+        n = 1 if (node.get('entityType') == 'operation' and node.get('id') == op_id) else 0
+        return n + sum(
+            TestPlansMindmapEndpoint._occurrences(child, op_id)
+            for child in node.get('children', [])
+        )
+
+    def test_mindmap_action_via_metrique_une_seule_fois(self, api_client):
+        """#936 — le formulaire rattache une action à son indicateur même
+        quand elle passe par une métrique (#367/#398) : l'action ne doit
+        apparaître qu'une fois, sous la métrique, pas aussi sous l'indicateur.
+        Une action rattachée à l'indicateur seul y reste."""
+        admin = SuperAdminFactory()
+        plan = PlanGestionFactory(nom='Plan #936')
+        enjeu = EnjeuFactory(id_pg=plan)
+        olt = ObjectifLongTermeFactory(id_enjeu=enjeu)
+        ne = NiveauExigenceFactory(id_olt=olt)
+        indicateur = IndicateurFactory(id_ne=ne, type_indicateur=None)
+        metrique = MetriqueFactory(id_indicateur=indicateur)
+        op_double_lien = OperationFactory(
+            libelle='Action métrique + indicateur', id_indicateur=indicateur,
+            metriques=[metrique],
+        )
+        op_directe = OperationFactory(
+            libelle='Action indicateur seul', id_indicateur=indicateur
+        )
+
+        api_client.force_authenticate(user=admin)
+        normal = api_client.get(f'/api/plans/plans/{plan.id_pg}/mindmap/').data
+        inverse = api_client.get(f'/api/plans/plans/{plan.id_pg}/mindmap-inverse/').data
+
+        assert self._occurrences(normal, op_double_lien.id_operation) == 1
+        assert self._occurrences(normal, op_directe.id_operation) == 1
+        # Arbre inverse : une seule ascendance, celle qui part de la métrique.
+        noeud = next(c for c in inverse['children'] if c['id'] == op_double_lien.id_operation)
+        assert [c['entityType'] for c in noeud['children']] == ['metrique']
+        noeud = next(c for c in inverse['children'] if c['id'] == op_directe.id_operation)
+        assert [c['entityType'] for c in noeud['children']] == ['indicateur']
+
+    @staticmethod
     def _indicateurs(node, trouves=None):
         """Nœuds indicateur d'un arbre : {id: branche}."""
         trouves = {} if trouves is None else trouves
