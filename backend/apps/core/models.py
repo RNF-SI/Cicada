@@ -504,6 +504,23 @@ class SiteConfiguration(models.Model):
             "de gestion (documents du plan et des enjeux)."
         )
     )
+    # #938 — Annonce d'une mise à jour à tous les utilisateurs (bandeau sur
+    # toutes les pages, notification). Vide = pas d'annonce. Elle s'efface
+    # d'elle-même quand la durée prévue est écoulée ou quand une autre version
+    # que `maintenance_version` (celle en service à l'annonce) a démarré.
+    MAINTENANCE_DUREE_MAX_MINUTES = 240
+    maintenance_debut = models.DateTimeField(
+        _("Début de la mise à jour annoncée"), null=True, blank=True)
+    maintenance_duree_minutes = models.PositiveIntegerField(
+        _("Durée prévue (minutes)"), default=15,
+        validators=[MinValueValidator(1), MaxValueValidator(MAINTENANCE_DUREE_MAX_MINUTES)])
+    maintenance_message = models.TextField(
+        _("Message de l'annonce"), blank=True, default='')
+    maintenance_version = models.CharField(
+        _("Version en service à l'annonce"), max_length=32, blank=True, default='')
+    maintenance_notifiee = models.BooleanField(
+        _("Annonce notifiée aux utilisateurs"), default=False)
+
     updated_at = models.DateTimeField(
         _('Mis à jour le'),
         auto_now=True

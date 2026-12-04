@@ -26,6 +26,10 @@ const ECHEC_RETOUR_FAIT = {
   commande: null,
 };
 
+const SANS_ANNONCE = {
+  annonce: null, version: '0.1.69', mise_a_jour_lancee: false, notifiee: false, utilisateurs_actifs: 0,
+};
+
 function info(partiel: Partial<SystemVersionInfo>): SystemVersionInfo {
   return {
     current_version: '0.1.69',
@@ -47,6 +51,7 @@ describe('AdminUpdateComponent', () => {
   let service: {
     getVersion: jest.Mock; pollVersion: jest.Mock; triggerUpdate: jest.Mock;
     checkForUpdate: jest.Mock; markUpdateInProgress: jest.Mock; markUpdateFinished: jest.Mock;
+    getAnnonce: jest.Mock; publierAnnonce: jest.Mock; retirerAnnonce: jest.Mock;
   };
 
   function creer(version: SystemVersionInfo): HTMLElement {
@@ -60,6 +65,9 @@ describe('AdminUpdateComponent', () => {
     service = {
       getVersion: jest.fn(), pollVersion: jest.fn(), triggerUpdate: jest.fn(),
       checkForUpdate: jest.fn(), markUpdateInProgress: jest.fn(), markUpdateFinished: jest.fn(),
+      // #938 — bloc « Annoncer la mise à jour »
+      getAnnonce: jest.fn().mockReturnValue(of(SANS_ANNONCE)),
+      publierAnnonce: jest.fn(), retirerAnnonce: jest.fn(),
     };
     await TestBed.configureTestingModule({
       imports: [
@@ -223,4 +231,29 @@ describe('AdminUpdateComponent', () => {
     expect(page.textContent).toContain('sudo cicada-update status');
     discardPeriodicTasks();
   }));
+
+  it('#938 — personne prévenu alors que des gens travaillent : la confirmation le dit', () => {
+    service.getAnnonce.mockReturnValue(of({ ...SANS_ANNONCE, utilisateurs_actifs: 3 }));
+    const confirmer = jest.spyOn(window, 'confirm').mockReturnValue(false);
+    confirmer.mockClear();
+    creer(info({}));
+    fixture.componentInstance.triggerUpdate();
+    expect(confirmer.mock.calls[0][0]).toContain("aucune mise à jour n'a été annoncée, et 3 personne(s)");
+    expect(service.triggerUpdate).not.toHaveBeenCalled();
+  });
+
+  it('#938 — annonce faite : confirmation habituelle', () => {
+    service.getAnnonce.mockReturnValue(of({
+      ...SANS_ANNONCE, utilisateurs_actifs: 3,
+      annonce: { debut: '2026-12-10T11:30:00Z', fin: '2026-12-10T11:50:00Z', duree_minutes: 20,
+        message: '', commencee: false },
+    }));
+    const confirmer = jest.spyOn(window, 'confirm').mockReturnValue(false);
+    confirmer.mockClear();
+    const page = creer(info({}));
+    fixture.componentInstance.triggerUpdate();
+    expect(confirmer.mock.calls[0][0]).not.toContain("aucune mise à jour n'a été annoncée");
+    expect(page.querySelector('[data-testid="admin-annonce-en-vigueur"]')).not.toBeNull();
+    expect(page.querySelector('[data-testid="admin-annonce-actifs"]')?.textContent).toContain('3 autre(s) personne(s)');
+  });
 });

@@ -2,6 +2,8 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, catchError, map, of } from 'rxjs';
 
+import { EtatAnnonceMiseAJour } from './annonce-mise-a-jour.service';
+
 /**
  * Issue d'une mise à jour, écrite par le serveur (#796). `retour_demande` :
  * retour à la version d'avant voulu par l'administrateur
@@ -9,6 +11,24 @@ import { Observable, catchError, map, of } from 'rxjs';
  */
 export type SystemUpdateOutcome =
   'reussie' | 'a_jour' | 'annulee' | 'echec_retour_fait' | 'echec_sans_retour' | 'retour_demande';
+
+/** #938 — État de l'annonce vu par le super admin. */
+export interface GestionAnnonce extends EtatAnnonceMiseAJour {
+  /** L'annonce a été notifiée à chaque compte actif. */
+  notifiee: boolean;
+  /** Personnes passées sur CICADA ces 15 dernières minutes (hors soi). */
+  utilisateurs_actifs: number;
+  /** Notifications envoyées par la dernière action (publier, retirer). */
+  notifies?: number;
+}
+
+export interface DemandeAnnonce {
+  debut: string;
+  duree_minutes: number;
+  message: string;
+  notifier: boolean;
+  email: boolean;
+}
 
 export interface SystemUpdateResult {
   success: boolean;
@@ -169,5 +189,18 @@ export class SystemUpdateService {
 
   triggerUpdate(version: string): Observable<TriggerUpdateResponse> {
     return this.http.post<TriggerUpdateResponse>(`${this.apiUrl}/trigger-update/`, { version });
+  }
+
+  /** #938 — Annonce de mise à jour : état, personnes connectées. */
+  getAnnonce(): Observable<GestionAnnonce> {
+    return this.http.get<GestionAnnonce>(`${this.apiUrl}/annonce/gestion/`);
+  }
+
+  publierAnnonce(demande: DemandeAnnonce): Observable<GestionAnnonce> {
+    return this.http.put<GestionAnnonce>(`${this.apiUrl}/annonce/gestion/`, demande);
+  }
+
+  retirerAnnonce(): Observable<GestionAnnonce> {
+    return this.http.delete<GestionAnnonce>(`${this.apiUrl}/annonce/gestion/`);
   }
 }

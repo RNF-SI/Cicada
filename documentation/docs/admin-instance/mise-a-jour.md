@@ -19,23 +19,40 @@ Si le serveur de suivi n'a pas pu être interrogé, la page l'indique : la véri
 
 ## 6.9.2. Lancer la mise à jour
 
-Quand une version plus récente est publiée, la page affiche « Mise à jour disponible » avec son numéro.
+Quand une version plus récente est publiée, la page affiche « Mise à jour disponible » avec son numéro. Pendant la sauvegarde et le redémarrage, personne ne peut utiliser CICADA : choisissez un moment creux et annoncez-la d'abord ([§ 6.9.3](#693-annoncer-la-mise-à-jour)).
 
 1. Cliquez sur « **Mettre à jour** ».
-2. Confirmez. Le message rappelle que l'application est indisponible quelques minutes, qu'une sauvegarde est faite avant et qu'en cas d'échec la version actuelle est rétablie automatiquement.
+2. Confirmez. Le message rappelle que l'application est indisponible quelques minutes, qu'une sauvegarde est faite avant et qu'en cas d'échec la version actuelle est rétablie automatiquement. Si aucune mise à jour n'a été annoncée alors que d'autres personnes ont utilisé CICADA dans le dernier quart d'heure, il le signale, avec leur nombre.
 3. Laissez la page ouverte. Elle suit l'avancement : demande en attente de prise en charge par le serveur, téléchargement, sauvegarde de la base, puis redémarrage.
 4. Une fois la mise à jour terminée, la page se recharge d'elle-même dans la nouvelle version.
 
-!!! tip "Prévenez les utilisateurs avant de cliquer"
-    Pendant la sauvegarde et le redémarrage, personne ne peut utiliser CICADA. Choisissez un moment creux et prévenez les utilisateurs de l'instance.
+Dès que vous lancez la mise à jour, le bandeau « Mise à jour de CICADA en cours » s'affiche chez tous les utilisateurs, même sans annonce préalable.
 
-Un utilisateur qui avait gardé CICADA ouvert pendant la mise à jour peut voir, en ouvrant une page, le message « **Cette page n'a pas pu s'ouvrir : CICADA vient sans doute d'être mis à jour.** » avec le bouton « **Recharger** » : son onglet travaille encore avec l'ancienne version. Il recharge la page et continue ; rien n'est rechargé à sa place, pour qu'il puisse d'abord enregistrer une saisie en cours.
+Un utilisateur qui avait gardé CICADA ouvert pendant la mise à jour voit ensuite le bandeau « CICADA a été mis à jour » avec le bouton « **Recharger la page** » ; en ouvrant une page, il peut aussi voir le message « **Cette page n'a pas pu s'ouvrir : CICADA vient sans doute d'être mis à jour.** » avec le bouton « **Recharger** » : son onglet travaille encore avec l'ancienne version. Il recharge la page et continue ; rien n'est rechargé à sa place, pour qu'il puisse d'abord enregistrer une saisie en cours.
+
+## 6.9.3. Annoncer la mise à jour
+
+Le bloc « **Annoncer la mise à jour** », sous la version, prévient chaque utilisateur à l'avance. Il indique aussi combien d'autres personnes ont utilisé CICADA ces 15 dernières minutes.
+
+1. Renseignez la « **Date** », l'« **Heure** » et la « **Durée prévue (minutes)** », de 1 à 240.
+2. Ajoutez au besoin un « **Message (facultatif)** », par exemple ce qui change dans la nouvelle version.
+3. Laissez cochée « **Envoyer une notification à chaque compte actif** » pour que chacun la trouve dans sa cloche ; cochez en plus « **Envoyer aussi la notification par e-mail** » pour une mise à jour longue ou annoncée plusieurs jours à l'avance.
+4. Cliquez sur « **Publier l'annonce** ».
+
+Un bandeau s'affiche alors en haut de toutes les pages, page de connexion comprise, et suit la mise à jour : prévue, en cours dès l'heure annoncée, puis faite quand la nouvelle version répond. Les utilisateurs voient ce qu'ils doivent faire à chaque étape ([§ 3.1.8 de la notice utilisateur](../utilisateur/notice/se-connecter.md#318-pendant-une-mise-à-jour-de-cicada)). Lancer la mise à jour avant l'heure annoncée fait passer le bandeau à « en cours » tout de suite.
+
+L'annonce s'efface d'elle-même dès que la nouvelle version est en service, quand le serveur a rendu compte d'une mise à jour défaite, ou au plus tard à la fin de la durée prévue.
+
+« **Remplacer l'annonce** » change la date, la durée ou le message. « **Retirer l'annonce** » l'efface ; si elle avait été notifiée et n'avait pas commencé, chacun reçoit une notification d'annulation, sans e-mail.
+
+!!! tip "Faut-il annoncer une mise à jour faite en dehors des heures de travail ?"
+    Ce n'est pas indispensable : le bandeau « en cours » s'affiche de toute façon dès que vous lancez la mise à jour. L'annonce sert surtout à laisser le temps d'enregistrer une saisie en cours, et la notification à prévenir ceux qui ne sont pas connectés.
 
 **Ce qui se passe sur le serveur.** Avant d'arrêter l'application, le serveur vérifie qu'il a la place nécessaire et télécharge la nouvelle version. Si l'une de ces étapes échoue, rien n'a changé et l'application continue de tourner. Ensuite seulement, l'application s'arrête, la sauvegarde est faite et vérifiée, et la nouvelle version démarre. Si elle ne démarre pas correctement, **la version précédente est rétablie automatiquement, avec les données d'avant la mise à jour**.
 
 Mettre à jour l'application ne change aucun référentiel : une nouvelle version d'un référentiel se décide à part ([§ 6.10](referentiels.md)).
 
-## 6.9.3. Les alertes de la page
+## 6.9.4. Les alertes de la page
 
 **Sauvegarde en échec ou trop ancienne.** Un encadré rouge s'affiche :
 
@@ -51,7 +68,7 @@ L'encadré rappelle la date de la dernière sauvegarde réussie. Transmettez-le 
 
 La réparation se fait elle aussi sur le serveur : l'encadré indique les commandes qui en montrent l'état et la cause.
 
-## 6.9.4. Après un échec
+## 6.9.5. Après un échec
 
 Si la dernière mise à jour s'est mal passée, la page l'affiche en tête, avec la date de la tentative et, le cas échéant, la cause. Trois situations sont possibles :
 

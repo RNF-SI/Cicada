@@ -58,6 +58,15 @@ flowchart TD
 
 `cicada-restore NOM --avec-sa-version` (`Instance.revenir_a()`) reprend la version d'une sauvegarde **avec sa base** : une ancienne version ne lit pas une base migrée depuis, et défaire les migrations perdrait des données. Même filet que la mise à jour (images avant l'arrêt, sauvegarde de l'état actuel, retour automatique) ; défaisable par `rollback`.
 
+### Annoncer la mise à jour aux utilisateurs (#938)
+
+- **Annonce** : réglage d'instance (`SiteConfiguration.maintenance_*` : début, durée de 1 à 240 min, message, version en service à l'annonce, notifiée). Règles dans `apps/system/annonce.py` (`publier()`, `retirer()`, `lancer()`, `annonce()`), journalisées (`entity_type='instance'`, visibilité `system`).
+- **Notification** : facultative, à chaque compte actif non anonymisé (`system_alert`, `reference='annonce_mise_a_jour'`), e-mail en option. Retirer une annonce notifiée et pas commencée prévient de l'annulation, sans e-mail.
+- **Lecture** : `GET /api/system/annonce/` — public, **sans authentification ni limite de débit** (chaque onglet l'interroge ; un jeton périmé ou la limite anonyme partagée par adresse ne doivent pas le faire échouer). Gestion : `GET/PUT/DELETE /api/system/annonce/gestion/` (super admin), qui donne aussi `utilisateurs_actifs` (`derniere_activite` du dernier quart d'heure, hors soi).
+- **Fin d'une annonce**, sans geste : durée écoulée, autre version que celle en service à l'annonce, ou résultat de mise à jour écrit par l'hôte après le début (`update_result.json`, mise à jour défaite comprise).
+- **Lancer la mise à jour** (`trigger-update/`) appelle `lancer()` : sans annonce, une annonce commencée est posée (15 min, sans notification) ; annoncée pour plus tard, elle est avancée à maintenant.
+- **Écran** : `AnnonceMiseAJourService` interroge l'annonce (2 min au repos, 30 s à moins d'un quart d'heure, 15 s pendant), garde l'annonce quand le serveur ne répond plus, et compare la version à celle vue au chargement de l'onglet (`faite`). Le bandeau `app-annonce-mise-a-jour` est monté dans `app.component.html` (toutes les pages, connexion comprise), sans dépendance Material (bundle initial). Pendant la mise à jour, `erreurReseauInterceptor` remplace « connexion perdue » par `errors.reseau.miseAJour`. Jamais de rechargement d'office.
+
 ### Supervision des tâches de fond (#844)
 
 - `system.battement`, planifié par beat toutes les 5 minutes, est exécuté par le worker, qui note son passage dans `LOG_DIR/battement-taches`. La page interroge aussi le worker (`ping`).
@@ -93,10 +102,13 @@ Mode d'emploi détaillé : [Installation, §§ 6 et 7](../../documentation/docs/
 | `backend/apps/system/api_views.py` | `GET /api/system/version/`, `alerte_sauvegarde()` |
 | `backend/apps/system/supervision.py` | Battement et `taches_alerte` |
 | `frontend/src/app/features/admin/admin-update/` | Page *Administration › Mise à jour* |
+| `backend/apps/system/annonce.py` | Annonce de la mise à jour (#938) |
+| `frontend/src/app/core/services/annonce-mise-a-jour.service.ts`, `shared/components/annonce-mise-a-jour/` | Suivi de l'annonce et bandeau (#938) |
 
 ## Tests
 
 - `packaging/tests/test_maintenance.py` (serveur simulé, un test par cas d'échec), `packaging/tests/test_compose_paquet.py`
+- `backend/tests/apps/system/test_annonce_938.py` (annonce, droits, notification, fin d'une annonce, lancement)
 - `backend/tests/apps/system/test_cicada_db.py` (vrai PostgreSQL, client 17 requis), `test_supervision_taches.py`, `test_api.py`
 - Bancs `upgrade-rollback` et `upgrade-rollback-external` (`packaging/vm-bench/`), hors CI
 

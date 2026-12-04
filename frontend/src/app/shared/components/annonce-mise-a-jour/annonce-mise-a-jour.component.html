@@ -1,0 +1,40 @@
+@switch (etape()) {
+  @case ('prevue') {
+    <div class="annonce annonce--prevue" [class.annonce--imminente]="imminente()" role="status"
+         data-testid="annonce-mise-a-jour">
+      <i class="fi fi-rr-info" aria-hidden="true"></i>
+      <span>
+        @if (imminente()) {
+          <strong>{{ 'annonceMiseAJour.imminente' | translate:{ minutes: minutes() } }}</strong>
+        } @else {
+          <strong>{{ 'annonceMiseAJour.prevue' | translate:{ quand: quand(), duree: annonce()?.duree_minutes } }}</strong>
+        }
+        {{ 'annonceMiseAJour.enregistrerAvant' | translate }}
+        @if (annonce()?.message) {
+          <span class="annonce__message">{{ annonce()?.message }}</span>
+        }
+      </span>
+    </div>
+  }
+  @case ('en_cours') {
+    <div class="annonce annonce--en-cours" role="alert" data-testid="annonce-mise-a-jour">
+      <i class="fi fi-rr-refresh" aria-hidden="true"></i>
+      <span>
+        <strong>{{ 'annonceMiseAJour.enCours' | translate }}</strong>
+        {{ 'annonceMiseAJour.saisieConservee' | translate }}
+      </span>
+    </div>
+  }
+  @case ('faite') {
+    <div class="annonce annonce--faite" role="status" data-testid="annonce-mise-a-jour">
+      <i class="fi fi-rr-check-circle" aria-hidden="true"></i>
+      <span>
+        <strong>{{ 'annonceMiseAJour.faite' | translate:{ version: nouvelleVersion() } }}</strong>
+        {{ 'annonceMiseAJour.rechargerApres' | translate }}
+      </span>
+      <button type="button" class="annonce__bouton" (click)="recharger()" data-testid="annonce-recharger">
+        {{ 'annonceMiseAJour.recharger' | translate }}
+      </button>
+    </div>
+  }
+}

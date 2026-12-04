@@ -177,4 +177,9 @@
       </div>
     }
   </section>
+
+  <!-- #938 — annoncer la mise à jour à tous les utilisateurs -->
+  <section class="update-section">
+    <app-admin-annonce (etatChange)="annonce.set($event)"></app-admin-annonce>
+  </section>
 </div>

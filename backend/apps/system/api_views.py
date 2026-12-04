@@ -13,7 +13,9 @@ from rest_framework.response import Response
 from rest_framework import status
 
 from config.version import __version__
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
+
+from apps.core.models import SiteConfiguration
 
 from apps.users.permissions import IsSuperAdmin
 
@@ -356,7 +358,154 @@ class SystemTriggerUpdateView(APIView):
                 {'error': f'Impossible d\'écrire le trigger: {e}'},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+        # #938 — chaque écran ouvert affiche « mise à jour en cours ».
+        from . import annonce
+        annonce.lancer(request.user)
         return Response({
             'success': True,
             'message': f'Mise à jour vers {version} programmée. Elle sera effectuée dans quelques instants.',
         })
+
+
+# ---------------------------------------------------------------------------
+# #938 — Annonce d'une mise à jour à tous les utilisateurs
+# ---------------------------------------------------------------------------
+
+ANNONCE = inline_serializer('SystemAnnonce', fields={
+    'debut': serializers.DateTimeField(),
+    'fin': serializers.DateTimeField(help_text="Début + durée prévue."),
+    'duree_minutes': serializers.IntegerField(),
+    'message': serializers.CharField(allow_blank=True),
+    'commencee': serializers.BooleanField(help_text="L'heure annoncée est passée."),
+})
+
+ETAT_ANNONCE = inline_serializer('SystemAnnonceEtat', fields={
+    'annonce': ANNONCE,
+    'version': serializers.CharField(
+        help_text="Version qui tourne : un écran ouvert la compare à celle qu'il a vue au "
+                  "chargement pour savoir que la mise à jour est faite."),
+    'mise_a_jour_lancee': serializers.BooleanField(
+        help_text="Le super admin a lancé la mise à jour, l'hôte ne l'a pas encore prise."),
+})
+
+
+def _etat_annonce():
+    from . import annonce
+    resultat = _read_json(UPDATE_RESULT_FILE) or {}
+    return {
+        'annonce': annonce.annonce(fin_constatee=_date(resultat.get('timestamp'))),
+        'version': __version__,
+        'mise_a_jour_lancee': UPDATE_TRIGGER_FILE.exists(),
+    }
+
+
+class SystemAnnonceView(APIView):
+    """
+    GET /api/system/annonce/
+    Annonce de mise à jour en vigueur, pour le bandeau de chaque écran (#938).
+
+    Public, y compris la page de connexion. Sans authentification (un jeton
+    périmé ne doit pas faire échouer l'appel, que chaque onglet répète) et
+    sans limite de débit (même raison que /api/health/ : chaque onglet
+    l'interroge, et la limite des appels anonymes est partagée par adresse).
+    """
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = []
+
+    @extend_schema(
+        operation_id='system_annonce_retrieve',
+        summary="Annonce de mise à jour",
+        description="Annonce en vigueur (`annonce` nulle sinon), version en service et mise à "
+                    "jour lancée. Public, sans limite de débit (#938).",
+        auth=[],
+        responses={200: ETAT_ANNONCE},
+        tags=[TAG],
+    )
+    def get(self, request: Request) -> Response:
+        return Response(_etat_annonce())
+
+
+class AnnonceDemandeSerializer(serializers.Serializer):
+    debut = serializers.DateTimeField()
+    duree_minutes = serializers.IntegerField(min_value=1, max_value=240)
+    message = serializers.CharField(required=False, allow_blank=True, max_length=1000, default='')
+    notifier = serializers.BooleanField(
+        required=False, default=False,
+        help_text="Notification dans l'application à chaque compte actif.")
+    email = serializers.BooleanField(
+        required=False, default=False,
+        help_text="Avec `notifier` : la notification part aussi par e-mail.")
+
+    def validate_debut(self, value):
+        from django.utils import timezone
+        from . import annonce
+        if value < timezone.now() - annonce.MARGE_PASSE:
+            raise serializers.ValidationError("La date annoncée est déjà passée.")
+        return value
+
+
+class SystemAnnonceGestionView(APIView):
+    """
+    GET / PUT / DELETE /api/system/annonce/gestion/
+    Annoncer une mise à jour, la retirer (#938). Super admin uniquement.
+    """
+    permission_classes = [IsSuperAdmin]
+
+    def _reponse(self, request, **extra):
+        from . import annonce
+        return Response({
+            **_etat_annonce(),
+            'notifiee': SiteConfiguration.get_instance().maintenance_notifiee,
+            'utilisateurs_actifs': annonce.utilisateurs_actifs(exclure=request.user),
+            **extra,
+        })
+
+    @extend_schema(
+        operation_id='system_annonce_gestion_retrieve',
+        summary="Annonce de mise à jour (gestion)",
+        description="État de l'annonce, et nombre de personnes passées sur CICADA dans les 15 "
+                    "dernières minutes (hors soi). Réservé au super administrateur.",
+        responses={200: OpenApiResponse(description="État de l'annonce"), 401: REPONSE_401,
+                   403: REPONSE_403},
+        tags=[TAG],
+    )
+    def get(self, request: Request) -> Response:
+        return self._reponse(request)
+
+    @extend_schema(
+        operation_id='system_annonce_gestion_update',
+        summary="Annoncer une mise à jour",
+        description="Pose ou remplace l'annonce ; avec `notifier`, une notification part à chaque "
+                    "compte actif (et un e-mail avec `email`). Réservé au super administrateur.",
+        request=AnnonceDemandeSerializer,
+        responses={200: OpenApiResponse(description="État de l'annonce, `notifies`"),
+                   400: OpenApiResponse(description="Date passée, durée hors de 1 à 240 minutes"),
+                   401: REPONSE_401, 403: REPONSE_403},
+        tags=[TAG],
+    )
+    def put(self, request: Request) -> Response:
+        from . import annonce
+        data = AnnonceDemandeSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        v = data.validated_data
+        resultat = annonce.publier(
+            request.user, debut=v['debut'], duree_minutes=v['duree_minutes'],
+            message=v.get('message', ''), notifier=v['notifier'],
+            email=v['notifier'] and v['email'])
+        return self._reponse(request, notifies=resultat['notifies'])
+
+    @extend_schema(
+        operation_id='system_annonce_gestion_destroy',
+        summary="Retirer l'annonce de mise à jour",
+        description="Retire l'annonce ; si elle avait été notifiée et n'a pas commencé, chacun "
+                    "est prévenu de l'annulation (sans e-mail).",
+        request=None,
+        responses={200: OpenApiResponse(description="État de l'annonce, `notifies`"),
+                   401: REPONSE_401, 403: REPONSE_403},
+        tags=[TAG],
+    )
+    def delete(self, request: Request) -> Response:
+        from . import annonce
+        n = annonce.retirer(request.user)
+        return self._reponse(request, notifies=n)

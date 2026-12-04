@@ -112,3 +112,16 @@ Une session dure au plus 7 jours à compter de la connexion. Dix minutes avant l
 À l'échéance, la page de connexion s'ouvre avec le message « Votre session a expiré. Reconnectez-vous : vous reviendrez sur la page que vous quittiez. » Reconnectez-vous : la page que vous quittiez se rouvre.
 
 Votre session se ferme aussi avant son échéance si votre mot de passe est changé ou si votre compte est désactivé. En revanche, une coupure réseau ou un redémarrage du serveur ne vous déconnecte pas : l'action en cours échoue, vous restez sur votre page et pouvez réessayer.
+
+## 3.1.8. Pendant une mise à jour de CICADA
+
+Quand l'administrateur de votre instance annonce une mise à jour, un bandeau s'affiche en haut de toutes les pages, page de connexion comprise. Il suit la mise à jour sans que vous ayez à recharger la page :
+
+- **avant** (bandeau jaune) : « Mise à jour de CICADA prévue le … , pour environ … minutes. » Enregistrez vos saisies avant l'heure annoncée. À moins d'un quart d'heure, le bandeau compte les minutes restantes ;
+- **pendant** (bandeau rouge) : « Mise à jour de CICADA en cours. » CICADA ne répond pas. **Ne rechargez pas la page** : une saisie non enregistrée reste à l'écran. Si vous cliquez sur « Enregistrer », le message « CICADA est en cours de mise à jour : la demande n'a pas abouti » s'affiche ; recommencez quand CICADA répond de nouveau ;
+- **après** (bandeau vert) : « CICADA a été mis à jour (version …). » Enregistrez votre saisie en cours, puis cliquez sur « **Recharger la page** » pour utiliser la nouvelle version.
+
+Vous pouvez aussi recevoir une notification annonçant la date de la mise à jour, dans la cloche, et selon le choix de l'administrateur par e-mail.
+
+!!! tip "Vais-je perdre ce que je suis en train de saisir ?"
+    Non, tant que vous gardez la page ouverte : la mise à jour ne vous déconnecte pas, et votre saisie reste à l'écran. Ce qui n'a pas été enregistré se perd seulement si vous rechargez ou fermez la page avant de l'avoir enregistré.
