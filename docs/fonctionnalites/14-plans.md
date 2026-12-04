@@ -117,7 +117,7 @@ Règles dans `apps/plans/suivi_version.py` (paramétrable par modèles, pour la 
 ### Supprimer une version (`POST …/delete-version/`, #348)
 
 - Depuis la page « Paramètres du plan de gestion » (`/plans/:slug/parametres`, `PlanSettingsComponent`, sous-entrée de « Vue d'ensemble » visible des gestionnaires). On ne supprime que la version affichée ; la page sert aussi aux imports ([19. Exports et imports](19-exports-imports.md)).
-- **Seul un brouillon se supprime** ; une version validée ou archivée s'archive. Exception : le super admin (409 `version_non_brouillon` sinon). Même règle à l'écran (`canDeleteVersion`).
+- **Seul un brouillon se supprime** ; une version validée ou archivée s'archive. Exception : le super admin (409 `version_non_brouillon` sinon). Même règle à l'écran (`canDeleteVersion`). Les actions du plan partent avec lui (#941) : une action tient au plan par ses métriques (plusieurs-à-plusieurs), la cascade n'emporterait que la liaison ; le signal `supprimer_les_actions_du_plan` (`signals.py`, `pre_delete`) les supprime d'abord, sauf celles qu'un autre plan porte encore (`actions_propres_au_plan()`).
 - Efface le plan et tout son contenu (cascade), pas les sites, comptes ni organismes liés. Les enfants sont rattachés au parent du plan supprimé, puis les versions sont renumérotées par rang (`renumber_versions_per_rang()`). Les acteurs du plan sont notifiés.
 - `DELETE /api/plans/plans/{id}/` suit la règle de verrou commune : brouillon seulement, pour tous.
 

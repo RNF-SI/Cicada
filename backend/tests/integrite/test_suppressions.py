@@ -179,3 +179,40 @@ def test_supprimer_un_plan_ne_laisse_aucune_ligne_de_son_arborescence():
     assert not ResultatAttendu.objects.filter(pk=ra.pk).exists()
     assert not Indicateur.objects.filter(pk=metrique.id_indicateur_id).exists()
     assert not Metrique.objects.filter(pk=metrique.pk).exists()
+
+
+@pytest.mark.parametrize('route', ['destroy', 'delete-version'])
+def test_supprimer_un_plan_supprime_ses_actions(route):
+    """#941 — une action tient à son plan par ses métriques (plusieurs-à-plusieurs) :
+    la cascade n'emportait que la liaison, l'action restait en base, fantôme,
+    avec sa programmation et ses postes."""
+    from apps.plans.access import plan_operation_ids
+    from apps.plans.models_operations import Operation, OperationAnnee
+
+    pc = construire_plan_complet()
+    actions = plan_operation_ids(pc.plan)
+    assert pc.action.pk in actions
+
+    client = _client(pc.admin)
+    if route == 'destroy':
+        reponse = client.delete(f'/api/plans/plans/{pc.plan.pk}/?effacer_suivi=1')
+    else:
+        reponse = client.post(f'/api/plans/plans/{pc.plan.pk}/delete-version/?effacer_suivi=1')
+    assert reponse.status_code in (200, 204), reponse.content[:300]
+
+    assert not Operation.objects.filter(pk__in=actions).exists()
+    assert not OperationAnnee.tous.filter(id_operation__in=actions).exists()
+
+
+def test_une_action_liee_aussi_a_un_autre_plan_reste():
+    """Une action qu'une métrique d'un autre plan porte encore n'est pas supprimée."""
+    from apps.plans.models_operations import Operation
+
+    pc = construire_plan_complet()
+    autre = construire_plan_complet()
+    pc.action.metriques.add(autre.metrique)
+
+    reponse = _client(pc.admin).delete(f'/api/plans/plans/{pc.plan.pk}/?effacer_suivi=1')
+    assert reponse.status_code in (200, 204), reponse.content[:300]
+
+    assert Operation.objects.filter(pk=pc.action.pk).exists()
