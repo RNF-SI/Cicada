@@ -305,12 +305,14 @@ jobs:
         run: |
           docker compose up -d db redis web
           echo "Waiting for backend health check..."
-          for i in $(seq 1 60); do
+          # Jusqu'à 5 minutes, comme le start_period du healthcheck de docker-compose.yml :
+          # le premier démarrage (migrations + référentiels) prend 85 à 125 s selon le runner.
+          for i in $(seq 1 150); do
             if curl -sf http://localhost:8000/api/auth/health/ > /dev/null 2>&1; then
               echo "Backend is ready!"
               break
             fi
-            if [ $i -eq 60 ]; then
+            if [ $i -eq 150 ]; then
               echo "Backend failed to start"
               docker compose logs web
               exit 1
