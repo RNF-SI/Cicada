@@ -114,9 +114,13 @@ Pour ne pas enfermer tout le monde dehors, CICADA refuse de masquer le formulair
 
 Si « Se déconnecter aussi du fournisseur » est coché (par défaut), quitter CICADA ferme aussi la session chez le fournisseur, puis ramène sur la page de connexion de CICADA (l'adresse après déconnexion, à déclarer chez le fournisseur). Sans cela, « Se connecter avec … » rouvrirait CICADA sans rien demander sur un poste partagé. « Tester » indique si le fournisseur propose cette déconnexion.
 
+La même case règle ce qui se passe quand **CICADA refuse une personne que le fournisseur vient d'identifier** (rôle exigé absent, compte inconnu, désactivé…). Cochée, CICADA ferme aussitôt sa session chez le fournisseur, puis affiche la raison du refus sur la page de connexion : à l'essai suivant, le fournisseur redemande l'identifiant et le mot de passe, et la personne peut choisir un autre compte. Elle est alors aussi déconnectée des autres applications ouvertes avec ce compte chez le fournisseur.
+
+Décochée, la session du fournisseur reste ouverte : chaque nouvel essai ramène le même compte, donc le même refus. Pour changer de compte, la personne doit d'abord se déconnecter chez le fournisseur.
+
 ## Cas d'erreur
 
-Un refus ramène sur la page de connexion avec un message ; l'adresse porte la raison (`/auth/login?sso_erreur=<raison>`). Chaque connexion ou refus est aussi écrit dans `/var/log/cicada/audit.log`, avec son motif et l'adresse du poste.
+Un refus ramène sur la page de connexion avec un message ; l'adresse porte la raison (`/auth/login?sso_erreur=<raison>`). Après un refus prononcé par CICADA sur une personne identifiée, le retour passe par la [déconnexion du fournisseur](#deconnexion) et l'adresse devient `/auth/login?state=sso_erreur.<raison>`. Chaque connexion ou refus est aussi écrit dans `/var/log/cicada/audit.log`, avec son motif et l'adresse du poste.
 
 | Raison | Cause probable | Que faire |
 |--------|----------------|-----------|

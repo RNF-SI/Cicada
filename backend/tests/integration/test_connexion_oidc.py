@@ -131,10 +131,15 @@ def parcours(idp, fournisseur, claims, acces=None, client=None, suite='/plans'):
 
 
 def erreur(reponse):
+    """Raison du refus, lue sur la page de connexion ou, après identification, dans l'état de la déconnexion (#952)."""
     assert reponse.status_code == 302
     url = urlparse(reponse['Location'])
-    assert url.path == '/auth/login', reponse['Location']
-    return parse_qs(url.query)['sso_erreur'][0]
+    if url.path == '/auth/login':
+        return parse_qs(url.query)['sso_erreur'][0]
+    assert f'{url.scheme}://{url.netloc}{url.path}' == META['end_session_endpoint'], reponse['Location']
+    etat = parse_qs(url.query)['state'][0]
+    assert etat.startswith('sso_erreur.'), etat
+    return etat.removeprefix('sso_erreur.')
 
 
 def ticket(client, retour):
@@ -381,6 +386,89 @@ class TestRattachement:
         assert not CompteFournisseur.objects.exists()
         _client, retour = parcours(idp, fournisseur, {})
         assert erreur(retour) == 'compte_inconnu'
+
+
+# --------------------------------------------------------------------------- #
+# Refus après identification : la session du fournisseur est fermée (#952)
+# --------------------------------------------------------------------------- #
+
+def sortie(reponse):
+    """Paramètres du passage par la fin de session du fournisseur."""
+    assert reponse.status_code == 302
+    url = urlparse(reponse['Location'])
+    assert f'{url.scheme}://{url.netloc}{url.path}' == META['end_session_endpoint'], reponse['Location']
+    return {cle: valeurs[0] for cle, valeurs in parse_qs(url.query).items()}
+
+
+def _sans_le_role(fournisseur):
+    fournisseur.role_requis = 'cicada'
+    fournisseur.save()
+    UserFactory(email='camille@rnf.example')
+    return {}
+
+
+def _deja_lie(fournisseur):
+    compte = UserFactory(email='camille@rnf.example')
+    CompteFournisseur.objects.create(compte=compte, fournisseur=fournisseur, sujet='kc-autre')
+    return {}
+
+
+REFUS = {
+    'acces_refuse': _sans_le_role,
+    'compte_inconnu': lambda f: {},
+    'email_absent': lambda f: {'email': ''},
+    'email_non_verifie': lambda f: UserFactory(email='camille@rnf.example') and {'email_verified': False},
+    'compte_deja_lie': _deja_lie,
+    'compte_desactive': lambda f: UserFactory(email='camille@rnf.example', active=False) and {},
+    'compte_en_attente': lambda f: UserFactory(email='camille@rnf.example', pending_validation=True) and {},
+}
+
+
+class TestRefusApresIdentification:
+    """
+    Refusée par CICADA, la personne reste connue du fournisseur : sans fermer
+    sa session chez lui, l'essai suivant ramène la même identité, donc le même
+    refus, sans qu'elle puisse choisir un autre compte.
+    """
+
+    @pytest.mark.parametrize('code', sorted(REFUS))
+    def test_le_refus_ferme_la_session_du_fournisseur(self, idp, fournisseur, code):
+        claims = REFUS[code](fournisseur)
+        _client, retour = parcours(idp, fournisseur, claims)
+        params = sortie(retour)
+        # La raison revient à la page de connexion par l'état de la déconnexion.
+        assert params['state'] == f'sso_erreur.{code}'
+        assert params['client_id'] == CLIENT
+        assert params['post_logout_redirect_uri'].endswith('/auth/login')
+        # Le jeton de la personne refusée : le fournisseur ferme SA session, sans confirmation.
+        assert jwt.decode(params['id_token_hint'], options={'verify_signature': False})['sub'] == 'kc-1'
+        assert erreur(retour) == code
+
+    def test_un_refus_avant_l_identification_ne_ferme_rien(self, idp, fournisseur):
+        client = APIClient()
+        client.get(f'/api/auth/oidc/{fournisseur.code}/connexion/')
+        retour = client.get(f'/api/auth/oidc/{fournisseur.code}/retour/', {'code': 'c', 'state': 'autre'})
+        assert urlparse(retour['Location']).path == '/auth/login'
+
+    def test_reglage_sans_deconnexion_du_fournisseur(self, idp, fournisseur):
+        """« Se déconnecter aussi du fournisseur » décoché : sa session n'est jamais fermée par CICADA."""
+        fournisseur.deconnexion_fournisseur = False
+        fournisseur.save()
+        _client, retour = parcours(idp, fournisseur, {})
+        assert urlparse(retour['Location']).path == '/auth/login'
+        assert erreur(retour) == 'compte_inconnu'
+
+    def test_fournisseur_sans_fin_de_session(self, idp, fournisseur, monkeypatch):
+        sans = {cle: valeur for cle, valeur in META.items() if cle != 'end_session_endpoint'}
+        monkeypatch.setattr(oidc, 'metadonnees', lambda *a, **k: sans)
+        _client, retour = parcours(idp, fournisseur, {})
+        assert urlparse(retour['Location']).path == '/auth/login'
+        assert erreur(retour) == 'compte_inconnu'
+
+    def test_une_connexion_reussie_ne_passe_pas_par_la_deconnexion(self, idp, fournisseur):
+        UserFactory(email='camille@rnf.example')
+        _client, retour = parcours(idp, fournisseur, {})
+        assert urlparse(retour['Location']).path == '/auth/retour'
 
 
 # --------------------------------------------------------------------------- #

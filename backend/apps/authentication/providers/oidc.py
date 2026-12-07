@@ -53,6 +53,8 @@ SEL_TICKET = 'cicada.oidc.ticket'
 COOKIE_ETAT = 'cicada_oidc'
 COOKIE_TICKET = 'cicada_oidc_ticket'
 CHEMIN_COOKIES = '/api/auth/'
+#: Raison d'un refus, rendue par le fournisseur à la page de connexion (#952).
+PREFIXE_ETAT_REFUS = 'sso_erreur.'
 ALGORITHMES = ('RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'ES512')
 
 
@@ -466,8 +468,13 @@ def lire_ticket(ticket, lien_navigateur):
     return compte, fournisseur, donnees.get('i', ''), donnees.get('s', '')
 
 
-def deconnexion(fournisseur, id_token, racine):
-    """Adresse de fin de session chez le fournisseur, ou '' (rien à faire)."""
+def deconnexion(fournisseur, id_token, racine, etat=None):
+    """
+    Adresse de fin de session chez le fournisseur, ou '' (rien à faire).
+
+    `etat` : valeur que le fournisseur rend telle quelle à la page de
+    connexion (paramètre `state` de la déconnexion OpenID Connect).
+    """
     if not fournisseur.deconnexion_fournisseur:
         return ''
     try:
@@ -479,7 +486,25 @@ def deconnexion(fournisseur, id_token, racine):
     params = {'client_id': fournisseur.client_id, 'post_logout_redirect_uri': adresse_apres_deconnexion(racine)}
     if id_token:
         params['id_token_hint'] = id_token
+    if etat:
+        params['state'] = etat
     return fin + ('&' if '?' in fin else '?') + urlencode(params)
+
+
+def sortie_apres_refus(fournisseur, identite, racine, code):
+    """
+    Refus prononcé par CICADA **après** l'identification (#952) : adresse qui
+    ferme la session de la personne chez le fournisseur, ou '' (rien à fermer).
+
+    Sans cela, le fournisseur réutilise sa session à l'essai suivant et rend
+    la même identité, donc le même refus, sans laisser choisir un autre
+    compte. La raison du refus voyage dans l'état de la déconnexion : la page
+    de connexion l'affiche comme un `sso_erreur`. Il faut le jeton de la
+    personne : sans lui, le fournisseur demanderait une confirmation.
+    """
+    if not identite.id_token:
+        return ''
+    return deconnexion(fournisseur, identite.id_token, racine, etat=PREFIXE_ETAT_REFUS + code)
 
 
 # --------------------------------------------------------------------------- #

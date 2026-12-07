@@ -17,6 +17,9 @@ export const SSO_ERREURS = [
   'email_non_verifie', 'compte_deja_lie', 'compte_inconnu', 'compte_desactive', 'compte_en_attente',
 ];
 
+/** #952 — raison d'un refus rendue par la déconnexion du fournisseur (`PREFIXE_ETAT_REFUS` côté serveur). */
+const SSO_ETAT_REFUS = 'sso_erreur.';
+
 @Component({
   selector: 'app-login',
   standalone: true,
@@ -79,7 +82,11 @@ export class LoginComponent {
   private lireMotif(): void {
     const params = this.route.snapshot.queryParams;
     this.sessionExpiree.set(params['raison'] === 'session-expiree');
-    const erreur = params['sso_erreur'];
+    // #952 — une personne identifiée mais refusée revient par la déconnexion du
+    // fournisseur, qui rend la raison dans `state` (« sso_erreur.<raison> »).
+    const etat = params['state'];
+    const erreur = params['sso_erreur']
+      ?? (typeof etat === 'string' && etat.startsWith(SSO_ETAT_REFUS) ? etat.slice(SSO_ETAT_REFUS.length) : undefined);
     this.ssoErreur.set(typeof erreur === 'string' && SSO_ERREURS.includes(erreur) ? erreur : erreur ? 'inconnue' : null);
   }
 

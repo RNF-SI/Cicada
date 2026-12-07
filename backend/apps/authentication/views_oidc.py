@@ -97,9 +97,12 @@ class OidcRetourView(APIView):
         summary="Retour du fournisseur d'identité",
         description=(
             "Adresse de retour à déclarer chez le fournisseur. Vérifie la réponse, rattache la personne à "
-            "son compte CICADA, puis redirige vers `/auth/retour?ticket=…` (ou `/auth/login?sso_erreur=…`)."
+            "son compte CICADA, puis redirige vers `/auth/retour?ticket=…` (ou `/auth/login?sso_erreur=…`). "
+            "Une personne identifiée mais refusée par CICADA passe d'abord par la fin de session du "
+            "fournisseur, qui la ramène sur `/auth/login?state=sso_erreur.<raison>` : elle peut ainsi "
+            "choisir un autre compte (#952)."
         ),
-        responses={302: OpenApiResponse(description="Vers l'application.")},
+        responses={302: OpenApiResponse(description="Vers l'application, ou vers la fin de session du fournisseur.")},
     )
     def get(self, request, code):
         ip = echecs.adresse(request)
@@ -112,6 +115,7 @@ class OidcRetourView(APIView):
             reponse = _vers_connexion('refus_fournisseur')
             reponse.delete_cookie(oidc.COOKIE_ETAT, path=oidc.CHEMIN_COOKIES)
             return reponse
+        etat = identite = None
         try:
             etat = oidc.lire_etat(fournisseur, request.COOKIES.get(oidc.COOKIE_ETAT),
                                   request.query_params.get('state'))
@@ -119,7 +123,11 @@ class OidcRetourView(APIView):
             compte = oidc.compte_pour(fournisseur, identite)
         except oidc.ErreurOidc as exc:
             journal_connexion.refus(code, ip, f'oidc-{exc.journal}')
-            reponse = _vers_connexion(exc.code)
+            # #952 — refusée après s'être identifiée, la personne garde sa
+            # session chez le fournisseur : on la ferme, sinon l'essai suivant
+            # ramène le même compte et le même refus.
+            sortie = oidc.sortie_apres_refus(fournisseur, identite, etat['r'], exc.code) if identite else ''
+            reponse = HttpResponseRedirect(sortie) if sortie else _vers_connexion(exc.code)
             reponse.delete_cookie(oidc.COOKIE_ETAT, path=oidc.CHEMIN_COOKIES)
             return reponse
 
