@@ -135,10 +135,12 @@ class TestSystemVersionEndpoint:
         """When update file exists, returns its content."""
         admin = SuperAdminFactory()
         api_client.force_authenticate(user=admin)
+        # Toujours plus récente que la version installée (1.0.0 a rendu
+        # « 0.2.0 » plus ancienne : elle n'était alors plus proposée).
         update_data = {
             'current_version': '0.0.1',
             'update_available': True,
-            'latest_version': '0.2.0',
+            'latest_version': '999.0.0',
             'last_check': '2026-03-16T10:00:00Z',
         }
         with patch.object(Path, 'exists', return_value=True), \
@@ -147,7 +149,7 @@ class TestSystemVersionEndpoint:
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
         assert data['update_available'] is True
-        assert data['latest_version'] == '0.2.0'
+        assert data['latest_version'] == '999.0.0'
         assert data['last_check'] == '2026-03-16T10:00:00Z'
 
     def test_installed_version_prevails_over_heartbeat_file(self, api_client):
