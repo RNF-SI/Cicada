@@ -211,7 +211,8 @@ class FournisseurIdentiteSerializer(serializers.ModelSerializer):
     class Meta:
         model = FournisseurIdentite
         fields = ['id', 'code', 'libelle', 'issuer', 'client_id', 'client_secret', 'secret_defini', 'scopes',
-                  'role_requis', 'nouveaux_comptes', 'deconnexion_fournisseur', 'actif', 'ordre',
+                  'role_requis', 'nouveaux_comptes', 'reprendre_organisme', 'creer_organismes',
+                  'deconnexion_fournisseur', 'actif', 'ordre',
                   'comptes_lies', 'adresse_retour', 'adresse_apres_deconnexion']
         read_only_fields = ['id']
 

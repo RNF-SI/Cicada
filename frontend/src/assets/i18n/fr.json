@@ -1430,6 +1430,11 @@
           "refuser": "Refusée (compte CICADA requis)",
           "creer": "Compte créé"
         },
+        "organisme": {
+          "jamais": "Jamais repris du fournisseur",
+          "repris": "Repris du fournisseur, s'il existe dans CICADA",
+          "reprisEtCree": "Repris du fournisseur, créé s'il manque"
+        },
         "motDePasse": "Proposer la connexion par identifiant et mot de passe",
         "motDePasseAide": "Décochée, la page de connexion ne montre plus que les boutons des fournisseurs, et le mot de passe oublié comme l'inscription dans CICADA sont fermés. Il faut un fournisseur actif, et vous devez vous y être connecté au moins une fois. Secours sur le serveur : python manage.py connexion_locale.",
         "champs": {
@@ -1442,6 +1447,9 @@
           "scopes": "Portées demandées",
           "creer": "Créer le compte d'une personne inconnue de CICADA",
           "nouveaux": "Personne sans compte CICADA",
+          "reprendreOrganisme": "Reprendre l'organisme transmis par le fournisseur",
+          "creerOrganismes": "Créer l'organisme inconnu de CICADA",
+          "organisme": "Organisme d'un compte sans organisme",
           "deconnexion": "Se déconnecter aussi du fournisseur",
           "actif": "Actif",
           "adresseRetour": "Adresse de retour",
@@ -1457,7 +1465,9 @@
           "secretDefini": "Déjà enregistré : laissez vide pour le garder.",
           "roleRequis": "Vide : toute personne connue du fournisseur. Sinon, seules celles qui ont ce rôle (du royaume ou du client) ou ce groupe entrent ; revérifié à chaque connexion.",
           "scopes": "« openid » est obligatoire.",
-          "creer": "Décochée, seules les personnes qui ont déjà un compte CICADA (même adresse email) entrent. Cochée, les autres reçoivent un compte de simple utilisateur, sans organisme ni droit.",
+          "creer": "Décochée, seules les personnes qui ont déjà un compte CICADA (même adresse email) entrent. Cochée, les autres reçoivent un compte de simple utilisateur, sans droit, et sans organisme si le fournisseur n'en transmet pas.",
+          "reprendreOrganisme": "Un compte sans organisme reçoit, une seule fois, l'organisme que le fournisseur transmet (uuid_organisme, nom_organisme, id_organisme) : celui de même identifiant, à défaut de même nom. Un organisme déjà assigné dans CICADA n'est jamais modifié.",
+          "creerOrganismes": "Décochée, un organisme que CICADA ne connaît pas laisse le compte sans organisme, et vous en êtes prévenu. Cochée, il est créé avec le nom et l'identifiant transmis.",
           "deconnexion": "En quittant CICADA, la personne est aussi déconnectée du fournisseur.",
           "actif": "Le bouton apparaît sur la page de connexion."
         },

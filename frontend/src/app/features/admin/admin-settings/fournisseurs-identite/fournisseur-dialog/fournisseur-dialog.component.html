@@ -61,6 +61,16 @@
       <app-checkbox formControlName="creer"
                     [label]="'admin.settings.fournisseurs.champs.creer' | translate"
                     [mention]="'admin.settings.fournisseurs.aides.creer' | translate"></app-checkbox>
+      <app-checkbox formControlName="reprendre_organisme"
+                    [label]="'admin.settings.fournisseurs.champs.reprendreOrganisme' | translate"
+                    [mention]="'admin.settings.fournisseurs.aides.reprendreOrganisme' | translate"
+                    data-testid="fournisseur-reprendre-organisme"></app-checkbox>
+      @if (form.controls.reprendre_organisme.value) {
+        <app-checkbox formControlName="creer_organismes"
+                      [label]="'admin.settings.fournisseurs.champs.creerOrganismes' | translate"
+                      [mention]="'admin.settings.fournisseurs.aides.creerOrganismes' | translate"
+                      data-testid="fournisseur-creer-organismes"></app-checkbox>
+      }
       <app-checkbox formControlName="deconnexion_fournisseur"
                     [label]="'admin.settings.fournisseurs.champs.deconnexion' | translate"
                     [mention]="'admin.settings.fournisseurs.aides.deconnexion' | translate"></app-checkbox>

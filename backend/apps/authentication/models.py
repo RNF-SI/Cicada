@@ -153,7 +153,9 @@ class FournisseurIdentite(models.Model):
     fournisseur actif ajoute un bouton « Se connecter avec … » à la page de
     connexion. La personne s'authentifie chez lui, puis CICADA la rattache à
     un compte CICADA (`CompteFournisseur`) et ouvre une session CICADA
-    ordinaire : ses rôles et ses droits restent ceux de CICADA.
+    ordinaire : ses rôles et ses droits restent ceux de CICADA. Seul
+    l'organisme d'un compte qui n'en a pas peut venir du fournisseur
+    (`reprendre_organisme`, règles : `providers.oidc_organismes`).
 
     Le secret du client est chiffré (clé dérivée de la ``SECRET_KEY``) et n'est
     jamais renvoyé par l'API. Règles : ``apps.authentication.providers.oidc``.
@@ -181,6 +183,15 @@ class FournisseurIdentite(models.Model):
     )
     nouveaux_comptes = models.CharField(
         "Personne sans compte CICADA", max_length=20, choices=NOUVEAUX_CHOICES, default=NOUVEAUX_REFUSER,
+    )
+    reprendre_organisme = models.BooleanField(
+        "Reprendre l'organisme transmis par le fournisseur", default=False,
+        help_text="Un compte sans organisme reçoit, une seule fois, l'organisme que le fournisseur "
+                  "transmet (revendications uuid_organisme, nom_organisme, id_organisme).",
+    )
+    creer_organismes = models.BooleanField(
+        "Créer l'organisme inconnu de CICADA", default=False,
+        help_text="Décochée, un organisme transmis que CICADA ne connaît pas laisse le compte sans organisme.",
     )
     deconnexion_fournisseur = models.BooleanField(
         "Se déconnecter aussi du fournisseur", default=True,
@@ -222,6 +233,11 @@ class CompteFournisseur(models.Model):
     sujet = models.CharField("Identifiant chez le fournisseur (sub)", max_length=255)
     lie_le = models.DateTimeField(auto_now_add=True)
     derniere_connexion = models.DateTimeField(null=True, blank=True)
+    #: L'organisme n'est repris du fournisseur qu'une fois : retiré ensuite
+    #: dans CICADA, il ne revient pas à la connexion suivante.
+    organisme_pose_le = models.DateTimeField(
+        "Organisme repris du fournisseur le", null=True, blank=True,
+    )
 
     class Meta:
         db_table = '"ccd_commons"."cor_compte_fournisseur"'

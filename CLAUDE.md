@@ -170,7 +170,7 @@ Règles à appliquer en codant. Le détail, les raisons et les fichiers sont dan
 - Secrets (UsersHub, clients OIDC) chiffrés en base (Fernet / `SECRET_KEY`), **jamais renvoyés** ni journalisés.
 - **Tout émetteur de jetons passe par `reponse_connexion()` ou `sessions.ouvrir()`** : sans les claims `session_debut` / `session_fin`, le jeton ne se rafraîchit pas.
 - Désactiver un compte = `Role.active = False` (lu par `regles.compte_autorise()`, refus dès la requête suivante).
-- OIDC : jamais de JWT dans une adresse (ticket à usage unique) ; le fournisseur ne modifie jamais les droits CICADA. La session est revérifiée chez lui à chaque rafraîchissement (`oidc.reverifier()`, jeton de rafraîchissement du fournisseur chiffré dans `SessionFournisseur`, jamais côté navigateur).
+- OIDC : jamais de JWT dans une adresse (ticket à usage unique) ; le fournisseur ne modifie jamais les droits CICADA. Seule exception : l'organisme d'un compte **sans organisme**, repris une seule fois de ce que transmet le fournisseur s'il est réglé pour cela (`providers/oidc_organismes.py`) — jamais sur un compte qui en a un. La session est revérifiée chez lui à chaque rafraîchissement (`oidc.reverifier()`, jeton de rafraîchissement du fournisseur chiffré dans `SessionFournisseur`, jamais côté navigateur).
 - Front : ne clore la session que sur `sessionRefusee()` (refus du rafraîchissement) ; une coupure réseau ou un 5xx ne déconnecte jamais.
 - Impersonation : lecture seule **côté serveur** (`activite.py`), une heure au plus ; pas de « dernière activité » notée.
 - **CGU** : `CguGateComponent` monté dans `app.component.html`, **pas une MatDialog** (`AppComponent` ferme les modales à chaque navigation). Rendu Markdown par `renderMarkdown()` (échappé).

@@ -69,7 +69,7 @@ Selon les réglages de votre instance, la page de connexion propose d'autres fa�
 1. la page de connexion de votre structure s'ouvre : connectez-vous comme d'habitude ;
 2. vous revenez sur CICADA (« Connexion en cours… »), puis sur la page que vous vouliez ouvrir.
 
-CICADA vous reconnaît par votre adresse e-mail. Si vous n'avez pas encore de compte CICADA, selon le réglage de l'instance, un compte d'utilisateur simple est créé à votre première connexion, sans organisme ni accès : demandez ensuite l'accès à vos sites et plans ([§ 3.5](rejoindre-creer-site.md), [§ 3.6](consulter-plans.md)). Sinon, la connexion est refusée.
+CICADA vous reconnaît par votre adresse e-mail. Si vous n'avez pas encore de compte CICADA, selon le réglage de l'instance, un compte d'utilisateur simple est créé à votre première connexion, sans accès, rattaché à votre organisme si votre structure le transmet à CICADA : demandez ensuite l'accès à vos sites et plans ([§ 3.5](rejoindre-creer-site.md), [§ 3.6](consulter-plans.md)). Sinon, la connexion est refusée.
 
 Si la connexion n'aboutit pas, vous revenez sur la page de connexion avec un message :
 

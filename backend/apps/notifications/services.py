@@ -448,6 +448,62 @@ class NotificationService:
             )
 
     @staticmethod
+    def notify_organisme_fournisseur(user, fournisseur, constat, noms=(), organisme=None):
+        """
+        Previent les super admins de ce que la reprise de l'organisme transmis
+        par un fournisseur d'identite laisse a regarder
+        (`apps.authentication.providers.oidc_organismes`) : organisme cree,
+        organisme inconnu de CICADA, plusieurs organismes transmis, plusieurs
+        organismes de meme nom. Une fois par compte et par constat (par
+        organisme cree). In-app.
+        """
+        from .models import Notification
+
+        nom = f"{user.prenom_role or ''} {user.nom_role or ''}".strip() or user.email
+        transmis = ' », « '.join(noms)
+        action_url = "/administration/utilisateurs"
+        reference = f"organisme-fournisseur:{user.pk}:{constat}"
+        if constat == 'organisme_cree':
+            reference = f"organisme-fournisseur-cree:{organisme.pk}"
+            action_url = "/administration/organismes"
+            title = f"Organisme créé : {organisme.nom_organisme}"
+            message = (f"L'organisme « {organisme.nom_organisme} » a été créé à la connexion de {nom} "
+                       f"({user.email}) par {fournisseur}. Vérifiez qu'il ne fait pas doublon avec un "
+                       f"organisme existant, puis complétez sa fiche.")
+        elif constat == 'organisme_inconnu':
+            title = f"Organisme inconnu : {transmis}"
+            message = (f"{nom} ({user.email}) s'est connecté par {fournisseur} au titre de l'organisme "
+                       f"« {transmis} », que CICADA ne connaît pas : son compte reste sans organisme. "
+                       f"Créez l'organisme sous ce nom (le compte y sera rattaché à sa prochaine connexion) "
+                       f"ou assignez-lui un organisme.")
+        elif constat == 'plusieurs_organismes':
+            title = f"Organisme à choisir : {nom}"
+            message = (f"{nom} ({user.email}) appartient à plusieurs organismes chez {fournisseur} "
+                       f"(« {transmis} ») : son compte reste sans organisme, à assigner.")
+        elif constat == 'organismes_homonymes':
+            title = f"Organisme à choisir : {nom}"
+            message = (f"Plusieurs organismes de CICADA portent le nom « {transmis} », transmis par "
+                       f"{fournisseur} pour {nom} ({user.email}) : son compte reste sans organisme, à assigner.")
+        else:
+            return
+        if Notification.objects.filter(reference=reference).exists():
+            return
+
+        for destinataire in Role.objects.filter(role_level='super_admin', active=True).exclude(pk=user.pk):
+            NotificationService.create_notification(
+                recipient=destinataire,
+                notification_type='info',
+                title=title[:255],
+                message=message,
+                priority='low',
+                related_user=user,
+                related_organisme=organisme,
+                action_url=action_url,
+                send_email=False,
+                reference=reference,
+            )
+
+    @staticmethod
     def notify_site_deleted(site_name, site_id, deleted_by, referent_ids, org_ids):
         """
         Notifie les acteurs liés lors de la suppression d'un site.

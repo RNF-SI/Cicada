@@ -15,6 +15,10 @@ export interface FournisseurIdentite {
   scopes: string;
   role_requis: string;
   nouveaux_comptes: 'refuser' | 'creer';
+  /** Un compte sans organisme reçoit, une fois, celui que transmet le fournisseur. */
+  reprendre_organisme: boolean;
+  /** Créer l'organisme transmis quand CICADA ne le connaît pas. */
+  creer_organismes: boolean;
   deconnexion_fournisseur: boolean;
   actif: boolean;
   ordre: number;

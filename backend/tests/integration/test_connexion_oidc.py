@@ -10,6 +10,8 @@ Ce qui est vérifié, c'est ce que CICADA décide :
 - le rôle exigé, revérifié à chaque connexion ;
 - le rattachement : identifiant du fournisseur d'abord, email **vérifié** ensuite,
   création seulement si le fournisseur l'autorise ;
+- l'organisme d'un compte sans organisme, repris une fois de ce que transmet
+  le fournisseur quand il est réglé pour cela ;
 - compte désactivé ou anonymisé refusé, ticket à usage unique ;
 - le réglage depuis les paramètres, et le formulaire de mot de passe masquable
   sans pouvoir s'enfermer dehors.
@@ -25,9 +27,10 @@ from rest_framework.test import APIClient
 
 from apps.authentication import reglages
 from apps.authentication.models import CompteFournisseur, FournisseurIdentite
-from apps.authentication.providers import oidc
-from apps.users.models import Role
-from tests.factories import SuperAdminFactory, UserFactory
+from apps.authentication.providers import oidc, oidc_organismes
+from apps.notifications.models import Notification
+from apps.users.models import BibOrganismes, Role
+from tests.factories import OrganismeFactory, SuperAdminFactory, UserFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.integration]
 
@@ -389,6 +392,179 @@ class TestRattachement:
 
 
 # --------------------------------------------------------------------------- #
+# Organisme transmis par le fournisseur
+# --------------------------------------------------------------------------- #
+
+UUID_LTC = '0b1f6f0e-5a55-4c6e-9d5e-3f1f2a7c9b10'
+#: Ce qu'un mappeur Keycloak multivalué donne des attributs du groupe de l'organisme.
+ORGANISME = {'uuid_organisme': [UUID_LTC], 'nom_organisme': ['Lannion-Trégor Communauté'], 'id_organisme': ['42']}
+TRANSMIS = {'uuid': UUID_LTC, 'nom': 'Lannion-Trégor Communauté', 'id': '42'}
+
+
+def notifications_organisme():
+    return Notification.objects.filter(reference__startswith='organisme-fournisseur')
+
+
+class TestOrganismeDuFournisseur:
+    @pytest.fixture(autouse=True)
+    def reglage(self, fournisseur):
+        fournisseur.nouveaux_comptes = FournisseurIdentite.NOUVEAUX_CREER
+        fournisseur.reprendre_organisme = True
+        fournisseur.save()
+        self.super_admin = SuperAdminFactory()
+
+    def connexion(self, idp, fournisseur, organisme=None):
+        client, retour = parcours(idp, fournisseur, {}, acces=ORGANISME if organisme is None else organisme)
+        assert ticket(client, retour).status_code == 200
+        return Role.objects.get(email='camille@rnf.example')
+
+    def test_sans_le_reglage_rien_ne_change(self, idp, fournisseur):
+        OrganismeFactory(uuid_organisme=UUID_LTC)
+        fournisseur.reprendre_organisme = False
+        fournisseur.save()
+        assert self.connexion(idp, fournisseur).id_organisme_id is None
+
+    def test_compte_cree_dans_l_organisme_de_meme_uuid(self, idp, fournisseur):
+        """L'uuid fait foi : le nom de l'organisme dans CICADA n'importe pas."""
+        organisme = OrganismeFactory(uuid_organisme=UUID_LTC, nom_organisme='LTC')
+        compte = self.connexion(idp, fournisseur)
+        assert str(compte.id_organisme_id) == UUID_LTC and compte.role_level == 'utilisateur'
+        assert CompteFournisseur.objects.get().organisme_pose_le is not None
+        organisme.refresh_from_db()
+        assert organisme.nom_organisme == 'LTC'          # CICADA garde son nom
+        assert organisme.additional_data[oidc_organismes.CLE_LIENS] == {'rnf': TRANSMIS}
+        assert not notifications_organisme().exists()
+
+    @pytest.mark.parametrize('forme', ['id_token', 'valeurs_simples'])
+    def test_revendications_dans_l_id_token_ou_en_valeurs_simples(self, idp, fournisseur, forme):
+        OrganismeFactory(uuid_organisme=UUID_LTC)
+        if forme == 'id_token':
+            client, retour = parcours(idp, fournisseur, ORGANISME)
+        else:
+            client, retour = parcours(idp, fournisseur, {}, acces={
+                'uuid_organisme': UUID_LTC.upper(), 'nom_organisme': 'Lannion-Trégor Communauté', 'id_organisme': 42})
+        assert ticket(client, retour).status_code == 200
+        assert str(Role.objects.get(email='camille@rnf.example').id_organisme_id) == UUID_LTC
+
+    def test_compte_deja_venu_sans_organisme_rattache_a_la_connexion_suivante(self, idp, fournisseur):
+        OrganismeFactory(uuid_organisme=UUID_LTC)
+        compte = UserFactory(email='camille@rnf.example')
+        CompteFournisseur.objects.create(compte=compte, fournisseur=fournisseur, sujet='kc-1')
+        assert str(self.connexion(idp, fournisseur).id_organisme_id) == UUID_LTC
+
+    def test_l_organisme_pose_dans_cicada_n_est_jamais_remplace(self, idp, fournisseur):
+        OrganismeFactory(uuid_organisme=UUID_LTC)
+        autre = OrganismeFactory(nom_organisme='CEN Lorraine')
+        UserFactory(email='camille@rnf.example', id_organisme=autre)
+        assert self.connexion(idp, fournisseur).id_organisme_id == autre.uuid_organisme
+
+    def test_retire_dans_cicada_il_ne_revient_pas(self, idp, fournisseur):
+        """Un administrateur retire la personne de l'organisme : le fournisseur ne la remet pas."""
+        OrganismeFactory(uuid_organisme=UUID_LTC)
+        compte = self.connexion(idp, fournisseur)
+        compte.id_organisme = None
+        compte.save()
+        assert self.connexion(idp, fournisseur).id_organisme_id is None
+
+    def test_meme_nom_sous_un_autre_uuid_le_lien_est_retenu(self, idp, fournisseur):
+        """Organisme saisi à la main dans CICADA : reconnu à son nom, puis à l'uuid du fournisseur."""
+        organisme = OrganismeFactory(nom_organisme='lannion tregor communaute')
+        assert self.connexion(idp, fournisseur).id_organisme_id == organisme.uuid_organisme
+        organisme.refresh_from_db()
+        assert str(organisme.uuid_organisme) != UUID_LTC
+        assert organisme.additional_data[oidc_organismes.CLE_LIENS] == {'rnf': TRANSMIS}
+        # Renommé dans CICADA, il reste l'organisme de ce groupe.
+        organisme.nom_organisme = 'LTC'
+        organisme.save()
+        Role.objects.filter(email='camille@rnf.example').delete()
+        assert self.connexion(idp, fournisseur).id_organisme_id == organisme.uuid_organisme
+        assert BibOrganismes.objects.count() == 1
+
+    def test_organisme_inconnu_le_compte_reste_sans_organisme(self, idp, fournisseur):
+        compte = self.connexion(idp, fournisseur)
+        assert compte.id_organisme_id is None
+        assert not BibOrganismes.objects.exists()
+        notification = notifications_organisme().get()
+        assert notification.recipient == self.super_admin and notification.related_user == compte
+        assert 'Lannion-Trégor Communauté' in notification.title
+        # Prévenu une fois, pas à chaque connexion.
+        self.connexion(idp, fournisseur)
+        assert notifications_organisme().count() == 1
+        # L'organisme créé sous ce nom, la connexion suivante y rattache le compte.
+        organisme = OrganismeFactory(nom_organisme='Lannion Tregor Communaute')
+        assert self.connexion(idp, fournisseur).id_organisme_id == organisme.uuid_organisme
+
+    def test_organisme_inconnu_cree_si_le_fournisseur_l_autorise(self, idp, fournisseur):
+        """Créé avec l'uuid et le nom du fournisseur, son identifiant gardé pour mémoire."""
+        fournisseur.creer_organismes = True
+        fournisseur.save()
+        compte = self.connexion(idp, fournisseur)
+        organisme = BibOrganismes.objects.get()
+        assert compte.id_organisme_id == organisme.uuid_organisme
+        assert (str(organisme.uuid_organisme), organisme.nom_organisme) == (UUID_LTC, 'Lannion-Trégor Communauté')
+        assert organisme.additional_data == {'source': 'oidc', oidc_organismes.CLE_LIENS: {'rnf': TRANSMIS}}
+        notification = notifications_organisme().get()
+        assert notification.related_organisme == organisme and notification.action_url == '/administration/organismes'
+        # Une seconde personne du même organisme le rejoint.
+        client, retour = parcours(idp, fournisseur, {'sub': 'kc-2', 'email': 'dominique@rnf.example'}, acces=ORGANISME)
+        assert ticket(client, retour).status_code == 200
+        assert BibOrganismes.objects.count() == 1 and notifications_organisme().count() == 1
+        assert Role.objects.get(email='dominique@rnf.example').id_organisme_id == organisme.uuid_organisme
+
+    def test_le_nom_seul_suffit(self, idp, fournisseur):
+        """Fournisseur qui ne transmet que le nom : rapproché par le nom, créé sous un uuid CICADA."""
+        fournisseur.creer_organismes = True
+        fournisseur.save()
+        compte = self.connexion(idp, fournisseur, {'nom_organisme': 'CEN Lorraine'})
+        organisme = BibOrganismes.objects.get()
+        assert compte.id_organisme_id == organisme.uuid_organisme and organisme.nom_organisme == 'CEN Lorraine'
+        Role.objects.filter(email='camille@rnf.example').delete()
+        assert self.connexion(idp, fournisseur, {'nom_organisme': 'cen-lorraine'}).id_organisme_id \
+            == organisme.uuid_organisme
+        assert BibOrganismes.objects.count() == 1
+
+    def test_uuid_inconnu_sans_nom_rien_n_est_cree(self, idp, fournisseur):
+        fournisseur.creer_organismes = True
+        fournisseur.save()
+        assert self.connexion(idp, fournisseur, {'uuid_organisme': UUID_LTC}).id_organisme_id is None
+        assert not BibOrganismes.objects.exists() and notifications_organisme().count() == 1
+
+    def test_plusieurs_organismes_transmis_aucun_n_est_choisi(self, idp, fournisseur):
+        OrganismeFactory(uuid_organisme=UUID_LTC)
+        compte = self.connexion(idp, fournisseur, {
+            'uuid_organisme': [UUID_LTC, '7d0c2a44-6b7e-4f7b-8a39-0e2b6f3f5a01'],
+            'nom_organisme': ['Lannion-Trégor Communauté', 'CEN Lorraine']})
+        assert compte.id_organisme_id is None
+        assert 'CEN Lorraine' in notifications_organisme().get().message
+
+    def test_plusieurs_organismes_de_meme_nom_aucun_n_est_choisi(self, idp, fournisseur):
+        OrganismeFactory(nom_organisme='Lannion-Trégor Communauté')
+        OrganismeFactory(nom_organisme='LANNION TREGOR COMMUNAUTE')
+        assert self.connexion(idp, fournisseur).id_organisme_id is None
+        assert notifications_organisme().count() == 1
+
+    @pytest.mark.parametrize('organisme', [
+        {'groups': ['/organisme/lannion-tregor-communaute']},      # pas de mappeur d'attributs
+        {'uuid_organisme': [], 'nom_organisme': ''},
+        {'uuid_organisme': None, 'nom_organisme': ['  ']},
+    ])
+    def test_rien_de_transmis(self, idp, fournisseur, organisme):
+        OrganismeFactory(uuid_organisme=UUID_LTC, nom_organisme='Lannion-Trégor Communauté')
+        assert self.connexion(idp, fournisseur, organisme).id_organisme_id is None
+        assert not notifications_organisme().exists()
+
+    def test_un_refus_ne_cree_rien(self, idp, fournisseur):
+        """Compte désactivé : ni organisme créé, ni compte rattaché."""
+        fournisseur.creer_organismes = True
+        fournisseur.save()
+        compte = UserFactory(email='camille@rnf.example', active=False)
+        _client, retour = parcours(idp, fournisseur, {}, acces=ORGANISME)
+        assert erreur(retour) == 'compte_desactive'
+        compte.refresh_from_db()
+        assert compte.id_organisme_id is None and not BibOrganismes.objects.exists()
+
+
+# --------------------------------------------------------------------------- #
 # Refus après identification : la session du fournisseur est fermée (#952)
 # --------------------------------------------------------------------------- #
 
@@ -521,6 +697,13 @@ class TestReglage:
         assert r.status_code == 200
         fournisseur.refresh_from_db()
         assert oidc.dechiffrer(fournisseur.client_secret_chiffre) == 'secret-du-client'
+
+    def test_reprise_de_l_organisme_reglable(self, admin, fournisseur):
+        assert (fournisseur.reprendre_organisme, fournisseur.creer_organismes) == (False, False)
+        r = admin.patch(f'{URL}{fournisseur.pk}/', {'reprendre_organisme': True, 'creer_organismes': True},
+                        format='json')
+        assert r.status_code == 200, r.content
+        assert (r.json()['reprendre_organisme'], r.json()['creer_organismes']) == (True, True)
 
     def test_le_code_se_fige_une_fois_utilise(self, admin, fournisseur):
         CompteFournisseur.objects.create(compte=UserFactory(), fournisseur=fournisseur, sujet='s')

@@ -48,6 +48,8 @@ export class FournisseurDialogComponent {
     scopes: [this.f?.scopes ?? 'openid email profile', [Validators.required]],
     role_requis: [this.f?.role_requis ?? ''],
     creer: [this.f ? this.f.nouveaux_comptes === 'creer' : false],
+    reprendre_organisme: [this.f?.reprendre_organisme ?? false],
+    creer_organismes: [this.f?.creer_organismes ?? false],
     deconnexion_fournisseur: [this.f?.deconnexion_fournisseur ?? true],
     actif: [this.f?.actif ?? false],
   });
@@ -91,6 +93,8 @@ export class FournisseurDialogComponent {
       libelle: v.libelle.trim(), issuer: v.issuer.trim(), client_id: v.client_id.trim(),
       scopes: v.scopes.trim(), role_requis: v.role_requis.trim(),
       nouveaux_comptes: v.creer ? 'creer' : 'refuser',
+      reprendre_organisme: v.reprendre_organisme,
+      creer_organismes: v.reprendre_organisme && v.creer_organismes,
       deconnexion_fournisseur: v.deconnexion_fournisseur, actif: v.actif,
     };
     if (!this.form.controls.code.disabled) {

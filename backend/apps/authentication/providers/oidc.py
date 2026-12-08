@@ -208,6 +208,9 @@ class Identite:
     nom: str = ''
     identifiant: str = ''
     roles: set = field(default_factory=set)
+    #: Ce que le fournisseur dit de l'organisme de la personne
+    #: (`oidc_organismes.organisme_de()`) : {'uuid': […], 'nom': […], 'id': […]}.
+    organisme: dict = field(default_factory=dict)
     id_token: str = ''
     #: Jeton de rafraîchissement du fournisseur : gardé chiffré côté serveur
     #: (`SessionFournisseur`), jamais dans l'adresse ni le navigateur.
@@ -297,7 +300,10 @@ def _identite_de_jetons(fournisseur, meta, jetons, nonce=None):
     claims = {}
     if jetons.get('id_token'):
         claims = _valider_jeton(jetons['id_token'], meta, fournisseur, nonce=nonce)
+    from . import oidc_organismes
+
     roles = roles_de(claims, fournisseur.client_id)
+    organisme = oidc_organismes.organisme_de(claims)
     # Keycloak range ses rôles dans le jeton d'accès, pas dans l'id_token. On
     # ne le lit que s'il est un JWT signé par ce même fournisseur.
     acces = jetons.get('access_token') or ''
@@ -305,6 +311,7 @@ def _identite_de_jetons(fournisseur, meta, jetons, nonce=None):
         try:
             claims_acces = _valider_jeton(acces, meta, fournisseur, audience=False)
             roles |= roles_de(claims_acces, fournisseur.client_id)
+            organisme = {**oidc_organismes.organisme_de(claims_acces), **organisme}
             if not claims.get('sub') and claims_acces.get('sub'):
                 claims = {**claims, 'sub': claims_acces['sub']}
         except ErreurOidc:
@@ -318,6 +325,7 @@ def _identite_de_jetons(fournisseur, meta, jetons, nonce=None):
                                             or str(info.json().get('sub')) == str(claims['sub'])):
                 claims = {**info.json(), **claims}
                 roles |= roles_de(info.json(), fournisseur.client_id)
+                organisme = {**oidc_organismes.organisme_de(info.json()), **organisme}
         except (requests.RequestException, ValueError):
             pass
     if not claims.get('sub'):
@@ -335,6 +343,7 @@ def _identite_de_jetons(fournisseur, meta, jetons, nonce=None):
         nom=(claims.get('family_name') or '').strip(),
         identifiant=(claims.get('preferred_username') or '').strip(),
         roles=roles,
+        organisme=organisme,
         id_token=jetons.get('id_token') or '',
         refresh_token=jetons.get('refresh_token') or '',
     )
@@ -354,14 +363,20 @@ def compte_pour(fournisseur, identite):
     3. Sinon, compte CICADA de **même email**, seulement si le fournisseur ne
        dit pas cet email non vérifié : sans cela, se déclarer l'email d'un
        administrateur suffirait à prendre son compte.
-    4. Sinon, compte **créé** si le fournisseur l'autorise (simple utilisateur,
-       sans organisme), refus sinon.
+    4. Sinon, compte **créé** si le fournisseur l'autorise (simple utilisateur),
+       refus sinon.
 
-    Les droits (rôle CICADA, organisme, sites, plans) ne sont jamais touchés.
+    Les droits (rôle CICADA, sites, plans) ne sont jamais touchés. L'organisme
+    non plus, à une exception près : un compte **sans organisme** reçoit, une
+    seule fois, celui que transmet le fournisseur, s'il est réglé pour cela
+    (``oidc_organismes``).
     """
     from apps.users.models import Role
 
     from ..models import CompteFournisseur, FournisseurIdentite
+    from . import oidc_organismes
+
+    constat = None
 
     if fournisseur.role_requis and fournisseur.role_requis not in identite.roles:
         raise ErreurOidc('acces_refuse', f"Votre compte {fournisseur.libelle} ne donne pas accès à CICADA. "
@@ -394,17 +409,23 @@ def compte_pour(fournisseur, identite):
                 raise ErreurOidc('compte_inconnu', f"Aucun compte CICADA ne correspond à votre compte "
                                  f"{fournisseur.libelle}. Demandez-en un à votre administrateur.", 'compte-inconnu')
             else:
+                if fournisseur.reprendre_organisme:
+                    constat = oidc_organismes.organisme_pour(fournisseur, identite)
                 compte = Role(
                     email=email, nom_role=identite.nom[:50] or None, prenom_role=identite.prenom[:50] or None,
                     identifiant=identite.identifiant[:100] or None, role_level='utilisateur',
                     active=True, pending_validation=False,
+                    id_organisme=constat.organisme if constat else None,
                 )
                 # Connexion par le fournisseur seulement, jusqu'à ce que la
                 # personne choisisse un mot de passe CICADA.
                 compte.set_unusable_password()
                 compte.save()
                 logger.info("OIDC %s : compte %s créé", fournisseur.code, compte.pk)
-            lien = CompteFournisseur.objects.create(compte=compte, fournisseur=fournisseur, sujet=identite.sujet)
+            lien = CompteFournisseur.objects.create(
+                compte=compte, fournisseur=fournisseur, sujet=identite.sujet,
+                organisme_pose_le=timezone.now() if constat and constat.organisme else None,
+            )
 
         if compte.is_anonymized or not compte.active or not compte.is_active:
             raise ErreurOidc('compte_desactive', "Ce compte CICADA est désactivé.", 'compte-desactive')
@@ -421,10 +442,23 @@ def compte_pour(fournisseur, identite):
         if identite.email and identite.email_verifie is not False and compte.email.lower() != identite.email.lower() \
                 and not Role.objects.filter(email__iexact=identite.email).exclude(pk=compte.pk).exists():
             compte.email = Role.objects.normalize_email(identite.email); modifie.append('email')
+        # Organisme transmis par le fournisseur : compte sans organisme
+        # seulement, et une seule fois — retiré ensuite dans CICADA, il ne
+        # revient pas.
+        champs_lien = ['derniere_connexion']
+        if (constat is None and fournisseur.reprendre_organisme and compte.id_organisme_id is None
+                and lien.organisme_pose_le is None):
+            constat = oidc_organismes.organisme_pour(fournisseur, identite)
+            if constat.organisme is not None:
+                compte.id_organisme = constat.organisme; modifie.append('id_organisme')
+                lien.organisme_pose_le = timezone.now(); champs_lien.append('organisme_pose_le')
+                logger.info("OIDC %s : compte %s rattaché à l'organisme %s transmis par le fournisseur",
+                            fournisseur.code, compte.pk, constat.organisme.pk)
         if modifie:
             compte.save(update_fields=modifie)
         lien.derniere_connexion = timezone.now()
-        lien.save(update_fields=['derniere_connexion'])
+        lien.save(update_fields=champs_lien)
+    oidc_organismes.signaler(compte, fournisseur, constat)
     return compte
 
 
