@@ -27,10 +27,10 @@ from rest_framework.test import APIClient
 
 from apps.authentication import reglages
 from apps.authentication.models import CompteFournisseur, FournisseurIdentite
-from apps.authentication.providers import oidc, oidc_organismes
+from apps.authentication.providers import oidc, oidc_organismes, oidc_sites
 from apps.notifications.models import Notification
-from apps.users.models import BibOrganismes, Role
-from tests.factories import OrganismeFactory, SuperAdminFactory, UserFactory
+from apps.users.models import BibOrganismes, CorRoleSite, Role
+from tests.factories import CorRoleSiteFactory, OrganismeFactory, SiteFactory, SuperAdminFactory, UserFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.integration]
 
@@ -565,6 +565,180 @@ class TestOrganismeDuFournisseur:
 
 
 # --------------------------------------------------------------------------- #
+# Sites transmis par le fournisseur
+# --------------------------------------------------------------------------- #
+
+#: Ce qu'un mappeur Keycloak « Group Membership » (chemin complet) donne.
+GROUPES = {'groups': ['/applications/cicada', '/organismes/ltc', '/reserves/RNN41', '/reserves/rnn76/referent']}
+
+
+def notifications_site():
+    return Notification.objects.filter(reference__startswith='site-fournisseur')
+
+
+def rattachements(compte):
+    """{identifiant local du site: référent validé ?}"""
+    return {r.id_site.id_local: r.referent and r.referent_valid
+            for r in CorRoleSite.objects.filter(id_role=compte).select_related('id_site')}
+
+
+class TestSitesDuFournisseur:
+    @pytest.fixture(autouse=True)
+    def reglage(self, fournisseur):
+        fournisseur.nouveaux_comptes = FournisseurIdentite.NOUVEAUX_CREER
+        fournisseur.reprendre_sites = True
+        fournisseur.save()
+        self.super_admin = SuperAdminFactory()
+        self.sillon = SiteFactory(id_local='RNN41', nom_site='Sillon de Talbert')
+        self.iroise = SiteFactory(id_local='RNN76', nom_site='Iroise')
+
+    def connexion(self, idp, fournisseur, groupes=None, claims=None):
+        client, retour = parcours(idp, fournisseur, claims or {}, acces=GROUPES if groupes is None else groupes)
+        assert ticket(client, retour).status_code == 200
+        return Role.objects.get(email='camille@rnf.example')
+
+    def test_sans_le_reglage_rien_ne_change(self, idp, fournisseur):
+        fournisseur.reprendre_sites = False
+        fournisseur.save()
+        assert rattachements(self.connexion(idp, fournisseur)) == {}
+        assert CompteFournisseur.objects.get().sites_poses_le is None
+
+    def test_compte_cree_rattache_a_ses_sites(self, idp, fournisseur):
+        """Membre d'une réserve, référent de l'autre ; le code se compare sans casse."""
+        compte = self.connexion(idp, fournisseur)
+        assert rattachements(compte) == {'RNN41': False, 'RNN76': True}
+        assert compte.role_level == 'utilisateur'
+        assert CompteFournisseur.objects.get().sites_poses_le is not None
+        assert compte.can_manage_site(self.iroise) and not compte.can_manage_site(self.sillon)
+        assert not notifications_site().exists()
+
+    def test_compte_existant_rattache_a_sa_connexion_suivante(self, idp, fournisseur):
+        """Un compte déjà venu avant le réglage reçoit ses sites à sa connexion suivante."""
+        fournisseur.reprendre_sites = False
+        fournisseur.save()
+        self.connexion(idp, fournisseur)
+        fournisseur.reprendre_sites = True
+        fournisseur.save()
+        assert rattachements(self.connexion(idp, fournisseur)) == {'RNN41': False, 'RNN76': True}
+
+    def test_revendication_dans_l_id_token(self, idp, fournisseur):
+        compte = self.connexion(idp, fournisseur, groupes={}, claims={'groups': '/reserves/RNN41'})
+        assert rattachements(compte) == {'RNN41': False}
+
+    def test_une_seule_fois(self, idp, fournisseur):
+        """Retiré dans CICADA, le rattachement ne revient pas ; un site ajouté ensuite
+        chez le fournisseur n'est plus repris."""
+        compte = self.connexion(idp, fournisseur, {'groups': ['/reserves/RNN41']})
+        CorRoleSite.objects.filter(id_role=compte).delete()
+        assert rattachements(self.connexion(idp, fournisseur)) == {}
+
+    def test_referent_retrograde_dans_cicada_le_reste(self, idp, fournisseur):
+        compte = self.connexion(idp, fournisseur)
+        CorRoleSite.objects.filter(id_role=compte, id_site=self.iroise).update(referent=False, referent_valid=False)
+        assert rattachements(self.connexion(idp, fournisseur)) == {'RNN41': False, 'RNN76': False}
+
+    def test_membre_et_referent_du_meme_site(self, idp, fournisseur):
+        compte = self.connexion(idp, fournisseur, {'groups': ['/reserves/RNN41/referent', '/reserves/RNN41']})
+        assert rattachements(compte) == {'RNN41': True}
+
+    def test_deja_membre_dans_cicada_devient_referent(self, idp, fournisseur):
+        compte = UserFactory(email='camille@rnf.example')
+        CorRoleSiteFactory(id_role=compte, id_site=self.iroise)
+        assert rattachements(self.connexion(idp, fournisseur)) == {'RNN41': False, 'RNN76': True}
+
+    def test_deja_referent_dans_cicada_n_est_pas_retrograde(self, idp, fournisseur):
+        compte = UserFactory(email='camille@rnf.example')
+        CorRoleSiteFactory(id_role=compte, id_site=self.sillon, referent=True, referent_valid=True)
+        assert rattachements(self.connexion(idp, fournisseur)) == {'RNN41': True, 'RNN76': True}
+
+    def test_site_inconnu_les_autres_sont_rattaches(self, idp, fournisseur):
+        compte = self.connexion(idp, fournisseur, {'groups': ['/reserves/RNN41', '/reserves/RNR999']})
+        assert rattachements(compte) == {'RNN41': False}
+        notification = notifications_site().get()
+        assert notification.recipient == self.super_admin and 'RNR999' in notification.title
+        # Une seconde personne de la même réserve inconnue : pas de second message.
+        client, retour = parcours(idp, fournisseur, {'sub': 'kc-2', 'email': 'dominique@rnf.example'},
+                                  acces={'groups': ['/reserves/RNR999']})
+        assert ticket(client, retour).status_code == 200
+        assert notifications_site().count() == 1
+
+    def test_aucun_site_connu_la_connexion_suivante_reessaie(self, idp, fournisseur):
+        compte = self.connexion(idp, fournisseur, {'groups': ['/reserves/RNR999']})
+        assert rattachements(compte) == {} and CompteFournisseur.objects.get().sites_poses_le is None
+        SiteFactory(id_local='rnr999')
+        assert rattachements(self.connexion(idp, fournisseur, {'groups': ['/reserves/RNR999']})) == {'rnr999': False}
+
+    def test_site_inactif_ou_code_porte_par_deux_sites(self, idp, fournisseur):
+        SiteFactory(id_local='RNR12', active=False)
+        SiteFactory(id_local='RNR13')
+        SiteFactory(id_local='rnr13')
+        compte = self.connexion(idp, fournisseur, {'groups': ['/reserves/RNR12', '/reserves/RNR13']})
+        assert rattachements(compte) == {}
+        assert sorted(n.title for n in notifications_site()) == ['Site inconnu : RNR12', 'Site à départager : RNR13']
+
+    @pytest.mark.parametrize('groupes', [
+        {},                                                     # pas de mappeur de groupes
+        {'groups': ['/applications/cicada', '/reserves', '/reserves/', '/reserves/RNN41/conservateur']},
+        {'groups': None},
+        {'groups': [{'path': '/reserves/RNN41'}]},
+    ])
+    def test_rien_de_transmis(self, idp, fournisseur, groupes):
+        assert rattachements(self.connexion(idp, fournisseur, groupes)) == {}
+        assert not notifications_site().exists()
+
+    def test_redacteur_externe_jamais_rattache(self, idp, fournisseur):
+        UserFactory(email='camille@rnf.example', role_level='redacteur')
+        assert rattachements(self.connexion(idp, fournisseur)) == {}
+        assert CompteFournisseur.objects.get().sites_poses_le is None
+
+    def test_un_refus_ne_rattache_rien(self, idp, fournisseur):
+        compte = UserFactory(email='camille@rnf.example', active=False)
+        _client, retour = parcours(idp, fournisseur, {}, acces=GROUPES)
+        assert erreur(retour) == 'compte_desactive'
+        assert rattachements(compte) == {}
+
+    def test_autre_fournisseur_autres_conventions(self, idp, fournisseur):
+        """Rôles du client « site:<code INPN> », référents « site:<code>:referent »."""
+        fournisseur.revendication_sites = 'resource_access.cicada.roles'
+        fournisseur.modele_site = 'site:{code}'
+        fournisseur.modele_site_referent = 'site:{code}:referent'
+        fournisseur.champ_site = FournisseurIdentite.CHAMP_SITE_INPN
+        fournisseur.save()
+        SiteFactory(id_local='A', id_inpn='FR3600041')
+        SiteFactory(id_local='B', id_inpn='FR3600076')
+        compte = self.connexion(idp, fournisseur, {'resource_access': {'cicada': {
+            'roles': ['cicada', 'site:FR3600041', 'site:fr3600076:referent']}}})
+        assert rattachements(compte) == {'A': False, 'B': True}
+
+    def test_sans_modele_de_referent_personne_n_est_nomme_referent(self, idp, fournisseur):
+        fournisseur.modele_site_referent = ''
+        fournisseur.save()
+        assert rattachements(self.connexion(idp, fournisseur)) == {'RNN41': False}
+
+
+class TestLectureDesSites:
+    """`oidc_sites.sites_de()` et `fusionner()`, sans base."""
+
+    pytestmark = []
+
+    def fournisseur(self, **reglages):
+        return FournisseurIdentite(code='x', reprendre_sites=True, **reglages)
+
+    def test_valeur_simple_ou_liste(self):
+        f = self.fournisseur(revendication_sites='sites', modele_site='{code}', modele_site_referent='')
+        assert oidc_sites.sites_de({'sites': 'rnn41'}, f) == {'RNN41': 'membre'}
+        assert oidc_sites.sites_de({'sites': [' RNN41 ', 'RNN76', '']}, f) == {'RNN41': 'membre', 'RNN76': 'membre'}
+
+    def test_le_niveau_le_plus_eleve_l_emporte(self):
+        assert oidc_sites.fusionner({'A': 'referent', 'B': 'membre'}, {'A': 'membre', 'B': 'referent'}, None) \
+            == {'A': 'referent', 'B': 'referent'}
+
+    def test_un_code_ne_traverse_pas_les_niveaux_du_chemin(self):
+        f = self.fournisseur()
+        assert oidc_sites.sites_de({'groups': ['/reserves/RNN41/equipe/stagiaires', '/x/reserves/RNN41']}, f) == {}
+
+
+# --------------------------------------------------------------------------- #
 # Refus après identification : la session du fournisseur est fermée (#952)
 # --------------------------------------------------------------------------- #
 
@@ -704,6 +878,38 @@ class TestReglage:
                         format='json')
         assert r.status_code == 200, r.content
         assert (r.json()['reprendre_organisme'], r.json()['creer_organismes']) == (True, True)
+
+    def test_reprise_des_sites_reglable(self, admin, fournisseur):
+        """Par défaut : décochée, conventions des groupes Keycloak de RNF."""
+        r = admin.get(f'{URL}{fournisseur.pk}/').json()
+        assert (r['reprendre_sites'], r['revendication_sites'], r['modele_site'], r['modele_site_referent'],
+                r['champ_site']) == (False, 'groups', '/reserves/{code}', '/reserves/{code}/referent', 'id_local')
+        r = admin.patch(f'{URL}{fournisseur.pk}/', {
+            'reprendre_sites': True, 'revendication_sites': ' sites ', 'modele_site': 'site:{code}',
+            'modele_site_referent': '', 'champ_site': 'id_inpn'}, format='json')
+        assert r.status_code == 200, r.content
+        fournisseur.refresh_from_db()
+        assert (fournisseur.reprendre_sites, fournisseur.revendication_sites, fournisseur.modele_site,
+                fournisseur.modele_site_referent, fournisseur.champ_site) == (True, 'sites', 'site:{code}', '', 'id_inpn')
+
+    @pytest.mark.parametrize('saisie, champ', [
+        ({'modele_site': '/reserves/'}, 'modele_site'),
+        ({'modele_site': '/{code}/{code}'}, 'modele_site'),
+        ({'modele_site': ''}, 'modele_site'),
+        ({'revendication_sites': ' '}, 'revendication_sites'),
+        ({'modele_site_referent': '/referents'}, 'modele_site_referent'),
+        ({'modele_site_referent': '/reserves/{code}'}, 'modele_site_referent'),
+        ({'champ_site': 'nom_site'}, 'champ_site'),
+    ])
+    def test_reprise_des_sites_reglage_refuse(self, admin, fournisseur, saisie, champ):
+        r = admin.patch(f'{URL}{fournisseur.pk}/', {'reprendre_sites': True, **saisie}, format='json')
+        assert r.status_code == 400 and set(r.json()) - {'correlation_id'} == {champ}, r.content
+
+    def test_un_modele_incomplet_ne_gene_pas_tant_que_la_reprise_est_decochee(self, admin, fournisseur):
+        r = admin.patch(f'{URL}{fournisseur.pk}/', {'modele_site': ''}, format='json')
+        assert r.status_code == 200, r.content
+        r = admin.patch(f'{URL}{fournisseur.pk}/', {'reprendre_sites': True}, format='json')
+        assert r.status_code == 400 and 'modele_site' in r.json()
 
     def test_le_code_se_fige_une_fois_utilise(self, admin, fournisseur):
         CompteFournisseur.objects.create(compte=UserFactory(), fournisseur=fournisseur, sujet='s')

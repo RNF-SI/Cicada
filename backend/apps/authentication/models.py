@@ -153,9 +153,11 @@ class FournisseurIdentite(models.Model):
     fournisseur actif ajoute un bouton « Se connecter avec … » à la page de
     connexion. La personne s'authentifie chez lui, puis CICADA la rattache à
     un compte CICADA (`CompteFournisseur`) et ouvre une session CICADA
-    ordinaire : ses rôles et ses droits restent ceux de CICADA. Seul
-    l'organisme d'un compte qui n'en a pas peut venir du fournisseur
-    (`reprendre_organisme`, règles : `providers.oidc_organismes`).
+    ordinaire : ses rôles et ses droits restent ceux de CICADA. Deux choses
+    seulement peuvent venir du fournisseur, s'il est réglé pour cela :
+    l'organisme d'un compte qui n'en a pas (`reprendre_organisme`, règles :
+    `providers.oidc_organismes`) et le rattachement aux sites qu'il transmet
+    (`reprendre_sites`, règles : `providers.oidc_sites`).
 
     Le secret du client est chiffré (clé dérivée de la ``SECRET_KEY``) et n'est
     jamais renvoyé par l'API. Règles : ``apps.authentication.providers.oidc``.
@@ -166,6 +168,13 @@ class FournisseurIdentite(models.Model):
     NOUVEAUX_CHOICES = [
         (NOUVEAUX_REFUSER, "Refuser : seules les personnes qui ont déjà un compte CICADA entrent"),
         (NOUVEAUX_CREER, "Créer leur compte (simple utilisateur, sans organisme)"),
+    ]
+
+    CHAMP_SITE_LOCAL = 'id_local'
+    CHAMP_SITE_INPN = 'id_inpn'
+    CHAMP_SITE_CHOICES = [
+        (CHAMP_SITE_LOCAL, "Identifiant local du site"),
+        (CHAMP_SITE_INPN, "Identifiant INPN du site"),
     ]
 
     code = models.SlugField("Code", max_length=50, unique=True,
@@ -192,6 +201,27 @@ class FournisseurIdentite(models.Model):
     creer_organismes = models.BooleanField(
         "Créer l'organisme inconnu de CICADA", default=False,
         help_text="Décochée, un organisme transmis que CICADA ne connaît pas laisse le compte sans organisme.",
+    )
+    reprendre_sites = models.BooleanField(
+        "Reprendre les sites transmis par le fournisseur", default=False,
+        help_text="Le compte est rattaché, une seule fois, aux sites que le fournisseur transmet : "
+                  "ensuite, les rattachements se gèrent dans CICADA.",
+    )
+    revendication_sites = models.CharField(
+        "Revendication qui liste les sites", max_length=100, blank=True, default='groups',
+        help_text="Keycloak : « groups » (mappeur « Group Membership », chemin complet).",
+    )
+    modele_site = models.CharField(
+        "Forme d'une valeur qui rattache à un site", max_length=200, blank=True, default='/reserves/{code}',
+        help_text="{code} tient la place du code du site.",
+    )
+    modele_site_referent = models.CharField(
+        "Forme d'une valeur qui nomme référent du site", max_length=200, blank=True,
+        default='/reserves/{code}/referent',
+        help_text="Vide : le fournisseur ne nomme aucun référent.",
+    )
+    champ_site = models.CharField(
+        "Le code désigne", max_length=20, choices=CHAMP_SITE_CHOICES, default=CHAMP_SITE_LOCAL,
     )
     deconnexion_fournisseur = models.BooleanField(
         "Se déconnecter aussi du fournisseur", default=True,
@@ -237,6 +267,11 @@ class CompteFournisseur(models.Model):
     #: dans CICADA, il ne revient pas à la connexion suivante.
     organisme_pose_le = models.DateTimeField(
         "Organisme repris du fournisseur le", null=True, blank=True,
+    )
+    #: Les sites ne sont repris du fournisseur qu'une fois : un rattachement
+    #: retiré ensuite dans CICADA ne revient pas (`providers.oidc_sites`).
+    sites_poses_le = models.DateTimeField(
+        "Sites repris du fournisseur le", null=True, blank=True,
     )
 
     class Meta:

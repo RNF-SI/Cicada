@@ -211,6 +211,9 @@ class Identite:
     #: Ce que le fournisseur dit de l'organisme de la personne
     #: (`oidc_organismes.organisme_de()`) : {'uuid': […], 'nom': […], 'id': […]}.
     organisme: dict = field(default_factory=dict)
+    #: Ce que le fournisseur dit des sites de la personne
+    #: (`oidc_sites.sites_de()`) : {CODE: 'membre' | 'referent'}.
+    sites: dict = field(default_factory=dict)
     id_token: str = ''
     #: Jeton de rafraîchissement du fournisseur : gardé chiffré côté serveur
     #: (`SessionFournisseur`), jamais dans l'adresse ni le navigateur.
@@ -300,10 +303,11 @@ def _identite_de_jetons(fournisseur, meta, jetons, nonce=None):
     claims = {}
     if jetons.get('id_token'):
         claims = _valider_jeton(jetons['id_token'], meta, fournisseur, nonce=nonce)
-    from . import oidc_organismes
+    from . import oidc_organismes, oidc_sites
 
     roles = roles_de(claims, fournisseur.client_id)
     organisme = oidc_organismes.organisme_de(claims)
+    sites = oidc_sites.sites_de(claims, fournisseur)
     # Keycloak range ses rôles dans le jeton d'accès, pas dans l'id_token. On
     # ne le lit que s'il est un JWT signé par ce même fournisseur.
     acces = jetons.get('access_token') or ''
@@ -312,6 +316,7 @@ def _identite_de_jetons(fournisseur, meta, jetons, nonce=None):
             claims_acces = _valider_jeton(acces, meta, fournisseur, audience=False)
             roles |= roles_de(claims_acces, fournisseur.client_id)
             organisme = {**oidc_organismes.organisme_de(claims_acces), **organisme}
+            sites = oidc_sites.fusionner(sites, oidc_sites.sites_de(claims_acces, fournisseur))
             if not claims.get('sub') and claims_acces.get('sub'):
                 claims = {**claims, 'sub': claims_acces['sub']}
         except ErreurOidc:
@@ -326,6 +331,7 @@ def _identite_de_jetons(fournisseur, meta, jetons, nonce=None):
                 claims = {**info.json(), **claims}
                 roles |= roles_de(info.json(), fournisseur.client_id)
                 organisme = {**oidc_organismes.organisme_de(info.json()), **organisme}
+                sites = oidc_sites.fusionner(sites, oidc_sites.sites_de(info.json(), fournisseur))
         except (requests.RequestException, ValueError):
             pass
     if not claims.get('sub'):
@@ -344,6 +350,7 @@ def _identite_de_jetons(fournisseur, meta, jetons, nonce=None):
         identifiant=(claims.get('preferred_username') or '').strip(),
         roles=roles,
         organisme=organisme,
+        sites=sites,
         id_token=jetons.get('id_token') or '',
         refresh_token=jetons.get('refresh_token') or '',
     )
@@ -366,17 +373,21 @@ def compte_pour(fournisseur, identite):
     4. Sinon, compte **créé** si le fournisseur l'autorise (simple utilisateur),
        refus sinon.
 
-    Les droits (rôle CICADA, sites, plans) ne sont jamais touchés. L'organisme
-    non plus, à une exception près : un compte **sans organisme** reçoit, une
-    seule fois, celui que transmet le fournisseur, s'il est réglé pour cela
-    (``oidc_organismes``).
+    Les droits (rôle CICADA, plans) ne sont jamais touchés, à deux exceptions
+    près, chacune réglée sur le fournisseur :
+
+    - un compte **sans organisme** reçoit, une seule fois, celui que transmet
+      le fournisseur (``oidc_organismes``) ;
+    - le compte est **rattaché aux sites** que transmet le fournisseur, une
+      seule fois ; rien n'est jamais retiré (``oidc_sites``).
     """
     from apps.users.models import Role
 
     from ..models import CompteFournisseur, FournisseurIdentite
-    from . import oidc_organismes
+    from . import oidc_organismes, oidc_sites
 
     constat = None
+    constats_sites = []
 
     if fournisseur.role_requis and fournisseur.role_requis not in identite.roles:
         raise ErreurOidc('acces_refuse', f"Votre compte {fournisseur.libelle} ne donne pas accès à CICADA. "
@@ -456,9 +467,14 @@ def compte_pour(fournisseur, identite):
                             fournisseur.code, compte.pk, constat.organisme.pk)
         if modifie:
             compte.save(update_fields=modifie)
+        # Sites transmis par le fournisseur : une seule fois par compte.
+        constats_sites, sites_repris = oidc_sites.rattacher(fournisseur, identite, compte, lien)
+        if sites_repris:
+            lien.sites_poses_le = timezone.now(); champs_lien.append('sites_poses_le')
         lien.derniere_connexion = timezone.now()
         lien.save(update_fields=champs_lien)
     oidc_organismes.signaler(compte, fournisseur, constat)
+    oidc_sites.signaler(compte, fournisseur, constats_sites)
     return compte
 
 

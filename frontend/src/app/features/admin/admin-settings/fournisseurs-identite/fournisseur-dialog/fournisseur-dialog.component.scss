@@ -32,6 +32,19 @@
   }
 }
 
+.fournisseur-dialog-sites {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  padding-top: $spacing-md;
+  border-top: 1px solid $gray-light;
+}
+
+.fournisseur-dialog-sites-titre {
+  font-weight: $font-weight-bold;
+  color: $primary-color;
+}
+
 .bouton-spinner {
   display: inline-block;
   margin-right: $spacing-xs;

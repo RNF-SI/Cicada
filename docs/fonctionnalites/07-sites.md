@@ -24,6 +24,7 @@ La page `/sites` (`sites-list.component`) affiche carte et liste. Admin OG et su
 - **Utilisateurs** : modale unifiée `ManageSiteUsersModalComponent`. On n'y ajoute que des utilisateurs des organismes **déjà liés** au site ; pour un autre, inviter d'abord son organisme.
 - **Inviter un organisme** (`invite_organisme`) ou **un utilisateur** (`invite_user`) : action **directe**, sans demande (les types `invite_*` sont obsolètes) ; crée un `CorOgSite` non principal ou un `CorRoleSite` et prévient les admins OG des deux organismes, les référents du site et les super admins (`notify_site_invitation_done()`).
 - **Organisme principal** : `set_principal_organisme` (super admin).
+- **Rattachement par le fournisseur d'identité** : un fournisseur réglé pour cela rattache un compte, une seule fois, aux sites qu'il transmet à la connexion (membre ou référent validé), sans demande ni validation : voir [24. Connexion](24-connexion.md).
 
 Créer un plan sur un site est ouvert à tout utilisateur rattaché au site, référent ou simple membre : règle dans [23. Rôles et droits](23-droits.md).
 

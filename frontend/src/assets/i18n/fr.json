@@ -1435,6 +1435,14 @@
           "repris": "Repris du fournisseur, s'il existe dans CICADA",
           "reprisEtCree": "Repris du fournisseur, créé s'il manque"
         },
+        "sites": {
+          "jamais": "Jamais repris du fournisseur",
+          "repris": "Repris du fournisseur, une seule fois par compte"
+        },
+        "champSite": {
+          "id_local": "L'identifiant local du site",
+          "id_inpn": "L'identifiant INPN du site"
+        },
         "motDePasse": "Proposer la connexion par identifiant et mot de passe",
         "motDePasseAide": "Décochée, la page de connexion ne montre plus que les boutons des fournisseurs, et le mot de passe oublié comme l'inscription dans CICADA sont fermés. Il faut un fournisseur actif, et vous devez vous y être connecté au moins une fois. Secours sur le serveur : python manage.py connexion_locale.",
         "champs": {
@@ -1450,6 +1458,12 @@
           "reprendreOrganisme": "Reprendre l'organisme transmis par le fournisseur",
           "creerOrganismes": "Créer l'organisme inconnu de CICADA",
           "organisme": "Organisme d'un compte sans organisme",
+          "reprendreSites": "Reprendre les sites transmis par le fournisseur",
+          "sites": "Sites d'un compte",
+          "revendicationSites": "Revendication qui liste les sites",
+          "champSite": "Le code transmis désigne",
+          "modeleSite": "Valeur qui rattache à un site",
+          "modeleSiteReferent": "Valeur qui nomme référent du site",
           "deconnexion": "Se déconnecter aussi du fournisseur",
           "actif": "Actif",
           "adresseRetour": "Adresse de retour",
@@ -1468,6 +1482,11 @@
           "creer": "Décochée, seules les personnes qui ont déjà un compte CICADA (même adresse email) entrent. Cochée, les autres reçoivent un compte de simple utilisateur, sans droit, et sans organisme si le fournisseur n'en transmet pas.",
           "reprendreOrganisme": "Un compte sans organisme reçoit, une seule fois, l'organisme que le fournisseur transmet (uuid_organisme, nom_organisme, id_organisme) : celui de même identifiant, à défaut de même nom. Un organisme déjà assigné dans CICADA n'est jamais modifié.",
           "creerOrganismes": "Décochée, un organisme que CICADA ne connaît pas laisse le compte sans organisme, et vous en êtes prévenu. Cochée, il est créé avec le nom et l'identifiant transmis.",
+          "reprendreSites": "Le compte est rattaché, une seule fois, aux sites que le fournisseur transmet, en référent s'il le dit. Ensuite, les rattachements se gèrent dans CICADA : rien n'est jamais retiré ni repris une seconde fois.",
+          "revendicationSites": "Keycloak : groups, avec un mappeur « Group Membership » en chemin complet.",
+          "champSite": "Comparé sans tenir compte des majuscules. Un code inconnu de CICADA vous est signalé.",
+          "modeleSite": "{code} tient la place du code du site. Exemple : /reserves/{code}",
+          "modeleSiteReferent": "Exemple : /reserves/{code}/referent. Vide : le fournisseur ne nomme aucun référent.",
           "deconnexion": "En quittant CICADA, la personne est aussi déconnectée du fournisseur.",
           "actif": "Le bouton apparaît sur la page de connexion."
         },
@@ -1480,7 +1499,8 @@
           "titreCreer": "Ajouter un fournisseur d'identité",
           "titreModifier": "Modifier le fournisseur d'identité",
           "intro": "Créez d'abord, chez le fournisseur, un client pour CICADA (client confidentiel, « authorization code »), puis recopiez ici son adresse, son identifiant et son secret.",
-          "chezLeFournisseur": "À déclarer dans le client, chez le fournisseur"
+          "chezLeFournisseur": "À déclarer dans le client, chez le fournisseur",
+          "sites": "Où lire les sites dans le jeton du fournisseur"
         },
         "suppression": {
           "titre": "Supprimer ce fournisseur ?",

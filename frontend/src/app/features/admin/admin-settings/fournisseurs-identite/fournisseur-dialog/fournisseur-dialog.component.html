@@ -71,6 +71,10 @@
                       [mention]="'admin.settings.fournisseurs.aides.creerOrganismes' | translate"
                       data-testid="fournisseur-creer-organismes"></app-checkbox>
       }
+      <app-checkbox formControlName="reprendre_sites"
+                    [label]="'admin.settings.fournisseurs.champs.reprendreSites' | translate"
+                    [mention]="'admin.settings.fournisseurs.aides.reprendreSites' | translate"
+                    data-testid="fournisseur-reprendre-sites"></app-checkbox>
       <app-checkbox formControlName="deconnexion_fournisseur"
                     [label]="'admin.settings.fournisseurs.champs.deconnexion' | translate"
                     [mention]="'admin.settings.fournisseurs.aides.deconnexion' | translate"></app-checkbox>
@@ -80,6 +84,42 @@
     </div>
     @if (erreur('actif'); as message) {
       <p class="text-error" role="alert">{{ message | translate }}</p>
+    }
+
+    @if (form.controls.reprendre_sites.value) {
+      <div class="fournisseur-dialog-sites" data-testid="fournisseur-sites">
+        <p class="fournisseur-dialog-sites-titre">{{ 'admin.settings.fournisseurs.dialog.sites' | translate }}</p>
+        <div class="form-row-aligned">
+          <app-form-field [label]="'admin.settings.fournisseurs.champs.revendicationSites' | translate"
+                          [helpText]="'admin.settings.fournisseurs.aides.revendicationSites' | translate"
+                          [required]="true" [error]="erreur('revendication_sites')">
+            <input type="text" formControlName="revendication_sites" maxlength="100" autocapitalize="none"
+                   spellcheck="false" data-testid="fournisseur-revendication-sites" />
+          </app-form-field>
+          <app-form-field [label]="'admin.settings.fournisseurs.champs.champSite' | translate"
+                          [helpText]="'admin.settings.fournisseurs.aides.champSite' | translate"
+                          [error]="erreur('champ_site')">
+            <select formControlName="champ_site" data-testid="fournisseur-champ-site">
+              <option value="id_local">{{ 'admin.settings.fournisseurs.champSite.id_local' | translate }}</option>
+              <option value="id_inpn">{{ 'admin.settings.fournisseurs.champSite.id_inpn' | translate }}</option>
+            </select>
+          </app-form-field>
+        </div>
+        <div class="form-row-aligned">
+          <app-form-field [label]="'admin.settings.fournisseurs.champs.modeleSite' | translate"
+                          [helpText]="'admin.settings.fournisseurs.aides.modeleSite' | translate"
+                          [required]="true" [error]="erreur('modele_site')">
+            <input type="text" formControlName="modele_site" maxlength="200" autocapitalize="none"
+                   spellcheck="false" data-testid="fournisseur-modele-site" />
+          </app-form-field>
+          <app-form-field [label]="'admin.settings.fournisseurs.champs.modeleSiteReferent' | translate"
+                          [helpText]="'admin.settings.fournisseurs.aides.modeleSiteReferent' | translate"
+                          [error]="erreur('modele_site_referent')">
+            <input type="text" formControlName="modele_site_referent" maxlength="200" autocapitalize="none"
+                   spellcheck="false" data-testid="fournisseur-modele-site-referent" />
+          </app-form-field>
+        </div>
+      </div>
     }
 
     <div class="info-block">

@@ -49,6 +49,10 @@
             {{ 'admin.settings.fournisseurs.organisme.'
                + (!f.reprendre_organisme ? 'jamais' : f.creer_organismes ? 'reprisEtCree' : 'repris') | translate }}
           </dd>
+          <dt>{{ 'admin.settings.fournisseurs.champs.sites' | translate }}</dt>
+          <dd [attr.data-testid]="'sites-' + f.code">
+            {{ 'admin.settings.fournisseurs.sites.' + (f.reprendre_sites ? 'repris' : 'jamais') | translate }}
+          </dd>
           <dt>{{ 'admin.settings.fournisseurs.comptesLies' | translate }}</dt>
           <dd>{{ f.comptes_lies }}</dd>
           <dt>{{ 'admin.settings.fournisseurs.champs.adresseRetour' | translate }}</dt>

@@ -18,6 +18,7 @@ Une instance peut proposer, sur sa page de connexion, des boutons « Se connecte
 | Rattachement d'un compte | par l'identifiant du fournisseur (`sub`), sinon par l'adresse email, si le fournisseur ne la dit pas non vérifiée |
 | Personne sans compte CICADA | refusée par défaut ; compte créé si le réglage l'autorise |
 | Organisme d'un compte | celui de CICADA ; repris une fois du fournisseur pour un compte sans organisme, si le réglage le demande |
+| Sites d'un compte | ceux de CICADA ; repris une fois du fournisseur, si le réglage le demande |
 | Accès réservé | « rôle ou groupe exigé », revérifié à chaque connexion et à chaque rafraîchissement de la session |
 
 ## Prérequis
@@ -49,6 +50,7 @@ Puis, dans CICADA, « Ajouter un fournisseur » :
 | Rôle ou groupe exigé | `cicada` (rôle du client ou du royaume, ou nom de groupe) ; vide = toute personne connue du fournisseur |
 | Créer le compte d'une personne inconnue de CICADA | coché si l'accès est réservé par le rôle ; sinon, laissé décoché |
 | Reprendre l'organisme transmis par le fournisseur | décoché (défaut) ; coché si le fournisseur transmet l'organisme de la personne : voir [Reprendre l'organisme du fournisseur](#organisme-du-fournisseur) |
+| Reprendre les sites transmis par le fournisseur | décoché (défaut) ; coché si le fournisseur transmet les sites de la personne : voir [Reprendre les sites du fournisseur](#sites-du-fournisseur) |
 | Se déconnecter aussi du fournisseur | coché (défaut), voir [Déconnexion](#deconnexion) |
 | Actif | le bouton apparaît sur la page de connexion |
 
@@ -76,7 +78,7 @@ Les rôles et groupes sont lus dans l'id_token et le jeton d'accès (où Keycloa
 3. Sinon, **compte CICADA de même adresse email** → relié, à condition que le fournisseur ne déclare pas cette adresse non vérifiée : sans cette règle, se déclarer l'adresse d'un administrateur suffirait à prendre son compte ;
 4. Sinon, **compte créé** si le réglage l'autorise : simple utilisateur, sans droit, sans mot de passe CICADA, et sans organisme sauf s'il est [repris du fournisseur](#organisme-du-fournisseur) ; les administrateurs de son organisme, à défaut les super administrateurs, sont prévenus de sa première connexion. Refus sinon (« Aucun compte CICADA ne correspond »).
 
-Puis : un compte **désactivé**, **anonymisé** ou **en attente de validation** est refusé, quel que soit le fournisseur. Le nom et le prénom sont repris du fournisseur, l'adresse email aussi si elle est libre ; **le rôle CICADA, les sites et les plans ne sont jamais modifiés**, et l'organisme d'un compte qui en a un non plus.
+Puis : un compte **désactivé**, **anonymisé** ou **en attente de validation** est refusé, quel que soit le fournisseur. Le nom et le prénom sont repris du fournisseur, l'adresse email aussi si elle est libre ; **le rôle CICADA et les plans ne sont jamais modifiés**, ni l'organisme d'un compte qui en a un ; les sites non plus, sauf s'ils sont [repris du fournisseur](#sites-du-fournisseur), une seule fois et en ajout seulement.
 
 Un compte CICADA ne se relie qu'à une identité par fournisseur. L'anonymisation d'un compte (RGPD) efface ses liens : il ne peut plus être retrouvé. Elle ne touche pas au compte chez le fournisseur, à supprimer de son côté si besoin.
 
@@ -95,7 +97,7 @@ Quand le fournisseur décide seul qui entre (rôle exigé), ouvrir CICADA à tou
 3. **Prévenez les personnes** : l'adresse de CICADA et le bouton « Se connecter avec … » à utiliser. Une personne qui a déjà un compte CICADA à la même adresse email retrouve ce compte et ses droits ;
 4. **Rattachez les nouveaux comptes.** Un compte créé à la première connexion n'a ni organisme, ni site, ni plan : la personne ne voit que les plans validés, en lecture d'exploration, sans données sensibles. Chaque première connexion sans organisme crée une notification « **Première connexion : …** » pour les super administrateurs, dans la cloche de CICADA (pas d'email). Dans *Administration › Utilisateurs*, la colonne « Organisme » de ces comptes affiche « Aucun organisme » : « **Assigner un organisme** », puis donnez les sites, les plans et, si besoin, le rôle, par les gestes habituels.
 
-Tant que le rattachement n'est pas fait, la personne n'a aucun moyen de le demander depuis CICADA : convenez avec elle d'un contact (email de l'administrateur de l'instance). Si le fournisseur connaît l'organisme de ses comptes, CICADA peut faire ce rattachement seul : section suivante.
+Tant que le rattachement n'est pas fait, la personne n'a aucun moyen de le demander depuis CICADA : convenez avec elle d'un contact (email de l'administrateur de l'instance). Si le fournisseur connaît l'organisme ou les sites de ses comptes, CICADA peut faire ce rattachement seul : les deux sections suivantes.
 
 ### Reprendre l'organisme du fournisseur {#organisme-du-fournisseur}
 
@@ -136,6 +138,41 @@ Dans ces trois derniers cas, comme à chaque organisme créé, les super adminis
 
 !!! tip "Avant de cocher la création des organismes"
     Un organisme déjà présent dans CICADA sous un autre `uuid_organisme` **et** un autre nom (un sigle, par exemple) serait créé une seconde fois. Comparez d'abord les organismes du fournisseur à ceux de CICADA (*Administration › Organismes*) et renommez ceux-ci comme chez le fournisseur : vous pourrez leur rendre leur nom une fois le premier compte rattaché.
+
+### Reprendre les sites du fournisseur {#sites-du-fournisseur}
+
+Quand le fournisseur sait à quels sites chaque personne est rattachée, CICADA peut le lire à la connexion et faire ce rattachement lui-même, sans demande d'accès ni validation. Le fournisseur le transmet par une revendication du jeton qui liste des valeurs, le plus souvent les **groupes** de la personne.
+
+1. **Chez le fournisseur**, faites transmettre cette liste. Avec Keycloak, si chaque site est un groupe (`/reserves/RNN41`) et ses référents un sous-groupe (`/reserves/RNN41/referent`) : dans le client `cicada` › *Client scopes* › `cicada-dedicated` › *Add mapper* › *By configuration* › **Group Membership**, avec *Token Claim Name* `groups`, « Full group path » activé, ajouté au jeton d'accès. Vérifiez le résultat dans *Client scopes* › *Evaluate*.
+2. **Dans CICADA**, cochez « **Reprendre les sites transmis par le fournisseur** » sur le fournisseur. Quatre réglages apparaissent, qui disent où lire et comment reconnaître un site :
+
+| Réglage | Valeur par défaut | Rôle |
+|---------|-------------------|------|
+| Revendication qui liste les sites | `groups` | la revendication à lire. Un chemin pointé est admis : `resource_access.cicada.roles` pour des rôles du client |
+| Valeur qui rattache à un site | `/reserves/{code}` | la forme d'une valeur ; `{code}` tient la place du code du site. Pour une liste de codes seuls : `{code}` |
+| Valeur qui nomme référent du site | `/reserves/{code}/referent` | même principe ; vide, le fournisseur ne nomme aucun référent |
+| Le code transmis désigne | l'identifiant local du site | le champ du site auquel comparer le code, sans tenir compte des majuscules : identifiant local ou identifiant INPN |
+
+Les valeurs qui n'ont pas cette forme (autres groupes, rôles) sont ignorées. Le code ne traverse pas les niveaux d'un chemin : `/reserves/RNN41/equipe` ne rattache à rien.
+
+Dès lors, à la connexion, le compte est rattaché à chaque site transmis que CICADA connaît : **simple membre**, ou **référent validé** si la valeur est celle des référents. Une personne déjà membre du site dans CICADA en devient référente si le fournisseur le dit. Elle est prévenue de chaque rattachement, tracé dans l'activité du site. Cela vaut pour les comptes créés à la connexion comme pour ceux déjà venus, rattachés à leur connexion suivante.
+
+Les sites ne sont repris qu'**une fois par compte**, à la première connexion où au moins un site a pu être rattaché. Ensuite, le fournisseur n'est plus écouté pour ce compte : un rattachement retiré dans CICADA ne revient pas, un référent redevenu simple membre le reste, et une personne ajoutée plus tard à un autre site chez le fournisseur se rattache dans CICADA, par les gestes habituels. Le fournisseur ne retire jamais rien : sortir quelqu'un d'un groupe chez lui ne le détache pas du site.
+
+| Situation | Ce que fait CICADA |
+|-----------|--------------------|
+| Rien de transmis | aucun rattachement ; la connexion suivante regarde de nouveau |
+| Code inconnu de CICADA, ou site inactif | ce site est laissé, les autres sont rattachés. Si aucun site n'a pu être rattaché, la connexion suivante réessaie : créez le site ou renseignez son identifiant. Sinon, rattachez la personne à la main |
+| Plusieurs sites CICADA portent ce code | personne n'y est rattaché : corrigez l'identifiant de l'un des sites |
+| Compte de rédacteur externe | jamais rattaché à un site par le fournisseur |
+
+Dans les deuxième et troisième cas, les super administrateurs reçoivent une notification dans la cloche de CICADA, une fois par code, quel que soit le nombre de personnes concernées.
+
+!!! warning "Ce réglage confie le rattachement aux sites, et le statut de référent, au fournisseur"
+    Une personne rattachée à un site peut y créer un plan de gestion ; un référent validé gère le site et ses utilisateurs, et saisit les suivis. Avec ce réglage, ranger une personne dans le groupe d'un site chez le fournisseur lui donne donc ces droits à sa première connexion. Ne l'activez que si ces groupes sont tenus par des administrateurs, pas choisis librement par les personnes.
+
+!!! tip "Avant de cocher : comparez les codes"
+    Le rattachement repose sur l'égalité entre le code transmis et l'identifiant du site dans CICADA. Relevez quelques codes chez le fournisseur et retrouvez-les dans *Sites* : si la forme diffère (`RNN41` d'un côté, `FR3600041` de l'autre), choisissez l'autre identifiant, ou alignez celui des sites, avant d'activer le réglage. Sinon chaque première connexion vous signalera un site inconnu.
 
 ## Masquer le formulaire de mot de passe
 

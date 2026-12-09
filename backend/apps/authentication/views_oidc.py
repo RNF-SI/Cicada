@@ -33,7 +33,7 @@ from apps.users.permissions import IsSuperAdmin
 
 from . import echecs, journal_connexion, reglages
 from .models import CompteFournisseur, FournisseurIdentite
-from .providers import oidc
+from .providers import oidc, oidc_sites
 from .serializers import reponse_connexion
 from .throttles import AuthRateThrottle
 
@@ -212,6 +212,7 @@ class FournisseurIdentiteSerializer(serializers.ModelSerializer):
         model = FournisseurIdentite
         fields = ['id', 'code', 'libelle', 'issuer', 'client_id', 'client_secret', 'secret_defini', 'scopes',
                   'role_requis', 'nouveaux_comptes', 'reprendre_organisme', 'creer_organismes',
+                  'reprendre_sites', 'revendication_sites', 'modele_site', 'modele_site_referent', 'champ_site',
                   'deconnexion_fournisseur', 'actif', 'ordre',
                   'comptes_lies', 'adresse_retour', 'adresse_apres_deconnexion']
         read_only_fields = ['id']
@@ -244,8 +245,35 @@ class FournisseurIdentiteSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("La portée « openid » est obligatoire.")
         return ' '.join(portees)
 
+    def _regle(self, donnees, champ):
+        if champ in donnees:
+            return donnees[champ]
+        return getattr(self.instance, champ) if self.instance is not None \
+            else FournisseurIdentite._meta.get_field(champ).default
+
+    def _valider_sites(self, donnees):
+        """Les réglages de reprise des sites, une fois réunis à ceux déjà enregistrés."""
+        for champ in ('revendication_sites', 'modele_site', 'modele_site_referent'):
+            if champ in donnees:
+                donnees[champ] = donnees[champ].strip()
+        erreurs = {}
+        referent = self._regle(donnees, 'modele_site_referent')
+        if referent and not oidc_sites.modele_valide(referent):
+            erreurs['modele_site_referent'] = "Le modèle doit contenir {code} une fois, à la place du code du site."
+        if self._regle(donnees, 'reprendre_sites'):
+            if not self._regle(donnees, 'revendication_sites'):
+                erreurs['revendication_sites'] = "Indiquez la revendication qui liste les sites."
+            if not oidc_sites.modele_valide(self._regle(donnees, 'modele_site')):
+                erreurs['modele_site'] = "Le modèle doit contenir {code} une fois, à la place du code du site."
+            elif referent and referent == self._regle(donnees, 'modele_site'):
+                erreurs['modele_site_referent'] = ("Ce modèle est celui des simples membres : toute personne "
+                                                   "rattachée deviendrait référente.")
+        if erreurs:
+            raise serializers.ValidationError(erreurs)
+
     def validate(self, donnees):
         instance = self.instance
+        self._valider_sites(donnees)
         secret = donnees.get('client_secret')
         if instance is None and not secret:
             raise serializers.ValidationError({'client_secret': "Le secret du client est requis."})

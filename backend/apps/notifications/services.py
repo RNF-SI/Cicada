@@ -504,6 +504,49 @@ class NotificationService:
             )
 
     @staticmethod
+    def notify_site_fournisseur(user, fournisseur, constat, code):
+        """
+        Previent les super admins d'un site transmis par un fournisseur
+        d'identite que CICADA n'a pas pu rattacher
+        (`apps.authentication.providers.oidc_sites`) : code inconnu, ou porte
+        par plusieurs sites. Une fois par fournisseur et par code, quel que
+        soit le nombre de personnes concernees. In-app.
+        """
+        from .models import Notification
+
+        nom = f"{user.prenom_role or ''} {user.nom_role or ''}".strip() or user.email
+        champ = fournisseur.get_champ_site_display().lower()
+        reference = f"site-fournisseur:{fournisseur.code}:{constat}:{code}"[:255]
+        if constat == 'site_inconnu':
+            title = f"Site inconnu : {code}"
+            message = (f"{nom} ({user.email}) s'est connecté par {fournisseur.libelle} au titre du site "
+                       f"« {code} », que CICADA ne connaît pas (aucun site actif dont le champ "
+                       f"« {champ} » vaut ce code). Créez le site ou renseignez ce champ, puis rattachez-y "
+                       f"cette personne : le fournisseur n'est écouté qu'une fois par compte.")
+        elif constat == 'sites_homonymes':
+            title = f"Site à départager : {code}"
+            message = (f"Plusieurs sites de CICADA portent le code « {code} » (champ « {champ} »), transmis par "
+                       f"{fournisseur.libelle} pour {nom} ({user.email}) : personne n'y est rattaché. "
+                       f"Corrigez ce champ sur l'un des sites.")
+        else:
+            return
+        if Notification.objects.filter(reference=reference).exists():
+            return
+
+        for destinataire in Role.objects.filter(role_level='super_admin', active=True).exclude(pk=user.pk):
+            NotificationService.create_notification(
+                recipient=destinataire,
+                notification_type='info',
+                title=title[:255],
+                message=message,
+                priority='low',
+                related_user=user,
+                action_url="/sites",
+                send_email=False,
+                reference=reference,
+            )
+
+    @staticmethod
     def notify_site_deleted(site_name, site_id, deleted_by, referent_ids, org_ids):
         """
         Notifie les acteurs liés lors de la suppression d'un site.
