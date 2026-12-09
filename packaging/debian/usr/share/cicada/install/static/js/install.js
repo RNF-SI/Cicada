@@ -20,13 +20,29 @@ document.addEventListener('DOMContentLoaded', function() {
         'registration': 'Enregistrement de l\'instance'
     };
 
-    // Gérer l'affichage des champs RGPD
+    // Ce qui a déjà été saisi plus haut est repris, tant que le champ est vide.
+    const reprendre = (cible, source) => {
+        const champ = document.getElementById(cible);
+        const origine = document.getElementById(source);
+        if (champ && origine && !champ.value && origine.value) champ.value = origine.value;
+    };
+
+    // Le nom de l'organisme est demandé à tous : le nom affiché de l'instance,
+    // s'il est saisi, en est le plus souvent un bon point de départ.
+    const libelleInstance = document.getElementById('federation_instance_label');
+    if (libelleInstance) {
+        libelleInstance.addEventListener('change', () => reprendre('structure_name', 'federation_instance_label'));
+    }
+
+    // Le contact, lui, ne part qu'avec l'accord de la personne : la case
+    // découvre son champ et le rend obligatoire.
     rgpdConsent.addEventListener('change', function(e) {
         if (e.target.checked) {
             rgpdFields.classList.remove('hidden');
             rgpdFields.querySelectorAll('input').forEach(input => {
                 input.required = true;
             });
+            reprendre('contact_email', 'admin_email');
         } else {
             rgpdFields.classList.add('hidden');
             rgpdFields.querySelectorAll('input').forEach(input => {

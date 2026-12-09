@@ -26,10 +26,11 @@ class Instance(models.Model):
     first_seen = models.DateTimeField(auto_now_add=True)
     is_active = models.BooleanField(default=True)
 
-    # Données nominatives (uniquement si consentement RGPD)
+    # Nom de l'organisme : ne désigne pas une personne, gardé sans consentement.
+    structure_name = models.CharField(max_length=200, null=True, blank=True)
+    # Personne à prévenir : données personnelles, uniquement avec consentement RGPD.
     admin_name = models.CharField(max_length=200, null=True, blank=True)
     admin_email = models.EmailField(null=True, blank=True)
-    structure_name = models.CharField(max_length=200, null=True, blank=True)
     rgpd_consent = models.BooleanField(default=False)
     rgpd_consent_date = models.DateTimeField(null=True, blank=True)
     rgpd_withdrawal_date = models.DateTimeField(null=True, blank=True)

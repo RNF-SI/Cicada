@@ -67,6 +67,20 @@ flowchart TD
 - **Lancer la mise à jour** (`trigger-update/`) appelle `lancer()` : sans annonce, une annonce commencée est posée (15 min, sans notification) ; annoncée pour plus tard, elle est avancée à maintenant.
 - **Écran** : `AnnonceMiseAJourService` interroge l'annonce (2 min au repos, 30 s à moins d'un quart d'heure, 15 s pendant), garde l'annonce quand le serveur ne répond plus, et compare la version à celle vue au chargement de l'onglet (`faite`). Le bandeau `app-annonce-mise-a-jour` est monté dans `app.component.html` (toutes les pages, connexion comprise), sans dépendance Material (bundle initial). Pendant la mise à jour, `erreurReseauInterceptor` remplace « connexion perdue » par `errors.reseau.miseAJour`. Jamais de rechargement d'office.
 
+### Faire connaître la structure au service de suivi
+
+- Deux informations de nature différente partent vers le service de suivi RNF, en plus de la version, de l'adresse et de l'état :
+    - le **nom de l'organisme** (`structure_name`). Il ne désigne pas une personne : le formulaire d'installation le demande à tous (champ obligatoire), sans consentement ;
+    - la **personne à prévenir** (`admin_name`, `admin_email`), donnée personnelle : elle ne part qu'avec l'accord de l'administrateur (`rgpd_consent`), case facultative et décochée à l'installation comme à l'écran. RNF s'en sert pour joindre la structure au sujet de son instance (mise à jour de sécurité, incident).
+- Le bloc « Faire connaître votre structure à RNF » de la page *Administration › Mise à jour* corrige le nom, donne ou retire la personne à prévenir. Il sert aussi aux instances installées avant que le nom soit demandé à tous, que le suivi ne sait pas nommer.
+- **Rien n'est conservé par l'application** : l'état se lit au suivi (`GET /instances/me/`), la déclaration s'y écrit (`PATCH /instances/me/`). Règles dans `apps/system/declaration.py` (`etat()`, `declarer()`), exposées par `GET/PUT /api/system/declaration/` (super admin). Sans adresse de contact, `declarer()` envoie `rgpd_consent` faux : le suivi efface le contact et garde le nom. L'écran ne propose pas d'effacer le nom de l'organisme.
+- **Côté suivi** (`tracking-api/instances/views.py`) : sans consentement, `PATCH /instances/me/` efface le contact et garde le nom **que l'instance envoie**. Une instance d'avant cette séparation n'envoie pas de nom sans consentement : pour elle, tout est effacé comme avant, et son ancien « Retirer le consentement » (`DELETE /instances/me/`) efface toujours le nom et le contact. L'API de suivi doit donc être déployée **avant** que les instances reçoivent cette version : un suivi plus ancien ignorerait le nom envoyé sans consentement (l'écran le signale, 502 `declaration_non_enregistree` ; l'installation, elle, ne le voit pas).
+- Une instance que le suivi ne connaît pas encore (401 / 403) s'enregistre du même geste, avec son nom (`POST /instances/register/`). Si le suivi répond qu'il connaît déjà ce jeton, c'est qu'il a désactivé l'instance : 409 `instance_refusee`.
+- **À l'installation** : `install_service.register_instance()` envoie le nom de l'organisme, et le contact si la case est cochée. Si le suivi ne les reçoit pas ce jour-là, la déclaration est gardée dans `/var/lib/cicada/declaration_en_attente.json` (root seul) et renvoyée par `cicada-heartbeat` après un heartbeat réussi (`envoyer_declaration_en_attente()`), jusqu'à ce qu'il réponde ; un refus (400) l'abandonne. Le contenu n'est jamais journalisé.
+- **Rappel aux instances déjà installées** : rien ne les force à se nommer, mais un bandeau (`app-rappel-declaration`, monté dans `app.component.html`, super administrateur seul) le rappelle sur toutes les pages et mène au bloc. `GET /api/system/declaration/rappel/` → `a_declarer`, vrai seulement si le suivi connaît l'instance sans connaître son organisme (`declaration.organisme_a_declarer()`) ; faux quand on ne sait pas (pas de jeton, suivi muet, instance non reconnue). La réponse du suivi est gardée en cache (un jour si le nom est connu, une heure s'il manque, dix minutes sans réponse) et rafraîchie par l'ouverture de la page et par l'enregistrement. « Plus tard » le masque jusqu'à la prochaine session du navigateur (`sessionStorage`) : le bandeau rappelle, il ne bloque ni l'application ni la mise à jour.
+- Sans jeton de suivi (instance de développement, installation sans le paquet) ou suivi injoignable : `disponible` faux et sa `raison` ; l'écran n'affiche pas le formulaire. Une panne du suivi ne touche jamais le reste de la page.
+- Le jeton d'instance ne sort ni vers le navigateur ni dans un journal. Le journal de l'instance garde le nom de l'organisme déclaré, jamais le contact.
+
 ### Supervision des tâches de fond (#844)
 
 - `system.battement`, planifié par beat toutes les 5 minutes, est exécuté par le worker, qui note son passage dans `LOG_DIR/battement-taches`. La page interroge aussi le worker (`ping`).
@@ -103,12 +117,17 @@ Mode d'emploi détaillé : [Installation, §§ 6 et 7](../../documentation/docs/
 | `backend/apps/system/supervision.py` | Battement et `taches_alerte` |
 | `frontend/src/app/features/admin/admin-update/` | Page *Administration › Mise à jour* |
 | `backend/apps/system/annonce.py` | Annonce de la mise à jour (#938) |
+| `backend/apps/system/declaration.py`, `tracking.py` | Déclaration de la structure au service de suivi ; URL et jeton du suivi |
+| `frontend/src/app/features/admin/admin-update/declaration/` | Bloc « Faire connaître votre structure à RNF » |
+| `frontend/src/app/shared/components/rappel-declaration/`, `core/services/rappel-declaration.service.ts` | Bandeau de rappel du super administrateur tant que l'organisme n'est pas connu de RNF |
 | `frontend/src/app/core/services/annonce-mise-a-jour.service.ts`, `shared/components/annonce-mise-a-jour/` | Suivi de l'annonce et bandeau (#938) |
 
 ## Tests
 
 - `packaging/tests/test_maintenance.py` (serveur simulé, un test par cas d'échec), `packaging/tests/test_compose_paquet.py`
+- `packaging/tests/test_heartbeat_declaration.py`, `test_install_service.py` (déclaration gardée puis renvoyée au suivi)
 - `backend/tests/apps/system/test_annonce_938.py` (annonce, droits, notification, fin d'une annonce, lancement)
+- `backend/tests/apps/system/test_declaration.py` (déclaration au suivi simulé : droits, organisme seul, contact donné puis retiré, instance inconnue, refus, pannes, journal, rappel et son cache)
 - `backend/tests/apps/system/test_cicada_db.py` (vrai PostgreSQL, client 17 requis), `test_supervision_taches.py`, `test_api.py`
 - Bancs `upgrade-rollback` et `upgrade-rollback-external` (`packaging/vm-bench/`), hors CI
 

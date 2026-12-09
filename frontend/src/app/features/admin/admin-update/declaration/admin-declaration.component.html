@@ -1,0 +1,105 @@
+<div class="declaration" data-testid="admin-declaration">
+  <h2 class="section-title">
+    <i class="fi fi-rr-building"></i>
+    {{ 'admin.update.declaration.titre' | translate }}
+  </h2>
+  <p class="declaration__intro">{{ 'admin.update.declaration.intro' | translate }}</p>
+
+  @if (erreurChargement()) {
+    <div class="info-block info-block-error" role="alert" data-testid="admin-declaration-erreur-chargement">
+      <div class="info-block-icon"></div>
+      <div class="info-block-content">
+        <p class="info-block-content-text">{{ 'admin.update.declaration.erreurChargement' | translate }}</p>
+      </div>
+    </div>
+  } @else if (etat(); as e) {
+    @if (!e.disponible) {
+      <div class="info-block info-block-warning" role="status" data-testid="admin-declaration-indisponible">
+        <div class="info-block-icon"></div>
+        <div class="info-block-content">
+          <p class="info-block-content-text">
+            {{ (e.raison === 'jeton_absent' ? 'admin.update.declaration.sansJeton'
+                                            : 'admin.update.declaration.indisponible') | translate }}
+          </p>
+          @if (e.raison !== 'jeton_absent') {
+            <button mat-stroked-button class="btn-sm" (click)="charger()" [disabled]="chargement()"
+                    data-testid="admin-declaration-reessayer">
+              <i class="fi fi-rr-refresh"></i>
+              {{ 'admin.update.declaration.reessayer' | translate }}
+            </button>
+          }
+        </div>
+      </div>
+    } @else {
+      @if (e.declaree) {
+        <div class="info-block" [class.info-block-success]="e.contact_autorise"
+             [class.info-block-warning]="!e.contact_autorise" role="status" data-testid="admin-declaration-declaree">
+          <div class="info-block-icon"></div>
+          <div class="info-block-content">
+            <p class="info-block-content-title">
+              {{ 'admin.update.declaration.declaree' | translate:{ structure: e.structure } }}
+            </p>
+            <p class="info-block-content-text" data-testid="admin-declaration-contact">
+              @if (e.contact_autorise) {
+                {{ (e.contact_nom ? 'admin.update.declaration.contact' : 'admin.update.declaration.contactSansNom')
+                   | translate:{ nom: e.contact_nom, email: e.contact_email } }}
+              } @else {
+                {{ 'admin.update.declaration.sansContact' | translate }}
+              }
+            </p>
+          </div>
+        </div>
+      } @else {
+        <div class="info-block info-block-warning" role="status" data-testid="admin-declaration-non-declaree">
+          <div class="info-block-icon"></div>
+          <div class="info-block-content">
+            <p class="info-block-content-text">{{ 'admin.update.declaration.nonDeclaree' | translate }}</p>
+          </div>
+        </div>
+      }
+
+      <app-form-field [label]="'admin.update.declaration.champs.structure' | translate" [required]="true"
+                      [helpText]="'admin.update.declaration.champs.structureAide' | translate">
+        <input type="text" maxlength="200" [ngModel]="structure()" (ngModelChange)="structure.set($event)"
+               data-testid="admin-declaration-structure" />
+      </app-form-field>
+
+      <app-checkbox [checked]="contactAutorise()" (checkedChange)="contactAutorise.set($event)"
+                    [label]="'admin.update.declaration.contactAutorise' | translate"
+                    [mention]="'admin.update.declaration.contactAutoriseMention' | translate"
+                    data-testid="admin-declaration-contact-autorise"></app-checkbox>
+      @if (contactAutorise()) {
+        <div class="form-row-aligned" data-testid="admin-declaration-champs-contact">
+          <app-form-field [label]="'admin.update.declaration.champs.contactNom' | translate"
+                          [helpText]="'admin.update.declaration.champs.contactNomAide' | translate">
+            <input type="text" maxlength="200" [ngModel]="contactNom()" (ngModelChange)="contactNom.set($event)"
+                   data-testid="admin-declaration-contact-nom" />
+          </app-form-field>
+          <app-form-field [label]="'admin.update.declaration.champs.contactEmail' | translate" [required]="true"
+                          [helpText]="'admin.update.declaration.champs.contactEmailAide' | translate">
+            <input type="email" maxlength="254" [ngModel]="contactEmail()" (ngModelChange)="contactEmail.set($event)"
+                   data-testid="admin-declaration-contact-email" />
+          </app-form-field>
+        </div>
+      }
+
+      @if (erreur()) {
+        <div class="info-block info-block-error" role="alert" data-testid="admin-declaration-erreur">
+          <div class="info-block-icon"></div>
+          <div class="info-block-content">
+            <p class="info-block-content-text">{{ erreur() }}</p>
+          </div>
+        </div>
+      }
+
+      <div class="declaration__actions">
+        <button mat-flat-button color="primary" (click)="enregistrer()" [disabled]="enCours()"
+                data-testid="admin-declaration-enregistrer">
+          <i class="fi fi-rr-check"></i>
+          {{ 'admin.update.declaration.enregistrer' | translate }}
+        </button>
+      </div>
+      <p class="text-small declaration__mention">{{ 'admin.update.declaration.mention' | translate }}</p>
+    }
+  }
+</div>

@@ -5,6 +5,7 @@ Accessibles via JWT, réservées au super_admin.
 import json
 from pathlib import Path
 
+from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.views import APIView
@@ -509,3 +510,142 @@ class SystemAnnonceGestionView(APIView):
         from . import annonce
         n = annonce.retirer(request.user)
         return self._reponse(request, notifies=n)
+
+
+# ---------------------------------------------------------------------------
+# Déclaration de la structure auprès du service de suivi RNF
+# ---------------------------------------------------------------------------
+
+ETAT_DECLARATION = inline_serializer('SystemDeclaration', fields={
+    'disponible': serializers.BooleanField(
+        help_text="Faux si l'instance n'a pas de jeton de suivi, ou si le suivi ne répond pas."),
+    'raison': serializers.CharField(
+        allow_null=True, help_text="`jeton_absent` ou `suivi_indisponible` quand `disponible` est faux."),
+    'declaree': serializers.BooleanField(
+        help_text="Le service de suivi connaît le nom de l'organisme."),
+    'structure': serializers.CharField(allow_blank=True, help_text="Nom de l'organisme connu du suivi."),
+    'contact_autorise': serializers.BooleanField(
+        help_text="Une personne à prévenir est enregistrée au suivi, avec son accord."),
+    'contact_nom': serializers.CharField(allow_blank=True),
+    'contact_email': serializers.CharField(allow_blank=True),
+    'proposition': inline_serializer('SystemDeclarationProposition', fields={
+        'structure': serializers.CharField(allow_blank=True, help_text="Nom de l'instance, s'il est réglé."),
+        'contact_nom': serializers.CharField(allow_blank=True, help_text="Nom du compte connecté."),
+        'contact_email': serializers.CharField(allow_blank=True, help_text="Adresse du compte connecté."),
+    }),
+})
+
+ERREUR_DECLARATION = inline_serializer('SystemDeclarationErreur', fields={
+    'erreur': serializers.CharField(
+        help_text="`jeton_absent`, `suivi_indisponible`, `instance_refusee`, `declaration_refusee` "
+                  "ou `declaration_non_enregistree`."),
+    'detail': serializers.CharField(),
+})
+
+
+class DeclarationDemandeSerializer(serializers.Serializer):
+    structure = serializers.CharField(max_length=200, help_text="Nom de l'organisme qui exploite l'instance.")
+    contact_nom = serializers.CharField(
+        max_length=200, required=False, allow_blank=True, default='',
+        help_text="Personne à prévenir. Facultatif.")
+    contact_email = serializers.EmailField(
+        required=False, allow_blank=True, default='',
+        help_text="Adresse à laquelle RNF peut écrire au sujet de l'instance (mise à jour de sécurité, "
+                  "incident). La donner vaut accord pour que RNF conserve ce contact ; vide, le contact "
+                  "enregistré est effacé.")
+
+    def validate(self, data):
+        if data.get('contact_nom', '').strip() and not data.get('contact_email', '').strip():
+            raise serializers.ValidationError(
+                {'contact_email': _("Indiquez l'adresse de la personne à prévenir, ou retirez son nom.")})
+        return data
+
+
+class SystemDeclarationView(APIView):
+    """
+    GET / PUT /api/system/declaration/
+    Dire au service de suivi RNF quel organisme exploite l'instance, et qui prévenir.
+
+    Le nom de l'organisme ne désigne pas une personne : le formulaire
+    d'installation le demande à tous, et il se corrige ici. La personne à
+    prévenir (nom, adresse) est une donnée personnelle : elle ne part qu'avec
+    l'accord de l'administrateur, et se retire en enregistrant sans adresse.
+    Rien n'est conservé par l'application : l'état se lit au suivi. Super admin
+    uniquement.
+    """
+    permission_classes = [IsSuperAdmin]
+
+    @extend_schema(
+        operation_id='system_declaration_retrieve',
+        summary="Déclaration de la structure au service de suivi",
+        description="Ce que le service de suivi RNF sait de la structure (organisme, personne à "
+                    "prévenir), et les valeurs proposées à la saisie. Réservé au super administrateur.",
+        responses={200: ETAT_DECLARATION, 401: REPONSE_401, 403: REPONSE_403},
+        tags=[TAG],
+    )
+    def get(self, request: Request) -> Response:
+        from . import declaration
+        return Response(declaration.etat(request.user))
+
+    @extend_schema(
+        operation_id='system_declaration_update',
+        summary="Déclarer la structure au service de suivi",
+        description="Transmet au service de suivi RNF le nom de l'organisme et, avec l'accord de "
+                    "l'administrateur, une personne à prévenir. Sans adresse de contact, le contact "
+                    "enregistré est effacé et le nom de l'organisme gardé. Une instance que le suivi "
+                    "ne connaît pas encore y est enregistrée du même geste. Réservé au super "
+                    "administrateur.",
+        request=DeclarationDemandeSerializer,
+        responses={
+            200: ETAT_DECLARATION,
+            400: OpenApiResponse(description="Nom de l'organisme manquant ou adresse invalide."),
+            401: REPONSE_401, 403: REPONSE_403,
+            409: OpenApiResponse(ERREUR_DECLARATION,
+                                 description="Pas de jeton de suivi, ou instance refusée par le suivi."),
+            429: OpenApiResponse(ERREUR_DECLARATION, description="Trop de demandes au suivi."),
+            502: OpenApiResponse(ERREUR_DECLARATION,
+                                 description="Service de suivi injoignable, ou nom non enregistré."),
+        },
+        tags=[TAG],
+    )
+    def put(self, request: Request) -> Response:
+        from . import declaration
+        demande = DeclarationDemandeSerializer(data=request.data)
+        demande.is_valid(raise_exception=True)
+        try:
+            return Response(declaration.declarer(request.user, **demande.validated_data))
+        except declaration.ErreurDeclaration as erreur:
+            return Response(erreur.corps(), status=erreur.statut_http)
+
+
+class SystemDeclarationRappelView(APIView):
+    """
+    GET /api/system/declaration/rappel/
+    Faut-il rappeler au super administrateur d'indiquer son organisme ?
+
+    Vrai seulement si le service de suivi RNF connaît l'instance sans connaître
+    l'organisme qui l'exploite — une instance installée avant que le nom soit
+    demandé à tous. Faux quand on ne sait pas (pas de jeton, suivi muet). La
+    réponse du suivi est gardée en cache : cet appel est fait à chaque
+    ouverture de l'application par un super administrateur.
+    """
+    permission_classes = [IsSuperAdmin]
+
+    @extend_schema(
+        operation_id='system_declaration_rappel_retrieve',
+        summary="Rappel : organisme à indiquer au service de suivi",
+        description="Vrai si le service de suivi RNF connaît l'instance mais pas l'organisme qui "
+                    "l'exploite. Faux sans jeton de suivi ou si le suivi ne répond pas. Réservé au "
+                    "super administrateur.",
+        responses={
+            200: inline_serializer('SystemDeclarationRappel', fields={
+                'a_declarer': serializers.BooleanField(
+                    help_text="Le nom de l'organisme manque au service de suivi."),
+            }),
+            401: REPONSE_401, 403: REPONSE_403,
+        },
+        tags=[TAG],
+    )
+    def get(self, request: Request) -> Response:
+        from . import declaration
+        return Response({'a_declarer': declaration.organisme_a_declarer()})

@@ -114,6 +114,32 @@ export interface SystemTachesAlert {
   minutes: number | null;
 }
 
+/**
+ * Ce que le service de suivi RNF sait de la structure (nom, contact), et ce
+ * qu'on propose de lui dire. Rien n'est conservé par l'application.
+ */
+export interface DeclarationStructure {
+  /** Faux sans jeton de suivi, ou si le suivi ne répond pas (`raison`). */
+  disponible: boolean;
+  raison: 'jeton_absent' | 'suivi_indisponible' | null;
+  /** Le suivi connaît le nom de l'organisme. */
+  declaree: boolean;
+  structure: string;
+  /** Une personne à prévenir est enregistrée au suivi, avec son accord. */
+  contact_autorise: boolean;
+  contact_nom: string;
+  contact_email: string;
+  /** Nom de l'instance et compte connecté, pour pré-remplir la saisie. */
+  proposition: DemandeDeclaration;
+}
+
+/** Sans adresse de contact, l'accord n'est pas donné : le suivi efface le contact qu'il aurait. */
+export interface DemandeDeclaration {
+  structure: string;
+  contact_nom: string;
+  contact_email: string;
+}
+
 export interface TriggerUpdateResponse {
   success: boolean;
   message?: string;
@@ -202,5 +228,14 @@ export class SystemUpdateService {
 
   retirerAnnonce(): Observable<GestionAnnonce> {
     return this.http.delete<GestionAnnonce>(`${this.apiUrl}/annonce/gestion/`);
+  }
+
+  /** Déclaration de la structure auprès du service de suivi RNF. */
+  getDeclaration(): Observable<DeclarationStructure> {
+    return this.http.get<DeclarationStructure>(`${this.apiUrl}/declaration/`);
+  }
+
+  declarerStructure(demande: DemandeDeclaration): Observable<DeclarationStructure> {
+    return this.http.put<DeclarationStructure>(`${this.apiUrl}/declaration/`, demande);
   }
 }

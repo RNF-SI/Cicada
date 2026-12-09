@@ -1,0 +1,19 @@
+@import 'variables';
+
+.declaration {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+
+  &__intro,
+  &__mention {
+    margin: 0;
+    color: $black;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-sm;
+  }
+}

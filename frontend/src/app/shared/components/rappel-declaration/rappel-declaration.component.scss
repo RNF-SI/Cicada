@@ -1,0 +1,65 @@
+@import 'variables';
+
+// Couleurs autorisées (DESIGN_SYSTEM) : jaune + texte noir, comme l'annonce
+// d'une mise à jour prévue (#938).
+.rappel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: $spacing-xs $spacing-sm;
+  padding: $spacing-xs $spacing-md;
+  background-color: $secondary-yellow;
+  color: $black;
+  font-family: $font-family;
+  font-size: $font-size-small;
+  text-align: center;
+
+  i {
+    font-size: 1rem;
+    line-height: 1;
+  }
+
+  // Largeurs de la barre latérale d'administration (admin-layout.component.scss),
+  // fixe sur le bord gauche ; sous la tablette elle devient un tiroir.
+  &--administration {
+    padding-left: calc(252px + #{$spacing-md});
+
+    @media (max-width: $breakpoint-desktop) {
+      padding-left: calc(216px + #{$spacing-md});
+    }
+
+    @media (max-width: $breakpoint-tablet) {
+      padding-left: $spacing-md;
+    }
+  }
+
+  &__bouton,
+  &__plus-tard {
+    padding: 2px $spacing-sm;
+    border-radius: $border-radius-sm;
+    font-family: $font-family;
+    font-size: $font-size-small;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  &__bouton {
+    border: 1px solid $primary-color;
+    background-color: $white;
+    color: $primary-color;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      background-color: $primary-bg-subtle;
+    }
+  }
+
+  &__plus-tard {
+    border: 0;
+    background: none;
+    color: $black;
+    text-decoration: underline;
+  }
+}

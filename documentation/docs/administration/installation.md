@@ -42,7 +42,7 @@ CICADA tourne entièrement dans des conteneurs Docker ; Docker est installé ave
 
     - la mise à jour par le bouton, avec retour automatique en cas d'échec ([§ 6](#6-mettre-à-jour)) ;
     - la sauvegarde de chaque nuit et la restauration ([§ 7](#7-sauvegarder-et-restaurer)) ;
-    - le suivi de l'instance par les mainteneurs (version, état, avis de mise à jour) et ce qui en dépend : page RGPD, adhésion à l'exploration nationale ([§ 3.8](#38-consentement-rgpd-optionnel)).
+    - le suivi de l'instance par les mainteneurs (version, état, avis de mise à jour) et ce qui en dépend : page RGPD, adhésion à l'exploration nationale ([§ 3.8](#38-votre-structure)).
 
     Une instance lancée avec les seules images Docker fonctionne, mais sans rien de tout cela, et sans message pour vous le signaler.
 
@@ -220,9 +220,16 @@ Tout cela se règle aussi plus tard dans *Administration > Paramètres > Explora
 - **Comptes CICADA** : chacun se connecte avec l'e-mail et le mot de passe de son compte CICADA (inscription et mot de passe oublié dans l'application).
 - **Comptes GeoNature/UsersHub** (cas de RNF) : on se connecte **uniquement** avec son compte UsersHub ; le compte CICADA est créé à la première connexion et rattaché à son organisme UsersHub. À renseigner dans tous les cas : le **libellé** du bouton de connexion (ex. « Compte RNF ») et, facultatif, les `id_organisme` UsersHub à ignorer (« Autre », comptes de test…). Les comptes sont vérifiés **dans la base UsersHub** : seuls les comptes qui ont un profil sur **l'application CICADA** dans UsersHub (directement ou par un groupe) entrent, quelle que soit la version de GeoNature. Renseigner l'hôte, le port et la base, puis lancer **sur le serveur de cette base** la commande affichée par le formulaire (`cicada-usershub-lecture`, comme `cicada-prepare-db` au § 3.4) : elle crée le compte de lecture, autorise ce serveur dans `pg_hba.conf` et affiche le mot de passe à reporter. Indiquer enfin le **code de l'application CICADA** (`code_application`) et cliquer sur « Tester la base UsersHub ». Base sur ce serveur (GeoNature installé à côté) : `localhost`, la commande devient `sudo cicada-usershub-lecture --docker-local --db <base>`. Détails : [Vérification par la base UsersHub](connexion-geonature.md#verification-par-la-base-usershub).
 
-### 3.8 Consentement RGPD (optionnel)
+### 3.8 Votre structure
 
-Le suivi technique (version, état de l'instance, heartbeat envoyé chaque nuit par le paquet) est anonyme et ne demande pas de consentement. Cocher la case transmet en plus aux mainteneurs le nom de la structure et un e-mail de contact, pour pouvoir vous prévenir (mise à jour de sécurité…).
+RNF, qui maintient CICADA, suit les instances installées : leur version, leur état technique (heartbeat envoyé chaque nuit par le paquet) et le nom de l'organisme qui les exploite, pour savoir qui utilise l'outil.
+
+- « **Nom de votre organisme** » est obligatoire. Indiquez l'organisme gestionnaire, en toutes lettres plutôt qu'en sigle, et non le nom d'une personne : ce nom ne désigne personne, il ne demande donc pas de consentement.
+- La case « **J'autorise RNF à conserver mon nom et une adresse e-mail pour me joindre au sujet de cette instance (facultatif)** » est décochée par défaut. Cochée, elle transmet à RNF votre nom (celui du compte administrateur saisi plus haut) et l'« **Adresse e-mail de contact** », pré-remplie avec celle de ce compte. RNF ne s'en sert que pour vous joindre au sujet de votre instance, par exemple pour vous prévenir d'une mise à jour de sécurité ou d'un incident. Sans elle, RNF connaît votre organisme mais ne peut écrire à personne.
+
+Si le service de suivi ne répond pas pendant l'installation, ces informations sont gardées sur le serveur et renvoyées avec le heartbeat suivant.
+
+Le nom de l'organisme se corrige, et la personne à prévenir se donne, se corrige ou se retire ensuite dans *Administration › Mise à jour*, bloc « Faire connaître votre structure à RNF » ([notice de l'administrateur, § 6.9.6](../admin-instance/mise-a-jour.md#696-faire-connaître-votre-structure-à-rnf)).
 
 ---
 

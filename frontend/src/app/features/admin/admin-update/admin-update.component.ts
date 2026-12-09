@@ -14,6 +14,7 @@ import {
   SystemVersionInfo
 } from '../../../core/services/system-update.service';
 import { AdminAnnonceComponent } from './annonce/admin-annonce.component';
+import { AdminDeclarationComponent } from './declaration/admin-declaration.component';
 
 /** Issues d'échec qui ont un libellé propre (#796) */
 const FAILURE_OUTCOMES: SystemUpdateOutcome[] = ['annulee', 'echec_retour_fait', 'echec_sans_retour'];
@@ -45,7 +46,8 @@ const CHECK_GIVE_UP_AFTER_MS = 60 * 1000;
     MatProgressSpinnerModule,
     MatSnackBarModule,
     TranslateModule,
-    AdminAnnonceComponent
+    AdminAnnonceComponent,
+    AdminDeclarationComponent
 ],
   templateUrl: './admin-update.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,

@@ -1542,6 +1542,37 @@
         "dateRequise": "Indiquez la date et l'heure de la mise à jour.",
         "erreur": "L'annonce n'a pas pu être enregistrée."
       },
+      "declaration": {
+        "titre": "Faire connaître votre structure à RNF",
+        "intro": "RNF, qui maintient CICADA, suit les instances installées : leur version, leur état technique et le nom de l'organisme qui les exploite, pour savoir qui utilise l'outil. Vous pouvez aussi lui indiquer une personne à prévenir.",
+        "declaree": "RNF connaît cette instance sous le nom « {{structure}} ».",
+        "contact": "Personne à prévenir : {{nom}} ({{email}}).",
+        "contactSansNom": "Adresse à prévenir : {{email}}.",
+        "sansContact": "Aucune personne à prévenir : RNF ne pourra pas vous écrire en cas de mise à jour de sécurité ou d'incident.",
+        "nonDeclaree": "RNF ne sait pas quel organisme utilise cette instance.",
+        "sansJeton": "Cette instance n'a pas été installée par le paquet CICADA : elle n'est pas suivie par RNF, il n'y a rien à déclarer.",
+        "indisponible": "Le service de suivi RNF ne répond pas pour le moment. L'application fonctionne normalement ; réessayez plus tard.",
+        "reessayer": "Réessayer",
+        "champs": {
+          "structure": "Nom de votre organisme",
+          "structureAide": "L'organisme gestionnaire, en toutes lettres plutôt qu'en sigle. N'indiquez pas le nom d'une personne.",
+          "contactNom": "Personne à prévenir",
+          "contactNomAide": "Celle qui administre cette instance.",
+          "contactEmail": "Adresse e-mail",
+          "contactEmailAide": "RNF vous y écrira en cas de mise à jour de sécurité ou d'incident. Une adresse de service convient, si elle est relevée."
+        },
+        "contactAutorise": "J'autorise RNF à conserver le nom et l'adresse e-mail d'une personne à prévenir",
+        "contactAutoriseMention": "RNF ne s'en sert que pour vous joindre au sujet de cette instance, par exemple pour vous prévenir d'une mise à jour de sécurité ou d'un incident.",
+        "enregistrer": "Enregistrer",
+        "confirmerRetrait": "Retirer la personne à prévenir ? RNF ne pourra plus vous écrire en cas de mise à jour de sécurité ou d'incident. Le nom de votre organisme est conservé.",
+        "mention": "Ces informations ne sont transmises qu'à RNF. Pour retirer la personne à prévenir, décochez la case puis enregistrez.",
+        "enregistree": "Enregistré : RNF connaît votre organisme.",
+        "contactRetire": "Personne à prévenir retirée. RNF garde le nom de votre organisme.",
+        "organismeRequis": "Indiquez le nom de votre organisme.",
+        "emailRequis": "Indiquez l'adresse e-mail de la personne à prévenir, ou décochez la case.",
+        "erreur": "La déclaration n'a pas pu être enregistrée.",
+        "erreurChargement": "L'état de la déclaration n'a pas pu être lu."
+      },
       "check": {
         "action": "Vérifier les mises à jour",
         "checking": "Vérification en cours…",
@@ -4881,6 +4912,12 @@
     "faite": "CICADA a été mis à jour (version {{version}}).",
     "rechargerApres": "Enregistrez votre saisie en cours, puis rechargez la page pour utiliser la nouvelle version.",
     "recharger": "Recharger la page"
+  },
+  "rappelDeclaration": {
+    "message": "RNF ne sait pas quel organisme utilise cette instance de CICADA.",
+    "detail": "Indiquez-le : RNF saura qui utilise l'outil et pourra, si vous le souhaitez, vous prévenir d'une mise à jour de sécurité.",
+    "indiquer": "Indiquer mon organisme",
+    "plusTard": "Plus tard"
   },
   "enjeux": {
     "taxons": {

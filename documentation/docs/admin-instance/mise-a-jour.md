@@ -9,6 +9,8 @@ Ouvrez *Administration › Mise à jour*. La page « **Mise à jour** » réunit
 - les alertes sur les sauvegardes et sur les tâches de fond, quand il y en a ;
 - la mise à jour disponible, s'il en existe une, ou le message « L'application est à jour ».
 
+Deux autres blocs suivent : l'annonce de la mise à jour aux utilisateurs ([§ 6.9.3](#693-annoncer-la-mise-à-jour)) et la déclaration de votre structure à RNF ([§ 6.9.6](#696-faire-connaître-votre-structure-à-rnf)).
+
 La base, les fichiers déposés (documents des plans, logos) et la configuration sont sauvegardés et vérifiés **chaque nuit** et **avant chaque mise à jour**. Ces sauvegardes restent sur le serveur : leur copie ailleurs relève de l'administrateur du serveur ([§ 7 du guide d'installation](../administration/installation.md#7-sauvegarder-et-restaurer)).
 
 ## 6.9.1. Vérifier qu'une nouvelle version existe
@@ -86,3 +88,37 @@ Chaque message d'échec propose le lien « Que faire ? Guide d'administration, �
 
 !!! tip "L'administrateur du serveur a fait revenir l'application en arrière : est-ce un échec ?"
     Non. Quand l'administrateur du serveur fait revenir l'instance à la version précédente, la page ne le présente pas comme un échec et propose de nouveau la mise à jour. Ce retour reprend la base d'avant la mise à jour : ce qui a été saisi depuis est perdu, et la commande le rappelle à l'administrateur du serveur avant de le faire ([§ 6 du guide d'installation](../administration/installation.md#6-mettre-à-jour)).
+
+## 6.9.6. Faire connaître votre structure à RNF
+
+RNF, qui maintient CICADA, suit les instances installées : leur version, leur état technique et le nom de l'organisme qui les exploite. Il peut aussi garder une personne à prévenir, si vous l'y autorisez.
+
+Le bloc « **Faire connaître votre structure à RNF** », en bas de la page, indique ce que RNF sait de vous : « RNF ne sait pas quel organisme utilise cette instance. », ou le nom sous lequel il connaît l'instance et, s'il y en a une, la personne à prévenir.
+
+**Le nom de votre organisme.** Il ne désigne pas une personne : le formulaire d'installation le demande à tous, et vous le corrigez ici.
+
+1. Renseignez le « **Nom de votre organisme** » : l'organisme gestionnaire, en toutes lettres plutôt qu'en sigle. N'indiquez pas le nom d'une personne.
+2. Cliquez sur « **Enregistrer** ».
+
+**La personne à prévenir.** Elle est facultative, et RNF ne la garde qu'avec votre accord.
+
+1. Cochez « **J'autorise RNF à conserver le nom et l'adresse e-mail d'une personne à prévenir** ».
+2. Renseignez la « **Personne à prévenir** » et son « **Adresse e-mail** », pré-remplies avec votre compte. Une adresse de service convient, si elle est relevée.
+3. Cliquez sur « **Enregistrer** ».
+
+RNF ne se sert de cette adresse que pour vous joindre au sujet de votre instance, par exemple pour vous prévenir d'une mise à jour de sécurité ou d'un incident. Sans elle, le bloc affiche « Aucune personne à prévenir : RNF ne pourra pas vous écrire en cas de mise à jour de sécurité ou d'incident. »
+
+Pour retirer la personne à prévenir, décochez la case puis cliquez sur « **Enregistrer** » : RNF efface son nom et son adresse, et garde le nom de votre organisme.
+
+Ces informations ne sont transmises qu'à RNF. Elles ne sont pas conservées dans votre instance : la page relit à chaque ouverture ce que RNF connaît.
+
+!!! tip "Un bandeau jaune me demande d'indiquer mon organisme : pourquoi ?"
+    Votre instance a été installée avant que le nom de l'organisme soit demandé à tous : RNF ne sait pas qui vous êtes. Le bandeau « RNF ne sait pas quel organisme utilise cette instance de CICADA. » s'affiche sur toutes les pages, pour le super administrateur seulement. Cliquez sur « **Indiquer mon organisme** », renseignez le nom dans ce bloc et enregistrez : le bandeau disparaît aussitôt. « **Plus tard** » le masque jusqu'à votre prochaine session ; il ne bloque rien.
+
+!!! tip "Peut-on retirer le nom de l'organisme ?"
+    Pas depuis cette page : il se corrige. Ce nom n'est pas une donnée personnelle. Si vous avez une raison de le faire retirer, écrivez à RNF.
+
+**Quand le bloc n'affiche pas de formulaire.** Deux messages sont possibles :
+
+- « Le service de suivi RNF ne répond pas pour le moment. » : l'application fonctionne normalement. Cliquez sur « **Réessayer** », ou revenez plus tard.
+- « Cette instance n'a pas été installée par le paquet CICADA […] » : l'instance n'est pas suivie par RNF, il n'y a rien à déclarer.

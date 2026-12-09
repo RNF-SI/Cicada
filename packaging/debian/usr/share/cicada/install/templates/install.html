@@ -436,28 +436,40 @@
                 </div>
             </section>
 
-            <!-- Section RGPD -->
+            <!-- Section structure et contact : le nom de l'organisme est demandé à tous
+                 (il ne désigne pas une personne), le contact reste soumis à l'accord. -->
             <section class="form-section rgpd-section">
-                <h2>Consentement RGPD (optionnel)</h2>
+                <h2>Votre structure</h2>
                 <div class="info-box">
-                    <p><strong>Note :</strong> Le suivi technique (version, heartbeat) ne nécessite
-                    pas de consentement car ce sont des données anonymes.</p>
+                    <p>RNF, qui maintient CICADA, suit les instances installées : leur version, leur état
+                    technique et <strong>le nom de l'organisme qui les exploite</strong>, pour savoir qui
+                    utilise l'outil. Vous pourrez corriger ce nom dans
+                    <em>Administration › Mise à jour</em>.</p>
+                </div>
+                <div class="form-group">
+                    <label for="structure_name">Nom de votre organisme *</label>
+                    <input type="text" id="structure_name" name="structure_name" required maxlength="200"
+                           placeholder="Conservatoire d'espaces naturels de…">
+                    <small class="form-help">L'organisme gestionnaire, en toutes lettres plutôt qu'en sigle.
+                    N'indiquez pas le nom d'une personne.</small>
                 </div>
                 <div class="form-group">
                     <label class="checkbox-label">
                         <input type="checkbox" id="rgpd_consent" name="rgpd_consent">
-                        <span>J'autorise l'envoi de données nominatives (nom, email, structure)
-                        aux mainteneurs de Cicada</span>
+                        <span>J'autorise RNF à conserver mon nom et une adresse e-mail pour me joindre
+                        au sujet de cette instance (facultatif)</span>
                     </label>
+                    <small class="form-help">Par exemple pour vous prévenir d'une mise à jour de sécurité
+                    ou d'un incident. RNF n'en fait aucun autre usage.</small>
                 </div>
                 <div id="rgpd_fields" class="hidden">
                     <div class="form-group">
-                        <label for="structure_name">Nom de la structure/organisme *</label>
-                        <input type="text" id="structure_name" name="structure_name">
-                    </div>
-                    <div class="form-group">
-                        <label for="contact_email">Email de contact *</label>
+                        <label for="contact_email">Adresse e-mail de contact *</label>
                         <input type="email" id="contact_email" name="contact_email">
+                        <small class="form-help">Celle à laquelle RNF vous écrira en cas de mise à jour de
+                        sécurité ou d'incident. Une adresse de service convient, si elle est relevée. Vous
+                        pourrez la corriger ou la retirer à tout moment dans
+                        <em>Administration › Mise à jour</em>.</small>
                     </div>
                 </div>
             </section>

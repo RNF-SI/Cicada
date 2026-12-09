@@ -52,6 +52,7 @@ describe('AdminUpdateComponent', () => {
     getVersion: jest.Mock; pollVersion: jest.Mock; triggerUpdate: jest.Mock;
     checkForUpdate: jest.Mock; markUpdateInProgress: jest.Mock; markUpdateFinished: jest.Mock;
     getAnnonce: jest.Mock; publierAnnonce: jest.Mock; retirerAnnonce: jest.Mock;
+    getDeclaration: jest.Mock;
   };
 
   function creer(version: SystemVersionInfo): HTMLElement {
@@ -68,6 +69,12 @@ describe('AdminUpdateComponent', () => {
       // #938 — bloc « Annoncer la mise à jour »
       getAnnonce: jest.fn().mockReturnValue(of(SANS_ANNONCE)),
       publierAnnonce: jest.fn(), retirerAnnonce: jest.fn(),
+      // Bloc « Faire connaître votre structure à RNF » : instance de développement, sans jeton.
+      getDeclaration: jest.fn().mockReturnValue(of({
+        disponible: false, raison: 'jeton_absent', declaree: false, structure: '', contact_autorise: false,
+        contact_nom: '', contact_email: '',
+        proposition: { structure: '', contact_nom: '', contact_email: '' },
+      })),
     };
     await TestBed.configureTestingModule({
       imports: [

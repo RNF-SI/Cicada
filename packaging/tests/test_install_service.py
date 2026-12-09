@@ -7,6 +7,7 @@ chaque configuration du formulaire. Une variable supprimée mais encore utilisé
 
 Lancement : packaging/check-installer.sh
 """
+import json
 import pathlib
 import sys
 
@@ -25,6 +26,7 @@ BASE = {
     'domain': 'cicada.example.org',
     'db_password': 'secret',
     'backend_port': '1700',
+    'structure_name': 'CEN Essai',
 }
 
 CONFIGURATIONS = {
@@ -363,3 +365,112 @@ def test_reinstaller_sur_une_base_existante_est_refuse(service, tmp_path, monkey
     assert result['success'] is False
     assert 'postgres_data' in result['error']
     assert not (tmp_path / 'var/lib/cicada/.env').exists()
+
+
+# --- Structure et contact déclarés au suivi --------------------------------
+
+#: Le nom de l'organisme (dans BASE) part toujours ; le contact, avec l'accord seulement.
+DECLARATION = {'rgpd_consent': True, 'contact_email': 'contact@example.org'}
+
+
+@pytest.mark.parametrize('nom', [None, '', '   ', 'x' * 201])
+def test_le_nom_de_l_organisme_est_obligatoire(service, tmp_path, nom):
+    result = service.run_installation({**BASE, **CONFIGURATIONS['traefik'], 'structure_name': nom})
+
+    assert result['success'] is False
+    assert any('organisme' in erreur for erreur in result['errors'])
+    assert not (tmp_path / 'var/lib/cicada/.env').exists()
+
+
+def _enregistrer(service, tmp_path, monkeypatch, data, post=None, patch=None):
+    """Lance le vrai enregistrement (la fixture le neutralise), suivi simulé."""
+    from unittest import mock
+
+    post = post or mock.Mock()
+    patch = patch or mock.Mock()
+    monkeypatch.setattr(install_service.requests, 'post', post)
+    monkeypatch.setattr(install_service.requests, 'patch', patch)
+    install_service.InstallService.register_instance(service, {**BASE, **data})
+    en_attente = tmp_path / 'var/lib/cicada/declaration_en_attente.json'
+    return post, patch, (json.loads(en_attente.read_text()) if en_attente.exists() else None)
+
+
+def test_suivi_injoignable_la_declaration_est_gardee_pour_le_heartbeat(service, tmp_path, monkeypatch):
+    """Sans cela, l'instance enregistrée plus tard par le heartbeat restait anonyme."""
+    from unittest import mock
+
+    post = mock.Mock(side_effect=install_service.requests.exceptions.ConnectionError('x'))
+    _, _, gardee = _enregistrer(service, tmp_path, monkeypatch, DECLARATION, post=post)
+    assert gardee == {'rgpd_consent': True, 'admin_name': 'Test Admin',
+                      'admin_email': 'contact@example.org', 'structure_name': 'CEN Essai'}
+    assert (tmp_path / 'var/lib/cicada/registration_pending').exists()
+    # Données personnelles : le fichier n'est lisible que par root.
+    assert (tmp_path / 'var/lib/cicada/declaration_en_attente.json').stat().st_mode & 0o077 == 0
+
+
+def test_suivi_injoignable_sans_accord_seul_l_organisme_est_garde(service, tmp_path, monkeypatch):
+    """Le contact ne quitte pas le formulaire sans la case, même saisi."""
+    from unittest import mock
+
+    post = mock.Mock(side_effect=install_service.requests.exceptions.Timeout('x'))
+    _, _, gardee = _enregistrer(service, tmp_path, monkeypatch,
+                                {'contact_email': 'contact@example.org'}, post=post)
+    assert gardee == {'rgpd_consent': False, 'structure_name': 'CEN Essai'}
+
+
+def test_sans_accord_l_enregistrement_ne_porte_que_l_organisme(service, tmp_path, monkeypatch):
+    from unittest import mock
+
+    post = mock.Mock(return_value=mock.Mock(json=lambda: {'status': 'registered'}))
+    post, _, gardee = _enregistrer(service, tmp_path, monkeypatch,
+                                   {'structure_name': '  CEN Essai  ', 'contact_email': 'contact@example.org'},
+                                   post=post)
+    envoye = post.call_args.kwargs['json']
+    assert gardee is None
+    assert (envoye['structure_name'], envoye['rgpd_consent']) == ('CEN Essai', False)
+    assert 'admin_email' not in envoye and 'admin_name' not in envoye
+
+
+def test_enregistrement_reussi_rien_en_attente(service, tmp_path, monkeypatch):
+    from unittest import mock
+
+    post = mock.Mock(return_value=mock.Mock(json=lambda: {'status': 'registered'}))
+    post, patch, gardee = _enregistrer(service, tmp_path, monkeypatch, DECLARATION, post=post)
+    assert gardee is None and not patch.called
+    assert post.call_args.kwargs['json']['structure_name'] == 'CEN Essai'
+
+
+@pytest.mark.parametrize('reponse_patch', ['ok', 'refus', 'panne'])
+def test_instance_deja_connue_la_declaration_passe_par_la_route_authentifiee(
+        service, tmp_path, monkeypatch, reponse_patch):
+    """Le heartbeat est passé avant la fin du formulaire : l'instance est déjà enregistrée, sans nom."""
+    from unittest import mock
+
+    post = mock.Mock(return_value=mock.Mock(json=lambda: {'status': 'already_registered'}))
+    patch = {
+        'ok': mock.Mock(return_value=mock.Mock(status_code=200)),
+        'refus': mock.Mock(return_value=mock.Mock(status_code=429)),
+        'panne': mock.Mock(side_effect=install_service.requests.exceptions.ConnectionError('x')),
+    }[reponse_patch]
+    _, patch, gardee = _enregistrer(service, tmp_path, monkeypatch, DECLARATION, post=post, patch=patch)
+    assert patch.call_args.kwargs['headers'] == {'X-Instance-Token': 'jeton'}
+    assert patch.call_args.kwargs['json']['structure_name'] == 'CEN Essai'
+    assert (gardee is None) == (reponse_patch == 'ok')
+
+
+def test_le_formulaire_separe_l_organisme_du_contact():
+    """Nom de l'organisme obligatoire, hors de la case ; contact sous une case facultative et
+    décochée, qui dit à quoi sert l'adresse."""
+    racine = pathlib.Path(install_service.__file__).parent
+    formulaire = (racine / 'templates/install.html').read_text()
+    hors_case, sous_case = formulaire.split('id="rgpd_fields"')
+    champ = hors_case[hors_case.index('id="structure_name"'):][:120]
+    assert 'required' in champ
+    assert 'id="contact_email"' in sous_case and 'id="structure_name"' not in sous_case
+    case = formulaire[formulaire.index('id="rgpd_consent"'):]
+    assert 'checked' not in case[:60]
+    assert 'mise à jour de sécurité' in case[:case.index('id="rgpd_fields"')]
+    assert 'mise à jour de' in sous_case and 'incident' in sous_case
+    script = (racine / 'static/js/install.js').read_text()
+    assert "reprendre('contact_email', 'admin_email')" in script
+    assert "reprendre('structure_name', 'federation_instance_label')" in script
