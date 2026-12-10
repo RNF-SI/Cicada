@@ -917,17 +917,22 @@
         "configurer": "Configurer",
         "replier": "Replier",
         "active": "Connexion GeoNature activée",
-        "desactiver": "Revenir aux comptes CICADA",
-        "desactive": "Connexion par comptes CICADA rétablie",
+        "desactiver": "Désactiver la connexion GeoNature",
+        "desactive": "Connexion GeoNature désactivée",
         "confirmerActivation": {
           "titre": "Activer la connexion GeoNature ?",
           "message": "{{autorises}} compte(s) pourront se connecter, mais {{refuses}} compte(s) CICADA actif(s) seront refusés (pas de compte UsersHub, compte désactivé ou pas de profil sur l'application). La connexion par mot de passe CICADA sera fermée.",
           "bouton": "Activer quand même"
         },
         "confirmerDesactivation": {
-          "titre": "Revenir aux comptes CICADA ?",
-          "message": "La connexion par GeoNature sera fermée. Les comptes créés par GeoNature n'ont pas de mot de passe CICADA : ils passeront par « Mot de passe oublié ». Les réglages de la base UsersHub sont conservés.",
-          "bouton": "Revenir aux comptes CICADA"
+          "titre": "Désactiver la connexion GeoNature ?",
+          "message": "La connexion par GeoNature sera fermée et la connexion par mot de passe CICADA rouverte. Les comptes créés par GeoNature n'ont pas de mot de passe CICADA : ils passeront par « Mot de passe oublié ». Les réglages de la base UsersHub sont conservés.",
+          "bouton": "Désactiver"
+        },
+        "confirmerDesactivationFournisseur": {
+          "titre": "Désactiver la connexion GeoNature ?",
+          "message": "UsersHub ne sera plus consulté : on n'entrera plus que par {{fournisseurs}}. Les réglages de la base UsersHub sont conservés.",
+          "bouton": "Désactiver"
         },
         "resultat": {
           "echec": "Le test a échoué",

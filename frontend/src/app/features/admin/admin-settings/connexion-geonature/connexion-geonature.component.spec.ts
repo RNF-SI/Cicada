@@ -7,6 +7,8 @@ import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 
 import { ConnexionGeoNatureComponent } from './connexion-geonature.component';
+import { AuthService } from '../../../../core/services/auth.service';
+import { LoginMode } from '../../../../core/models/user.model';
 import {
   ConnexionGeoNatureService,
   EtatConnexionGeoNature,
@@ -59,7 +61,10 @@ describe('ConnexionGeoNatureComponent (#769)', () => {
   const el = (testid: string): HTMLElement | null =>
     fixture.nativeElement.querySelector(`[data-testid="${testid}"]`);
 
+  let modeConnexion: LoginMode;
+
   async function monter(etat = etatFactice()) {
+    modeConnexion = { mode: etat.mode === 'geonature' ? 'geonature' : 'local', mot_de_passe: true, fournisseurs: [] };
     service = {
       etat: jest.fn().mockReturnValue(of(etat)),
       configurer: jest.fn().mockReturnValue(of(etat)),
@@ -74,6 +79,7 @@ describe('ConnexionGeoNatureComponent (#769)', () => {
       providers: [
         { provide: ConnexionGeoNatureService, useValue: service },
         { provide: MatSnackBar, useValue: { open: jest.fn() } },
+        { provide: AuthService, useValue: { getLoginModeFrais: () => of(modeConnexion) } },
       ],
     }).overrideProvider(MatDialog, { useValue: dialog }).compileComponents();
     fixture = TestBed.createComponent(ConnexionGeoNatureComponent);
@@ -123,10 +129,30 @@ describe('ConnexionGeoNatureComponent (#769)', () => {
     expect(el('test-vous')).not.toBeNull();
   });
 
-  it('propose de revenir aux comptes CICADA quand GeoNature est actif', async () => {
+  it('propose de désactiver la connexion GeoNature quand elle est active (#934)', async () => {
     await monter(etatFactice({ mode: 'geonature' }));
     expect(el('bouton-activer')).toBeNull();
+    expect(el('bouton-desactiver')?.textContent).toContain('admin.settings.connexion.desactiver');
     (el('bouton-desactiver') as HTMLButtonElement).click();
+    expect(service.desactiver).toHaveBeenCalledWith(true);
+  });
+
+  /** Message de la confirmation ouverte par « Désactiver la connexion GeoNature ». */
+  function messageConfirmation(): string {
+    return dialog.open.mock.calls[0][1].data.message;
+  }
+
+  it('formulaire de mot de passe ouvert : la confirmation annonce le retour aux mots de passe CICADA (#934)', async () => {
+    await monter(etatFactice({ mode: 'geonature' }));
+    component.desactiver();
+    expect(messageConfirmation()).toBe('admin.settings.connexion.confirmerDesactivation.message');
+  });
+
+  it('fournisseur seul : la confirmation annonce que UsersHub ne sera plus consulté (#934)', async () => {
+    await monter(etatFactice({ mode: 'geonature' }));
+    modeConnexion = { mode: 'geonature', mot_de_passe: false, fournisseurs: [{ code: 'rnf', libelle: 'Compte RNF' }] };
+    component.desactiver();
+    expect(messageConfirmation()).toBe('admin.settings.connexion.confirmerDesactivationFournisseur.message');
     expect(service.desactiver).toHaveBeenCalledWith(true);
   });
 

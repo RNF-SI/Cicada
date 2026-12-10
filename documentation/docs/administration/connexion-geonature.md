@@ -33,7 +33,7 @@ Deux façons de les poser :
 
 **Précédence.**
 
-- **Le mode** : dès qu'il a été choisi à l'écran (« Activer », « Revenir aux comptes CICADA ») ou par `connexion_locale`, ce choix l'emporte sur `AUTH_PROVIDER`. Tant que personne ne l'a choisi, c'est `AUTH_PROVIDER` qui vaut.
+- **Le mode** : dès qu'il a été choisi à l'écran (« Activer », « Désactiver la connexion GeoNature ») ou par `connexion_locale`, ce choix l'emporte sur `AUTH_PROVIDER`. Tant que personne ne l'a choisi, c'est `AUTH_PROVIDER` qui vaut.
 - **Les autres réglages** viennent du `.env` quand ils y sont renseignés (autre chose que la valeur par défaut) : le champ est alors grisé à l'écran, et une saisie est refusée (« valeur fournie par la configuration du serveur »). Pour les régler à l'écran, retirer la ligne du `.env`, puis `cicada_compose up -d`. Une instance installée en mode GeoNature a ces lignes dans son `.env` : ses champs sont grisés tant qu'on ne les retire pas.
 
 Variables du `.env` :
@@ -130,7 +130,7 @@ Les **droits CICADA** ne viennent jamais de UsersHub : rôle (admin d'organisme,
 
 ## Changer de mode après l'installation
 
-Depuis *Administration › Paramètres › Connexion* : « Activer » passe en mode GeoNature, « Revenir aux comptes CICADA » repasse en mode local.
+Depuis *Administration › Paramètres › Connexion* : « Activer » passe en mode GeoNature, « Désactiver la connexion GeoNature » repasse en mode local. Pour passer à un fournisseur d'identité, voir [Passer de GeoNature / UsersHub à un fournisseur d'identité](fournisseurs-identite.md#depuis-geonature).
 
 - **local → geonature** : les comptes existants sont retrouvés par leur email (voir [Comptes existants](#comptes-existants)).
 - **geonature → local** : les comptes créés par GeoNature n'ont pas de mot de passe CICADA ; ils passent par « Mot de passe oublié » (rouvert en mode local). Si votre propre compte n'a pas de mot de passe CICADA, l'écran demande confirmation avant le retour.

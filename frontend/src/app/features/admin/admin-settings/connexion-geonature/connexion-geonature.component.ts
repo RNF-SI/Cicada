@@ -21,6 +21,7 @@ import {
 } from '../../../../core/services/connexion-geonature.service';
 import { FormFieldComponent } from '../../../../shared/components/form-field/form-field.component';
 import { TagComponent } from '../../../../shared/components/tag/tag.component';
+import { AuthService } from '../../../../core/services/auth.service';
 import {
   ConfirmDialogComponent,
   ConfirmDialogData,
@@ -52,6 +53,7 @@ export class ConnexionGeoNatureComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly translate = inject(TranslateService);
+  private readonly authService = inject(AuthService);
 
   /** #951 — le mode GeoNature a été activé ou désactivé (le résumé de l'onglet se relit). */
   readonly connexionChangee = output<void>();
@@ -206,8 +208,25 @@ export class ConnexionGeoNatureComponent implements OnInit {
     });
   }
 
+  /**
+   * #934 — Désactiver la connexion GeoNature. La confirmation dépend de ce qui
+   * reste ouvert : avec le formulaire de mot de passe, on revient aux mots de
+   * passe CICADA ; formulaire masqué et fournisseur actif, on n'entre plus que
+   * par le fournisseur, et UsersHub n'est plus consulté.
+   */
   desactiver(): void {
-    this.confirmer('admin.settings.connexion.confirmerDesactivation', {}, () =>
+    this.authService.getLoginModeFrais().subscribe(mode => {
+      const fournisseurs = mode.fournisseurs ?? [];
+      const parFournisseur = mode.mot_de_passe === false && fournisseurs.length > 0;
+      this.confirmerDesactivation(parFournisseur
+        ? ['admin.settings.connexion.confirmerDesactivationFournisseur',
+           { fournisseurs: fournisseurs.map(f => f.libelle).join(', ') }]
+        : ['admin.settings.connexion.confirmerDesactivation', {}]);
+    });
+  }
+
+  private confirmerDesactivation([cle, params]: [string, object]): void {
+    this.confirmer(cle, params, () =>
       this.lancer(this.service.desactiver(true), etat => {
         this.appliquer(etat);
         this.annoncer('admin.settings.connexion.desactive');

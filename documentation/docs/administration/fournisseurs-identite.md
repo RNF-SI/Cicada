@@ -189,6 +189,18 @@ Pour ne pas enfermer tout le monde dehors, CICADA refuse de masquer le formulair
 
     Elle remet aussi la connexion par comptes CICADA si l'instance était en connexion GeoNature / UsersHub ([secours](connexion-geonature.md#secours)). Les comptes créés par le fournisseur n'ont pas de mot de passe CICADA : « Mot de passe oublié ».
 
+## Passer de GeoNature / UsersHub à un fournisseur d'identité {#depuis-geonature}
+
+Une instance en connexion GeoNature / UsersHub peut passer à un fournisseur d'identité sans couper l'accès. Dans *Administration › Paramètres › Connexion*, dans cet ordre :
+
+1. **Déclarer, essayer et activer le fournisseur** : son bouton s'ajoute à la page de connexion, à côté du formulaire. Connectez-vous une fois par lui ;
+2. **Masquer le formulaire de mot de passe** ([ci-dessus](#masquer-le-formulaire-de-mot-de-passe)) : on n'entre plus que par le fournisseur ;
+3. **« Désactiver la connexion GeoNature »**, dans la section GeoNature / UsersHub. La confirmation le dit : UsersHub ne sera plus consulté, les réglages de la base sont conservés.
+
+Pourquoi la dernière étape : tant que le mode GeoNature est actif, CICADA revérifie dans UsersHub, à chaque renouvellement de session, les comptes qui y sont reliés, même quand la personne est entrée par le fournisseur. Un compte retiré de UsersHub serait refusé, et une base UsersHub injoignable bloquerait le renouvellement. Une fois le mode désactivé, seuls CICADA et le fournisseur décident.
+
+L'encadré en tête de l'onglet (« Comment on se connecte à cette instance aujourd'hui ») dit à chaque étape comment on entre.
+
 ## Déconnexion {#deconnexion}
 
 Si « Se déconnecter aussi du fournisseur » est coché (par défaut), quitter CICADA ferme aussi la session chez le fournisseur, puis ramène sur la page de connexion de CICADA (l'adresse après déconnexion, à déclarer chez le fournisseur). Sans cela, « Se connecter avec … » rouvrirait CICADA sans rien demander sur un poste partagé. « Tester » indique si le fournisseur propose cette déconnexion.
