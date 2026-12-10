@@ -60,7 +60,7 @@ C'est possible, sans rien changer à GeoNature (inutile de le « dockeriser ») 
 
 - **Apache est déjà là** (c'est lui qui publie GeoNature) : choisissez « Apache/Nginx » dans le formulaire, et publiez CICADA par un **second virtual host** ([§ 4](#4-publier-le-site-derrière-apache-ou-nginx)).
 - **Choisissez un port libre** pour CICADA : GeoNature et ses modules occupent déjà certains ports (8000 pour GeoNature, d'autres pour TaxHub, UsersHub, l'atlas…). Vérifiez avec `sudo ss -ltn`.
-- **Ne recopiez pas le virtual host de GeoNature** : il contient une règle `/api` qui, dans celui de CICADA, enverrait l'application… vers GeoNature ([le piège #231](#piege-regle-api)).
+- **Ne recopiez pas le virtual host de GeoNature** : il contient une règle `/api` qui, dans celui de CICADA, enverrait l'application… vers GeoNature ([le piège #231](#piege-regle-api)). Pour la même raison, la configuration de GeoNature ne doit pas être activée pour tout le serveur (`a2enconf geonature`) : [§ 9](#geonature-capte-api).
 
 Pour la base, la base dans Docker est la plus simple et ne touche pas au PostgreSQL de GeoNature. Utiliser ce dernier est possible ([§ 3.3](#33-base-de-données-postgresql)).
 
@@ -570,6 +570,39 @@ Erreur « port is already allocated » : le port choisi est pris par un autre se
 ### La connexion à CICADA échoue en 404 derrière Apache
 
 Une règle `ProxyPass /api` envoie l'application ailleurs : voir [le piège #231](#piege-regle-api).
+
+### Après une mise à jour de GeoNature, CICADA n'affiche plus rien {#geonature-capte-api}
+
+La page s'ouvre, mais aucun site ni aucun plan n'apparaît, et *Administration › Mise à jour* affiche **« Version actuelle : ? »** (le « ? » veut dire que la page n'a pas joint l'application ; « L'application est à jour » et « aucune pour l'instant » n'y disent alors rien de vrai). Les données, elles, sont intactes.
+
+**Cause** : les appels `/api` de CICADA partent vers GeoNature. Quand GeoNature est servi à la racine de son domaine (et non sous `/geonature`), son fichier `/etc/apache2/conf-available/geonature.conf` contient une règle `<Location "/api">` vers GeoNature. GeoNature prévoit que ce fichier soit inclus **dans son virtual host** (`IncludeOptional`). S'il est en plus **activé pour tout le serveur** (lien dans `/etc/apache2/conf-enabled/`, posé par `a2enconf geonature`), sa règle s'applique à tous les sites, CICADA compris, et l'emporte sur le `ProxyPass /` de CICADA.
+
+Le plus souvent, la règle avait été commentée à la main pour faire fonctionner CICADA : chaque mise à jour de GeoNature **régénère** ce fichier depuis son modèle et la rétablit.
+
+**Vérifier** : en direct, le conteneur répond ; par le domaine, c'est un autre serveur qui répond 404, sans `X-Correlation-ID`.
+
+```bash
+curl -sI http://127.0.0.1:8090/api/health/ | grep -iE "^HTTP|x-correlation-id"              # 200 + X-Correlation-ID
+curl -sI https://cicada.mon-organisme.org/api/health/ | grep -iE "^HTTP|x-correlation-id"   # 404, sans X-Correlation-ID
+ls -l /etc/apache2/conf-enabled/ | grep geonature                                           # geonature.conf présent
+sudo grep -n "IncludeOptional.*geonature.conf" /etc/apache2/sites-enabled/*.conf            # le site GeoNature l'inclut-il déjà ?
+```
+
+**Corriger** : si le virtual host de GeoNature inclut déjà le fichier (dernière commande), l'activation globale est inutile ; retirez-la. GeoNature garde ses règles par son propre site :
+
+```bash
+sudo a2disconf geonature
+sudo apache2ctl configtest      # doit répondre « Syntax OK »
+sudo systemctl reload apache2   # ne coupe pas les sites
+```
+
+Rechargez CICADA dans le navigateur, puis vérifiez que GeoNature fonctionne toujours. Retour arrière : `sudo a2enconf geonature && sudo systemctl reload apache2`.
+
+Si le virtual host de GeoNature n'inclut **pas** ce fichier, ajoutez-y `IncludeOptional /etc/apache2/conf-available/geonature.conf` avant de le désactiver globalement, sinon GeoNature perd ses règles.
+
+**En dépannage immédiat**, commenter le bloc `<Location "/api">` … `</Location>` de `/etc/apache2/conf-available/geonature.conf` (puis `configtest` et `reload`) rétablit aussi CICADA, à condition que le virtual host de GeoNature porte sa propre règle `/api`. Mais la prochaine mise à jour de GeoNature rétablira la règle et la panne : retirez l'activation globale dès que possible. Les mises à jour de GeoNature ne la reposent jamais, cette correction-là tient.
+
+Rien n'est à faire côté CICADA (ni redémarrage, ni restauration).
 
 ### Les liens des e-mails pointent vers `http://domaine:8080`
 
