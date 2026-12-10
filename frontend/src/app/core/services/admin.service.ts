@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { ApercuDatesPlan } from '../models/dates-plan.model';
 import { HttpClient, HttpParams, HttpErrorResponse } from '@angular/common/http';
 import { Observable, throwError, forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
@@ -610,8 +611,17 @@ export class AdminService {
   /**
    * Update a plan de gestion
    */
-  updatePlan(id: number, payload: Partial<PlanCreatePayload>): Observable<AdminPlan> {
-    return this.http.patch<AdminPlan>(`${this.plansApiUrl}/plans/${id}/`, payload)
+  updatePlan(id: number, payload: Partial<PlanCreatePayload>, options: { effacerSuivi?: boolean } = {}): Observable<AdminPlan> {
+    // #954 — un changement de dates qui efface du suivi se confirme (`?effacer_suivi=1`).
+    const params = options.effacerSuivi ? new HttpParams().set('effacer_suivi', '1') : undefined;
+    return this.http.patch<AdminPlan>(`${this.plansApiUrl}/plans/${id}/`, payload, { params })
+      .pipe(catchError(this.handleError));
+  }
+
+  /** #954 — Effet d'un changement de dates sur les actions du plan, pour chaque choix. */
+  apercuDatesPlan(id: number, debut: number, fin: number): Observable<ApercuDatesPlan> {
+    const params = new HttpParams().set('debut', String(debut)).set('fin', String(fin));
+    return this.http.get<ApercuDatesPlan>(`${this.plansApiUrl}/plans/${id}/apercu-dates/`, { params })
       .pipe(catchError(this.handleError));
   }
 

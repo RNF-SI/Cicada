@@ -492,9 +492,25 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         - une valeur valide → pose/remplace le lien (après validation serveur) ;
         - `null` / `0` / chaîne vide → retire le lien (plan redevenu indépendant).
         Si la clé est absente du payload, le rattachement courant est inchangé.
-        """
-        plan = serializer.save(id_utilisateur_maj=self.request.user)
 
+        #954 — un changement de dates décale ou non la programmation des
+        actions (`programmation_dates`) et efface, une fois confirmé, le suivi
+        des années touchées (`dates_plan`) : contrôlé avant l'enregistrement,
+        appliqué dans la même transaction.
+        """
+        from django.db import transaction
+
+        from . import dates_plan
+
+        with transaction.atomic():
+            changement = dates_plan.preparer(serializer.instance, serializer.validated_data, self.request)
+            plan = serializer.save(id_utilisateur_maj=self.request.user)
+            if changement is not None:
+                dates_plan.appliquer(changement, acteur=self.request.user)
+            self._maj_plan_parent(plan)
+
+    def _maj_plan_parent(self, plan):
+        """#506 — rattachement au plan du rang précédent (voir `perform_update`)."""
         if 'plan_parent_id' not in self.request.data:
             return
 
@@ -1275,6 +1291,53 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         except Role.DoesNotExist:
             return Response({'error': 'Utilisateur non trouvé'},
                           status=status.HTTP_404_NOT_FOUND)
+
+    @extend_schema(
+        summary='Effet d\'un changement de dates sur les actions (#954)',
+        description=(
+            "Avant de changer les dates du plan : pour chaque choix (« decaler » la "
+            "programmation, ou la « conserver » sur ses années), la programmation qui "
+            "sera effacée et le suivi qui sera effacé. `choix_requis` : la première année "
+            "change et une action porte de la programmation saisie ; sinon seul « conserver » "
+            "est rendu. Le changement s'enregistre par la modification du plan, avec "
+            "`programmation_dates` et, si du suivi est effacé, `?effacer_suivi=1`. Le suivi "
+            "n'est détaillé qu'à qui peut le lire (`suivi_masque`)."),
+        parameters=[
+            OpenApiParameter('debut', OpenApiTypes.INT, OpenApiParameter.QUERY, required=True,
+                             description='Nouvelle première année'),
+            OpenApiParameter('fin', OpenApiTypes.INT, OpenApiParameter.QUERY, required=True,
+                             description='Nouvelle dernière année'),
+        ],
+        responses={200: inline_serializer('ApercuDatesPlan', {
+            'choix_requis': drf_serializers.BooleanField(),
+            'modes': drf_serializers.DictField(child=inline_serializer('EffetDatesPlan', {
+                'decalage': drf_serializers.IntegerField(),
+                'programmation_perdue': drf_serializers.ListField(child=drf_serializers.DictField()),
+                'suivi': drf_serializers.ListField(child=drf_serializers.DictField()),
+                'suivi_masque': drf_serializers.BooleanField(),
+                'porte_du_suivi': drf_serializers.BooleanField(),
+            })),
+        }), 400: OpenApiResponse(response=ERREUR_SERIALIZER, description='Années absentes ou invalides')},
+    )
+    @action(detail=True, methods=['get'], url_path='apercu-dates')
+    def apercu_dates(self, request, pk=None):
+        """#954 — GET /api/plans/plans/{id}/apercu-dates/?debut=&fin=
+
+        Pas `annee_debut` / `annee_fin` : ce sont des filtres de la liste des
+        plans, que `get_object()` appliquerait (404)."""
+        from . import dates_plan
+
+        plan = self.get_object()
+        try:
+            debut = int(request.query_params.get('debut', ''))
+            fin = int(request.query_params.get('fin', ''))
+        except ValueError:
+            return Response({'detail': "debut et fin sont attendues (années)."},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if fin < debut:
+            return Response({'detail': "L'année de fin précède l'année de début."},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(dates_plan.apercu(plan, debut, fin, request.user))
 
     @action(detail=True, methods=['get'], url_path='mindmap')
     def mindmap(self, request, pk=None):

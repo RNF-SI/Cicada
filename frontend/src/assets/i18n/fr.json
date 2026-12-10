@@ -1876,6 +1876,27 @@
       "confirmer": "Supprimer et effacer le suivi",
       "ou": "Où :"
     },
+    "planDates": {
+      "titre": "Changer les dates du plan",
+      "titreConfirmation": "Êtes-vous sûr ?",
+      "intro": "Le plan passe de {{avant}} à {{apres}}. Ses actions ont déjà une programmation.",
+      "choixTitre": "Que faire de la programmation des actions ?",
+      "decalerAvance": "Décaler la programmation de {{n}} an(s) vers l'avant",
+      "decalerRecule": "Décaler la programmation de {{n}} an(s) vers l'arrière",
+      "decalerAide": "Périodicité, temps de travail, budget… suivent la première année du plan. Si la durée change aussi, les années ajoutées en fin restent vides.",
+      "conserver": "Ne pas décaler la programmation",
+      "conserverAide": "Chaque action garde sa programmation sur les mêmes années. Les années qui sortent du plan sont effacées.",
+      "programmationEffacee": "Programmation saisie qui sera effacée :",
+      "annees": "Années : {{annees}}",
+      "aucuneProgrammation": "Aucune programmation saisie n'est effacée.",
+      "suiviEfface": "Du suivi est déjà saisi : il sera définitivement effacé",
+      "suiviMasque": "Ces dates effaceraient du suivi saisi sur le plan. Seuls ses référents et gestionnaires peuvent les changer.",
+      "compris": "Je comprends que ce suivi sera définitivement effacé",
+      "continuer": "Continuer",
+      "valider": "Changer les dates",
+      "confirmation": "Le suivi listé sera définitivement effacé : il ne pourra pas être récupéré. Voulez-vous vraiment changer les dates du plan ?",
+      "confirmer": "Oui, changer les dates et effacer le suivi"
+    },
     "deactivateUser": {
       "title": "Désactiver l'utilisateur",
       "warning": {

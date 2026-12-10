@@ -1,3 +1,4 @@
+import { ModeDatesPlan } from './dates-plan.model';
 import { ValeurAffichee, ValeursChamps } from './champ-additionnel.model';
 /**
  * Models for administration features
@@ -606,6 +607,8 @@ export interface PlanCreatePayload {
    * `null` retire explicitement le rattachement.
    */
   plan_parent_id?: number | null;
+  /** #954 — changement de dates : décaler ou non la programmation des actions. */
+  programmation_dates?: ModeDatesPlan;
 }
 
 /**

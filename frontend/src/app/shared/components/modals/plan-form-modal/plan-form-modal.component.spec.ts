@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { signal, WritableSignal } from '@angular/core';
-import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { TranslateModule, TranslateLoader, TranslateService } from '@ngx-translate/core';
 import { ActivatedRoute } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -12,6 +12,12 @@ import { AuthService } from '../../../../core/services/auth.service';
 import { SettingsService } from '../../../../core/services/settings.service';
 import { ChampsAdditionnelsService } from '../../../../core/services/champs-additionnels.service';
 import { AdminPlan, AdminSite, AdminUser } from '../../../../core/models/admin.model';
+
+/** #954 — aperçu d'un changement de dates sans rien à demander. */
+const APERCU_SANS_EFFET = {
+  choix_requis: false,
+  modes: { conserver: { decalage: 0, programmation_perdue: [], suivi: [], suivi_masque: false, porte_du_suivi: false } },
+};
 
 // Fake translate loader for testing
 class FakeTranslateLoader implements TranslateLoader {
@@ -32,6 +38,7 @@ describe('PlanFormModalComponent', () => {
   let getUsersMock: jest.Mock;
   let createPlanMock: jest.Mock;
   let updatePlanMock: jest.Mock;
+  let apercuDatesPlanMock: jest.Mock;
   let getPlansForSitesMock: jest.Mock;
 
   let isSuperAdminSignal: WritableSignal<boolean>;
@@ -98,6 +105,7 @@ describe('PlanFormModalComponent', () => {
     getUsersMock = jest.fn().mockReturnValue(of({ results: mockUsers }));
     createPlanMock = jest.fn().mockReturnValue(of(mockPlan));
     updatePlanMock = jest.fn().mockReturnValue(of(mockPlan));
+    apercuDatesPlanMock = jest.fn().mockReturnValue(of(APERCU_SANS_EFFET));
     getPlansForSitesMock = jest.fn().mockReturnValue(of({ sites: [] }));
 
     isSuperAdminSignal = signal(isSuperAdmin);
@@ -115,7 +123,8 @@ describe('PlanFormModalComponent', () => {
       // #433 — contexte chaîne de versions chargé en mode édition.
       getPlansForSites: getPlansForSitesMock,
       createPlan: createPlanMock,
-      updatePlan: updatePlanMock
+      updatePlan: updatePlanMock,
+      apercuDatesPlan: apercuDatesPlanMock
     };
 
     const settingsServiceMock = {
@@ -300,7 +309,57 @@ describe('PlanFormModalComponent', () => {
       expect(updatePlanMock).toHaveBeenCalledWith(1, expect.objectContaining({
         nom: 'Updated Plan'
       }));
+      // Dates inchangées : aucun aperçu demandé.
+      expect(apercuDatesPlanMock).not.toHaveBeenCalled();
     }));
+
+    // #954 — changement de dates d'un plan qui a des actions.
+    describe('changement de dates (#954)', () => {
+      const fenetre = (choix: unknown) => jest
+        .spyOn(fixture.debugElement.injector.get(MatDialog), 'open')
+        .mockReturnValue({ afterClosed: () => of(choix) } as any);
+
+      it('sans effet sur les actions, enregistre sans fenêtre ni choix', fakeAsync(() => {
+        fixture.detectChanges();
+        tick();
+        const open = fenetre(undefined);
+        component.form.patchValue({ annee_fin: 2032 });
+        component.onSubmit();
+        tick();
+        expect(apercuDatesPlanMock).toHaveBeenCalledWith(1, 2020, 2032);
+        expect(open).not.toHaveBeenCalled();
+        const payload = updatePlanMock.mock.calls[0][1];
+        expect(payload.programmation_dates).toBeUndefined();
+      }));
+
+      it('envoie le choix de la fenêtre et confirme l\'effacement du suivi', fakeAsync(() => {
+        apercuDatesPlanMock.mockReturnValue(of({ ...APERCU_SANS_EFFET, choix_requis: true }));
+        fixture.detectChanges();
+        tick();
+        const open = fenetre({ mode: 'decaler', effacerSuivi: true });
+        component.form.patchValue({ annee_debut: 2021, annee_fin: 2031 });
+        component.onSubmit();
+        tick();
+        expect(open).toHaveBeenCalled();
+        expect(open.mock.calls[0][1]?.data).toEqual(expect.objectContaining({
+          avant: { debut: 2020, fin: 2030 }, apres: { debut: 2021, fin: 2031 } }));
+        expect(updatePlanMock).toHaveBeenCalledWith(
+          1, expect.objectContaining({ programmation_dates: 'decaler' }), { effacerSuivi: true });
+      }));
+
+      it('fenêtre annulée : rien n\'est enregistré, le formulaire reste ouvert', fakeAsync(() => {
+        apercuDatesPlanMock.mockReturnValue(of({ ...APERCU_SANS_EFFET, choix_requis: true }));
+        fixture.detectChanges();
+        tick();
+        fenetre(undefined);
+        component.form.patchValue({ annee_debut: 2021, annee_fin: 2031 });
+        component.onSubmit();
+        tick();
+        expect(updatePlanMock).not.toHaveBeenCalled();
+        expect(dialogCloseMock).not.toHaveBeenCalled();
+        expect(component.isLoading()).toBe(false);
+      }));
+    });
   });
 
   // ==================== FORM VALIDATION ====================

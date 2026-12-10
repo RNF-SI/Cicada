@@ -27,6 +27,18 @@ Deux options de création sont proposées (Figure 25) :
 
 À l'enregistrement, le plan est créé en brouillon : il est alors entièrement modifiable. Vous en devenez automatiquement référent (sauf si vous êtes administrateur de l'instance ou rédacteur général : vous avez déjà tous les droits sur le plan). Tant que le plan est en brouillon, le bouton « Modifier les données de référence » permet de revenir sur ces informations générales (y compris le lien avec le plan du rang précédent) ; la fenêtre rappelle la place du plan dans sa chaîne de versions (rang, version, plan parent).
 
+**Changer les dates d'un plan qui a déjà des actions :** la programmation des actions est saisie année par année. Si vous changez l'année de début, une fenêtre vous demande quoi en faire :
+
+- **« Décaler la programmation »** : périodicité, temps de travail, budget… avancent (ou reculent) du même nombre d'années que le plan. Si la durée change aussi, les années ajoutées en fin restent vides ;
+- **« Ne pas décaler la programmation »** : chaque action garde sa programmation sur les mêmes années.
+
+Dans les deux cas, une année qui sort du plan est effacée des actions : la fenêtre liste avant d'enregistrer les actions et les années concernées. Si vous ne changez que l'année de fin, aucun choix n'est demandé ; seules les années qui sortent du plan sont effacées, et la fenêtre vous les montre.
+
+Le suivi déjà saisi (réalisations, planification annuelle, mesures et scores des indicateurs) ne se déplace pas avec la programmation : celui des années touchées est **définitivement effacé**. La fenêtre le liste ; cochez « **Je comprends que ce suivi sera définitivement effacé** », cliquez sur « **Continuer** », puis confirmez par « **Oui, changer les dates et effacer le suivi** ». Le journal du plan garde la trace de ce qui a été effacé.
+
+!!! tip "Pourquoi le suivi n'est-il pas décalé avec la programmation ?"
+    Le suivi est daté : une action réalisée en 2025 l'a été en 2025, elle ne devient pas réalisée en 2026 parce que le plan commence un an plus tard. Plutôt que de placer ce suivi sur une année où rien n'a été fait, CICADA l'efface, après vous l'avoir montré.
+
 **Organisme rédacteur d'un plan confié à un rédacteur externe :** quand un rédacteur externe (bureau d'étude…) est rattaché au plan ([§ 4.14.5](utilisateurs-plan.md#4145-rattacher-un-rédacteur-externe)), son organisme s'ajoute sous « Autres organismes rédacteurs ». L'organisme rédacteur principal ne change pas : c'est celui que vous avez choisi ou, à défaut, l'organisme gestionnaire du site. Dans « Modifier les données de référence », vous pouvez changer l'organisme principal et retirer un autre organisme. Retirer l'organisme du rédacteur externe ne lui retire pas son accès au plan.
 
 <figure markdown="span">
