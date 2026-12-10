@@ -55,6 +55,7 @@ Une seule action : `GET /api/plans/operations/{id}/export-fiche-xlsx/`, `export-
 Un onglet par enjeu et par FCR (`build_presentation_workbook()`), une ligne par action sous sa métrique ; une action rattachée à une métrique et à son indicateur ne sort qu'une fois, et la grille de lecture suit les lignes de ses métriques.
 
 - **Indicateurs de réponse** (#937) : chacun est écrit en face de **son** action (`_lignes_avec_reponses()`), jamais dans une case fusionnée sur tout le niveau d'exigence ou le résultat attendu. Une action qui en a plusieurs les réunit dans sa case (« ; »). Ils sont lus pour tout le plan (`reponses_par_action()`) : une action rattachée à des métriques de plusieurs niveaux sort sur plusieurs lignes, et chacune porte ses indicateurs de réponse, même si un seul de ces niveaux les range. Un indicateur de réponse dont aucune action n'est affichée dans le plan garde une ligne à lui.
+- **OO partagé** (#960) : même règle qu'au tableau d'arborescence (#948, [16-arborescence.md](16-arborescence.md)). Un OO rattaché à plusieurs couples facteur / pression de l'enjeu forme un bloc à part, écrit une fois avec son sous-arbre ; ses couples se répètent dans les colonnes facteur et pression, une ligne par couple (le bloc s'allonge s'il a moins de lignes que de couples). Une pression dont tous les OO sont partagés n'apparaît que dans ces blocs (`_collect_bottom()`).
 
 #### Fiches de suivi (#727)
 
