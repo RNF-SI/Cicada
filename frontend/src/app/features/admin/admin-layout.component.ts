@@ -53,6 +53,9 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
   // #956 — versions de référentiel livrées qui attendent la décision du super admin
   readonly referentielsCount = this.referentielService.versionsADecider;
 
+  // #957 — version de CICADA plus récente publiée (null : à jour)
+  readonly miseAJourDisponible = this.systemUpdateService.miseAJourDisponible;
+
   // Impersonation state
   readonly isImpersonating = this.authService.isImpersonating;
   readonly impersonationInfo = this.authService.impersonationInfo;
@@ -83,6 +86,8 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
       // #956 — ne change qu'avec une mise à jour ou un passage : lu une fois,
       // puis tenu à jour par la page « Référentiels ».
       this.referentielService.rafraichirVersionsADecider();
+      // #957 — le heartbeat ne passe qu'une fois par nuit : lu à l'ouverture.
+      this.systemUpdateService.rafraichirMiseAJourDisponible();
     }
 
     // Badge orphelins : visible pour admin_og (ses sites) et super_admin (sites + plans)
@@ -145,7 +150,7 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
     { labelKey: 'admin.nav.rgpd', icon: 'fi-rr-shield-check', route: '/administration/rgpd', exactRole: 'super_admin' },
     { labelKey: 'admin.nav.settings', icon: 'fi-rr-settings', route: '/administration/parametres', exactRole: 'super_admin' },
     { labelKey: 'admin.nav.referentiels', icon: 'fi-rr-book-alt', route: '/administration/referentiels', exactRole: 'super_admin', badgeSignal: 'referentielsCount' },
-    { labelKey: 'admin.nav.update', icon: 'fi-rr-refresh', route: '/administration/mise-a-jour', exactRole: 'super_admin' }
+    { labelKey: 'admin.nav.update', icon: 'fi-rr-refresh', route: '/administration/mise-a-jour', exactRole: 'super_admin', badgeSignal: 'miseAJourDisponible' }
   ];
 
   visibleNavItems = computed(() => {

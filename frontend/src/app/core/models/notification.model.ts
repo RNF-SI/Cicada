@@ -21,6 +21,8 @@ export type NotificationType =
   | 'referentiel_annule'
   // #956 — version de référentiel livrée, à décider par le super admin
   | 'referentiel_disponible'
+  // #957 — version plus récente de CICADA publiée
+  | 'mise_a_jour_disponible'
   | 'site_orphaned'
   | 'organisme_no_admin'
   | 'system_alert'

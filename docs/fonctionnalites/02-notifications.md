@@ -58,6 +58,7 @@ Les seeders coupent ces signaux (`signals_disabled()`, voir [13. Données de tes
 | Passage de référentiel (#751) | référents des plans concernés, à défaut admin OG | `referentiel_actions` puis `referentiel_actions_suivi` (medium) | au choix du passage |
 | Passage de référentiel annulé (#920) | les mêmes | `referentiel_annule` (low) | non |
 | Relance du super admin (#921) | les mêmes, pour les éléments encore en attente | `referentiel_actions` (medium) | oui |
+| Nouvelle version de CICADA publiée (#957) | super admins actifs, une fois par version (tâche horaire, d'après le heartbeat) | `mise_a_jour_disponible` (medium) | non |
 | Version de référentiel livrée, pas en service (#956) | super admins actifs, une fois par version (au démarrage qui suit la mise à jour) | `referentiel_disponible` (medium) | non |
 | Demande RGPD et sa suite | voir [09. RGPD](09-rgpd.md) | `system_alert` (medium), `account_deactivated` (high) | selon priorité |
 

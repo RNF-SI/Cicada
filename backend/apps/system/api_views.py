@@ -98,17 +98,19 @@ def _alerte_taches():
     return supervision.alerte_taches(ping=supervision.worker_repond)
 
 
-def get_update_info():
+def version_disponible(announced=None):
     """
-    État de la mise à jour, vu par la page d'administration.
+    Version installée, version annoncée et « plus récente ? ».
 
     La version installée est celle de l'application elle-même (``__version__``),
     pas celle notée par le dernier heartbeat : juste après une mise à jour, le
     heartbeat n'est pas encore passé et son fichier dit encore l'ancienne
     version. La mise à jour n'est « disponible » que si la version annoncée est
-    plus récente que celle qui tourne.
+    plus récente que celle qui tourne. Lu par la page, la pastille du menu et
+    l'annonce aux super admins (#957).
     """
-    announced = _read_json(UPDATE_AVAILABLE_FILE) or {}
+    if announced is None:
+        announced = _read_json(UPDATE_AVAILABLE_FILE) or {}
     current = __version__ if __version__ != "0.0.0" else announced.get('current_version', __version__)
     latest = announced.get('latest_version')
     latest_key, current_key = _version_key(latest), _version_key(current)
@@ -116,10 +118,14 @@ def get_update_info():
         update_available = latest_key > current_key
     else:
         update_available = bool(announced.get('update_available', False))
+    return {'current_version': current, 'update_available': update_available, 'latest_version': latest}
+
+
+def get_update_info():
+    """État de la mise à jour, vu par la page d'administration."""
+    announced = _read_json(UPDATE_AVAILABLE_FILE) or {}
     return {
-        'current_version': current,
-        'update_available': update_available,
-        'latest_version': latest,
+        **version_disponible(announced),
         'last_check': announced.get('last_check'),
         # Échec de la dernière interrogation de l'API de suivi (réseau, jeton…),
         # effacé par la suivante qui réussit
@@ -218,6 +224,34 @@ class SystemVersionView(APIView):
     )
     def get(self, request: Request) -> Response:
         return Response(get_update_info())
+
+
+class SystemMiseAJourDisponibleView(APIView):
+    """
+    GET /api/system/mise-a-jour-disponible/
+    #957 — pastille « Mise à jour » du menu d'administration : la seule
+    comparaison des versions, sans le contrôle du worker ni les sauvegardes de
+    `version/`. Super admin uniquement.
+    """
+    permission_classes = [IsSuperAdmin]
+
+    @extend_schema(
+        operation_id='system_mise_a_jour_disponible_retrieve',
+        summary="Une version plus récente est-elle publiée ?",
+        description="Version installée, dernière version annoncée par cicada-heartbeat, et si elle est "
+                    "plus récente (#957). Réservé au super administrateur.",
+        responses={
+            200: inline_serializer('SystemMiseAJourDisponible', fields={
+                'current_version': serializers.CharField(),
+                'update_available': serializers.BooleanField(),
+                'latest_version': serializers.CharField(allow_null=True),
+            }),
+            401: REPONSE_401, 403: REPONSE_403,
+        },
+        tags=[TAG],
+    )
+    def get(self, request: Request) -> Response:
+        return Response(version_disponible())
 
 
 class SystemAppVersionView(APIView):

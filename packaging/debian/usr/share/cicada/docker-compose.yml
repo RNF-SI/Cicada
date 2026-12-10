@@ -242,6 +242,10 @@ services:
       # soient consultables directement sur le serveur (le conteneur écrit dans
       # /app/logs ; le dossier hôte est créé par le postinst, conteneur=root).
       - /var/log/cicada:/app/logs
+      # #957 — la tâche qui annonce une nouvelle version aux super admins lit
+      # update_available.json (écrit par cicada-heartbeat) : lecture seule,
+      # seul `web` dépose les déclencheurs.
+      - /var/lib/cicada/updates:/var/lib/cicada:ro
     depends_on:
       redis:
         condition: service_healthy

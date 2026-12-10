@@ -1829,6 +1829,7 @@
       "settings": "Paramètres",
       "referentiels": "Référentiels",
       "referentielsADecider": "Nouvelle version de référentiel livrée, en attente de votre décision",
+      "miseAJourDisponible": "Nouvelle version de CICADA disponible : {{version}}",
       "update": "Mise à jour"
     },
     "layout": {

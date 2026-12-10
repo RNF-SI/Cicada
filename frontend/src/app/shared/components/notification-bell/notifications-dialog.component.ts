@@ -548,6 +548,7 @@ export class NotificationsDialogComponent implements OnInit {
       'referentiel_actions_suivi': 'fi-rr-refresh',
       'referentiel_annule': 'fi-rr-undo',
       'referentiel_disponible': 'fi-rr-book-alt',
+      'mise_a_jour_disponible': 'fi-rr-refresh',
       'site_orphaned': 'fi-rr-exclamation',
       'organisme_no_admin': 'fi-rr-exclamation',
       'system_alert': 'fi-rr-bell',

@@ -17,6 +17,8 @@ La base, les fichiers déposés (documents des plans, logos) et la configuration
 
 L'application est prévenue chaque jour des nouvelles versions publiées. Pour vérifier sans attendre, cliquez sur « **Vérifier les mises à jour** ». La date de la dernière vérification s'affiche à côté (« Dernière vérification »).
 
+Vous n'avez pas besoin d'ouvrir cette page pour le savoir : quand une version plus récente est publiée, chaque super admin reçoit **une seule** notification dans l'application, « **Nouvelle version de CICADA disponible : …** », qui ouvre cette page (sans e-mail, dans l'heure qui suit la vérification). Tant que la mise à jour n'est pas faite, une pastille s'affiche sur l'entrée « **Mise à jour** » du menu d'administration.
+
 Si le serveur de suivi n'a pas pu être interrogé, la page l'indique : la vérification n'a pas abouti, mais l'application fonctionne normalement.
 
 ## 6.9.2. Lancer la mise à jour

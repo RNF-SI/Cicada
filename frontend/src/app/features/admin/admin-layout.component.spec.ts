@@ -30,15 +30,17 @@ describe('AdminLayoutComponent — version de l\'application (#646)', () => {
   let component: AdminLayoutComponent;
   let getAppVersion: jest.Mock;
   let rafraichirVersionsADecider: jest.Mock;
+  let rafraichirMiseAJourDisponible: jest.Mock;
 
   /**
    * @param niveau rôle de l'utilisateur connecté
    * @param version réponse de l'API version (null = échec ou non chargée)
    */
   async function setup(niveau: string, version: string | null = '0.1.48', isReferent = false,
-                       versionsADecider = 0) {
+                       versionsADecider = 0, miseAJour: string | null = null) {
     getAppVersion = jest.fn().mockReturnValue(of(version));
     rafraichirVersionsADecider = jest.fn();
+    rafraichirMiseAJourDisponible = jest.fn();
 
     await TestBed.resetTestingModule()
       .configureTestingModule({
@@ -78,7 +80,10 @@ describe('AdminLayoutComponent — version de l\'application (#646)', () => {
               stopAutoRefresh: jest.fn(),
             },
           },
-          { provide: SystemUpdateService, useValue: { getAppVersion } },
+          {
+            provide: SystemUpdateService,
+            useValue: { getAppVersion, miseAJourDisponible: signal(miseAJour), rafraichirMiseAJourDisponible },
+          },
           {
             provide: ReferentielActionsService,
             useValue: { versionsADecider: signal(versionsADecider), rafraichirVersionsADecider },
@@ -162,6 +167,28 @@ describe('AdminLayoutComponent — version de l\'application (#646)', () => {
     it('n\'interroge pas le serveur pour un admin organisme (page réservée)', async () => {
       await setup('admin_og');
       expect(rafraichirVersionsADecider).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('#957 — pastille « Mise à jour » : version plus récente publiée', () => {
+    const lien = () => fixture.nativeElement.querySelector('a[href="/administration/mise-a-jour"]');
+
+    it('affiche une pastille au super admin, avec la version en infobulle', async () => {
+      await setup('super_admin', '1.0.5', false, 0, '1.1.0');
+      expect(rafraichirMiseAJourDisponible).toHaveBeenCalled();
+      const badge = lien().querySelector('.badge');
+      expect(badge?.textContent.trim()).toBe('1');
+      expect(badge?.getAttribute('title')).toContain('1.1.0');
+    });
+
+    it('pas de pastille quand l\'application est à jour', async () => {
+      await setup('super_admin');
+      expect(lien().querySelector('.badge')).toBeNull();
+    });
+
+    it('n\'interroge pas le serveur pour un admin organisme (page réservée)', async () => {
+      await setup('admin_og');
+      expect(rafraichirMiseAJourDisponible).not.toHaveBeenCalled();
     });
   });
 });

@@ -520,6 +520,11 @@ class SiteConfiguration(models.Model):
         _("Version en service à l'annonce"), max_length=32, blank=True, default='')
     maintenance_notifiee = models.BooleanField(
         _("Annonce notifiée aux utilisateurs"), default=False)
+    # #957 — dernière version de CICADA annoncée aux super admins (notification
+    # « nouvelle version disponible ») : une seule annonce par version. État
+    # interne, jamais exposé par les serializers.
+    version_maj_annoncee = models.CharField(
+        _("Dernière version annoncée aux super admins"), max_length=32, blank=True, default='')
 
     updated_at = models.DateTimeField(
         _('Mis à jour le'),
