@@ -72,19 +72,51 @@ export class UploadDocumentModalComponent {
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     if (input.files && input.files.length > 0) {
-      const file = input.files[0];
-      // #745 — Prévenir avant l'envoi plutôt qu'après un long téléversement
-      // refusé par le serveur (qui contrôle de toute façon).
-      if (file.size > this.tailleMaxMo() * 1024 * 1024) {
-        this.selectedFile.set(null);
-        this.errorMessage.set(this.translate.instant(
-          'plans.detail.documents.upload.tooLarge', { max: this.tailleMaxMo() }));
-        input.value = '';
-        return;
-      }
-      this.selectedFile.set(file);
-      this.errorMessage.set(null);
+      if (!this.choisirFichier(input.files[0])) input.value = '';
     }
+  }
+
+  // ─── Glisser-déposer (#962) ───
+  // Sans `preventDefault()` au survol et au dépôt, le navigateur ouvre le
+  // fichier lui-même. Toute la fenêtre accepte le dépôt, avant comme après
+  // le choix d'un premier fichier (il est alors remplacé).
+
+  /** Un fichier est-il glissé au-dessus de la fenêtre ? (mise en évidence de la zone) */
+  survol = signal(false);
+
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    this.survol.set(true);
+  }
+
+  onDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    this.survol.set(false);
+  }
+
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.survol.set(false);
+    const file = event.dataTransfer?.files?.[0];
+    if (file) this.choisirFichier(file);
+  }
+
+  /** Retient le fichier, choisi au bouton ou déposé ; faux s'il est refusé. */
+  private choisirFichier(file: File): boolean {
+    // #745 — Prévenir avant l'envoi plutôt qu'après un long téléversement
+    // refusé par le serveur (qui contrôle de toute façon).
+    if (file.size > this.tailleMaxMo() * 1024 * 1024) {
+      this.selectedFile.set(null);
+      this.errorMessage.set(this.translate.instant(
+        'plans.detail.documents.upload.tooLarge', { max: this.tailleMaxMo() }));
+      return false;
+    }
+    this.selectedFile.set(file);
+    this.errorMessage.set(null);
+    return true;
   }
 
   formatFileSize(bytes: number): string {

@@ -22,6 +22,17 @@
   }
 }
 
+// #962 — un fichier est glissé au-dessus de la fenêtre : la zone le signale.
+.file-select-zone.survol,
+.file-info.survol {
+  border-color: $primary-color;
+  background-color: $module-bg-pale-green;
+}
+
+.file-info.survol {
+  outline: 2px dashed $primary-color;
+}
+
 .file-info {
   display: flex;
   align-items: center;
