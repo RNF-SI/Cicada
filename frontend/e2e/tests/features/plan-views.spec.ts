@@ -12,6 +12,7 @@
  */
 import { test, expect } from '../../fixtures/auth.fixture';
 import { findPlan } from '../../helpers/plan.helper';
+import { jeuDEssai } from '../../helpers/jeu-d-essai';
 
 /** Wait for plan page to finish loading (spinner gone or content visible). */
 async function waitForPageLoad(page: import('@playwright/test').Page, timeout = 30000) {
@@ -120,6 +121,44 @@ test.describe('Plan Views - Mindmap', () => {
 
     const heroSection = superAdminPage.locator('.hero-section');
     await expect(heroSection).toBeVisible();
+  });
+
+  // #955 — OO rattaché à plusieurs pressions (groupe #948) : chaque couple
+  // facteur / pression tient dans ses deux colonnes, à gauche de l'OO. Jest ne
+  // calcule pas la mise en page : seule une mesure dans le navigateur le voit.
+  test('les couples facteur / pression d\'un OO partagé restent dans leurs colonnes (#955)', async ({ referentPage }) => {
+    const plan = await findPlan(referentPage, 'Lacs et zones humides');
+    await referentPage.goto(`/plans/${plan.slug}/tableau-d-arborescence`);
+    await waitForPageLoad(referentPage);
+
+    const groupe = referentPage.locator('.tree-row', { has: referentPage.locator(':scope > .tree-liens') }).first();
+    await groupe.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+    jeuDEssai(await groupe.count(), 'un OO rattaché à deux pressions (« Restaurer les communautés végétales turficoles »)');
+
+    const oo = groupe.locator(':scope > .tree-children > .tree-row > .tree-cell').first();
+    const ooBox = (await oo.boundingBox())!;
+    const liens = groupe.locator(':scope > .tree-liens > .tree-lien');
+    expect(await liens.count()).toBeGreaterThanOrEqual(2);
+    for (const lien of await liens.all()) {
+      const facteur = (await lien.locator('[data-testid="mindmap-lien-facteur"]').boundingBox())!;
+      const pression = (await lien.locator('[data-testid="mindmap-lien-pression"]').boundingBox())!;
+      // Une colonne chacune (l'OO en occupe une), la pression juste après le facteur…
+      expect(Math.round(facteur.width)).toBe(Math.round(ooBox.width));
+      expect(Math.round(pression.width)).toBe(Math.round(ooBox.width));
+      expect(Math.round(pression.x)).toBe(Math.round(facteur.x + facteur.width));
+      // … et l'OO juste après la pression, sans la recouvrir.
+      expect(Math.round(pression.x + pression.width)).toBe(Math.round(ooBox.x));
+    }
+
+    // L'OO couvre toute la hauteur des couples, même avec une seule action
+    // (sous-arbre moins haut que la pile) : sinon un vide s'ouvre sous lui.
+    await groupe.evaluate(r => {
+      // Chaque niveau sous l'OO ne garde que son premier enfant : une ligne.
+      r.querySelectorAll(':scope > .tree-children .tree-children').forEach(enfants =>
+        [...enfants.children].slice(1).forEach(e => e.remove()));
+    });
+    const hauteurGroupe = (await groupe.boundingBox())!.height;
+    expect(Math.round((await oo.boundingBox())!.height)).toBe(Math.round(hauteurGroupe));
   });
 });
 

@@ -391,9 +391,19 @@ $tree-row-min: 56px;
 }
 
 .tree-lien {
+  // #955 — `--cell-span` s'hérite : sans cette remise à 1, le facteur et la
+  // pression prenaient chacun les deux colonnes du groupe, et la pression
+  // passait sous l'OO.
+  --cell-span: 1;
   display: flex;
   flex: 1;
   min-height: $tree-row-min;
+}
+
+// #955 — l'OO d'un groupe s'étire sur toute la hauteur de ses couples, même
+// quand son propre sous-arbre est moins haut (une seule action, par exemple).
+.tree-liens + .tree-children > .tree-row {
+  flex: 1 0 auto;
 }
 
 .tree-children {
