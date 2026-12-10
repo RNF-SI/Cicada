@@ -26,6 +26,24 @@
       }
     </div>
 
+    @if (!depliee()) {
+      <!-- #935 — repliée tant que GeoNature n'est ni actif ni renseigné -->
+      <div class="connexion-actions">
+        <button mat-stroked-button type="button" data-testid="bouton-configurer" (click)="ouverte.set(true)">
+          <i class="fi fi-rr-settings"></i>
+          {{ 'admin.settings.connexion.configurer' | translate }}
+        </button>
+      </div>
+    } @else {
+    @if (ouverte() && !actif() && !renseignee()) {
+      <div class="connexion-actions">
+        <button mat-button type="button" data-testid="bouton-replier" (click)="ouverte.set(false)">
+          <i class="fi fi-rr-angle-small-up"></i>
+          {{ 'admin.settings.connexion.replier' | translate }}
+        </button>
+      </div>
+    }
+
     <!-- 1. UsersHub -->
     <h4 class="connexion-sous-titre">{{ 'admin.settings.connexion.etape1.titre' | translate }}</h4>
     <ul class="list-bullets">
@@ -195,5 +213,6 @@
     }
 
     <p class="text-mention connexion-secours">{{ 'admin.settings.connexion.secours' | translate }}</p>
+    }
   }
 </section>

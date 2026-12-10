@@ -34,20 +34,9 @@ L'onglet « Fonctionnalités » regroupe :
 - **La mesure d'audience** : renseignez l'adresse du serveur Matomo de votre structure et l'identifiant du site, puis cochez « **Activer la mesure d'audience** » et enregistrez. Les pages consultées et les actions principales sont mesurées, sans cookie ni identifiant d'utilisateur. Détails techniques : [Mesure d'audience Matomo](../administration/mesure-audience.md) ;
 - **L'API publique des métadonnées des plans** : cochez « **Ouvrir l'API publique des métadonnées** » pour qu'une application tierce de gestion documentaire lise les métadonnées des plans (nom, rang, période, rédacteurs, statut, dates de validation, sites…). Leur contenu, leur budget, leur suivi et les plans en brouillon n'y figurent jamais. Décochez à tout moment pour refermer l'accès.
 
-## 6.7.4. La connexion par GeoNature / UsersHub
+## 6.7.4. La connexion par un fournisseur d'identité
 
-Dans l'onglet « Connexion », la section « Connexion par GeoNature / UsersHub » permet aux utilisateurs de se connecter avec leur compte GeoNature. Seuls ceux qui ont un profil sur l'application CICADA dans UsersHub entrent. Le branchement se fait en quatre étapes, sans fichier à modifier ni redémarrage :
-
-1. **Dans UsersHub** : créez l'application CICADA (son **code** compte, pas son nom), donnez un profil sur cette application aux comptes ou aux groupes qui doivent entrer, et vérifiez que chacun a la même adresse email que dans CICADA ;
-2. **La base UsersHub** : renseignez le code de l'application, l'hôte, le nom de la base, le compte et le mot de passe de lecture, le chiffrement (exigé dès que la base est sur un autre serveur) et le nom affiché sur la page de connexion. Le mot de passe n'est jamais réaffiché. Un champ grisé est fixé par la configuration du serveur ;
-3. **Créer le compte de lecture** : l'écran affiche la commande à copier, à faire lancer **une fois** sur le serveur de la base UsersHub par son administrateur (CICADA n'a pas le droit de créer ce compte lui-même). Elle affiche le mot de passe à reporter à l'étape 2 ;
-4. **Tester puis activer** : « **Tester** » vérifie la connexion et indique combien de comptes pourront se connecter, combien seront refusés (et pourquoi), et si **votre** compte pourra se connecter. « **Activer la connexion GeoNature** » est refusé si le test échoue ou si votre propre compte ne pourrait pas entrer ; si des comptes seront refusés, une confirmation est demandée.
-
-Une fois la connexion activée, la connexion par mot de passe CICADA, l'inscription et « Mot de passe oublié » sont fermées. « **Revenir aux comptes CICADA** » les rouvre : les comptes créés par GeoNature passent alors par « Mot de passe oublié ». Ajouter ou retirer un groupe dans UsersHub vaut dès la connexion suivante. Détails techniques : [Connexion par un GeoNature / UsersHub](../administration/connexion-geonature.md).
-
-## 6.7.5. La connexion par un fournisseur d'identité
-
-Dans l'onglet « Connexion », la section « Fournisseurs d'identité (Keycloak, Microsoft Entra ID…) » ajoute à la page de connexion un bouton « Se connecter avec … » par fournisseur. La personne s'identifie chez le fournisseur (par exemple le Keycloak de votre structure), puis CICADA la reconnaît à son adresse email et ouvre **son** compte CICADA, avec ses droits : le fournisseur dit qui elle est, jamais ce qu'elle peut faire dans CICADA.
+Dans l'onglet « Connexion », la première section, « Fournisseurs d'identité (Keycloak, Microsoft Entra ID…) », ajoute à la page de connexion un bouton « Se connecter avec … » par fournisseur. La personne s'identifie chez le fournisseur (par exemple le Keycloak de votre structure), puis CICADA la reconnaît à son adresse email et ouvre **son** compte CICADA, avec ses droits : le fournisseur dit qui elle est, jamais ce qu'elle peut faire dans CICADA.
 
 1. **Chez le fournisseur**, l'administrateur crée un client pour CICADA et y déclare les deux adresses que CICADA affiche (« Adresse de retour », « Adresse après déconnexion »). Il vous transmet l'adresse du fournisseur, l'identifiant et le secret du client ;
 2. **« Ajouter un fournisseur »** : libellé du bouton, code, adresse, identifiant et secret (jamais réaffiché) ;
@@ -58,6 +47,17 @@ Dans l'onglet « Connexion », la section « Fournisseurs d'identité (Keycloak,
 7. **« Tester »**, puis **« Activer »** : le bouton apparaît sur la page de connexion.
 
 La connexion par mot de passe reste proposée à côté des boutons. Une fois le fournisseur éprouvé, vous pouvez la retirer (case « Proposer la connexion par identifiant et mot de passe ») : CICADA le refuse tant que vous ne vous êtes pas vous-même connecté une fois par le fournisseur, pour ne pas fermer la porte à tout le monde. Un compte désactivé dans CICADA n'entre plus, même par le fournisseur. Détails techniques et exemple Keycloak : [Connexion par un fournisseur d'identité](../administration/fournisseurs-identite.md).
+
+## 6.7.5. La connexion par GeoNature / UsersHub
+
+Dans l'onglet « Connexion », la section « Connexion par GeoNature / UsersHub », sous celle des fournisseurs d'identité, permet aux utilisateurs de se connecter avec leur compte GeoNature. Seuls ceux qui ont un profil sur l'application CICADA dans UsersHub entrent. Tant que ce mode n'est ni actif ni renseigné, la section est repliée : « **Configurer** » la déplie. Le branchement se fait en quatre étapes, sans fichier à modifier ni redémarrage :
+
+1. **Dans UsersHub** : créez l'application CICADA (son **code** compte, pas son nom), donnez un profil sur cette application aux comptes ou aux groupes qui doivent entrer, et vérifiez que chacun a la même adresse email que dans CICADA ;
+2. **La base UsersHub** : renseignez le code de l'application, l'hôte, le nom de la base, le compte et le mot de passe de lecture, le chiffrement (exigé dès que la base est sur un autre serveur) et le nom affiché sur la page de connexion. Le mot de passe n'est jamais réaffiché. Un champ grisé est fixé par la configuration du serveur ;
+3. **Créer le compte de lecture** : l'écran affiche la commande à copier, à faire lancer **une fois** sur le serveur de la base UsersHub par son administrateur (CICADA n'a pas le droit de créer ce compte lui-même). Elle affiche le mot de passe à reporter à l'étape 2 ;
+4. **Tester puis activer** : « **Tester** » vérifie la connexion et indique combien de comptes pourront se connecter, combien seront refusés (et pourquoi), et si **votre** compte pourra se connecter. « **Activer la connexion GeoNature** » est refusé si le test échoue ou si votre propre compte ne pourrait pas entrer ; si des comptes seront refusés, une confirmation est demandée.
+
+Une fois la connexion activée, la connexion par mot de passe CICADA, l'inscription et « Mot de passe oublié » sont fermées. « **Revenir aux comptes CICADA** » les rouvre : les comptes créés par GeoNature passent alors par « Mot de passe oublié ». Ajouter ou retirer un groupe dans UsersHub vaut dès la connexion suivante. Détails techniques : [Connexion par un GeoNature / UsersHub](../administration/connexion-geonature.md).
 
 ## 6.7.6. Le partage avec l'exploration nationale
 

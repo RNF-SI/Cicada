@@ -841,7 +841,7 @@
       },
       "connexion": {
         "titre": "Connexion par GeoNature / UsersHub",
-        "description": "Les utilisateurs se connectent avec leur compte GeoNature. CICADA lit la base UsersHub en lecture seule et ne laisse entrer que les comptes qui ont un profil sur l'application CICADA. Tout se règle ici, sans éditer de fichier ni redémarrer CICADA.",
+        "description": "Pour les structures qui ont un GeoNature : les utilisateurs se connectent avec leur compte GeoNature. CICADA lit la base UsersHub en lecture seule et ne laisse entrer que les comptes qui ont un profil sur l'application CICADA. Tout se règle ici, sans éditer de fichier ni redémarrer CICADA.",
         "modeActuel": "Connexion en service :",
         "modes": {
           "local": "Comptes CICADA (email + mot de passe)",
@@ -902,6 +902,8 @@
         },
         "tester": "Tester",
         "activer": "Activer la connexion GeoNature",
+        "configurer": "Configurer",
+        "replier": "Replier",
         "active": "Connexion GeoNature activée",
         "desactiver": "Revenir aux comptes CICADA",
         "desactive": "Connexion par comptes CICADA rétablie",

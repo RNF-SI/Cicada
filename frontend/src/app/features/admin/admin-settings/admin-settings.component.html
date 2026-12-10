@@ -640,10 +640,11 @@
       </ng-template>
       <ng-template matTabContent>
         <div class="tab-panel">
+          <!-- #690 — fournisseurs d'identité (Keycloak…) et formulaire de mot de passe :
+               en premier (#935), la plupart des instances n'ont pas de GeoNature. -->
+          <app-fournisseurs-identite></app-fournisseurs-identite>
           <!-- #769 — connexion GeoNature / UsersHub réglée ici, sans terminal sur ce serveur. -->
           <app-connexion-geonature></app-connexion-geonature>
-          <!-- #690 — fournisseurs d'identité (Keycloak…). -->
-          <app-fournisseurs-identite></app-fournisseurs-identite>
         </div>
       </ng-template>
     </mat-tab>

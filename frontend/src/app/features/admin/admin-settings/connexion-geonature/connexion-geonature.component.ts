@@ -104,6 +104,24 @@ export class ConnexionGeoNatureComponent implements OnInit {
     return this.etat()?.mode === 'geonature';
   }
 
+  /** #935 — l'administrateur a ouvert la section pour la configurer. */
+  readonly ouverte = signal(false);
+
+  /** #935 — une base UsersHub est-elle déjà renseignée (à l'écran ou par le `.env`) ? */
+  renseignee(): boolean {
+    const e = this.etat();
+    return !!e && (e.configuree || !!String(e.valeurs.db_host ?? '').trim());
+  }
+
+  /**
+   * #935 — La plupart des instances n'ont pas de GeoNature : la section reste
+   * repliée (titre, état, « Configurer ») tant que ce mode n'est ni actif ni
+   * renseigné.
+   */
+  depliee(): boolean {
+    return this.actif() || this.renseignee() || this.ouverte();
+  }
+
   surCeServeur(): boolean {
     return HOTES_LOCAUX.includes(this.saisie.db_host.trim());
   }

@@ -139,6 +139,62 @@ describe('ConnexionGeoNatureComponent (#769)', () => {
   });
 });
 
+describe('ConnexionGeoNatureComponent — section repliée sans GeoNature (#935)', () => {
+  let fixture: ComponentFixture<ConnexionGeoNatureComponent>;
+
+  const el = (testid: string): HTMLElement | null =>
+    fixture.nativeElement.querySelector(`[data-testid="${testid}"]`);
+
+  async function monter(etat: EtatConnexionGeoNature) {
+    const service = {
+      etat: jest.fn().mockReturnValue(of(etat)),
+    } as unknown as ConnexionGeoNatureService;
+    await TestBed.configureTestingModule({
+      imports: [ConnexionGeoNatureComponent, NoopAnimationsModule,
+        TranslateModule.forRoot({ loader: { provide: TranslateLoader, useClass: FakeLoader } })],
+      providers: [
+        { provide: ConnexionGeoNatureService, useValue: service },
+        { provide: MatSnackBar, useValue: { open: jest.fn() } },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(ConnexionGeoNatureComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  /** Une instance qui n'a jamais rien réglé pour GeoNature. */
+  function vierge(): EtatConnexionGeoNature {
+    const etat = etatFactice({ configuree: false });
+    etat.valeurs = { ...etat.valeurs, db_host: '', db_name: '', db_user: '' };
+    return etat;
+  }
+
+  it('replie les quatre étapes quand GeoNature n\'est ni actif ni renseigné', async () => {
+    await monter(vierge());
+    expect(el('connexion-mode')).not.toBeNull();
+    expect(el('connexion-saisie')).toBeNull();
+    expect(el('bouton-activer')).toBeNull();
+
+    (el('bouton-configurer') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el('connexion-saisie')).not.toBeNull();
+  });
+
+  it('reste dépliée quand une base est déjà renseignée', async () => {
+    await monter(etatFactice({ configuree: false }));
+    expect(el('connexion-saisie')).not.toBeNull();
+    expect(el('bouton-configurer')).toBeNull();
+  });
+
+  it('reste dépliée quand le mode GeoNature est actif', async () => {
+    const etat = vierge();
+    etat.mode = 'geonature';
+    await monter(etat);
+    expect(el('connexion-saisie')).not.toBeNull();
+  });
+});
+
 describe('commandeCompteLecture', () => {
   it('base sur ce serveur : --docker-local', () => {
     expect(commandeCompteLecture('geonature2db', 'CICADA', true, ''))
