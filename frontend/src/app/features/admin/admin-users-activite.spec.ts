@@ -22,13 +22,18 @@ describe('donneesAssignationSites (#895)', () => {
   const personne = {
     id: 5, email: 'agnes@example.org', nom: 'Martin', prenom: 'Agnès',
     organisme: 'CEN Test', organismeId: 3, organismeUuid: 'uuid-3',
-    sites: [{ id: 11, nom: 'Marais', isReferent: true }],
+    sites: [{ id: 11, slug: 'marais', nom: 'Marais', isReferent: true }],
   };
 
   it('transmet l\'organisme de la personne, dont la fenêtre tire les sites à proposer', () => {
     const { user } = donneesAssignationSites(personne);
     expect(user.organisme).toEqual({ id_organisme: 3, uuid_organisme: 'uuid-3', nom_organisme: 'CEN Test' });
-    expect(user.sites_lies).toEqual([{ site: { id_site: 11, nom_site: 'Marais', active: true }, referent: true }]);
+    expect(user.sites_lies).toEqual([{ site: { id_site: 11, slug: 'marais', nom_site: 'Marais', active: true }, referent: true }]);
+  });
+
+  it('transmet le slug des sites liés : la fenêtre en tire l\'adresse /sites/<slug>/… (404 sans lui)', () => {
+    const { user } = donneesAssignationSites(personne);
+    expect(user.sites_lies[0].site.slug).toBe('marais');
   });
 
   it('sans organisme, n\'en invente pas', () => {

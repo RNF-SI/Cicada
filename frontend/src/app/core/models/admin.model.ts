@@ -177,6 +177,8 @@ export interface GeoJSONFeatureCollection {
 export interface UserSiteRelation {
   site: {
     id_site: number;
+    /** Sert aux appels `/sites/<slug>/…` (assigner, retirer). */
+    slug?: string;
     nom_site: string;
     surf_off?: number;
     active?: boolean;
@@ -246,6 +248,8 @@ export interface OrganismeSiteAssignment {
  */
 export interface OrganismeSite {
   id_site: number;
+  /** Sert aux appels `/sites/<slug>/…` (assigner, retirer). */
+  slug?: string;
   nom_site: string;
   surf_off?: number;
   type_site?: string;

@@ -1317,6 +1317,21 @@ class ValidationService:
         return validators
 
     @staticmethod
+    def _site_refuse_supprimable(site):
+        """Un site dont la création est refusée se supprime s'il ne porte encore
+        aucune donnée saisie : supprimer le site efface en cascade ses liens aux
+        plans, aux actions et ses responsabilités."""
+        from apps.plans.models import CorSitePg
+        from apps.plans.models_enjeux import Responsabilite
+        from apps.plans.models_operations import CorOperationSite
+
+        return not (
+            CorSitePg.objects.filter(site=site).exists()
+            or CorOperationSite.objects.filter(id_site=site).exists()
+            or Responsabilite.objects.filter(id_site=site).exists()
+        )
+
+    @staticmethod
     def _get_site_creation_validators(validation_request):
         """
         Validateurs pour une creation de site.
@@ -2518,15 +2533,24 @@ class ValidationService:
             # Notifier les autres validateurs
             NotificationService.notify_other_validators(validation_request, validator, approved=False)
 
-            # Si c'est un rejet de création de site, vérifier les plans liés
+            # Rejet d'une création de site : le site, créé inactif en attendant
+            # la validation, est supprimé (comme à l'annulation, #467) ; sinon il
+            # reste affiché dans Administration › Sites. Il est gardé s'il porte
+            # déjà des données (plans, actions, responsabilités) : les plans
+            # liés sont alors signalés pour être réassignés.
             if validation_request.request_type == 'site_creation':
                 site = validation_request.target_site
-                if site:
-                    # Vérifier si des plans sont liés à ce site
-                    NotificationService.notify_plans_need_reassignment(
-                        site=site,
-                        organisme=validation_request.requested_organisme
-                    )
+                if site and not site.active:
+                    if ValidationService._site_refuse_supprimable(site):
+                        # La demande part en cascade (target_site CASCADE) ; la
+                        # notification au demandeur reste (SET_NULL), le journal
+                        # d'activité a déjà noté le refus.
+                        site.delete()
+                    else:
+                        NotificationService.notify_plans_need_reassignment(
+                            site=site,
+                            organisme=validation_request.requested_organisme
+                        )
 
         # Cascade : une demande de création d'organisme et l'inscription liée
         # vont de pair (compte non plaçable sans organisme). Rejeter l'une rejette

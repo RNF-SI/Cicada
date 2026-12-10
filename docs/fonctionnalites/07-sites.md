@@ -41,7 +41,7 @@ Validateurs et effets de chaque type : [03. Validations](03-validations.md). Cô
 
 `SiteViewSet.create` enregistre le site **inactif** et une demande `site_creation` (avec `request_as_referent`, coché par défaut). Si le créateur figure parmi les validateurs (admin OG de son organisme, super admin), `approve_site_creation()` passe aussitôt, sans le notifier. Sinon les validateurs sont prévenus et le site apparaît dans « Sites en attente de validation ».
 
-À l'approbation : site activé, créateur lié en référent ou simple utilisateur (le validateur peut refuser le statut de référent, `override_referent`), organisme du créateur lié — principal s'il n'y en avait pas. Au rejet, les plans déjà rattachés au site sont signalés ([02](02-notifications.md)).
+À l'approbation : site activé, créateur lié en référent ou simple utilisateur (le validateur peut refuser le statut de référent, `override_referent`), organisme du créateur lié — principal s'il n'y en avait pas. Au rejet, comme à l'annulation (#467), le site encore inactif est supprimé avec sa demande (`reject_request()`), sauf s'il porte déjà des données (plan, action ou responsabilité liés, `_site_refuse_supprimable()`) : il reste alors inactif et les plans rattachés sont signalés ([02](02-notifications.md)). La notification du demandeur et le journal d'activité gardent la trace du refus.
 
 ### Doublons
 

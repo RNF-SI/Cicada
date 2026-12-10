@@ -164,6 +164,8 @@ export class LinkUserSiteModalComponent implements OnInit {
           // Map organisme sites to AdminSite format
           const sites: AdminSite[] = orgSites.map(os => ({
             id_site: os.id_site,
+            // Sans le slug, l'enregistrement appelait /sites/undefined/… (404).
+            slug: os.slug,
             nom_site: os.nom_site,
             surf_off: os.surf_off,
             type_site_label: os.type_site_label,
@@ -189,6 +191,7 @@ export class LinkUserSiteModalComponent implements OnInit {
     const existingAssignments: SiteAssignment[] = (this.data.user?.sites_lies || []).map(rel => ({
       site: {
         id_site: rel.site.id_site,
+        slug: rel.site.slug,
         nom_site: rel.site.nom_site,
         surf_off: rel.site.surf_off,
         active: rel.site.active

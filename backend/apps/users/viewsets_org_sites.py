@@ -478,6 +478,9 @@ class OrganismeViewSet(viewsets.ModelViewSet):
             site = cor.id_site
             sites_data.append({
                 'id_site': site.id_site,
+                # Le slug sert aux appels /sites/<slug>/… de la fenêtre
+                # « Assigner un site » (sans lui : /sites/undefined/ → 404).
+                'slug': site.slug,
                 'nom_site': site.nom_site,
                 'surf_off': site.surf_off,
                 'type_site': site.id_type_site.label if site.id_type_site else None,
