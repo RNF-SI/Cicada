@@ -43,6 +43,9 @@ import { serializeTaxonRefs, parseTaxonRefs } from '../../../shared/utils/taxon-
 import { parseSuiviHabitats, serializeSuiviHabitats } from '../../../shared/utils/suivi-habitats.utils';
 import { dateLocaleISO, dateDepuisISO } from '../../../shared/utils/dates.utils';
 
+/** #958 — valeur de l'option « Tout sélectionner » de la période de suivi. */
+const TOUS_LES_MOIS = '__tous_les_mois__';
+
 @Component({
   selector: 'app-inventaire-form',
   standalone: true,
@@ -308,6 +311,36 @@ export class InventaireFormComponent implements OnInit {
 
   protocoleGroup(index: number): FormGroup {
     return this.protocolesArray.at(index);
+  }
+
+  // ─── « Tout sélectionner » de la période de suivi (#958) ───
+
+  /** Valeur de l'option « Tout sélectionner » : une commande, jamais enregistrée. */
+  get TOUS_LES_MOIS(): string {
+    return TOUS_LES_MOIS;
+  }
+
+  private moisDeSuivi(): string[] {
+    return this.periodeSuiviOptions().map(o => o.mnemonique);
+  }
+
+  /** Les douze mois sont-ils cochés pour ce protocole ? (libellé de l'option) */
+  tousMoisCoches(index: number): boolean {
+    const valeurs = this.protocoleGroup(index).get('periode_suivi')?.value;
+    const mois = this.moisDeSuivi();
+    return mois.length > 0 && Array.isArray(valeurs) && mois.every(m => valeurs.includes(m));
+  }
+
+  /**
+   * Après chaque choix dans la liste : si l'option « Tout sélectionner » a été
+   * cliquée, coche tous les mois — ou les décoche s'ils l'étaient déjà — et la
+   * retire de la valeur.
+   */
+  onPeriodeSuiviChange(index: number, valeurs: string[]): void {
+    if (!Array.isArray(valeurs) || !valeurs.includes(TOUS_LES_MOIS)) return;
+    const mois = this.moisDeSuivi();
+    const dejaTous = mois.every(m => valeurs.includes(m));
+    this.protocoleGroup(index).get('periode_suivi')?.setValue(dejaTous ? [] : mois);
   }
 
   /** Vide le FormArray et le reconstruit avec `count` blocs vierges. */

@@ -6104,6 +6104,8 @@
       "periodeEchantillonnage": "Période d'échantillonnage",
       "periodeSuivi": "Période de suivi",
       "periodeSuiviHint": "Sélectionnez un ou plusieurs mois",
+      "periodeSuiviTousMois": "Tout sélectionner",
+      "periodeSuiviAucunMois": "Tout désélectionner",
       "documentationDisponible": "Une documentation décrivant le protocole est-elle disponible ?",
       "urlDocumentation": "URL de la documentation",
       "urlDocumentationPlaceholder": "https://...",
