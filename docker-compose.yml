@@ -12,11 +12,11 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
     ports:
-      - "127.0.0.1:${POSTGRES_EXTERNAL_PORT:-5432}:5432"  # Docker contourne ufw : pas sur le réseau local
+      - "127.0.0.1:${POSTGRES_EXTERNAL_PORT:-5432}:5432" # Docker contourne ufw : pas sur le réseau local
     networks:
       - cicada_network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cicada_user} -d ${POSTGRES_DB:-cicada}"]
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cicada_user} -d ${POSTGRES_DB:-cicada}" ]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -33,7 +33,7 @@ services:
     networks:
       - cicada_network
     healthcheck:
-      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      test: [ "CMD", "redis-cli", "--raw", "incr", "ping" ]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -99,6 +99,12 @@ services:
       - EMAIL_HOST_PASSWORD=${EMAIL_HOST_PASSWORD:-}
       - DJANGO_SUPERUSER_EMAIL=${DJANGO_SUPERUSER_EMAIL:-admin}
       - DJANGO_SUPERUSER_PASSWORD=${DJANGO_SUPERUSER_PASSWORD:-admin}
+      # Modules externes Docker
+      - CICADA_MODULE_AGENT_URL=http://module-agent:9090
+      - CICADA_MODULE_AGENT_TOKEN=${CICADA_MODULE_AGENT_TOKEN:-dev-module-agent-token}
+      - CICADA_ALLOWED_MODULE_REGISTRIES=${CICADA_ALLOWED_MODULE_REGISTRIES:-ghcr.io/rnf-si/}
+      - CICADA_MODULE_MAX_MEMORY_MB=${CICADA_MODULE_MAX_MEMORY_MB:-2048}
+      - CICADA_MODULE_MAX_CPUS=${CICADA_MODULE_MAX_CPUS:-2.0}
     volumes:
       - ./backend:/app
       # #646 — La version affichée dans l'administration est lue depuis
@@ -107,6 +113,7 @@ services:
       # ./backend, y créer le point de montage déposerait un fichier vide dans
       # le dépôt. /version.txt est déjà le premier chemin cherché (backend/..).
       - ./version.txt:/version.txt:ro
+      - ./backend/docker/entrypoint.sh:/entrypoint.sh:ro
       - media_files:/app/media
       - static_files:/app/static
       - logs_data:/app/logs
@@ -122,10 +129,13 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      module-agent:
+        condition: service_healthy
     networks:
       - cicada_network
+      - module_agent_net
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/')"]
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/')" ]
       interval: 30s
       timeout: 10s
       retries: 10
@@ -237,8 +247,8 @@ services:
     image: axllent/mailpit:v1.21
     container_name: cicada_mailpit
     ports:
-      - "${MAILPIT_WEB_PORT:-8025}:8025"   # Interface web
-      - "${MAILPIT_SMTP_PORT:-1025}:1025"  # Serveur SMTP
+      - "${MAILPIT_WEB_PORT:-8025}:8025" # Interface web
+      - "${MAILPIT_SMTP_PORT:-1025}:1025" # Serveur SMTP
     networks:
       - cicada_network
     environment:
@@ -282,6 +292,25 @@ services:
     command: celery -A config beat -l info --schedule=/app/logs/celerybeat-schedule
     restart: unless-stopped
 
+  # Agent Docker cloisonné pour les modules externes (seul à monter docker.sock)
+  module-agent:
+    build:
+      context: ./docker/module-agent
+      dockerfile: Dockerfile
+    container_name: cicada_module_agent
+    environment:
+      - PORT=9090
+      - CICADA_MODULE_AGENT_TOKEN=${CICADA_MODULE_AGENT_TOKEN:-dev-module-agent-token}
+      - ALLOW_LOCAL_IMAGES=${CICADA_ALLOW_LOCAL_MODULE_IMAGES:-true}
+      - ALLOWED_REGISTRIES=${CICADA_ALLOWED_MODULE_REGISTRIES:-ghcr.io/rnf-si/}
+      - MAX_MEMORY_MB=${CICADA_MODULE_MAX_MEMORY_MB:-2048}
+      - MAX_CPUS=${CICADA_MODULE_MAX_CPUS:-2.0}
+      - CICADA_DOCKER_NETWORK=${CICADA_DOCKER_NETWORK:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - module_agent_net
+    restart: unless-stopped
 
 volumes:
   postgres_data:
@@ -301,3 +330,6 @@ networks:
     ipam:
       config:
         - subnet: 172.30.0.0/16
+  module_agent_net:
+    driver: bridge
+    internal: true

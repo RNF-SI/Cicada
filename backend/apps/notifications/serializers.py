@@ -335,6 +335,8 @@ class ValidationRequestListSerializer(serializers.ModelSerializer):
             'requester_id',
             'requester_name',
             'target_name',
+            'target_module',
+            'target_resource',
             'target_site_id',
             'target_site_name',
             'target_plan_id',
@@ -374,9 +376,15 @@ class ValidationRequestListSerializer(serializers.ModelSerializer):
             from apps.core.models import Module
             try:
                 module = Module.objects.get(code=obj.target_module)
-                return module.name
+                nom_module = module.name
             except Module.DoesNotExist:
-                return obj.target_module
+                nom_module = obj.target_module
+            resource_label = (obj.requested_data or {}).get('resource_label')
+            if resource_label:
+                return f"{nom_module} — {resource_label}"
+            if obj.target_resource:
+                return f"{nom_module} ({obj.target_resource})"
+            return nom_module
         if obj.requested_organisme:
             return f"Organisme: {obj.requested_organisme.nom_organisme}"
         pending_org = obj.pending_organisme_creation()
@@ -713,6 +721,18 @@ class PlanAccessRequestSerializer(serializers.Serializer):
         max_length=2000,
         help_text=_("Motif de la demande")
     )
+    resource_id = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=120,
+        help_text=_("Identifiant optionnel d'une ressource interne du module (ex: texte:1)")
+    )
+    resource_label = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=255,
+        help_text=_("Libellé lisible de la ressource demandée dans le module")
+    )
 
 
 class AdminDeactivationRequestSerializer(serializers.Serializer):
@@ -771,6 +791,18 @@ class ModuleAccessRequestSerializer(serializers.Serializer):
         max_length=2000,
         help_text=_("Motif de la demande")
     )
+    resource_id = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=120,
+        help_text=_("Identifiant optionnel d'une ressource interne du module (ex: texte:1)")
+    )
+    resource_label = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=255,
+        help_text=_("Libellé lisible de la ressource demandée dans le module")
+    )
 
     def validate_module_code(self, value):
         """Verifie que le code module existe et necessite un acces."""
@@ -795,6 +827,20 @@ class ModuleAccessRequestSerializer(serializers.Serializer):
             )
 
         return value
+
+    def validate_resource_id(self, value):
+        """Valide le format strict de `resource_id` (anti-traversée / injection)."""
+        val = (value or '').strip()
+        if not val:
+            return ''
+        from apps.core.views_modules_docker import (
+            ModuleResourceVerificationError,
+            valider_format_resource_id,
+        )
+        try:
+            return valider_format_resource_id(val)
+        except ModuleResourceVerificationError as exc:
+            raise serializers.ValidationError(exc.message) from exc
 
 
 class GrantModuleAccessSerializer(serializers.Serializer):

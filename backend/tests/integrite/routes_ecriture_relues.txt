@@ -88,3 +88,10 @@ POST ReglagesAnnuelsView                 # idem (n'écrit rien : conversion de l
 POST ActualiserElementView                # referentiels.moteur.peut_actualiser (plan : référent ; site : can_manage_site)
 POST AccepterPropositionsReferentielView  # plans_q_pour(user) borne les objets
 POST AccepterPropositionsView             # idem (types d'action)
+
+# --- Modules Docker : contrôle d'accès par utilisateur et cookie signé
+POST ModuleViewSet.launch_session         # vue : utilisateur_a_acces_module(request.user, module)
+POST ModuleProxyView                      # vue : cookie HttpOnly signé + utilisateur actif + utilisateur_a_acces_module
+PUT ModuleProxyView                       # idem
+PATCH ModuleProxyView                     # idem
+DELETE ModuleProxyView                    # idem

@@ -225,6 +225,35 @@ class Module(models.Model):
         ('pale-green', _('Vert pâle')),
     ]
 
+    MODULE_TYPE_BUILTIN = 'builtin'
+    MODULE_TYPE_DOCKER = 'docker'
+    MODULE_TYPES = [
+        (MODULE_TYPE_BUILTIN, _('Intégré')),
+        (MODULE_TYPE_DOCKER, _('Image Docker')),
+    ]
+
+    IMAGE_SOURCE_LOCAL = 'local'
+    IMAGE_SOURCE_URL = 'url'
+    IMAGE_SOURCE_GHCR = 'ghcr'
+    IMAGE_SOURCES = [
+        (IMAGE_SOURCE_LOCAL, _('Image locale Docker')),
+        (IMAGE_SOURCE_URL, _('URL / Registre privé')),
+        (IMAGE_SOURCE_GHCR, _('GHCR (GitHub Container Registry)')),
+    ]
+
+    CONTAINER_STATUS_NONE = 'none'
+    CONTAINER_STATUS_INSTALLED = 'installed'
+    CONTAINER_STATUS_RUNNING = 'running'
+    CONTAINER_STATUS_STOPPED = 'stopped'
+    CONTAINER_STATUS_ERROR = 'error'
+    CONTAINER_STATUSES = [
+        (CONTAINER_STATUS_NONE, _('Natif')),
+        (CONTAINER_STATUS_INSTALLED, _('Installé')),
+        (CONTAINER_STATUS_RUNNING, _('En cours d\'exécution')),
+        (CONTAINER_STATUS_STOPPED, _('Arrêté')),
+        (CONTAINER_STATUS_ERROR, _('Erreur')),
+    ]
+
     id = models.AutoField(primary_key=True)
 
     # Identification
@@ -284,6 +313,63 @@ class Module(models.Model):
         _('Ordre d\'affichage'),
         default=0,
         help_text=_('Ordre d\'affichage sur la page d\'accueil (0 = premier)')
+    )
+
+    # Modules Docker (extensibilité par conteneur)
+    module_type = models.CharField(
+        _('Type de module'),
+        max_length=20,
+        choices=MODULE_TYPES,
+        default=MODULE_TYPE_BUILTIN,
+        help_text=_('Module intégré à CICADA ou module externe exécuté en conteneur Docker')
+    )
+    image_source = models.CharField(
+        _('Source de l\'image'),
+        max_length=20,
+        choices=IMAGE_SOURCES,
+        blank=True,
+        default='',
+        help_text=_('Provenance de l\'image Docker (image locale, URL/registre, GHCR)')
+    )
+    image_ref = models.CharField(
+        _('Référence de l\'image Docker'),
+        max_length=255,
+        blank=True,
+        default='',
+        help_text=_('Nom et tag de l\'image Docker (ex: cicada-module-zonages:latest)')
+    )
+    container_name = models.CharField(
+        _('Nom du conteneur'),
+        max_length=128,
+        blank=True,
+        default='',
+        help_text=_('Nom du conteneur Docker géré par CICADA (ex: cicada_mod_zonages)')
+    )
+    container_port = models.PositiveIntegerField(
+        _('Port interne du conteneur'),
+        default=8080,
+        validators=[MinValueValidator(1), MaxValueValidator(65535)],
+        help_text=_('Port HTTP exposé par le service à l\'intérieur du conteneur')
+    )
+    container_status = models.CharField(
+        _('Statut du conteneur'),
+        max_length=20,
+        choices=CONTAINER_STATUSES,
+        default=CONTAINER_STATUS_NONE,
+        help_text=_('État connu du conteneur Docker associé au module')
+    )
+    module_version = models.CharField(
+        _('Version du module'),
+        max_length=50,
+        blank=True,
+        default='',
+        help_text=_('Version déclarée par les métadonnées OCI de l\'image')
+    )
+    last_error = models.TextField(
+        _('Dernière erreur'),
+        blank=True,
+        default='',
+        help_text=_('Dernier message d\'erreur remonté lors du pilotage du conteneur')
     )
 
     # Metadata

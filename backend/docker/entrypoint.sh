@@ -18,6 +18,18 @@ if [ "$(id -u)" = "0" ]; then
         CICADA_TRACKING_TOKEN="$(tr -d '[:space:]' < /etc/cicada/instance_token)"
         export CICADA_TRACKING_TOKEN
     fi
+    # Modules Docker : si la socket Docker est montée en dev, rattacher
+    # l'utilisateur cicada au groupe propriétaire de la socket pour qu'il
+    # puisse piloter les conteneurs sans tourner en root.
+    if [ -S /var/run/docker.sock ]; then
+        _docker_gid="$(stat -c '%g' /var/run/docker.sock 2>/dev/null || true)"
+        if [ -n "$_docker_gid" ]; then
+            if ! getent group "$_docker_gid" >/dev/null 2>&1; then
+                groupadd -g "$_docker_gid" dockerhost 2>/dev/null || true
+            fi
+            usermod -aG "$_docker_gid" cicada 2>/dev/null || true
+        fi
+    fi
     exec gosu cicada "$0" "$@"
 fi
 

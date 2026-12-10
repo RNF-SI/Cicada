@@ -3,9 +3,19 @@
  */
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, tap, catchError, of } from 'rxjs';
+import { Observable, tap, map, catchError, of } from 'rxjs';
 
-import { Module, ModuleCreateUpdate, ModuleAccessStatus } from '../models/module.model';
+import {
+  Module,
+  ModuleCreateUpdate,
+  ModuleAccessStatus,
+  DockerStatus,
+  DockerLocalImage,
+  DockerInstallModuleRequest,
+  DockerUpdateModuleRequest,
+  DockerLogsResponse,
+  ModuleLaunchSessionResponse,
+} from '../models/module.model';
 
 @Injectable({
   providedIn: 'root'
@@ -47,12 +57,9 @@ export class ModuleService {
    */
   getModuleByCode(code: string): Observable<Module | undefined> {
     return this.http.get<Module[]>(`${this.apiUrl}/`).pipe(
-      tap(modules => {
-        const module = modules.find(m => m.code === code);
-        return module;
-      }),
+      map(modules => modules.find(m => m.code === code)),
       catchError(() => of(undefined))
-    ) as Observable<Module | undefined>;
+    );
   }
 
   /**
@@ -120,6 +127,89 @@ export class ModuleService {
    */
   getModuleAccessStatus(moduleId: number): Observable<ModuleAccessStatus> {
     return this.http.get<ModuleAccessStatus>(`${this.apiUrl}/${moduleId}/access_status/`);
+  }
+
+  /**
+   * Récupère un module actif par son code (avec vérification des droits côté serveur).
+   */
+  getModuleDetailByCode(code: string): Observable<Module> {
+    return this.http.get<Module>(`${this.apiUrl}/by-code/${encodeURIComponent(code)}/`);
+  }
+
+  /**
+   * Ouvre la session proxy HttpOnly pour charger l'interface d'un module Docker.
+   */
+  launchModuleSession(moduleId: number): Observable<ModuleLaunchSessionResponse> {
+    return this.http.post<ModuleLaunchSessionResponse>(`${this.apiUrl}/${moduleId}/launch-session/`, {});
+  }
+
+  /**
+   * Vérifie la disponibilité du démon Docker (super_admin).
+   */
+  getDockerStatus(): Observable<DockerStatus> {
+    return this.http.get<DockerStatus>(`${this.apiUrl}/docker-status/`);
+  }
+
+  /**
+   * Liste les images Docker locales déclarées comme modules CICADA (super_admin).
+   */
+  getLocalDockerImages(): Observable<DockerLocalImage[]> {
+    return this.http.get<DockerLocalImage[]>(`${this.apiUrl}/local-images/`);
+  }
+
+  /**
+   * Inspecte une image Docker (locale ou téléchargée depuis GHCR si pull=true)
+   * et extrait ses métadonnées OCI (super_admin).
+   */
+  inspectLocalDockerImage(imageRef: string, pull = false): Observable<DockerLocalImage> {
+    return this.http.post<DockerLocalImage>(`${this.apiUrl}/inspect-image/`, {
+      image_ref: imageRef,
+      pull,
+    });
+  }
+
+  /**
+   * Installe un module externe depuis une image Docker locale (super_admin).
+   */
+  installDockerModule(data: DockerInstallModuleRequest): Observable<Module> {
+    return this.http.post<Module>(`${this.apiUrl}/install-docker/`, data);
+  }
+
+  /**
+   * Démarre le conteneur d'un module Docker (super_admin).
+   */
+  startDockerModule(moduleId: number): Observable<Module> {
+    return this.http.post<Module>(`${this.apiUrl}/${moduleId}/start/`, {});
+  }
+
+  /**
+   * Arrête le conteneur d'un module Docker (super_admin).
+   */
+  stopDockerModule(moduleId: number): Observable<Module> {
+    return this.http.post<Module>(`${this.apiUrl}/${moduleId}/stop/`, {});
+  }
+
+  /**
+   * Met à jour l'image et recrée le conteneur d'un module Docker en conservant ses données (super_admin).
+   */
+  updateDockerModule(moduleId: number, data: DockerUpdateModuleRequest = {}): Observable<Module> {
+    return this.http.post<Module>(`${this.apiUrl}/${moduleId}/update-docker/`, data);
+  }
+
+  /**
+   * Désinstalle un module Docker et supprime son conteneur (super_admin).
+   */
+  uninstallDockerModule(moduleId: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${moduleId}/uninstall/`);
+  }
+
+  /**
+   * Lit les journaux récents du conteneur d'un module Docker (super_admin).
+   */
+  getDockerModuleLogs(moduleId: number, lines = 80): Observable<DockerLogsResponse> {
+    return this.http.get<DockerLogsResponse>(`${this.apiUrl}/${moduleId}/logs/`, {
+      params: { lines: String(lines) },
+    });
   }
 
   /**

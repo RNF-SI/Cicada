@@ -86,5 +86,12 @@ export const routes: Routes = [
     path: 'inventaires',
     title: 'Inventaires & suivis · CICADA',
     loadChildren: () => import('./features/inventaires/inventaires.routes').then(m => m.INVENTAIRES_ROUTES)
+  },
+  {
+    path: 'modules/:code',
+    title: 'Module · CICADA',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/modules/module-viewer.component')
+      .then(m => m.ModuleViewerComponent)
   }
 ];

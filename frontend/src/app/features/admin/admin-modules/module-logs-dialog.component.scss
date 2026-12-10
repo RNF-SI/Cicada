@@ -1,0 +1,47 @@
+@import 'variables';
+
+.logs-dialog {
+  &__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: $spacing-md;
+    padding: $spacing-md $spacing-lg 0;
+
+    h2 {
+      margin: 0 0 $spacing-xxs;
+      color: $primary-color;
+      font-size: $font-size-h3;
+    }
+  }
+
+  &__meta {
+    margin: 0;
+  }
+
+  &__content {
+    min-height: 240px;
+    max-height: 65vh;
+  }
+
+  &__state {
+    display: flex;
+    justify-content: center;
+    padding: $spacing-xl;
+  }
+
+  &__pre {
+    margin: 0;
+    padding: $spacing-md;
+    background: $gray-lightest;
+    color: $black;
+    border: 1px solid $gray-light;
+    border-radius: $border-radius-md;
+    font-family: monospace;
+    font-size: $font-size-small;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-x: auto;
+  }
+}

@@ -84,4 +84,35 @@ describe('MyRequestsComponent — cancel site creation (#467)', () => {
     expect(dialogOpen).not.toHaveBeenCalled();
     expect(validationService.cancelRequest).not.toHaveBeenCalled();
   });
+
+  it('excludes external Docker modules from whole-module access cards', () => {
+    component.availableModules.set([
+      {
+        id: 10,
+        code: 'zonages_reglementaires',
+        name: 'Zonages réglementaires',
+        description: 'Module externe',
+        icon: 'fi-rr-map',
+        color: 'primary',
+        route: '/modules/zonages_reglementaires',
+        requires_access: true,
+        display_order: 10,
+        module_type: 'docker',
+      },
+      {
+        id: 11,
+        code: 'builtin_private',
+        name: 'Module interne privé',
+        description: 'Module intégré',
+        icon: 'fi-rr-lock',
+        color: 'primary',
+        route: '/builtin_private',
+        requires_access: true,
+        display_order: 11,
+        module_type: 'builtin',
+      },
+    ]);
+
+    expect(component.modulesWithStatus().map(m => m.code)).toEqual(['builtin_private']);
+  });
 });

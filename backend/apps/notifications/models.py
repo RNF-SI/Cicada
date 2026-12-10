@@ -253,13 +253,20 @@ class ValidationRequest(models.Model):
         verbose_name=_('Utilisateur cible')
     )
 
-    # Pour les acces module
+    # Pour les acces module (et optionnellement une ressource interne du module, ex: texte:1)
     target_module = models.CharField(
         _('Module cible'),
         max_length=50,
         null=True,
         blank=True,
-        help_text=_('Code du module demandé (ex: zonages)')
+        help_text=_('Code du module demandé (ex: zonages_reglementaires)')
+    )
+    target_resource = models.CharField(
+        _('Ressource cible du module'),
+        max_length=120,
+        null=True,
+        blank=True,
+        help_text=_("Identifiant optionnel d'une ressource interne d'un module externe (ex: texte:1)")
     )
 
     # Pour les inscriptions
@@ -359,7 +366,7 @@ class ValidationRequest(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=['requester', 'request_type', 'target_site', 'target_plan', 'target_user',
-                        'target_module', 'requested_organisme'],
+                        'target_module', 'target_resource', 'requested_organisme'],
                 # Une inscription n'a pas de demandeur (compte en attente) :
                 # hors contrainte, sinon deux inscrits d'un même organisme
                 # entreraient en collision.

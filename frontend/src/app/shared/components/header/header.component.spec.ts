@@ -162,7 +162,7 @@ describe('HeaderComponent', () => {
 
     it('should have sidebar modules defined', () => {
       fixture.detectChanges();
-      expect(component.sidebarModules.length).toBe(5);
+      expect(component.sidebarModules.length).toBe(4);
       expect(component.sidebarModules[0].code).toBe('plans');
       expect(component.sidebarModules[1].code).toBe('sites');
     });
@@ -229,8 +229,8 @@ describe('HeaderComponent', () => {
       fixture.detectChanges();
       tick();
 
-      const zonagesModule = component.sidebarModules.find(m => m.code === 'zonages')!;
-      expect(component.hasModuleAccess(zonagesModule)).toBe(true);
+      const restrictedModule = { code: 'zonages', name: 'Zonages', icon: 'fi-rr-layers', route: '/modules/zonages', requiresAccess: true, isDeveloped: true };
+      expect(component.hasModuleAccess(restrictedModule)).toBe(true);
     }));
 
     it('should not have access when module requires access but not granted', fakeAsync(() => {
@@ -238,8 +238,8 @@ describe('HeaderComponent', () => {
       fixture.detectChanges();
       tick();
 
-      const zonagesModule = component.sidebarModules.find(m => m.code === 'zonages')!;
-      expect(component.hasModuleAccess(zonagesModule)).toBe(false);
+      const restrictedModule = { code: 'zonages', name: 'Zonages', icon: 'fi-rr-layers', route: '/modules/zonages', requiresAccess: true, isDeveloped: true };
+      expect(component.hasModuleAccess(restrictedModule)).toBe(false);
     }));
 
     it('should show module when user has access', fakeAsync(() => {
@@ -263,8 +263,8 @@ describe('HeaderComponent', () => {
       tick();
 
       // Should not throw, accessible modules should be empty
-      const zonagesModule = component.sidebarModules.find(m => m.code === 'zonages')!;
-      expect(component.hasModuleAccess(zonagesModule)).toBe(false);
+      const restrictedModule = { code: 'zonages', name: 'Zonages', icon: 'fi-rr-layers', route: '/modules/zonages', requiresAccess: true, isDeveloped: true };
+      expect(component.hasModuleAccess(restrictedModule)).toBe(false);
     }));
   });
 

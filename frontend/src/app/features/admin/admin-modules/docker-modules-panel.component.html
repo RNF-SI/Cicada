@@ -1,0 +1,277 @@
+<div class="install-panel">
+  <div class="install-panel__header">
+    <h2 class="install-panel__title">
+      <i class="fi fi-rr-download" aria-hidden="true"></i>
+      {{ 'admin.modules.docker.installTitle' | translate }}
+    </h2>
+    <p class="text-mention install-panel__subtitle">
+      {{ 'admin.modules.docker.installSubtitle' | translate }}
+    </p>
+  </div>
+
+  <!-- Onglets de provenance de l'image Docker -->
+  <div
+    class="source-tabs"
+    role="tablist"
+    [attr.aria-label]="'admin.modules.docker.sourceLabel' | translate"
+  >
+    @for (tab of sourceTabs; track tab.id) {
+      <button
+        type="button"
+        role="tab"
+        class="source-tab"
+        [class.source-tab--active]="selectedSource() === tab.id"
+        [attr.aria-selected]="selectedSource() === tab.id"
+        [attr.aria-controls]="'source-panel-' + tab.id"
+        [id]="'source-tab-' + tab.id"
+        (click)="choisirSource(tab.id)"
+      >
+        <div class="source-tab__head">
+          <i class="fi" [class]="tab.icon" aria-hidden="true"></i>
+          <span class="source-tab__label">{{ tab.labelKey | translate }}</span>
+          @if (tab.comingSoon) {
+            <app-tag
+              variant="muted"
+              size="sm"
+              [label]="'admin.modules.docker.sources.comingSoon' | translate">
+            </app-tag>
+          }
+        </div>
+        <span class="source-tab__desc">{{ tab.descKey | translate }}</span>
+      </button>
+    }
+  </div>
+
+  <!-- Contenu de l'onglet actif -->
+  @if (selectedSource() === 'url' || selectedSource() === 'ghcr') {
+    <div
+      class="source-panel"
+      role="tabpanel"
+      [id]="'source-panel-' + selectedSource()"
+      [attr.aria-labelledby]="'source-tab-' + selectedSource()"
+    >
+      <div class="info-block">
+        <div class="info-block-icon"></div>
+        <div class="info-block-content">
+          <p class="info-block-content-title">
+            {{ (selectedSource() === 'ghcr' ? 'admin.modules.docker.sources.ghcrComingSoonTitle' : 'admin.modules.docker.sources.urlComingSoonTitle') | translate }}
+          </p>
+          <p class="info-block-content-text">
+            {{ (selectedSource() === 'ghcr' ? 'admin.modules.docker.sources.ghcrComingSoonText' : 'admin.modules.docker.sources.urlComingSoonText') | translate }}
+          </p>
+        </div>
+      </div>
+    </div>
+  } @else {
+    <div
+      class="source-panel"
+      role="tabpanel"
+      [id]="'source-panel-' + selectedSource()"
+      [attr.aria-labelledby]="'source-tab-' + selectedSource()"
+    >
+      <!-- Onglet 1 : Images locales détectées -->
+      @if (selectedSource() === 'local') {
+        <div class="detected-images">
+          <h3 class="subsection-title">{{ 'admin.modules.docker.detectedTitle' | translate }}</h3>
+          @if (localImages.length === 0) {
+            <div class="info-block">
+              <div class="info-block-icon"></div>
+              <div class="info-block-content">
+                <p class="info-block-content-text">{{ 'admin.modules.docker.detectedEmpty' | translate }}</p>
+              </div>
+            </div>
+          } @else {
+            <div class="detected-images__grid">
+              @for (img of localImages; track img.image_ref) {
+                <div
+                  class="detected-image-tile"
+                  [class.detected-image-tile--selected]="imageRef === img.image_ref"
+                >
+                  <div class="detected-image-tile__main">
+                    <span class="detected-image-tile__icon">
+                      <i class="fi" [class]="img.icon" aria-hidden="true"></i>
+                    </span>
+                    <div class="detected-image-tile__info">
+                      <strong>{{ img.name }}</strong>
+                      <span class="text-mention"><code>{{ img.image_ref }}</code> · v{{ img.version }}</span>
+                      @if (img.description) {
+                        <p class="text-small detected-image-tile__desc">{{ img.description }}</p>
+                      }
+                    </div>
+                  </div>
+                  <div class="detected-image-tile__actions">
+                    @if (estDejaInstalle(img.code)) {
+                      <app-tag
+                        variant="success"
+                        icon="fi-rr-check"
+                        size="sm"
+                        [label]="'admin.modules.docker.alreadyInstalled' | translate">
+                      </app-tag>
+                    } @else if (imageRef === img.image_ref) {
+                      <app-tag
+                        variant="primary"
+                        icon="fi-rr-check"
+                        size="sm"
+                        [label]="'admin.modules.docker.selectedImage' | translate">
+                      </app-tag>
+                    } @else {
+                      <button
+                        mat-stroked-button
+                        class="btn-sm"
+                        type="button"
+                        (click)="selectionnerImageDetectee(img)">
+                        {{ 'admin.modules.docker.useImage' | translate }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Onglet 2 : Note GHCR -->
+      @if (selectedSource() === 'ghcr') {
+        <div class="info-block mb-lg">
+          <div class="info-block-icon"></div>
+          <div class="info-block-content">
+            <p class="info-block-content-text">
+              {{ 'admin.modules.docker.sources.ghcrNotice' | translate }}
+            </p>
+          </div>
+        </div>
+      }
+
+      <!-- Formulaire d'inspection et de configuration -->
+      <form class="install-form" (ngSubmit)="installerModule()">
+        <div class="inspect-row">
+          <app-form-field
+            [label]="(selectedSource() === 'ghcr' ? 'admin.modules.docker.ghcrRefLabel' : 'admin.modules.docker.imageRefLabel') | translate"
+            [helpText]="(selectedSource() === 'ghcr' ? 'admin.modules.docker.ghcrRefHelp' : 'admin.modules.docker.imageRefHelp') | translate"
+            [required]="true">
+            <input
+              type="text"
+              name="imageRef"
+              [(ngModel)]="imageRef"
+              [placeholder]="(selectedSource() === 'ghcr' ? 'admin.modules.docker.ghcrRefPlaceholder' : 'admin.modules.docker.imageRefPlaceholder') | translate"
+            />
+          </app-form-field>
+          <button
+            mat-stroked-button
+            type="button"
+            class="inspect-row__btn"
+            (click)="inspecterImage()"
+            [disabled]="!imageRef.trim() || inspecting() || !dockerStatus?.available">
+            <i class="fi" [class]="selectedSource() === 'ghcr' ? 'fi-rr-download' : 'fi-rr-search'" aria-hidden="true"></i>
+            @if (inspecting()) {
+              {{ (selectedSource() === 'ghcr' ? 'admin.modules.docker.pullingBtn' : 'admin.modules.docker.inspectingBtn') | translate }}
+            } @else {
+              {{ (selectedSource() === 'ghcr' ? 'admin.modules.docker.pullInspectBtn' : 'admin.modules.docker.inspectBtn') | translate }}
+            }
+          </button>
+        </div>
+
+        <div class="config-divider">
+          <h3 class="subsection-title">{{ 'admin.modules.docker.configSectionTitle' | translate }}</h3>
+        </div>
+
+        <div class="form-row-aligned">
+          <app-form-field
+            [label]="'admin.modules.docker.nameLabel' | translate"
+            [required]="true">
+            <input type="text" name="name" [(ngModel)]="name" placeholder="Zonages réglementaires" />
+          </app-form-field>
+
+          <app-form-field
+            [label]="'admin.modules.docker.codeLabel' | translate"
+            [helpText]="'admin.modules.docker.codeHelp' | translate"
+            [required]="true">
+            <input type="text" name="code" [(ngModel)]="code" placeholder="zonages_reglementaires" />
+          </app-form-field>
+        </div>
+
+        <app-form-field [label]="'admin.modules.docker.descriptionLabel' | translate">
+          <textarea name="description" rows="2" [(ngModel)]="description"></textarea>
+        </app-form-field>
+
+        <div class="form-row-aligned">
+          <app-form-field [label]="'admin.modules.docker.portLabel' | translate" [required]="true">
+            <input type="number" name="containerPort" [(ngModel)]="containerPort" min="1" max="65535" />
+          </app-form-field>
+
+          <app-form-field [label]="'admin.modules.docker.versionLabel' | translate">
+            <input type="text" name="moduleVersion" [(ngModel)]="moduleVersion" />
+          </app-form-field>
+
+          <app-form-field [label]="'admin.modules.docker.iconLabel' | translate">
+            <div class="icon-select-wrapper">
+              <span class="icon-select-preview" aria-hidden="true">
+                <i class="fi" [class]="icon"></i>
+              </span>
+              <select name="icon" [(ngModel)]="icon">
+                @for (ic of iconOptions; track ic) {
+                  <option [value]="ic">{{ ic }}</option>
+                }
+              </select>
+            </div>
+          </app-form-field>
+
+          <app-form-field [label]="'admin.modules.docker.colorLabel' | translate">
+            <select name="color" [(ngModel)]="color">
+              @for (col of colorOptions; track col.value) {
+                <option [value]="col.value">{{ col.labelKey | translate }}</option>
+              }
+            </select>
+          </app-form-field>
+        </div>
+
+        <div class="install-form__options">
+          <app-checkbox
+            [(checked)]="requiresAccess"
+            [label]="'admin.modules.docker.requiresAccessLabel' | translate"
+            [mention]="'admin.modules.docker.requiresAccessMention' | translate">
+          </app-checkbox>
+
+          <app-checkbox
+            [(checked)]="autoStart"
+            [label]="'admin.modules.docker.autoStartLabel' | translate">
+          </app-checkbox>
+        </div>
+
+        @if (formError()) {
+          <div class="info-block info-block-error mb-md">
+            <div class="info-block-icon"></div>
+            <div class="info-block-content">
+              <p class="info-block-content-text">{{ formError() }}</p>
+            </div>
+          </div>
+        }
+
+        <div class="install-form__footer">
+          @if (formulaireModifie()) {
+            <button
+              mat-button
+              type="button"
+              (click)="reinitialiserFormulaire()"
+              [disabled]="installing()">
+              {{ 'admin.modules.docker.resetBtn' | translate }}
+            </button>
+          }
+          <button
+            mat-flat-button
+            color="primary"
+            type="submit"
+            [disabled]="!formulaireValide() || installing()">
+            <i class="fi fi-rr-plus" aria-hidden="true"></i>
+            @if (installing()) {
+              {{ 'admin.modules.docker.installingBtn' | translate }}
+            } @else {
+              {{ (selectedSource() === 'ghcr' ? 'admin.modules.docker.installGhcrBtn' : 'admin.modules.docker.installBtn') | translate }}
+            }
+          </button>
+        </div>
+      </form>
+    </div>
+  }
+</div>

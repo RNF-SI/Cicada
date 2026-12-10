@@ -1,0 +1,610 @@
+"""
+Agent Docker cloisonné pour les modules externes CICADA (Option B — durcissement prod).
+
+Rôle de sécurité :
+`cicada_web` ne reçoit PLUS d'accès direct à `/var/run/docker.sock`.
+Seul cet agent léger (bibliothèque standard Python, ~15 Mo RAM) dialogue avec
+la socket Docker et n'expose à `cicada_web` qu'un ensemble fermé d'actions métier :
+
+- GET    /health
+- GET    /v1/status
+- GET    /v1/images
+- POST   /v1/images/inspect
+- POST   /v1/images/pull
+- GET    /v1/containers/statuses
+- GET    /v1/containers/<name>/status
+- GET    /v1/containers/<name>/address?port=8080
+- GET    /v1/containers/<name>/logs?lines=80
+- POST   /v1/containers/start
+- POST   /v1/containers/<name>/stop
+- DELETE /v1/containers/<name>
+
+Garde-fous appliqués côté agent (impossibles à contourner même si `cicada_web` est compromis) :
+1. Authentification par jeton partagé `X-Cicada-Agent-Token` (comparaison en temps constant).
+2. Opérations sur conteneurs strictement restreintes au préfixe `cicada_mod_*`.
+3. Liste blanche de registres (`ALLOWED_REGISTRIES`, ex. `ghcr.io/rnf-si/`) obligatoire
+   pour tout `pull`, et pour tout `inspect`/`start` dès que `ALLOW_LOCAL_IMAGES=false`.
+4. Construction du `HostConfig` 100 % côté agent : jamais de `Privileged`, jamais de
+   `Binds` hôte, jamais de `PortBindings`, `CapDrop=['ALL']`, `no-new-privileges:true`,
+   `PidsLimit=256`, rotation des logs Docker bornée (`10m × 5`), RAM et CPU bornés par
+   `MAX_MEMORY_MB` et `MAX_CPUS`. Seul un volume Docker nommé dédié (`cicada_mod_data_<code>`
+   monté sur `/module/data`) est autorisé si l'image déclare `org.cicada.module.storage="volume"`.
+5. Vérification obligatoire que l'image porte le label `org.cicada.module.code`.
+"""
+from __future__ import annotations
+
+import hmac
+import http.client
+import json
+import os
+import re
+import socket
+import struct
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
+from urllib.parse import parse_qs, quote, urlparse
+
+PORT = int(os.environ.get('PORT', '9090'))
+DOCKER_SOCKET = os.environ.get('DOCKER_SOCKET', '/var/run/docker.sock')
+AGENT_TOKEN = os.environ.get('CICADA_MODULE_AGENT_TOKEN', '').strip()
+CICADA_DOCKER_NETWORK = os.environ.get('CICADA_DOCKER_NETWORK', '').strip()
+ALLOW_LOCAL_IMAGES = os.environ.get('ALLOW_LOCAL_IMAGES', 'false').strip().lower() in ('1', 'true', 'yes', 'oui')
+ALLOWED_REGISTRIES = tuple(
+    p.strip().rstrip('/') + '/'
+    for p in os.environ.get('ALLOWED_REGISTRIES', 'ghcr.io/rnf-si/').split(',')
+    if p.strip()
+)
+MAX_MEMORY_MB = max(128, int(os.environ.get('MAX_MEMORY_MB', '2048')))
+MIN_MEMORY_MB = 128
+DEFAULT_MEMORY_MB = min(512, MAX_MEMORY_MB)
+MAX_CPUS = max(0.25, float(os.environ.get('MAX_CPUS', '2.0')))
+MIN_CPUS = 0.25
+DEFAULT_CPUS = min(1.0, MAX_CPUS)
+PIDS_LIMIT = max(64, int(os.environ.get('PIDS_LIMIT', '256')))
+
+LABEL_PREFIX = 'org.cicada.module.'
+CONTAINER_PREFIX = 'cicada_mod_'
+VOLUME_PREFIX = 'cicada_mod_data_'
+MODULE_DATA_TARGET = '/module/data'
+LOG_CONFIG = {
+    'Type': 'json-file',
+    'Config': {
+        'max-size': '10m',
+        'max-file': '5',
+    },
+}
+RE_CONTAINER_NAME = re.compile(r'^cicada_mod_[a-z][a-z0-9_-]{1,49}$')
+RE_CODE_MODULE = re.compile(r'^[a-z][a-z0-9_-]{1,49}$')
+RE_IMAGE_REF = re.compile(r'^[a-zA-Z0-9][a-zA-Z0-9._/:@-]{0,250}$')
+RE_MEMORY_LABEL = re.compile(r'^(\d+(?:\.\d+)?)\s*([mMgG])?[bBoO]?$')
+ALLOWED_ENV_PREFIXES = ('CICADA_', 'MODULE_DB_', 'DATABASE_URL=', 'PORT=')
+MAX_BODY_BYTES = 64 * 1024
+_CACHED_NETWORK: str | None = None
+
+
+class AgentError(Exception):
+    def __init__(self, message: str, status_code: int = 400):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
+class _UnixHTTPConnection(http.client.HTTPConnection):
+    def __init__(self, socket_path: str, timeout: int = 10):
+        super().__init__('localhost', timeout=timeout)
+        self._socket_path = socket_path
+
+    def connect(self) -> None:
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.settimeout(self.timeout)
+        sock.connect(self._socket_path)
+        self.sock = sock
+
+
+def docker_request(
+    method: str,
+    path: str,
+    body: dict[str, Any] | None = None,
+    timeout: int = 10,
+) -> tuple[int, bytes]:
+    if not os.path.exists(DOCKER_SOCKET):
+        raise AgentError("Socket Docker absente sur l'agent.", status_code=503)
+    conn = _UnixHTTPConnection(DOCKER_SOCKET, timeout=timeout)
+    try:
+        headers = {'Host': 'docker'}
+        payload = None
+        if body is not None:
+            payload = json.dumps(body).encode('utf-8')
+            headers['Content-Type'] = 'application/json'
+        conn.request(method, path, body=payload, headers=headers)
+        resp = conn.getresponse()
+        return resp.status, resp.read()
+    except PermissionError as exc:
+        raise AgentError('Accès refusé à la socket Docker.', status_code=503) from exc
+    except (OSError, http.client.HTTPException) as exc:
+        raise AgentError(f'Erreur de communication Docker : {exc}', status_code=503) from exc
+    finally:
+        conn.close()
+
+
+def docker_json(
+    method: str,
+    path: str,
+    body: dict[str, Any] | None = None,
+    timeout: int = 10,
+) -> tuple[int, Any]:
+    status_code, raw = docker_request(method, path, body=body, timeout=timeout)
+    if not raw:
+        return status_code, {}
+    try:
+        return status_code, json.loads(raw.decode('utf-8', errors='replace'))
+    except json.JSONDecodeError:
+        return status_code, {'raw': raw.decode('utf-8', errors='replace')}
+
+
+def valider_nom_conteneur(name: str) -> str:
+    clean = (name or '').strip()
+    if not RE_CONTAINER_NAME.match(clean):
+        raise AgentError(
+            f"Opération refusée : seul le préfixe « {CONTAINER_PREFIX} » est autorisé.",
+            status_code=403,
+        )
+    return clean
+
+
+def valider_image_ref(image_ref: str, *, require_allowlist: bool = False) -> str:
+    ref = (image_ref or '').strip()
+    if not ref or not RE_IMAGE_REF.match(ref) or '..' in ref:
+        raise AgentError("Référence d'image Docker invalide.", status_code=400)
+
+    in_allowlist = any(ref.startswith(prefix) for prefix in ALLOWED_REGISTRIES)
+    if require_allowlist or not ALLOW_LOCAL_IMAGES:
+        if not ALLOWED_REGISTRIES:
+            raise AgentError('Aucun registre de confiance configuré sur cet agent.', status_code=403)
+        if not in_allowlist:
+            raise AgentError(
+                f"Image « {ref} » refusée : seuls les préfixes {', '.join(ALLOWED_REGISTRIES)} sont autorisés.",
+                status_code=403,
+            )
+    return ref
+
+
+def borner_memoire_mb(val: Any) -> int:
+    if isinstance(val, (int, float)):
+        mb = int(round(val))
+    else:
+        m = RE_MEMORY_LABEL.match(str(val or '').strip())
+        if not m:
+            return DEFAULT_MEMORY_MB
+        num = float(m.group(1))
+        unit = (m.group(2) or 'm').lower()
+        mb = int(round(num * 1024)) if unit == 'g' else int(round(num))
+    return max(MIN_MEMORY_MB, min(mb, MAX_MEMORY_MB))
+
+
+def borner_cpus(val: Any) -> float:
+    try:
+        c = float(val)
+    except (ValueError, TypeError):
+        return DEFAULT_CPUS
+    return round(max(MIN_CPUS, min(c, MAX_CPUS)), 2)
+
+
+def filtrer_env(env_list: Any) -> list[str]:
+    if not isinstance(env_list, list):
+        return []
+    out: list[str] = []
+    for item in env_list:
+        s = str(item or '')
+        if '=' not in s or '\n' in s or '\r' in s:
+            continue
+        if any(s.startswith(pref) for pref in ALLOWED_ENV_PREFIXES):
+            out.append(s[:1024])
+    return out
+
+
+def detecter_reseau() -> str | None:
+    global _CACHED_NETWORK
+    if CICADA_DOCKER_NETWORK:
+        return CICADA_DOCKER_NETWORK
+    if _CACHED_NETWORK:
+        return _CACHED_NETWORK
+    status_code, nets = docker_json('GET', '/networks', timeout=3)
+    if status_code == 200 and isinstance(nets, list):
+        for net in nets:
+            nom = str(net.get('Name', ''))
+            if 'cicada' in nom and 'agent' not in nom:
+                _CACHED_NETWORK = nom
+                return nom
+    return None
+
+
+def decoder_logs_docker(raw: bytes) -> str:
+    if not raw:
+        return ''
+    if len(raw) >= 8 and raw[0] in (0, 1, 2) and raw[1:4] == b'\x00\x00\x00':
+        parts = []
+        pos = 0
+        total = len(raw)
+        while pos + 8 <= total:
+            size = struct.unpack('>I', raw[pos + 4:pos + 8])[0]
+            pos += 8
+            parts.append(raw[pos:pos + size].decode('utf-8', errors='replace'))
+            pos += size
+        return ''.join(parts)
+    return raw.decode('utf-8', errors='replace')
+
+
+def _split_image_tag(ref: str) -> tuple[str, str]:
+    if '@' in ref:
+        return ref, ''
+    last_slash = ref.rfind('/')
+    last_colon = ref.rfind(':')
+    if last_colon > last_slash:
+        return ref[:last_colon], ref[last_colon + 1:]
+    return ref, 'latest'
+
+
+def handle_status() -> dict[str, Any]:
+    st, raw = docker_request('GET', '/_ping', timeout=2)
+    if st != 200 or raw.strip() != b'OK':
+        return {'available': False, 'docker_version': '', 'api_version': '', 'mode': 'agent', 'message': 'Docker injoignable.'}
+    _vst, vinfo = docker_json('GET', '/version', timeout=2)
+    return {
+        'available': True,
+        'docker_version': vinfo.get('Version', '') if isinstance(vinfo, dict) else '',
+        'api_version': vinfo.get('ApiVersion', '') if isinstance(vinfo, dict) else '',
+        'mode': 'agent',
+        'allow_local_images': ALLOW_LOCAL_IMAGES,
+        'allowed_registries': list(ALLOWED_REGISTRIES),
+        'max_memory_mb': MAX_MEMORY_MB,
+        'max_cpus': MAX_CPUS,
+        'message': 'Agent Docker cloisonné opérationnel.',
+    }
+
+
+def handle_list_images() -> list[dict[str, Any]]:
+    st, data = docker_json('GET', '/images/json', timeout=5)
+    if st != 200 or not isinstance(data, list):
+        raise AgentError('Impossible de lister les images Docker.', status_code=502)
+    out = []
+    for img in data:
+        labels = img.get('Labels') or {}
+        if not labels.get(f'{LABEL_PREFIX}code'):
+            continue
+        tags = [t for t in (img.get('RepoTags') or []) if t and t != '<none>:<none>']
+        if not tags:
+            continue
+        ref = tags[0]
+        if not ALLOW_LOCAL_IMAGES and not any(ref.startswith(p) for p in ALLOWED_REGISTRIES):
+            continue
+        out.append({
+            'image_ref': ref,
+            'labels': labels,
+            'size_mb': round((img.get('Size') or 0) / (1024 * 1024), 1),
+        })
+    return out
+
+
+def handle_inspect_image(image_ref: str) -> dict[str, Any]:
+    ref = valider_image_ref(image_ref, require_allowlist=False)
+    st, data = docker_json('GET', f'/images/{quote(ref, safe="")}/json', timeout=5)
+    if st == 404:
+        raise AgentError(f"Image « {ref} » introuvable localement.", status_code=404)
+    if st != 200 or not isinstance(data, dict):
+        raise AgentError("Impossible d'inspecter l'image Docker.", status_code=502)
+    cfg = data.get('Config') or {}
+    return {
+        'image_ref': ref,
+        'image_id': (data.get('Id') or '')[:19],
+        'labels': cfg.get('Labels') or {},
+        'exposed_ports': cfg.get('ExposedPorts') or {},
+        'size_mb': round((data.get('Size') or 0) / (1024 * 1024), 1),
+    }
+
+
+def handle_pull_image(image_ref: str) -> dict[str, Any]:
+    ref = valider_image_ref(image_ref, require_allowlist=True)
+    repo, tag = _split_image_tag(ref)
+    query = f'fromImage={quote(repo, safe="")}'
+    if tag:
+        query += f'&tag={quote(tag, safe="")}'
+    st, raw = docker_request('POST', f'/images/create?{query}', timeout=180)
+    if st != 200:
+        msg = raw.decode('utf-8', errors='replace')[:300]
+        raise AgentError(f"Échec du téléchargement de « {ref} » : {msg}", status_code=502)
+    return handle_inspect_image(ref)
+
+
+def handle_start_container(payload: dict[str, Any]) -> dict[str, Any]:
+    code = str(payload.get('code') or '').strip().lower()
+    if not RE_CODE_MODULE.match(code):
+        raise AgentError('Code de module invalide.', status_code=400)
+    container_name = valider_nom_conteneur(f'{CONTAINER_PREFIX}{code}')
+    ref = valider_image_ref(str(payload.get('image_ref') or ''), require_allowlist=False)
+    meta = handle_inspect_image(ref)
+    labels = meta.get('labels') or {}
+    if not labels.get(f'{LABEL_PREFIX}code'):
+        raise AgentError(
+            "Image refusée : le label OCI « org.cicada.module.code » est obligatoire pour démarrer un module.",
+            status_code=403,
+        )
+
+    encoded = quote(container_name, safe='')
+    st, existing = docker_json('GET', f'/containers/{encoded}/json', timeout=5)
+    if st == 200 and isinstance(existing, dict):
+        if (existing.get('State') or {}).get('Running'):
+            return {'container_name': container_name, 'status': 'running'}
+        sst, sdata = docker_json('POST', f'/containers/{encoded}/start', timeout=10)
+        if sst not in (204, 304):
+            raise AgentError(str(sdata.get('message') if isinstance(sdata, dict) else 'Impossible de démarrer.'), 502)
+        return {'container_name': container_name, 'status': 'running'}
+
+    memory_mb = borner_memoire_mb(payload.get('memory_mb') or labels.get(f'{LABEL_PREFIX}memory'))
+    cpus = borner_cpus(payload.get('cpus') or labels.get(f'{LABEL_PREFIX}cpus'))
+    env_list = filtrer_env(payload.get('env'))
+    reseau = detecter_reseau()
+
+    # HostConfig construit 100 % côté agent : aucune option privilégiée / bind hôte / port hôte possible
+    host_config: dict[str, Any] = {
+        'Memory': memory_mb * 1024 * 1024,
+        'NanoCpus': int(round(cpus * 1_000_000_000)),
+        'PidsLimit': PIDS_LIMIT,
+        'Privileged': False,
+        'CapDrop': ['ALL'],
+        'SecurityOpt': ['no-new-privileges:true'],
+        'RestartPolicy': {'Name': 'unless-stopped'},
+        'LogConfig': LOG_CONFIG,
+    }
+    if str(labels.get(f'{LABEL_PREFIX}storage') or '').strip().lower() == 'volume':
+        host_config['Mounts'] = [{
+            'Type': 'volume',
+            'Source': f'{VOLUME_PREFIX}{code}',
+            'Target': MODULE_DATA_TARGET,
+            'ReadOnly': False,
+        }]
+    if reseau:
+        host_config['NetworkMode'] = reseau
+
+    create_body = {
+        'Image': ref,
+        'Env': env_list,
+        'Labels': {
+            'org.cicada.managed': 'true',
+            'org.cicada.module.code': code,
+        },
+        'HostConfig': host_config,
+    }
+    cst, cdata = docker_json('POST', f'/containers/create?name={encoded}', body=create_body, timeout=15)
+    if cst != 201:
+        msg = cdata.get('message') if isinstance(cdata, dict) else 'Création conteneur impossible.'
+        raise AgentError(str(msg), status_code=502)
+
+    sst, sdata = docker_json('POST', f'/containers/{encoded}/start', timeout=10)
+    if sst not in (204, 304):
+        msg = sdata.get('message') if isinstance(sdata, dict) else 'Démarrage conteneur impossible.'
+        raise AgentError(str(msg), status_code=502)
+    return {'container_name': container_name, 'status': 'running'}
+
+
+def _statut_depuis_etat_liste(state: str) -> str:
+    s = (state or '').lower()
+    if s == 'running':
+        return 'running'
+    if s in ('exited', 'created', 'paused'):
+        return 'stopped'
+    return 'error'
+
+
+def handle_list_container_statuses() -> dict[str, str]:
+    """Retourne en un seul appel Docker le statut de tous les conteneurs `cicada_mod_*`."""
+    filtres = quote(json.dumps({'name': [CONTAINER_PREFIX]}), safe='')
+    st, data = docker_json('GET', f'/containers/json?all=1&filters={filtres}', timeout=3)
+    if st != 200 or not isinstance(data, list):
+        raise AgentError('Impossible de lire les statuts des conteneurs.', status_code=502)
+    out: dict[str, str] = {}
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        statut = _statut_depuis_etat_liste(str(item.get('State', '')))
+        for raw_name in item.get('Names') or []:
+            clean = str(raw_name).lstrip('/')
+            if RE_CONTAINER_NAME.match(clean):
+                out[clean] = statut
+    return out
+
+
+def handle_container_status(name: str) -> dict[str, str]:
+    clean = valider_nom_conteneur(name)
+    st, data = docker_json('GET', f'/containers/{quote(clean, safe="")}/json', timeout=3)
+    if st == 404:
+        return {'status': 'installed'}
+    if st != 200 or not isinstance(data, dict):
+        return {'status': 'error'}
+    state = data.get('State') or {}
+    if state.get('Running'):
+        return {'status': 'running'}
+    if state.get('Status') in ('exited', 'created', 'paused'):
+        return {'status': 'stopped'}
+    return {'status': 'error'}
+
+
+def handle_container_address(name: str, port: int) -> dict[str, str]:
+    clean = valider_nom_conteneur(name)
+    if not (1 <= port <= 65535):
+        raise AgentError('Port invalide.', status_code=400)
+    st, data = docker_json('GET', f'/containers/{quote(clean, safe="")}/json', timeout=3)
+    if st != 200 or not isinstance(data, dict):
+        raise AgentError('Le conteneur du module est introuvable ou arrêté.', status_code=503)
+    if not (data.get('State') or {}).get('Running'):
+        raise AgentError('Le conteneur du module est actuellement arrêté.', status_code=503)
+
+    networks = (data.get('NetworkSettings') or {}).get('Networks') or {}
+    reseau = detecter_reseau()
+    if reseau and reseau in networks and networks[reseau].get('IPAddress'):
+        return {'url': f"http://{networks[reseau]['IPAddress']}:{port}"}
+    for net in networks.values():
+        if net.get('IPAddress'):
+            return {'url': f"http://{net['IPAddress']}:{port}"}
+    return {'url': f'http://{clean}:{port}'}
+
+
+def handle_stop_container(name: str) -> dict[str, str]:
+    clean = valider_nom_conteneur(name)
+    st, data = docker_json('POST', f'/containers/{quote(clean, safe="")}/stop?t=5', timeout=10)
+    if st in (204, 304, 404):
+        return {'status': 'stopped'}
+    raise AgentError(str(data.get('message') if isinstance(data, dict) else 'Arrêt impossible.'), status_code=502)
+
+
+def handle_remove_container(name: str) -> None:
+    clean = valider_nom_conteneur(name)
+    st, data = docker_json('DELETE', f'/containers/{quote(clean, safe="")}?force=true&v=true', timeout=10)
+    if st not in (204, 404):
+        raise AgentError(str(data.get('message') if isinstance(data, dict) else 'Suppression impossible.'), status_code=502)
+
+
+def handle_logs(name: str, lines: int) -> dict[str, str]:
+    clean = valider_nom_conteneur(name)
+    bounded = max(1, min(int(lines), 500))
+    st, raw = docker_request(
+        'GET',
+        f'/containers/{quote(clean, safe="")}/logs?stdout=1&stderr=1&timestamps=1&tail={bounded}',
+        timeout=5,
+    )
+    if st == 404:
+        return {'logs': ''}
+    if st != 200:
+        raise AgentError('Impossible de lire les journaux du conteneur.', status_code=502)
+    return {'logs': decoder_logs_docker(raw)}
+
+
+class AgentHandler(BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+
+    def log_message(self, fmt: str, *args: Any) -> None:
+        print(f'[cicada-module-agent] {self.address_string()} - {fmt % args}', flush=True)
+
+    def _send_json(self, payload: Any, code: int = 200) -> None:
+        raw = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _check_auth(self) -> bool:
+        if not AGENT_TOKEN:
+            self._send_json({'detail': 'Agent non configuré (CICADA_MODULE_AGENT_TOKEN absent).'}, code=503)
+            return False
+        provided = (self.headers.get('X-Cicada-Agent-Token') or '').strip()
+        if not provided or not hmac.compare_digest(provided, AGENT_TOKEN):
+            self._send_json({'detail': 'Jeton agent invalide ou absent.'}, code=401)
+            return False
+        return True
+
+    def _read_json(self) -> dict[str, Any]:
+        length = int(self.headers.get('Content-Length', '0') or '0')
+        if length <= 0:
+            return {}
+        if length > MAX_BODY_BYTES:
+            raise AgentError('Corps de requête trop volumineux.', status_code=413)
+        data = json.loads(self.rfile.read(length).decode('utf-8'))
+        if not isinstance(data, dict):
+            raise AgentError('Objet JSON attendu.', status_code=400)
+        return data
+
+    def do_GET(self) -> None:
+        parsed = urlparse(self.path)
+        path = parsed.path.rstrip('/')
+        qs = parse_qs(parsed.query)
+
+        if path == '/health':
+            self._send_json({'status': 'ok', 'service': 'cicada-module-agent'})
+            return
+        if not self._check_auth():
+            return
+
+        try:
+            if path == '/v1/status':
+                self._send_json(handle_status())
+                return
+            if path == '/v1/images':
+                self._send_json({'items': handle_list_images()})
+                return
+            if path == '/v1/containers/statuses':
+                self._send_json({'statuses': handle_list_container_statuses()})
+                return
+            m = re.fullmatch(r'/v1/containers/([^/]+)/status', path)
+            if m:
+                self._send_json(handle_container_status(m.group(1)))
+                return
+            m = re.fullmatch(r'/v1/containers/([^/]+)/address', path)
+            if m:
+                port = int((qs.get('port') or ['8080'])[0])
+                self._send_json(handle_container_address(m.group(1), port))
+                return
+            m = re.fullmatch(r'/v1/containers/([^/]+)/logs', path)
+            if m:
+                lines = int((qs.get('lines') or ['80'])[0])
+                self._send_json(handle_logs(m.group(1), lines))
+                return
+            self._send_json({'detail': 'Route inconnue.'}, code=404)
+        except AgentError as exc:
+            self._send_json({'detail': exc.message}, code=exc.status_code)
+        except ValueError:
+            self._send_json({'detail': 'Paramètre invalide.'}, code=400)
+
+    def do_POST(self) -> None:
+        parsed = urlparse(self.path)
+        path = parsed.path.rstrip('/')
+        if not self._check_auth():
+            return
+        try:
+            data = self._read_json()
+            if path == '/v1/images/inspect':
+                self._send_json(handle_inspect_image(str(data.get('image_ref') or '')))
+                return
+            if path == '/v1/images/pull':
+                self._send_json(handle_pull_image(str(data.get('image_ref') or '')))
+                return
+            if path == '/v1/containers/start':
+                self._send_json(handle_start_container(data))
+                return
+            m = re.fullmatch(r'/v1/containers/([^/]+)/stop', path)
+            if m:
+                self._send_json(handle_stop_container(m.group(1)))
+                return
+            self._send_json({'detail': 'Route inconnue.'}, code=404)
+        except AgentError as exc:
+            self._send_json({'detail': exc.message}, code=exc.status_code)
+        except ValueError:
+            self._send_json({'detail': 'JSON invalide.'}, code=400)
+
+    def do_DELETE(self) -> None:
+        parsed = urlparse(self.path)
+        path = parsed.path.rstrip('/')
+        if not self._check_auth():
+            return
+        try:
+            m = re.fullmatch(r'/v1/containers/([^/]+)', path)
+            if m:
+                handle_remove_container(m.group(1))
+                self.send_response(204)
+                self.end_headers()
+                return
+            self._send_json({'detail': 'Route inconnue.'}, code=404)
+        except AgentError as exc:
+            self._send_json({'detail': exc.message}, code=exc.status_code)
+
+
+if __name__ == '__main__':
+    if not AGENT_TOKEN:
+        raise SystemExit('[cicada-module-agent] ERREUR : CICADA_MODULE_AGENT_TOKEN est obligatoire.')
+    print(
+        f'[cicada-module-agent] Écoute sur 0.0.0.0:{PORT} '
+        f'(allow_local={ALLOW_LOCAL_IMAGES}, registries={ALLOWED_REGISTRIES}, '
+        f'max_ram={MAX_MEMORY_MB}M, max_cpus={MAX_CPUS})',
+        flush=True,
+    )
+    ThreadingHTTPServer(('0.0.0.0', PORT), AgentHandler).serve_forever()

@@ -151,6 +151,17 @@ class NotificationService:
             site_name = validation_request.target_site.nom_site if validation_request.target_site else "un site"
             return f"{requester_name} demande à lier le site {site_name} au plan de gestion {plan_name}."
 
+        elif validation_request.request_type == 'module_access':
+            from apps.core.models import Module
+            mod = Module.objects.filter(code=validation_request.target_module).first()
+            mod_name = mod.name if mod else (validation_request.target_module or "un module")
+            res_label = (validation_request.requested_data or {}).get('resource_label', '')
+            if res_label:
+                return f"{requester_name} demande l'accès à « {res_label} » dans le module {mod_name}."
+            if validation_request.target_resource:
+                return f"{requester_name} demande l'accès à {validation_request.target_resource} dans le module {mod_name}."
+            return f"{requester_name} demande l'accès au module {mod_name}."
+
         return f"Nouvelle demande de {requester_name}."
 
     @staticmethod

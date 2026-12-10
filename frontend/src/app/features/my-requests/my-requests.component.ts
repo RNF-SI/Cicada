@@ -89,7 +89,9 @@ export class MyRequestsComponent implements OnInit {
   // Modules avec statut d'acces calcule
   readonly modulesWithStatus = computed(() => {
     const requests = this.myRequests();
-    const modules = this.availableModules();
+    // Les modules externes Docker sont toujours accessibles depuis l'accueil :
+    // les demandes d'accès s'y font par ressource directement à l'intérieur du module.
+    const modules = this.availableModules().filter(m => m.module_type !== 'docker');
 
     return modules.map(module => {
       const moduleRequests = requests.filter(

@@ -3,9 +3,11 @@ Views pour les modeles du core.
 """
 from datetime import timedelta
 
+from django.db import transaction
 from django.db.models import Count, Q
 from django.db.models.functions import TruncDate
 from django.utils import timezone
+from django.utils.translation import gettext as _
 from django_filters import rest_framework as filters
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
@@ -26,10 +28,31 @@ from apps.notifications.models import ValidationRequest, Notification
 from apps.users.models import CorRoleSite, CorOgSite
 
 from .models import Module, ErrorLog, ActivityLog, Nomenclature, SiteConfiguration
+from .docker_modules import (
+    DockerModuleError,
+    arreter_conteneur,
+    demarrer_conteneur,
+    docker_disponible,
+    inspecter_image_locale,
+    lire_journaux_conteneur,
+    lister_images_locales,
+    mettre_a_jour_conteneur,
+    nom_conteneur_pour,
+    supprimer_conteneur,
+    telecharger_image,
+)
+from .parametres import entier_borne
 from .serializers import (
     ModuleSerializer,
     ModuleListSerializer,
     ModuleCreateUpdateSerializer,
+    DockerStatusSerializer,
+    DockerLocalImageSerializer,
+    DockerInspectRequestSerializer,
+    DockerInstallModuleSerializer,
+    DockerUpdateModuleSerializer,
+    DockerLogsResponseSerializer,
+    ModuleLaunchSessionResponseSerializer,
     ErrorLogListSerializer,
     ErrorLogDetailSerializer,
     ErrorLogStatsSerializer,
@@ -39,6 +62,14 @@ from .serializers import (
     NomenclatureSerializer,
     SiteConfigurationSerializer,
     SiteConfigurationUpdateSerializer,
+)
+from .services import ActivityService
+from .views_modules_docker import (
+    DUREE_SESSION_MODULE_S,
+    poser_cookie_session_module,
+    rafraichir_statut_docker,
+    rafraichir_statuts_docker,
+    utilisateur_a_acces_module,
 )
 
 # Mapping des types frontend -> mnémonique backend TypeNomenclature
@@ -290,6 +321,12 @@ class ModuleViewSet(viewsets.ModelViewSet):
     queryset = Module.objects.all()
     permission_classes = [IsAuthenticated]
 
+    SUPER_ADMIN_ACTIONS = frozenset({
+        'create', 'update', 'partial_update', 'destroy', 'all',
+        'docker_status', 'local_images', 'inspect_image', 'install_docker',
+        'start', 'stop', 'uninstall', 'logs', 'update_docker',
+    })
+
     def get_serializer_class(self):
         if self.action == 'list':
             return ModuleListSerializer
@@ -300,28 +337,52 @@ class ModuleViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         """
         Par defaut, retourne uniquement les modules actifs.
-        Les super_admins peuvent voir tous les modules via l'action 'all'.
+        Les actions d'administration voient tous les modules y compris inactifs.
         """
+        if self.action in self.SUPER_ADMIN_ACTIONS:
+            return Module.objects.all()
         return Module.objects.filter(is_active=True)
 
     def get_permissions(self):
         """
         Permissions selon l'action:
-        - list, retrieve, requiring_access, my_accessible: IsAuthenticated
-        - create, update, partial_update, destroy, all: IsSuperAdmin
+        - list, retrieve, requiring_access, my_accessible, access_status,
+          by_code, launch_session: IsAuthenticated (+ contrôle d'accès dans la vue)
+        - administration & pilotage Docker: IsSuperAdmin
         """
-        if self.action in ['create', 'update', 'partial_update', 'destroy', 'all']:
+        if self.action in self.SUPER_ADMIN_ACTIONS:
             return [IsSuperAdmin()]
         return [IsAuthenticated()]
+
+    def perform_update(self, serializer):
+        avant_requires_access = serializer.instance.requires_access
+        module = serializer.save()
+        if module.requires_access != avant_requires_access:
+            mode = "accès sur demande" if module.requires_access else "ouvert à tous"
+            ActivityService.log_activity(
+                entity_type='instance',
+                entity_id=module.id,
+                entity_name=module.name,
+                action='update',
+                actor=self.request.user,
+                description=f"Mode d'accès du module « {module.name} » passé en {mode}",
+                metadata={
+                    'module_code': module.code,
+                    'requires_access': module.requires_access,
+                },
+                visibility='system',
+            )
 
     @action(detail=False, methods=['get'])
     def all(self, request):
         """
         GET /api/modules/all/
         Retourne tous les modules y compris inactifs (super_admin only).
+        Rafraîchit au vol en un seul appel batch l'état des conteneurs Docker.
         """
-        queryset = Module.objects.all()
-        serializer = ModuleSerializer(queryset, many=True)
+        modules = list(Module.objects.all())
+        rafraichir_statuts_docker(modules, sauvegarder=True)
+        serializer = ModuleSerializer(modules, many=True)
         return Response(serializer.data)
 
     @action(detail=False, methods=['get'])
@@ -334,19 +395,84 @@ class ModuleViewSet(viewsets.ModelViewSet):
         serializer = ModuleListSerializer(queryset, many=True)
         return Response(serializer.data)
 
+    def _build_module_access_status(self, user, module: Module) -> dict:
+        """Construit le statut d'accès détaillé d'un utilisateur pour un module."""
+        if not module.requires_access:
+            return {
+                'module_code': module.code,
+                'requires_access': False,
+                'has_access': True,
+                'status': 'granted',
+                'message': "Ce module ne necessite pas d'acces specifique.",
+            }
+
+        if user.is_super_admin():
+            return {
+                'module_code': module.code,
+                'requires_access': True,
+                'has_access': True,
+                'status': 'granted',
+                'message': 'Vous avez acces a ce module.',
+            }
+
+        access_request = ValidationRequest.objects.filter(
+            requester=user,
+            request_type='module_access',
+            target_module=module.code,
+        ).order_by('-created_at').first()
+
+        if not access_request:
+            return {
+                'module_code': module.code,
+                'requires_access': True,
+                'has_access': False,
+                'status': 'none',
+                'message': "Vous n'avez pas encore demande l'acces a ce module.",
+            }
+
+        status_messages = {
+            'pending': 'Votre demande est en attente de validation.',
+            'approved': 'Vous avez acces a ce module.',
+            'rejected': 'Votre demande a ete rejetee.',
+            'cancelled': 'Votre demande a ete annulee.',
+            'expired': 'Votre demande a expire.',
+        }
+
+        return {
+            'module_code': module.code,
+            'requires_access': True,
+            'has_access': access_request.status == 'approved',
+            'status': access_request.status,
+            'request_id': access_request.id,
+            'message': status_messages.get(access_request.status, ''),
+            'comment': access_request.validation_comment or '',
+            'created_at': access_request.created_at.isoformat(),
+            'validated_at': access_request.validated_at.isoformat() if access_request.validated_at else None,
+        }
+
     @action(detail=False, methods=['get'])
     def my_accessible(self, request):
         """
         GET /api/modules/my_accessible/
-        Retourne les modules accessibles par l'utilisateur connecte.
+        Retourne les modules a afficher sur l'accueil pour l'utilisateur connecte.
         Inclut:
         - Tous les modules qui ne necessitent pas d'acces
-        - Les modules avec acces approuve pour l'utilisateur
+        - Tous les modules externes Docker actifs (tuile visible pour tous ; la demande
+          d'acces s'effectue dans la page du module lorsque requires_access=True)
+        - Les modules avec acces approuve pour l'utilisateur (ou tous pour super_admin)
         """
         user = request.user
 
+        if user.is_super_admin():
+            all_accessible = self.get_queryset().order_by('display_order', 'name')
+            serializer = ModuleListSerializer(all_accessible, many=True)
+            return Response(serializer.data)
+
         # Modules ne necessitant pas d'acces
         public_modules = self.get_queryset().filter(requires_access=False)
+
+        # Modules externes Docker : tuile visible pour tout le monde dès qu'installés et actifs
+        docker_modules = self.get_queryset().filter(module_type=Module.MODULE_TYPE_DOCKER)
 
         # Codes des modules avec acces approuve
         approved_module_codes = ValidationRequest.objects.filter(
@@ -361,9 +487,8 @@ class ModuleViewSet(viewsets.ModelViewSet):
             code__in=approved_module_codes
         )
 
-        # Combiner les deux querysets
-        all_accessible = public_modules | approved_modules
-        all_accessible = all_accessible.distinct().order_by('display_order', 'name')
+        # Combiner les querysets
+        all_accessible = (public_modules | docker_modules | approved_modules).distinct().order_by('display_order', 'name')
 
         serializer = ModuleListSerializer(all_accessible, many=True)
         return Response(serializer.data)
@@ -375,51 +500,395 @@ class ModuleViewSet(viewsets.ModelViewSet):
         Retourne le statut d'acces de l'utilisateur pour ce module.
         """
         module = self.get_object()
-        user = request.user
+        return Response(self._build_module_access_status(request.user, module))
 
-        if not module.requires_access:
-            return Response({
-                'module_code': module.code,
-                'requires_access': False,
-                'has_access': True,
-                'status': 'granted',
-                'message': 'Ce module ne necessite pas d\'acces specifique.'
-            })
+    # ------------------------------------------------------------------
+    # Modules Docker
+    # ------------------------------------------------------------------
 
-        # Chercher une demande d'acces
-        access_request = ValidationRequest.objects.filter(
-            requester=user,
-            request_type='module_access',
-            target_module=module.code
-        ).order_by('-created_at').first()
+    @extend_schema(
+        tags=['modules'],
+        summary='État du démon Docker pour les modules externes',
+        responses={200: DockerStatusSerializer, 403: REPONSE_403},
+    )
+    @action(detail=False, methods=['get'], url_path='docker-status')
+    def docker_status(self, request):
+        """GET /api/modules/docker-status/ — Vérifie la disponibilité du démon Docker."""
+        return Response(DockerStatusSerializer(docker_disponible()).data)
 
-        if not access_request:
-            return Response({
-                'module_code': module.code,
-                'requires_access': True,
-                'has_access': False,
-                'status': 'none',
-                'message': 'Vous n\'avez pas encore demande l\'acces a ce module.'
-            })
+    @extend_schema(
+        tags=['modules'],
+        summary='Images Docker locales déclarées comme modules CICADA',
+        responses={200: DockerLocalImageSerializer(many=True), 403: REPONSE_403},
+    )
+    @action(detail=False, methods=['get'], url_path='local-images')
+    def local_images(self, request):
+        """GET /api/modules/local-images/ — Liste les images locales portant un label CICADA."""
+        try:
+            images = lister_images_locales()
+        except DockerModuleError as exc:
+            return Response({'detail': exc.message}, status=exc.status_code)
+        return Response(DockerLocalImageSerializer(images, many=True).data)
 
-        status_messages = {
-            'pending': 'Votre demande est en attente de validation.',
-            'approved': 'Vous avez acces a ce module.',
-            'rejected': 'Votre demande a ete rejetee.',
-            'cancelled': 'Votre demande a ete annulee.',
-            'expired': 'Votre demande a expire.',
-        }
+    @extend_schema(
+        tags=['modules'],
+        summary='Inspecter une image Docker (locale ou téléchargée depuis GHCR)',
+        request=DockerInspectRequestSerializer,
+        responses={200: DockerLocalImageSerializer, 400: ERREUR_SERIALIZER, 404: REPONSE_404},
+    )
+    @action(detail=False, methods=['post'], url_path='inspect-image')
+    def inspect_image(self, request):
+        """POST /api/modules/inspect-image/ — Lit les labels OCI d'une image (locale ou GHCR si pull=true)."""
+        ser = DockerInspectRequestSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        try:
+            if ser.validated_data.get('pull'):
+                return Response(
+                    {'detail': _("Le téléchargement depuis un registre distant (GHCR) n'est pas encore activé dans cette version.")},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            meta = inspecter_image_locale(ser.validated_data['image_ref'])
+        except DockerModuleError as exc:
+            return Response({'detail': exc.message}, status=exc.status_code)
+        return Response(DockerLocalImageSerializer(meta).data)
 
-        return Response({
+    @extend_schema(
+        tags=['modules'],
+        summary='Installer un module externe depuis une image Docker locale',
+        request=DockerInstallModuleSerializer,
+        responses={201: ModuleSerializer, 400: ERREUR_SERIALIZER, 403: REPONSE_403},
+    )
+    @action(detail=False, methods=['post'], url_path='install-docker')
+    def install_docker(self, request):
+        """POST /api/modules/install-docker/ — Enregistre et démarre un module Docker."""
+        ser = DockerInstallModuleSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        donnees = ser.validated_data
+
+        # Télécharge depuis GHCR (liste blanche) ou vérifie l'image locale avant toute écriture en base
+        try:
+            if donnees['image_source'] == Module.IMAGE_SOURCE_GHCR:
+                meta = telecharger_image(donnees['image_ref'])
+            else:
+                meta = inspecter_image_locale(donnees['image_ref'])
+        except DockerModuleError as exc:
+            return Response({'detail': exc.message}, status=exc.status_code)
+
+        code = donnees['code']
+        container_name = nom_conteneur_pour(code)
+        prochain_ordre = (Module.objects.count() or 0) + 10
+
+        with transaction.atomic():
+            module = Module.objects.create(
+                code=code,
+                name=donnees['name'],
+                description=donnees.get('description') or meta.get('description', ''),
+                icon=donnees['icon'],
+                color=donnees['color'],
+                route=f'/modules/{code}',
+                requires_access=donnees['requires_access'],
+                is_active=True,
+                display_order=prochain_ordre,
+                module_type=Module.MODULE_TYPE_DOCKER,
+                image_source=donnees['image_source'],
+                image_ref=donnees['image_ref'],
+                container_name=container_name,
+                container_port=donnees['container_port'],
+                container_status=Module.CONTAINER_STATUS_INSTALLED,
+                module_version=donnees.get('module_version') or meta.get('version', '0.1.0'),
+                last_error='',
+            )
+
+        if donnees.get('auto_start', True):
+            try:
+                container_name, etat = demarrer_conteneur(
+                    code=module.code,
+                    image_ref=module.image_ref,
+                    port=module.container_port,
+                )
+                module.container_name = container_name
+                module.container_status = etat
+                module.last_error = ''
+                module.save(update_fields=['container_name', 'container_status', 'last_error', 'updated_at'])
+            except DockerModuleError as exc:
+                module.container_status = Module.CONTAINER_STATUS_ERROR
+                module.last_error = exc.message
+                module.save(update_fields=['container_status', 'last_error', 'updated_at'])
+
+        ActivityService.log_activity(
+            entity_type='instance',
+            entity_id=module.id,
+            entity_name=module.name,
+            action='create',
+            actor=request.user,
+            description=f"Module Docker installé : {module.name} ({module.image_ref})",
+            metadata={'module_code': module.code, 'image_ref': module.image_ref},
+            visibility='system',
+        )
+
+        return Response(ModuleSerializer(module).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(
+        tags=['modules'],
+        summary='Démarrer le conteneur d\'un module Docker',
+        request=None,
+        responses={200: ModuleSerializer, 400: ERREUR_SERIALIZER, 403: REPONSE_403},
+    )
+    @action(detail=True, methods=['post'])
+    def start(self, request, pk=None):
+        """POST /api/modules/{id}/start/ — Démarre le conteneur du module."""
+        module = self.get_object()
+        if module.module_type != Module.MODULE_TYPE_DOCKER:
+            return Response(
+                {'detail': _("Ce module est intégré à CICADA et ne repose pas sur un conteneur Docker.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            container_name, etat = demarrer_conteneur(
+                code=module.code,
+                image_ref=module.image_ref,
+                port=module.container_port,
+            )
+            module.container_name = container_name
+            module.container_status = etat
+            module.last_error = ''
+            module.save(update_fields=['container_name', 'container_status', 'last_error', 'updated_at'])
+        except DockerModuleError as exc:
+            module.container_status = Module.CONTAINER_STATUS_ERROR
+            module.last_error = exc.message
+            module.save(update_fields=['container_status', 'last_error', 'updated_at'])
+            return Response({'detail': exc.message}, status=exc.status_code)
+
+        ActivityService.log_activity(
+            entity_type='instance',
+            entity_id=module.id,
+            entity_name=module.name,
+            action='activate',
+            actor=request.user,
+            description=f"Conteneur du module démarré : {module.name}",
+            metadata={'module_code': module.code},
+            visibility='system',
+        )
+        return Response(ModuleSerializer(module).data)
+
+    @extend_schema(
+        tags=['modules'],
+        summary='Arrêter le conteneur d\'un module Docker',
+        request=None,
+        responses={200: ModuleSerializer, 400: ERREUR_SERIALIZER, 403: REPONSE_403},
+    )
+    @action(detail=True, methods=['post'])
+    def stop(self, request, pk=None):
+        """POST /api/modules/{id}/stop/ — Arrête le conteneur du module."""
+        module = self.get_object()
+        if module.module_type != Module.MODULE_TYPE_DOCKER:
+            return Response(
+                {'detail': _("Ce module est intégré à CICADA et ne repose pas sur un conteneur Docker.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            etat = arreter_conteneur(module.container_name)
+            module.container_status = etat
+            module.last_error = ''
+            module.save(update_fields=['container_status', 'last_error', 'updated_at'])
+        except DockerModuleError as exc:
+            return Response({'detail': exc.message}, status=exc.status_code)
+
+        ActivityService.log_activity(
+            entity_type='instance',
+            entity_id=module.id,
+            entity_name=module.name,
+            action='deactivate',
+            actor=request.user,
+            description=f"Conteneur du module arrêté : {module.name}",
+            metadata={'module_code': module.code},
+            visibility='system',
+        )
+        return Response(ModuleSerializer(module).data)
+
+    @extend_schema(
+        tags=['modules'],
+        summary="Mettre à jour l'image et recréer le conteneur d'un module Docker (données conservées)",
+        request=DockerUpdateModuleSerializer,
+        responses={200: ModuleSerializer, 400: ERREUR_SERIALIZER, 403: REPONSE_403},
+    )
+    @action(detail=True, methods=['post'], url_path='update-docker')
+    def update_docker(self, request, pk=None):
+        """POST /api/modules/{id}/update-docker/ — Met à jour l'image et recrée le conteneur."""
+        module = self.get_object()
+        if module.module_type != Module.MODULE_TYPE_DOCKER:
+            return Response(
+                {'detail': _("Ce module est intégré à CICADA et ne repose pas sur un conteneur Docker.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        ser = DockerUpdateModuleSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        nouvelle_ref = (ser.validated_data.get('image_ref') or '').strip() or module.image_ref
+        do_pull = bool(ser.validated_data.get('pull')) or (module.image_source == Module.IMAGE_SOURCE_GHCR)
+
+        try:
+            container_name, etat, meta = mettre_a_jour_conteneur(
+                code=module.code,
+                image_ref=nouvelle_ref,
+                port=module.container_port,
+                pull=do_pull,
+            )
+            module.image_ref = nouvelle_ref
+            module.container_name = container_name
+            module.container_port = int(meta.get('port') or module.container_port)
+            module.container_status = etat
+            if meta.get('version'):
+                module.module_version = meta['version']
+            module.last_error = ''
+            module.save(update_fields=[
+                'image_ref', 'container_name', 'container_port',
+                'container_status', 'module_version', 'last_error', 'updated_at',
+            ])
+        except DockerModuleError as exc:
+            module.container_status = Module.CONTAINER_STATUS_ERROR
+            module.last_error = exc.message
+            module.save(update_fields=['container_status', 'last_error', 'updated_at'])
+            return Response({'detail': exc.message}, status=exc.status_code)
+
+        ActivityService.log_activity(
+            entity_type='instance',
+            entity_id=module.id,
+            entity_name=module.name,
+            action='update',
+            actor=request.user,
+            description=f"Module Docker mis à jour : {module.name} ({module.image_ref})",
+            metadata={'module_code': module.code, 'image_ref': module.image_ref, 'version': module.module_version},
+            visibility='system',
+        )
+        return Response(ModuleSerializer(module).data)
+
+    @extend_schema(
+        tags=['modules'],
+        summary='Désinstaller un module Docker (arrête et supprime son conteneur)',
+        responses={204: OpenApiResponse(description='Module désinstallé'), 400: ERREUR_SERIALIZER},
+    )
+    @action(detail=True, methods=['delete'])
+    def uninstall(self, request, pk=None):
+        """DELETE /api/modules/{id}/uninstall/ — Supprime le conteneur puis le module."""
+        module = self.get_object()
+        if module.module_type != Module.MODULE_TYPE_DOCKER:
+            return Response(
+                {'detail': _("Impossible de désinstaller un module intégré à CICADA.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            supprimer_conteneur(module.container_name)
+        except DockerModuleError as exc:
+            # Si le démon Docker est temporairement injoignable, on renvoie l'erreur
+            return Response({'detail': exc.message}, status=exc.status_code)
+
+        nom = module.name
+        code = module.code
+        mod_id = module.id
+        module.delete()
+
+        ActivityService.log_activity(
+            entity_type='instance',
+            entity_id=mod_id,
+            entity_name=nom,
+            action='delete',
+            actor=request.user,
+            description=f"Module Docker désinstallé : {nom} ({code})",
+            metadata={'module_code': code},
+            visibility='system',
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(
+        tags=['modules'],
+        summary='Lire les journaux récents du conteneur d\'un module Docker',
+        parameters=[
+            OpenApiParameter('lines', OpenApiTypes.INT, OpenApiParameter.QUERY, required=False,
+                             description='Nombre de lignes à retourner (1 à 500, défaut 80)'),
+        ],
+        responses={200: DockerLogsResponseSerializer, 400: ERREUR_SERIALIZER},
+    )
+    @action(detail=True, methods=['get'])
+    def logs(self, request, pk=None):
+        """GET /api/modules/{id}/logs/ — Retourne les derniers journaux du conteneur."""
+        module = self.get_object()
+        if module.module_type != Module.MODULE_TYPE_DOCKER:
+            return Response(
+                {'detail': _("Ce module ne repose pas sur un conteneur Docker.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        lignes = entier_borne(request.query_params, 'lines', defaut=80, mini=1, maxi=500)
+        try:
+            contenu = lire_journaux_conteneur(module.container_name, lignes=lignes)
+        except DockerModuleError as exc:
+            return Response({'detail': exc.message}, status=exc.status_code)
+        return Response(DockerLogsResponseSerializer({
+            'container_name': module.container_name,
+            'logs': contenu,
+        }).data)
+
+    @extend_schema(
+        tags=['modules'],
+        summary='Consulter un module actif par son code (métadonnées et statut d\'accès)',
+        parameters=[OpenApiParameter('code', OpenApiTypes.STR, OpenApiParameter.PATH)],
+        responses={200: ModuleSerializer, 404: REPONSE_404},
+    )
+    @action(detail=False, methods=['get'], url_path=r'by-code/(?P<code>[^/.]+)')
+    def by_code(self, request, code=None):
+        """
+        GET /api/modules/by-code/{code}/ — Retourne les métadonnées d'un module actif
+        et le statut d'accès de l'utilisateur courant. L'ouverture de session proxy
+        (`launch-session`) et le proxy inverse restent strictement réservés aux
+        utilisateurs autorisés (`403`).
+        """
+        module = Module.objects.filter(code=code, is_active=True).first()
+        if not module:
+            return Response(
+                {'detail': _("Module introuvable ou inactif.")},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        access_info = self._build_module_access_status(request.user, module)
+        can_open = utilisateur_a_acces_module(request.user, module)
+        if can_open and module.module_type == Module.MODULE_TYPE_DOCKER:
+            rafraichir_statut_docker(module, sauvegarder=True)
+        data = ModuleSerializer(module).data
+        data['has_access'] = can_open
+        data['access_status'] = access_info
+        return Response(data)
+
+    @extend_schema(
+        tags=['modules'],
+        summary='Ouvrir une session proxy authentifiée pour afficher un module Docker',
+        request=None,
+        responses={200: ModuleLaunchSessionResponseSerializer, 403: REPONSE_403, 503: ERREUR_SERIALIZER},
+    )
+    @action(detail=True, methods=['post'], url_path='launch-session')
+    def launch_session(self, request, pk=None):
+        """POST /api/modules/{id}/launch-session/ — Pose le cookie HttpOnly du proxy inverse."""
+        module = self.get_object()
+        if module.module_type != Module.MODULE_TYPE_DOCKER:
+            return Response(
+                {'detail': _("Ce module n'est pas un module Docker.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not utilisateur_a_acces_module(request.user, module):
+            return Response(
+                {'detail': _("Vous n'avez pas accès à ce module.")},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        etat = rafraichir_statut_docker(module, sauvegarder=True)
+        if etat != Module.CONTAINER_STATUS_RUNNING:
+            return Response(
+                {'detail': _("Ce module est actuellement arrêté. Demandez à un administrateur de le démarrer.")},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        reponse = Response(ModuleLaunchSessionResponseSerializer({
+            'proxy_url': f'/api/modules/proxy/{module.code}/',
             'module_code': module.code,
-            'requires_access': True,
-            'has_access': access_request.status == 'approved',
-            'status': access_request.status,
-            'request_id': access_request.id,
-            'message': status_messages.get(access_request.status, ''),
-            'created_at': access_request.created_at.isoformat(),
-            'validated_at': access_request.validated_at.isoformat() if access_request.validated_at else None,
-        })
+            'expires_in': DUREE_SESSION_MODULE_S,
+        }).data)
+        poser_cookie_session_module(reponse, request.user, module)
+        return reponse
 
 
 # =============================================================================

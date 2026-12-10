@@ -20,7 +20,12 @@ class SecurityHeadersMiddleware(MiddlewareMixin):
         """
         # Protection contre les attaques XSS
         response['X-Content-Type-Options'] = 'nosniff'
-        response['X-Frame-Options'] = 'DENY'
+        # Les modules Docker s'affichent en iframe même origine via leur proxy
+        # authentifié (même exception contrôlée que /aide/ pour Swagger, #744).
+        if request.path.startswith('/api/modules/proxy/'):
+            response['X-Frame-Options'] = 'SAMEORIGIN'
+        else:
+            response['X-Frame-Options'] = 'DENY'
         response['X-XSS-Protection'] = '1; mode=block'
 
         # Les en-têtes CORS ne sont posés que par corsheaders, pour une origine

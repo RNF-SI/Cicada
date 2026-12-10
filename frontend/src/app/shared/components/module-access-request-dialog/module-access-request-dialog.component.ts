@@ -17,6 +17,8 @@ import { ModuleCode } from '../../../core/models/notification.model';
 export interface ModuleAccessRequestDialogData {
   moduleCode: ModuleCode;
   moduleName: string;
+  resourceId?: string;
+  resourceLabel?: string;
 }
 
 @Component({
@@ -41,6 +43,9 @@ export interface ModuleAccessRequestDialogData {
       <div class="module-info">
         <span class="module-label">{{ 'moduleAccess.dialog.moduleLabel' | translate }}</span>
         <span class="module-name">{{ data.moduleName }}</span>
+        @if (data.resourceLabel) {
+          <span class="resource-label">{{ data.resourceLabel }}</span>
+        }
       </div>
 
       <mat-form-field appearance="outline" class="full-width">
@@ -104,6 +109,13 @@ export interface ModuleAccessRequestDialogData {
       color: #025359;
     }
 
+    .resource-label {
+      font-size: 14px;
+      font-weight: 500;
+      color: #343433;
+      margin-top: 2px;
+    }
+
     .full-width {
       width: 100%;
     }
@@ -136,7 +148,9 @@ export class ModuleAccessRequestDialogComponent {
 
     this.validationService.requestModuleAccess({
       module_code: this.data.moduleCode,
-      justification: this.justification || undefined
+      justification: this.justification || undefined,
+      resource_id: this.data.resourceId || undefined,
+      resource_label: this.data.resourceLabel || undefined,
     }).subscribe({
       next: () => {
         this.snackBar.open(

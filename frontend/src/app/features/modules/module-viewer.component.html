@@ -1,0 +1,193 @@
+<app-header></app-header>
+
+<div
+  class="module-viewer"
+  [class.module-viewer--embedded]="!!iframeUrl() && !loading() && !errorKind()"
+  [attr.data-theme]="module()?.color || 'primary'">
+  @if (!iframeUrl() || loading() || errorKind()) {
+    <header class="module-viewer__bar">
+      <div class="module-viewer__left">
+        <a routerLink="/accueil" mat-button class="btn-sm">
+          <i class="fi fi-rr-arrow-left"></i>
+          {{ 'admin.modules.viewer.backHome' | translate }}
+        </a>
+
+        @if (module(); as mod) {
+          <span class="module-viewer__sep" aria-hidden="true">/</span>
+          <div class="module-viewer__identity">
+            <i class="fi" [class]="mod.icon"></i>
+            <h1 class="module-viewer__title">{{ mod.name }}</h1>
+            @if (mod.module_version) {
+              <app-tag variant="neutral" size="sm" [label]="'v' + mod.module_version"></app-tag>
+            }
+            @if (errorKind() !== 'access_required') {
+              <app-tag
+                size="sm"
+                [variant]="statusTag().variant"
+                [icon]="statusTag().icon"
+                [label]="statusLabelKey() | translate">
+              </app-tag>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="module-viewer__actions">
+        @if (isSuperAdmin()) {
+          <a routerLink="/administration/modules" mat-stroked-button class="btn-sm">
+            <i class="fi fi-rr-settings"></i>
+            {{ 'admin.modules.viewer.manageModules' | translate }}
+          </a>
+        }
+        <button mat-stroked-button class="btn-sm" type="button" (click)="chargerModule()" [disabled]="loading()">
+          <i class="fi fi-rr-refresh"></i>
+          {{ 'admin.modules.viewer.reload' | translate }}
+        </button>
+      </div>
+    </header>
+  }
+
+  <main class="module-viewer__body">
+    @if (loading()) {
+      <div class="module-viewer__state">
+        <mat-spinner diameter="36"></mat-spinner>
+        <p class="text-mention">{{ 'admin.modules.viewer.loading' | translate }}</p>
+      </div>
+    } @else if (errorKind() === 'stopped') {
+      <div class="module-viewer__state">
+        <div class="info-block info-block-warning module-viewer__notice">
+          <div class="info-block-icon"></div>
+          <div class="info-block-content">
+            <p class="info-block-content-title">{{ 'admin.modules.viewer.stoppedTitle' | translate }}</p>
+            <p class="info-block-content-text">{{ 'admin.modules.viewer.stoppedMessage' | translate }}</p>
+          </div>
+        </div>
+        @if (isSuperAdmin()) {
+          <a routerLink="/administration/modules" mat-flat-button color="primary">
+            <i class="fi fi-rr-settings"></i>
+            {{ 'admin.modules.viewer.manageModules' | translate }}
+          </a>
+        }
+      </div>
+    } @else if (errorKind() === 'access_required') {
+      <div class="module-viewer__state">
+        @if (module(); as mod) {
+          <section class="module-viewer__access-card" data-testid="module-access-required">
+            <div class="module-viewer__access-header">
+              <div class="module-viewer__access-icon">
+                <i class="fi" [class]="mod.icon" aria-hidden="true"></i>
+              </div>
+              <div class="module-viewer__access-meta">
+                <h2>{{ mod.name }}</h2>
+                @if (mod.description) {
+                  <p class="text-mention">{{ mod.description }}</p>
+                }
+              </div>
+              @if (accessStatus()?.status === 'pending') {
+                <app-tag
+                  [variant]="pendingTag.variant"
+                  [icon]="pendingTag.icon"
+                  [label]="'moduleAccess.status.pending' | translate">
+                </app-tag>
+              } @else if (accessStatus()?.status === 'rejected') {
+                <app-tag
+                  [variant]="rejectedTag.variant"
+                  [icon]="rejectedTag.icon"
+                  [label]="'moduleAccess.status.rejected' | translate">
+                </app-tag>
+              }
+            </div>
+
+            @if (accessStatus()?.status === 'pending') {
+              <div class="info-block info-block-warning">
+                <div class="info-block-icon"></div>
+                <div class="info-block-content">
+                  <p class="info-block-content-title">{{ 'admin.modules.viewer.accessPendingTitle' | translate }}</p>
+                  <p class="info-block-content-text">{{ 'admin.modules.viewer.accessPendingMessage' | translate }}</p>
+                </div>
+              </div>
+            } @else if (accessStatus()?.status === 'rejected') {
+              <div class="info-block info-block-error">
+                <div class="info-block-icon"></div>
+                <div class="info-block-content">
+                  <p class="info-block-content-title">{{ 'admin.modules.viewer.accessRejectedTitle' | translate }}</p>
+                  <p class="info-block-content-text">{{ 'admin.modules.viewer.accessRejectedMessage' | translate }}</p>
+                  @if (accessStatus()?.comment) {
+                    <p class="info-block-content-text module-viewer__access-comment">
+                      « {{ accessStatus()!.comment }} »
+                    </p>
+                  }
+                </div>
+              </div>
+            } @else {
+              <div class="info-block">
+                <div class="info-block-icon"></div>
+                <div class="info-block-content">
+                  <p class="info-block-content-title">{{ 'admin.modules.viewer.accessRequiredTitle' | translate }}</p>
+                  <p class="info-block-content-text">{{ 'admin.modules.viewer.accessRequiredMessage' | translate }}</p>
+                </div>
+              </div>
+            }
+
+            <div class="module-viewer__access-actions">
+              @if (accessStatus()?.status !== 'pending') {
+                <button
+                  mat-flat-button
+                  color="primary"
+                  type="button"
+                  data-testid="module-request-access-btn"
+                  (click)="demanderAcces()">
+                  <i class="fi fi-rr-lock" aria-hidden="true"></i>
+                  {{ (accessStatus()?.status === 'rejected'
+                    ? 'admin.modules.viewer.retryAccessButton'
+                    : 'admin.modules.viewer.requestAccessButton') | translate }}
+                </button>
+              }
+              <a routerLink="/mes-demandes" mat-stroked-button color="primary">
+                <i class="fi fi-rr-document-signed" aria-hidden="true"></i>
+                {{ 'admin.modules.viewer.viewMyRequests' | translate }}
+              </a>
+            </div>
+          </section>
+        }
+      </div>
+    } @else if (errorKind() === 'forbidden') {
+      <div class="module-viewer__state">
+        <div class="info-block info-block-error module-viewer__notice">
+          <div class="info-block-icon"></div>
+          <div class="info-block-content">
+            <p class="info-block-content-title">{{ 'admin.modules.viewer.forbiddenTitle' | translate }}</p>
+            <p class="info-block-content-text">{{ 'admin.modules.viewer.forbiddenMessage' | translate }}</p>
+          </div>
+        </div>
+      </div>
+    } @else if (errorKind() === 'not_found') {
+      <div class="module-viewer__state">
+        <div class="info-block info-block-warning module-viewer__notice">
+          <div class="info-block-icon"></div>
+          <div class="info-block-content">
+            <p class="info-block-content-title">{{ 'admin.modules.viewer.notFoundTitle' | translate }}</p>
+            <p class="info-block-content-text">{{ 'admin.modules.viewer.notFoundMessage' | translate }}</p>
+          </div>
+        </div>
+      </div>
+    } @else if (errorKind() === 'generic') {
+      <div class="module-viewer__state">
+        <div class="info-block info-block-error module-viewer__notice">
+          <div class="info-block-icon"></div>
+          <div class="info-block-content">
+            <p class="info-block-content-text">{{ errorDetail() }}</p>
+          </div>
+        </div>
+      </div>
+    } @else if (iframeUrl(); as url) {
+      <iframe
+        #moduleIframe
+        class="module-viewer__frame"
+        [src]="url"
+        [title]="module()?.name || 'Module CICADA'"
+        sandbox="allow-scripts allow-forms allow-same-origin allow-downloads"
+      ></iframe>
+    }
+  </main>
+</div>

@@ -1,0 +1,265 @@
+@import 'variables';
+@import 'responsive';
+
+.install-panel {
+  background: $white;
+  border-radius: $border-radius-lg;
+  padding: $spacing-lg;
+  box-shadow: $shadow-light;
+
+  &__header {
+    margin-bottom: $spacing-lg;
+  }
+
+  &__title {
+    display: flex;
+    align-items: center;
+    gap: $spacing-sm;
+    margin: 0 0 $spacing-xxs;
+    font-family: $font-family;
+    font-size: $font-size-h4;
+    font-weight: $font-weight-bold;
+    color: $primary-color;
+  }
+
+  &__subtitle {
+    margin: 0;
+  }
+}
+
+.source-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: $spacing-sm;
+  margin-bottom: $spacing-lg;
+  padding: $spacing-xs;
+  background: $gray-lightest;
+  border-radius: $border-radius-md;
+  border: 1px solid $gray-light;
+
+  @include tablet {
+    grid-template-columns: 1fr;
+  }
+}
+
+.source-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-xxs;
+  padding: $spacing-sm $spacing-md;
+  border: 1px solid transparent;
+  border-radius: $border-radius-md;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-family: $font-family;
+  transition: background-color $transition-fast, border-color $transition-fast, box-shadow $transition-fast;
+
+  &:hover:not(&--active) {
+    background: $white;
+    border-color: $gray-light;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $primary-color;
+    outline-offset: 2px;
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: $spacing-xs;
+    width: 100%;
+    color: $black;
+
+    i {
+      font-size: $font-size-base;
+      color: $gray-dark;
+    }
+  }
+
+  &__label {
+    font-size: $font-size-base;
+    font-weight: $font-weight-bold;
+  }
+
+  &__desc {
+    font-size: $font-size-small;
+    color: $gray-dark;
+    line-height: 1.4;
+  }
+
+  &--active {
+    background: $white;
+    border-color: $primary-color;
+    box-shadow: $shadow-xs;
+
+    .source-tab__head {
+      color: $primary-color;
+
+      i {
+        color: $primary-color;
+      }
+    }
+  }
+}
+
+.subsection-title {
+  margin: 0 0 $spacing-sm;
+  font-family: $font-family;
+  font-size: $font-size-base;
+  font-weight: $font-weight-bold;
+  color: $black;
+}
+
+.detected-images {
+  margin-bottom: $spacing-lg;
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: $spacing-sm;
+  }
+}
+
+.detected-image-tile {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: $spacing-md;
+  padding: $spacing-md;
+  border: 1px solid $gray-light;
+  border-radius: $border-radius-md;
+  background: $beige;
+  transition: border-color $transition-fast, background-color $transition-fast;
+
+  &--selected {
+    border-color: $primary-color;
+    background: $primary-bg-soft;
+  }
+
+  &__main {
+    display: flex;
+    align-items: flex-start;
+    gap: $spacing-sm;
+    min-width: 0;
+  }
+
+  &__icon {
+    width: 36px;
+    height: 36px;
+    border-radius: $border-radius-md;
+    background: $white;
+    color: $primary-color;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border: 1px solid $gray-light;
+  }
+
+  &__info {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-xxs;
+    min-width: 0;
+
+    strong {
+      color: $black;
+    }
+
+    code {
+      word-break: break-all;
+    }
+  }
+
+  &__desc {
+    margin: 0;
+    color: $gray-dark;
+  }
+
+  &__actions {
+    flex-shrink: 0;
+  }
+}
+
+.inspect-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: $spacing-md;
+  align-items: end;
+  margin-bottom: $spacing-lg;
+
+  @include mobile {
+    grid-template-columns: 1fr;
+  }
+
+  &__btn {
+    height: 40px;
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-xs;
+  }
+}
+
+.config-divider {
+  padding-top: $spacing-md;
+  margin-top: $spacing-xs;
+  margin-bottom: $spacing-sm;
+  border-top: 1px solid $gray-light;
+}
+
+.icon-select-wrapper {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+
+  select {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.icon-select-preview {
+  width: 36px;
+  height: 36px;
+  border-radius: $border-radius-sm;
+  background: $primary-bg-soft;
+  color: $primary-color;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  i {
+    font-size: $font-size-h4;
+  }
+}
+
+.install-form {
+  &__options {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-sm;
+    padding: $spacing-md;
+    margin: $spacing-md 0;
+    background: $gray-lightest;
+    border-radius: $border-radius-md;
+    border: 1px solid $gray-light;
+  }
+
+  &__footer {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: $spacing-sm;
+    padding-top: $spacing-sm;
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: $spacing-xs;
+    }
+  }
+}

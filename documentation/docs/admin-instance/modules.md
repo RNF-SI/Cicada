@@ -2,22 +2,26 @@
 
 <p class="lead">À quoi sert un module ?</p>
 
-Un module est une partie de l'application qui s'ouvre par une tuile de la page d'accueil (« Mes plans de gestion », « Mes sites »…). La plupart sont ouverts à tous les utilisateurs. Certains sont **sur demande** : leur tuile n'apparaît sur la page d'accueil d'un utilisateur qu'une fois l'accès accordé.
+Un module est une partie de l'application qui s'ouvre par une tuile de la page d'accueil (« Mes plans de gestion », « Mes sites », modules externes installés…).
 
-La page « **Gestion des accès aux modules** » (entrée « Accès modules » du menu de l'espace d'administration) sert à accorder et retirer ces accès, et à traiter les demandes. Elle est réservée au super administrateur.
+- En mode **Ouvert à tous**, les données du module sont directement accessibles à tous les utilisateurs connectés sans demande préalable.
+- En mode **Accès sur demande**, pour tout **module externe Docker**, la tuile reste visible sur la page d'accueil de tous les utilisateurs mais les données internes au module sont protégées par ressource (par exemple, par texte réglementaire dans *Zonages réglementaires*) : l'utilisateur ouvre le module et demande l'accès aux ressources dont il a besoin, sur le même principe que pour les plans de gestion.
+
+La page « **Gestion des accès aux modules** » (entrée « Accès modules » du menu de l'espace d'administration) sert à installer/piloter les modules externes, basculer entre **Ouvert à tous** et **Accès sur demande**, et gérer les accès. Elle est réservée au super administrateur.
 
 !!! tip "Pourquoi un encadré « Fonctionnalité en cours de développement » ?"
     La gestion des accès aux modules en est à ses débuts et ne couvre pas encore tous les cas d'usage. L'encadré le rappelle en haut de la page.
 
 ## 6.4.1. Comment un utilisateur demande l'accès
 
-Dans la page « **Mes demandes** » de son menu utilisateur, la section « Demander l'accès à d'autres modules » liste les modules sur demande auxquels il n'a pas encore accès. Le bouton « **Demander l'accès** » ouvre une fenêtre où il peut justifier sa demande (facultatif), puis « **Envoyer la demande** » ([§ 3.3.4](../utilisateur/notice/en-tete.md#334-mes-demandes-daccès)).
+- **Pour un module externe Docker en mode « Accès sur demande »** : l'utilisateur clique sur la tuile du module depuis la page d'accueil, puis clique sur « **Demander l'accès** » face à la ressource souhaitée (texte, jeu de données, etc.). Une fenêtre CICADA s'ouvre pour saisir un motif facultatif et soumettre la demande. Celle-ci apparaît aussitôt dans « **Mes demandes** » ([§ 3.3.4](../utilisateur/notice/en-tete.md#334-mes-demandes-daccès)).
+- **Pour un module natif sur demande** (si activé) : la section « Demander l'accès à d'autres modules » dans « **Mes demandes** » permet d'effectuer la demande.
 
 ## 6.4.2. Traiter les demandes
 
-La section « **Demandes en attente** » liste les demandes, avec le demandeur, le module, la date de la demande et la justification.
+Les demandes d'accès apparaissent dans **Administration › Validations** ainsi que dans la section « **Demandes en attente** » de cette page, avec le demandeur, le module et la ressource demandée, la date et la justification.
 
-- « **Valider** » accorde l'accès : la tuile du module apparaît sur la page d'accueil du demandeur ;
+- « **Valider** » accorde immédiatement l'accès à la ressource (ou au module) ;
 - « **Rejeter** » refuse la demande. Le demandeur la voit refusée dans « Mes demandes ».
 
 ## 6.4.3. Accorder ou retirer un accès directement
@@ -27,3 +31,15 @@ La section « **Modules disponibles** » présente les modules sur demande, avec
 1. Cliquez sur « **Gérer les accès** » sous le module.
 2. Pour accorder l'accès, recherchez l'utilisateur (nom, prénom ou email), puis cliquez sur « **Donner l'accès** ». Un utilisateur qui a déjà accès porte la mention « A déjà accès », une demande en cours la mention « Demande en cours ».
 3. Pour retirer l'accès, cliquez sur l'icône « Retirer l'accès » en face de son nom, dans la liste « Utilisateurs avec accès ».
+
+## 6.4.4. Installer un module externe (image Docker)
+
+La section « **Modules externes** » permet d'installer un module autonome empaqueté dans une image Docker locale et de l'intégrer directement à la page d'accueil de CICADA.
+
+1. Vérifiez que le badge « **Docker actif** » s'affiche en haut de la section.
+2. Dans « **Images CICADA détectées localement** », cliquez sur « **Sélectionner** » sur une image reconnue, ou saisissez une « **Référence de l'image Docker** » puis cliquez sur « **Inspecter l'image** » pour préremplir les champs.
+3. Ajustez si besoin le nom, la couleur de tuile ou l'option « **Accès sur demande** », puis cliquez sur « **Installer le module** ».
+4. Le module apparaît dans « **Modules installés** » et sa tuile s'affiche sur la page d'accueil. Depuis le tableau, cliquez sur « **Ouvrir** », « **Démarrer** », « **Arrêter** », « **Journaux** » ou « **Désinstaller** ».
+
+!!! tip "Pourquoi les sources GHCR et URL sont-elles marquées « Bientôt » ?"
+    Dans cette version, seule l'installation à partir d'une « **Image locale Docker** » est activée. Les sources distantes (GHCR et registre privé / URL) seront activées dans une prochaine version.

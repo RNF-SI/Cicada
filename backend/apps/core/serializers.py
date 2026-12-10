@@ -197,6 +197,18 @@ class ModuleSerializer(serializers.ModelSerializer):
         source='get_color_display',
         read_only=True
     )
+    module_type_display = serializers.CharField(
+        source='get_module_type_display',
+        read_only=True
+    )
+    image_source_display = serializers.CharField(
+        source='get_image_source_display',
+        read_only=True
+    )
+    container_status_display = serializers.CharField(
+        source='get_container_status_display',
+        read_only=True
+    )
 
     class Meta:
         model = Module
@@ -212,10 +224,23 @@ class ModuleSerializer(serializers.ModelSerializer):
             'requires_access',
             'is_active',
             'display_order',
+            'module_type',
+            'module_type_display',
+            'image_source',
+            'image_source_display',
+            'image_ref',
+            'container_name',
+            'container_port',
+            'container_status',
+            'container_status_display',
+            'module_version',
+            'last_error',
             'created_at',
             'updated_at',
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        read_only_fields = [
+            'id', 'container_name', 'container_status', 'last_error', 'created_at', 'updated_at',
+        ]
 
 
 class ModuleListSerializer(serializers.ModelSerializer):
@@ -236,6 +261,9 @@ class ModuleListSerializer(serializers.ModelSerializer):
             'route',
             'requires_access',
             'display_order',
+            'module_type',
+            'container_status',
+            'module_version',
         ]
 
 
@@ -268,6 +296,114 @@ class ModuleCreateUpdateSerializer(serializers.ModelSerializer):
         if not value.startswith('/'):
             value = '/' + value
         return value
+
+
+class DockerStatusSerializer(serializers.Serializer):
+    """État de disponibilité du démon Docker pour les modules externes."""
+
+    available = serializers.BooleanField()
+    docker_version = serializers.CharField(allow_blank=True)
+    api_version = serializers.CharField(allow_blank=True)
+    message = serializers.CharField()
+
+
+class DockerLocalImageSerializer(serializers.Serializer):
+    """Métadonnées extraites d'une image Docker locale portant des labels CICADA."""
+
+    image_ref = serializers.CharField()
+    has_cicada_labels = serializers.BooleanField()
+    code = serializers.CharField()
+    name = serializers.CharField()
+    description = serializers.CharField(allow_blank=True)
+    version = serializers.CharField(allow_blank=True)
+    icon = serializers.CharField()
+    color = serializers.CharField()
+    port = serializers.IntegerField()
+    requires_access = serializers.BooleanField()
+    database = serializers.CharField(required=False, allow_blank=True)
+    storage = serializers.CharField(required=False, allow_blank=True)
+    memory_mb = serializers.IntegerField(required=False)
+    cpus = serializers.FloatField(required=False)
+    size_mb = serializers.FloatField(required=False)
+    image_id = serializers.CharField(required=False, allow_blank=True)
+
+
+class DockerInspectRequestSerializer(serializers.Serializer):
+    """Demande d'inspection d'une image Docker (locale ou téléchargée depuis un registre autorisé)."""
+
+    image_ref = serializers.CharField(max_length=255)
+    pull = serializers.BooleanField(required=False, default=False)
+
+
+class DockerInstallModuleSerializer(serializers.Serializer):
+    """Installation d'un module externe à partir d'une image Docker."""
+
+    image_source = serializers.ChoiceField(
+        choices=Module.IMAGE_SOURCES,
+        default=Module.IMAGE_SOURCE_LOCAL,
+    )
+    image_ref = serializers.CharField(max_length=255)
+    code = serializers.RegexField(
+        regex=r'^[a-z][a-z0-9_-]{1,49}$',
+        max_length=50,
+        error_messages={
+            'invalid': _(
+                "Le code doit commencer par une lettre minuscule et ne contenir que "
+                "des lettres minuscules, chiffres, tirets ou tirets bas (2 à 50 caractères)."
+            )
+        },
+    )
+    name = serializers.CharField(max_length=100)
+    description = serializers.CharField(required=False, allow_blank=True, default='')
+    icon = serializers.RegexField(
+        regex=r'^fi-rr-[a-z0-9-]+$',
+        max_length=100,
+        default='fi-rr-box',
+    )
+    color = serializers.ChoiceField(
+        choices=[('primary', 'primary'), ('salmon', 'salmon'), ('terra-cotta', 'terra-cotta'), ('yellow', 'yellow')],
+        default='primary',
+    )
+    container_port = serializers.IntegerField(min_value=1, max_value=65535, default=8080)
+    module_version = serializers.CharField(max_length=50, required=False, allow_blank=True, default='')
+    requires_access = serializers.BooleanField(default=False)
+    auto_start = serializers.BooleanField(default=True)
+
+    def validate_image_source(self, value):
+        if value != Module.IMAGE_SOURCE_LOCAL:
+            raise serializers.ValidationError(
+                _("Seule la source « image locale Docker » est prise en charge dans cette version.")
+            )
+        return value
+
+    def validate_code(self, value):
+        if Module.objects.filter(code=value).exists():
+            raise serializers.ValidationError(
+                _("Un module portant le code « %(code)s » existe déjà.") % {'code': value}
+            )
+        return value
+
+
+class DockerUpdateModuleSerializer(serializers.Serializer):
+    """Mise à jour d'un module Docker existant sans perte de données PostgreSQL."""
+
+    image_ref = serializers.CharField(max_length=255, required=False, allow_blank=True, default='')
+    pull = serializers.BooleanField(default=False)
+
+
+class DockerLogsResponseSerializer(serializers.Serializer):
+    """Journaux récents du conteneur d'un module Docker."""
+
+    container_name = serializers.CharField()
+    logs = serializers.CharField(allow_blank=True)
+
+
+class ModuleLaunchSessionResponseSerializer(serializers.Serializer):
+    """Session de proxy inverse ouverte pour afficher un module Docker."""
+
+    proxy_url = serializers.CharField()
+    module_code = serializers.CharField()
+    expires_in = serializers.IntegerField()
 
 
 # =============================================================================

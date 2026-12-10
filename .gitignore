@@ -26,6 +26,8 @@ backend/htmlcov/
 *$py.class
 *.so
 .Python
+.venv/
+venv/
 build/
 develop-eggs/
 dist/

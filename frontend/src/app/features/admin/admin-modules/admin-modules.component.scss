@@ -1,0 +1,484 @@
+@import 'variables';
+@import 'responsive';
+
+.admin-modules {
+  padding: $spacing-lg;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+
+  @include mobile {
+    padding: $spacing-md;
+  }
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: $spacing-md;
+  flex-wrap: wrap;
+}
+
+.page-title {
+  font-family: $font-family;
+  font-size: $font-size-h2;
+  font-weight: $font-weight-bold;
+  color: $primary-color;
+  margin: 0 0 $spacing-xxs;
+}
+
+.page-subtitle {
+  font-family: $font-family;
+  font-size: $font-size-base;
+  color: $gray-dark;
+  margin: 0;
+}
+
+.header-status {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  flex-wrap: wrap;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-xs;
+  }
+}
+
+// Onglets principaux (alignés sur admin-settings)
+.modules-tabs {
+  min-width: 0;
+  max-width: 100%;
+
+  --mat-tab-active-label-text-color: #{$primary-color};
+  --mat-tab-active-focus-label-text-color: #{$primary-color};
+  --mat-tab-active-hover-label-text-color: #{$primary-color};
+  --mat-tab-active-indicator-color: #{$primary-color};
+  --mat-tab-active-focus-indicator-color: #{$primary-color};
+  --mat-tab-active-hover-indicator-color: #{$primary-color};
+
+  .tab-label {
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-xs;
+
+    i {
+      font-size: $font-size-base;
+      line-height: 1;
+    }
+  }
+
+  .tab-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 $spacing-xs;
+    border-radius: $border-radius-pill;
+    background: $primary-bg-medium;
+    color: $primary-color;
+    font-size: $font-size-small;
+    font-weight: $font-weight-bold;
+
+    &--warning {
+      background: $warning-color;
+      color: $black;
+    }
+  }
+
+  ::ng-deep {
+    .mat-mdc-tab {
+      min-width: auto;
+      padding: 0 $spacing-md;
+    }
+
+    .mdc-tab--active .tab-label {
+      color: $primary-color;
+      font-weight: $font-weight-bold;
+    }
+
+    .mat-mdc-tab-body-content {
+      overflow: visible;
+    }
+  }
+}
+
+.tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+  padding-top: $spacing-md;
+}
+
+.modules-card {
+  background: $white;
+  border-radius: $border-radius-lg;
+  padding: $spacing-lg;
+  box-shadow: $shadow-light;
+
+  &__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: $spacing-md;
+    margin-bottom: $spacing-md;
+    flex-wrap: wrap;
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: $spacing-xs;
+    }
+  }
+
+  &__title {
+    display: flex;
+    align-items: center;
+    gap: $spacing-sm;
+    margin: 0 0 $spacing-xxs;
+    font-family: $font-family;
+    font-size: $font-size-h4;
+    font-weight: $font-weight-bold;
+    color: $primary-color;
+  }
+
+  &__subtitle {
+    margin: 0;
+  }
+}
+
+// Tableau des modules Docker installés
+.installed-mod-cell {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+
+  &__icon {
+    width: 36px;
+    height: 36px;
+    border-radius: $border-radius-md;
+    background: $primary-bg-soft;
+    color: $primary-color;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+
+    i {
+      font-size: $font-size-h4;
+    }
+  }
+}
+
+.access-toggle-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-xxs;
+}
+
+.access-manage-link {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xxs;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: $primary-color;
+  font-family: $font-family;
+  font-size: $font-size-small;
+  font-weight: $font-weight-bold;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.docker-row-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: $spacing-xs;
+
+  a,
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-xxs;
+  }
+
+  &__danger {
+    color: $error-color;
+  }
+}
+
+// Modules sur demande (grille)
+.modules-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: $spacing-md;
+}
+
+.module-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: $spacing-md;
+  padding: $spacing-md;
+  background: $beige;
+  border: 1px solid $gray-light;
+  border-radius: $border-radius-md;
+  transition: border-color $transition-fast, background-color $transition-fast;
+
+  &--selected {
+    border-color: $primary-color;
+    background: $primary-bg-soft;
+  }
+
+  &__header {
+    display: flex;
+    gap: $spacing-sm;
+  }
+
+  &__icon {
+    width: 40px;
+    height: 40px;
+    border-radius: $border-radius-md;
+    background: $white;
+    border: 1px solid $gray-light;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+
+    i {
+      font-size: $font-size-h4;
+      color: $primary-color;
+    }
+  }
+
+  &__info {
+    flex: 1;
+    min-width: 0;
+
+    h3 {
+      font-family: $font-family;
+      font-size: $font-size-base;
+      font-weight: $font-weight-bold;
+      color: $black;
+      margin: 0 0 $spacing-xxs;
+    }
+
+    p {
+      font-family: $font-family;
+      font-size: $font-size-small;
+      color: $gray-dark;
+      margin: 0;
+      line-height: 1.4;
+    }
+  }
+
+  &__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $spacing-sm;
+    padding-top: $spacing-sm;
+    border-top: 1px solid $gray-light;
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: $spacing-xs;
+    }
+  }
+
+  &__stat {
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-xs;
+    font-size: $font-size-small;
+    color: $gray-dark;
+
+    i {
+      color: $primary-color;
+    }
+  }
+}
+
+// Panneau gestion des utilisateurs d'un module
+.grant-access-card {
+  border: 1px solid $primary-color;
+  padding: 0;
+  overflow: hidden;
+
+  &__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: $spacing-md $spacing-lg;
+    background: $primary-bg-soft;
+    border-bottom: 1px solid $gray-light;
+  }
+
+  &__title {
+    display: flex;
+    align-items: center;
+    gap: $spacing-sm;
+    margin: 0;
+    font-family: $font-family;
+    font-size: $font-size-h4;
+    font-weight: $font-weight-bold;
+    color: $primary-color;
+  }
+
+  &__body {
+    padding: $spacing-lg;
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-lg;
+  }
+}
+
+.user-search {
+  max-width: 520px;
+}
+
+.search-loading {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  color: $gray-dark;
+  font-size: $font-size-base;
+}
+
+.users-section {
+  &__title {
+    font-family: $font-family;
+    font-size: $font-size-base;
+    font-weight: $font-weight-bold;
+    color: $black;
+    margin: 0 0 $spacing-sm;
+    display: flex;
+    align-items: center;
+    gap: $spacing-xs;
+  }
+}
+
+.users-list {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+.user-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: $spacing-md;
+  padding: $spacing-sm $spacing-md;
+  background: $beige;
+  border-radius: $border-radius-md;
+
+  &__info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  &__name {
+    font-weight: $font-weight-bold;
+    color: $black;
+  }
+
+  &__email {
+    font-size: $font-size-small;
+    color: $gray-dark;
+  }
+
+  &__org {
+    font-size: $font-size-small;
+    color: $gray-dark;
+  }
+
+  &__action {
+    flex-shrink: 0;
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: $spacing-xs;
+    }
+  }
+}
+
+.revoke-btn {
+  color: $error-color;
+}
+
+.action-buttons {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-xxs;
+  }
+}
+
+.action-btn-danger {
+  color: $error-color;
+  border-color: $error-color;
+}
+
+// États vides et chargement
+.loading-container {
+  display: flex;
+  justify-content: center;
+  padding: $spacing-lg;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: $spacing-xl $spacing-lg;
+
+  > i {
+    font-size: $font-size-h1;
+    color: $gray;
+    margin-bottom: $spacing-sm;
+  }
+
+  &__icon-success {
+    color: $success-color;
+  }
+
+  &__title {
+    font-weight: $font-weight-bold;
+    color: $black;
+    margin: 0 0 $spacing-xxs;
+  }
+
+  p {
+    margin: 0;
+    color: $gray-dark;
+  }
+
+  &--compact {
+    padding: $spacing-lg $spacing-md;
+
+    > i {
+      font-size: $font-size-h2;
+    }
+  }
+}

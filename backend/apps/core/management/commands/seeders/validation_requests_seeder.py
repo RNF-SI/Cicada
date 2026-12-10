@@ -185,35 +185,6 @@ class ValidationRequestsSeeder(BaseSeeder):
                 'justification': "Départ de l'organisation, besoin de transférer les responsabilités.",
             },
 
-            # DEMANDES D'ACCÈS MODULE
-            {
-                'request_type': 'module_access',
-                'requester': user_cen,
-                'target_module': 'zonages',
-                'status': 'pending',
-                'justification': 'Je travaille sur les zonages réglementaires pour le Vercors.',
-            },
-            {
-                'request_type': 'module_access',
-                'requester': user_rnf,
-                'target_module': 'zonages',
-                'status': 'approved',
-                'justification': "Besoin d'accès pour le suivi des zonages de la Camargue.",
-                'validator': admin,
-                'validation_comment': 'Accès accordé pour le projet Camargue.',
-                'validated_at': now - timedelta(days=5),
-            },
-            {
-                'request_type': 'module_access',
-                'requester': referent_vercors,
-                'target_module': 'zonages',
-                'status': 'rejected',
-                'justification': 'Je souhaite consulter les zonages.',
-                'validator': admin,
-                'validation_comment': 'Accès refusé : formation requise avant utilisation de ce module.',
-                'validated_at': now - timedelta(days=10),
-            },
-
             # CRÉATION DE SITE — en attente, avec son site inactif : user.cen
             # le voit dans « Mes demandes de création » et peut le modifier
             # (#440, #594) ; un validateur l'approuve ou le refuse.
@@ -496,9 +467,6 @@ class ValidationRequestsSeeder(BaseSeeder):
             '\n  Autres demandes:',
             '    - site_access approved: il y a 3 jours',
             '    - referent_validation approved: il y a 2 semaines',
-            '    - module_access approved (user_rnf -> zonages): il y a 5 jours',
-            '    - module_access rejected (referent_vercors -> zonages): il y a 10 jours',
-            '    - module_access pending (user_cen -> zonages): en attente',
             '\nHiérarchie des permissions de validation:',
             '  super_admin > admin_og > référent > utilisateur',
             '  - super_admin: peut valider TOUTES les demandes',

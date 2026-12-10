@@ -86,6 +86,15 @@ export const PLANIFICATION_STATUT_TAG: Record<string, TagAppearance> = {
   non_prevue: { variant: 'muted' },
 };
 
+/** Statut d'exécution d'un conteneur de module Docker. */
+export const MODULE_CONTAINER_STATUS_TAG: Record<string, TagAppearance> = {
+  running: { variant: 'success', icon: 'fi-rr-check' },
+  stopped: { variant: 'muted', icon: 'fi-rr-box' },
+  installed: { variant: 'info', icon: 'fi-rr-info' },
+  error: { variant: 'error', icon: 'fi-rr-cross' },
+  none: { variant: 'neutral' },
+};
+
 /** Niveau de priorité d'une action de gestion (1 = plus prioritaire). */
 export type PrioriteLevel = 1 | 2 | 3;
 
@@ -153,4 +162,9 @@ export function getUserRoleTag(
  */
 export function getLogLevelTag(level: string | null | undefined): TagAppearance {
   return LOG_LEVEL_TAG[(level ?? '').toLowerCase()] ?? NEUTRAL_TAG;
+}
+
+/** Apparence du statut d'un conteneur de module Docker, avec repli neutre si inconnu. */
+export function getModuleContainerStatusTag(status: string | null | undefined): TagAppearance {
+  return MODULE_CONTAINER_STATUS_TAG[status ?? ''] ?? NEUTRAL_TAG;
 }

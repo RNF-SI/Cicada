@@ -42,8 +42,8 @@ export type ValidationRequestType =
   | 'invite_user_to_site'
   | 'organisme_creation';
 
-// Modules disponibles pour les demandes d'accès
-export type ModuleCode = 'zonages' | 'inventaires' | 'plans' | 'sites';
+// Modules disponibles pour les demandes d'accès (natifs + modules Docker externes)
+export type ModuleCode = 'zonages' | 'inventaires' | 'plans' | 'sites' | (string & {});
 
 export interface ApplicationModule {
   code: ModuleCode;
@@ -221,6 +221,7 @@ export interface ValidationRequestListItem {
   requester_id: number;
   requester_name: string;
   target_name?: string;
+  target_module?: string | null;
   target_site_id?: number;
   target_site_name?: string;
   target_plan_id?: number;
@@ -362,6 +363,8 @@ export interface PlanAccessRequestData {
 export interface ModuleAccessRequestData {
   module_code: ModuleCode;
   justification?: string;
+  resource_id?: string;
+  resource_label?: string;
 }
 
 /**

@@ -1118,19 +1118,68 @@ class ValidationRequestViewSet(viewsets.ModelViewSet):
     def request_module_access(self, request):
         """
         POST /api/validations/request_module_access/
-        Demande l'acces a un module.
+        Demande l'acces a un module (ou a une ressource certifiee d'un module Docker).
         """
         serializer = ModuleAccessRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         module_code = serializer.validated_data['module_code']
         justification = serializer.validated_data.get('justification', '')
+        resource_id = (serializer.validated_data.get('resource_id') or '').strip() or None
+        resource_label = (serializer.validated_data.get('resource_label') or '').strip()
 
-        # Verifier qu'une demande n'existe pas deja pour ce module
+        from apps.core.models import Module
+        from apps.core.views_modules_docker import (
+            MAX_PENDING_MODULE_RESOURCE_REQUESTS,
+            ModuleResourceVerificationError,
+            verifier_ressource_module,
+        )
+
+        module = Module.objects.get(code=module_code, is_active=True)
+
+        if module.module_type == Module.MODULE_TYPE_DOCKER:
+            if not resource_id:
+                return Response(
+                    {
+                        'error': (
+                            "Pour un module externe, vous devez demander l'accès à une ressource "
+                            "précise depuis l'interface du module."
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            pending_count = ValidationRequest.objects.filter(
+                requester=request.user,
+                request_type='module_access',
+                target_module=module_code,
+                status='pending',
+            ).count()
+            if pending_count >= MAX_PENDING_MODULE_RESOURCE_REQUESTS:
+                return Response(
+                    {
+                        'error': (
+                            f"Vous avez atteint le nombre maximal de demandes en attente "
+                            f"({MAX_PENDING_MODULE_RESOURCE_REQUESTS}) pour ce module."
+                        )
+                    },
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+
+            try:
+                certified = verifier_ressource_module(module, resource_id, request.user)
+            except ModuleResourceVerificationError as exc:
+                return Response({'error': exc.message}, status=exc.status_code)
+
+            resource_id = certified['resource_id']
+            resource_label = certified['label']
+
+        # Verifier qu'une demande n'existe pas deja pour ce module / cette ressource
         existing = ValidationRequest.objects.filter(
             requester=request.user,
             request_type='module_access',
             target_module=module_code,
+            target_resource=resource_id,
             status='pending'
         ).exists()
 
@@ -1140,13 +1189,19 @@ class ValidationRequestViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # Verifier que l'utilisateur n'a pas deja acces
-        already_approved = ValidationRequest.objects.filter(
+        # Verifier que l'utilisateur n'a pas deja acces (global au module ou sur cette ressource)
+        already_approved_qs = ValidationRequest.objects.filter(
             requester=request.user,
             request_type='module_access',
             target_module=module_code,
             status='approved'
-        ).exists()
+        )
+        if resource_id is not None:
+            already_approved = already_approved_qs.filter(
+                Q(target_resource__isnull=True) | Q(target_resource=resource_id)
+            ).exists()
+        else:
+            already_approved = already_approved_qs.filter(target_resource__isnull=True).exists()
 
         if already_approved:
             return Response(
@@ -1154,12 +1209,16 @@ class ValidationRequestViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
+        requested_data = {'resource_label': resource_label} if resource_label else {}
+
         # Creer la demande
         validation_request = ValidationRequest.objects.create(
             request_type='module_access',
             status='pending',
             requester=request.user,
             target_module=module_code,
+            target_resource=resource_id,
+            requested_data=requested_data,
             justification=justification,
         )
 
@@ -1258,17 +1317,30 @@ class ValidationRequestViewSet(viewsets.ModelViewSet):
 
         user_id = serializer.validated_data['user_id']
         module_code = serializer.validated_data['module_code']
+        raw_resource_id = (request.data.get('resource_id') or '').strip()
+        resource_id = None
+        if raw_resource_id:
+            from apps.core.views_modules_docker import (
+                ModuleResourceVerificationError,
+                valider_format_resource_id,
+            )
+            try:
+                resource_id = valider_format_resource_id(raw_resource_id)
+            except ModuleResourceVerificationError as exc:
+                return Response({'error': exc.message}, status=exc.status_code)
 
         from apps.users.models import Role
         target_user = Role.objects.get(id_role=user_id)
 
-        # Trouver et rejeter la demande approuvee
+        # Trouver et rejeter la demande approuvee (globale ou pour une ressource precise)
         approved_requests = ValidationRequest.objects.filter(
             requester=target_user,
             request_type='module_access',
             target_module=module_code,
             status='approved'
         )
+        if resource_id is not None:
+            approved_requests = approved_requests.filter(target_resource=resource_id)
 
         if not approved_requests.exists():
             return Response(

@@ -1,0 +1,542 @@
+<div class="admin-modules">
+  <!-- En-tête de page -->
+  <header class="page-header">
+    <div class="header-content">
+      <h1 class="page-title">{{ 'admin.modules.title' | translate }}</h1>
+      <p class="page-subtitle">{{ 'admin.modules.subtitle' | translate }}</p>
+    </div>
+
+    <div class="header-status">
+      @if (dockerStatus(); as st) {
+        @if (st.available) {
+          <app-tag
+            variant="success"
+            icon="fi-rr-check"
+            [label]="'admin.modules.docker.daemonAvailable' | translate:{ version: st.docker_version || '?' }">
+          </app-tag>
+        } @else {
+          <app-tag
+            variant="error"
+            icon="fi-rr-cross"
+            [label]="'admin.modules.docker.daemonUnavailable' | translate">
+          </app-tag>
+        }
+      }
+      <button
+        mat-stroked-button
+        class="btn-sm"
+        type="button"
+        (click)="chargerEtatDockerEtModules()"
+        [disabled]="dockerLoading()">
+        <i class="fi fi-rr-refresh" aria-hidden="true"></i>
+        {{ 'admin.modules.docker.refreshStatus' | translate }}
+      </button>
+    </div>
+  </header>
+
+  @if (dockerStatus() && !dockerStatus()!.available) {
+    <div class="info-block info-block-warning">
+      <div class="info-block-icon"></div>
+      <div class="info-block-content">
+        <p class="info-block-content-title">{{ 'admin.modules.docker.daemonUnavailable' | translate }}</p>
+        <p class="info-block-content-text">{{ dockerStatus()!.message }}</p>
+      </div>
+    </div>
+  }
+
+  <!-- Navigation par onglets -->
+  <mat-tab-group
+    class="modules-tabs"
+    animationDuration="0ms"
+    mat-stretch-tabs="false"
+    mat-align-tabs="start"
+    [selectedIndex]="activeTabIndex()"
+    (selectedIndexChange)="onTabChange($event)"
+  >
+    <!-- Onglet 1 : Modules installés -->
+    <mat-tab>
+      <ng-template mat-tab-label>
+        <span class="tab-label">
+          <i class="fi fi-rr-layers" aria-hidden="true"></i>
+          <span>{{ 'admin.modules.tabs.installed' | translate }}</span>
+          @if (dockerModules().length > 0) {
+            <span class="tab-count">{{ dockerModules().length }}</span>
+          }
+        </span>
+      </ng-template>
+
+      <div class="tab-panel">
+        <section class="modules-card">
+          <div class="modules-card__header">
+            <div>
+              <h2 class="modules-card__title">
+                <i class="fi fi-rr-layers" aria-hidden="true"></i>
+                {{ 'admin.modules.docker.installedTitle' | translate }}
+              </h2>
+              <p class="text-mention modules-card__subtitle">
+                {{ 'admin.modules.docker.sectionSubtitle' | translate }}
+              </p>
+            </div>
+            <button
+              mat-flat-button
+              color="primary"
+              class="btn-sm"
+              type="button"
+              (click)="allerAInstallation()">
+              <i class="fi fi-rr-plus" aria-hidden="true"></i>
+              {{ 'admin.modules.docker.installCta' | translate }}
+            </button>
+          </div>
+
+          @if (dockerLoading()) {
+            <div class="loading-container">
+              <mat-spinner diameter="32"></mat-spinner>
+            </div>
+          } @else if (dockerModules().length === 0) {
+            <div class="empty-state">
+              <i class="fi fi-rr-box" aria-hidden="true"></i>
+              <p class="empty-state__title">{{ 'admin.modules.docker.installedEmpty' | translate }}</p>
+              <p class="text-mention">{{ 'admin.modules.docker.installedEmptyHint' | translate }}</p>
+              <button
+                mat-flat-button
+                color="primary"
+                type="button"
+                class="mt-md"
+                (click)="allerAInstallation()">
+                <i class="fi fi-rr-download" aria-hidden="true"></i>
+                {{ 'admin.modules.docker.installCta' | translate }}
+              </button>
+            </div>
+          } @else {
+            <div class="table-responsive">
+              <table class="admin-table striped">
+                <thead>
+                  <tr>
+                    <th>{{ 'admin.modules.docker.table.module' | translate }}</th>
+                    <th>{{ 'admin.modules.docker.table.image' | translate }}</th>
+                    <th>{{ 'admin.modules.docker.table.status' | translate }}</th>
+                    <th>{{ 'admin.modules.docker.table.access' | translate }}</th>
+                    <th>{{ 'admin.modules.docker.table.actions' | translate }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (mod of dockerModules(); track mod.id) {
+                    <tr>
+                      <td class="cell-primary">
+                        <div class="installed-mod-cell">
+                          <span class="installed-mod-cell__icon">
+                            <i class="fi" [class]="mod.icon" aria-hidden="true"></i>
+                          </span>
+                          <div>
+                            <strong>{{ mod.name }}</strong>
+                            <div class="text-mention">
+                              <code>{{ mod.code }}</code> · v{{ mod.module_version || '0.1.0' }}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <code>{{ mod.image_ref }}</code>
+                        <div class="text-mention">:{{ mod.container_port }}</div>
+                      </td>
+                      <td class="cell-badge">
+                        <app-tag
+                          size="sm"
+                          [variant]="statusTag(mod.container_status).variant"
+                          [icon]="statusTag(mod.container_status).icon"
+                          [label]="statusLabelKey(mod.container_status) | translate">
+                        </app-tag>
+                        @if (mod.last_error) {
+                          <div class="text-error text-small mt-xxs">{{ mod.last_error }}</div>
+                        }
+                      </td>
+                      <td>
+                        <div class="access-toggle-cell">
+                          <app-checkbox
+                            [checked]="mod.requires_access"
+                            (checkedChange)="basculerAccesSurDemande(mod, $event)"
+                            [disabled]="togglingAccessId() === mod.id"
+                            [label]="(mod.requires_access ? 'admin.modules.docker.accessRestricted' : 'admin.modules.docker.accessOpen') | translate"
+                            [matTooltip]="'admin.modules.docker.accessToggleTooltip' | translate">
+                          </app-checkbox>
+                          @if (mod.requires_access) {
+                            <button
+                              type="button"
+                              class="access-manage-link"
+                              (click)="ouvrirAccesPourModule(mod)">
+                              <i class="fi fi-rr-users-alt" aria-hidden="true"></i>
+                              {{ 'admin.modules.docker.manageAccessLink' | translate }}
+                            </button>
+                          }
+                        </div>
+                      </td>
+                      <td class="cell-actions">
+                        <div class="docker-row-actions">
+                          @if (mod.container_status === 'running') {
+                            <a
+                              mat-flat-button
+                              color="primary"
+                              class="btn-sm"
+                              [routerLink]="mod.route">
+                              <i class="fi fi-rr-arrow-up-right-from-square" aria-hidden="true"></i>
+                              {{ 'admin.modules.docker.actions.open' | translate }}
+                            </a>
+                            <button
+                              mat-stroked-button
+                              class="btn-sm"
+                              type="button"
+                              (click)="arreter(mod)"
+                              [disabled]="busyModuleId() === mod.id">
+                              <i class="fi fi-rr-power" aria-hidden="true"></i>
+                              {{ 'admin.modules.docker.actions.stop' | translate }}
+                            </button>
+                          } @else {
+                            <button
+                              mat-flat-button
+                              color="primary"
+                              class="btn-sm"
+                              type="button"
+                              (click)="demarrer(mod)"
+                              [disabled]="busyModuleId() === mod.id || !dockerStatus()?.available">
+                              <i class="fi fi-rr-power" aria-hidden="true"></i>
+                              {{ 'admin.modules.docker.actions.start' | translate }}
+                            </button>
+                          }
+
+                          <button
+                            mat-button
+                            class="btn-sm"
+                            type="button"
+                            (click)="mettreAJour(mod)"
+                            [disabled]="busyModuleId() === mod.id || !dockerStatus()?.available"
+                            [matTooltip]="'admin.modules.docker.actions.updateTooltip' | translate">
+                            <i class="fi fi-rr-refresh" aria-hidden="true"></i>
+                            {{ 'admin.modules.docker.actions.update' | translate }}
+                          </button>
+
+                          <button
+                            mat-button
+                            class="btn-sm"
+                            type="button"
+                            (click)="ouvrirJournaux(mod)"
+                            [matTooltip]="'admin.modules.docker.actions.logs' | translate">
+                            <i class="fi fi-rr-file-code" aria-hidden="true"></i>
+                            {{ 'admin.modules.docker.actions.logs' | translate }}
+                          </button>
+
+                          <button
+                            mat-button
+                            class="btn-sm docker-row-actions__danger"
+                            type="button"
+                            (click)="desinstaller(mod)"
+                            [disabled]="busyModuleId() === mod.id">
+                            <i class="fi fi-rr-trash" aria-hidden="true"></i>
+                            {{ 'admin.modules.docker.actions.uninstall' | translate }}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      </div>
+    </mat-tab>
+
+    <!-- Onglet 2 : Installer un module (avec onglets par source d'image) -->
+    <mat-tab>
+      <ng-template mat-tab-label>
+        <span class="tab-label">
+          <i class="fi fi-rr-download" aria-hidden="true"></i>
+          <span>{{ 'admin.modules.tabs.install' | translate }}</span>
+        </span>
+      </ng-template>
+
+      <div class="tab-panel">
+        <app-docker-modules-panel
+          [dockerStatus]="dockerStatus()"
+          [localImages]="localImages()"
+          [installedCodes]="installedCodes()"
+          (moduleInstalled)="onModuleInstalled($event)">
+        </app-docker-modules-panel>
+      </div>
+    </mat-tab>
+
+    <!-- Onglet 3 : Accès & demandes -->
+    <mat-tab>
+      <ng-template mat-tab-label>
+        <span class="tab-label">
+          <i class="fi fi-rr-lock" aria-hidden="true"></i>
+          <span>{{ 'admin.modules.tabs.access' | translate }}</span>
+          @if (pendingModuleRequests().length > 0) {
+            <span class="tab-count tab-count--warning">{{ pendingModuleRequests().length }}</span>
+          }
+        </span>
+      </ng-template>
+
+      <div class="tab-panel">
+        <!-- Demandes en attente -->
+        <section class="modules-card">
+          <div class="modules-card__header">
+            <h2 class="modules-card__title">
+              <i class="fi fi-rr-hourglass-end" aria-hidden="true"></i>
+              {{ 'admin.modules.pendingRequests' | translate }}
+              @if (pendingModuleRequests().length > 0) {
+                <span class="count-badge">{{ pendingModuleRequests().length }}</span>
+              }
+            </h2>
+          </div>
+
+          @if (loadingRequests()) {
+            <div class="loading-container">
+              <mat-spinner diameter="32"></mat-spinner>
+            </div>
+          } @else if (pendingModuleRequests().length === 0) {
+            <div class="empty-state empty-state--compact">
+              <i class="fi fi-rr-check-circle empty-state__icon-success" aria-hidden="true"></i>
+              <p>{{ 'admin.modules.noPendingRequests' | translate }}</p>
+            </div>
+          } @else {
+            <div class="table-responsive">
+              <table class="admin-table striped">
+                <thead>
+                  <tr>
+                    <th>{{ 'admin.modules.table.requester' | translate }}</th>
+                    <th>{{ 'admin.modules.table.module' | translate }}</th>
+                    <th>{{ 'admin.modules.table.date' | translate }}</th>
+                    <th>{{ 'admin.modules.table.justification' | translate }}</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (request of pendingModuleRequests(); track request.id) {
+                    <tr>
+                      <td class="cell-primary">{{ request.requester_name }}</td>
+                      <td><strong>{{ request.target_name }}</strong></td>
+                      <td class="cell-date">{{ formatDate(request.created_at) }}</td>
+                      <td class="cell-truncate">
+                        @if (request.justification) {
+                          <span [matTooltip]="request.justification">{{ request.justification }}</span>
+                        } @else {
+                          <span class="text-mention">-</span>
+                        }
+                      </td>
+                      <td class="cell-actions">
+                        <div class="action-buttons">
+                          <button
+                            mat-flat-button
+                            color="primary"
+                            class="btn-sm"
+                            type="button"
+                            (click)="approveRequest(request)"
+                            [disabled]="processingRequest() === request.id">
+                            <i class="fi fi-rr-check" aria-hidden="true"></i>
+                            {{ 'common.actions.validate' | translate }}
+                          </button>
+                          <button
+                            mat-stroked-button
+                            class="btn-sm action-btn-danger"
+                            type="button"
+                            (click)="rejectRequest(request)"
+                            [disabled]="processingRequest() === request.id">
+                            <i class="fi fi-rr-cross" aria-hidden="true"></i>
+                            {{ 'admin.validations.actions.reject' | translate }}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <!-- Modules sur demande -->
+        <section class="modules-card">
+          <div class="modules-card__header">
+            <div>
+              <h2 class="modules-card__title">
+                <i class="fi fi-rr-apps" aria-hidden="true"></i>
+                {{ 'admin.modules.availableModules' | translate }}
+              </h2>
+              <p class="text-mention modules-card__subtitle">
+                {{ 'admin.modules.availableModulesSubtitle' | translate }}
+              </p>
+            </div>
+          </div>
+
+          @if (modulesLoading()) {
+            <div class="loading-container">
+              <mat-spinner diameter="32"></mat-spinner>
+            </div>
+          } @else if (availableModules().length === 0) {
+            <div class="empty-state empty-state--compact">
+              <i class="fi fi-rr-apps" aria-hidden="true"></i>
+              <p class="empty-state__title">{{ 'admin.modules.noModulesRequiringAccess' | translate }}</p>
+              <p class="text-mention">{{ 'admin.modules.noModulesRequiringAccessHint' | translate }}</p>
+            </div>
+          } @else {
+            <div class="modules-grid">
+              @for (module of availableModules(); track module.code) {
+                <div
+                  class="module-card"
+                  [class.module-card--selected]="selectedModule()?.code === module.code"
+                >
+                  <div class="module-card__header">
+                    <div class="module-card__icon">
+                      <i class="fi" [ngClass]="module.icon" aria-hidden="true"></i>
+                    </div>
+                    <div class="module-card__info">
+                      <h3>{{ module.name }}</h3>
+                      @if (module.description) {
+                        <p>{{ module.description }}</p>
+                      }
+                    </div>
+                  </div>
+                  <div class="module-card__footer">
+                    <span class="module-card__stat">
+                      <i class="fi fi-rr-users" aria-hidden="true"></i>
+                      {{ getModuleUserCount(module) }} {{ 'admin.modules.usersWithAccess' | translate }}
+                    </span>
+                    <button
+                      mat-stroked-button
+                      class="btn-sm"
+                      type="button"
+                      (click)="openGrantAccessSection(module)">
+                      <i class="fi fi-rr-user-add" aria-hidden="true"></i>
+                      {{ 'admin.modules.grantAccess' | translate }}
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </section>
+
+        <!-- Panneau de gestion des utilisateurs pour le module sélectionné -->
+        @if (selectedModule(); as activeMod) {
+          <section class="modules-card grant-access-card">
+            <div class="grant-access-card__header">
+              <h3 class="grant-access-card__title">
+                <i class="fi fi-rr-user-add" aria-hidden="true"></i>
+                {{ 'admin.modules.grantAccessTo' | translate }} {{ activeMod.name }}
+              </h3>
+              <button
+                mat-icon-button
+                type="button"
+                (click)="closeGrantAccessSection()"
+                [attr.aria-label]="'common.actions.close' | translate">
+                <i class="fi fi-rr-cross" aria-hidden="true"></i>
+              </button>
+            </div>
+
+            <div class="grant-access-card__body">
+              <div class="user-search">
+                <app-search-bar
+                  [value]="userSearchQuery()"
+                  (valueChange)="onSearchUsers($event)"
+                  [placeholder]="'admin.modules.searchUserPlaceholder' | translate"
+                  [ariaLabel]="'admin.modules.searchUser' | translate">
+                </app-search-bar>
+              </div>
+
+              @if (searchingUsers()) {
+                <div class="search-loading">
+                  <mat-spinner diameter="22"></mat-spinner>
+                  <span>{{ 'common.actions.searching' | translate }}...</span>
+                </div>
+              } @else if (searchResults().length > 0) {
+                <div class="users-section">
+                  <h4 class="users-section__title">{{ 'admin.modules.searchResults' | translate }}</h4>
+                  <div class="users-list">
+                    @for (item of searchResults(); track item.user.id_role) {
+                      <div class="user-item">
+                        <div class="user-item__info">
+                          <span class="user-item__name">{{ item.user.prenom_role }} {{ item.user.nom_role }}</span>
+                          <span class="user-item__email">{{ item.user.email }}</span>
+                          @if (item.user.organisme?.nom_organisme) {
+                            <span class="user-item__org">{{ item.user.organisme.nom_organisme }}</span>
+                          }
+                        </div>
+                        <div class="user-item__action">
+                          @if (item.hasAccess) {
+                            <app-tag
+                              variant="success"
+                              icon="fi-rr-check"
+                              size="sm"
+                              [label]="'admin.modules.hasAccess' | translate">
+                            </app-tag>
+                          } @else if (item.pendingRequest) {
+                            <app-tag
+                              variant="warning"
+                              icon="fi-rr-hourglass-end"
+                              size="sm"
+                              [label]="'admin.modules.pendingAccess' | translate">
+                            </app-tag>
+                          } @else {
+                            <button
+                              mat-flat-button
+                              color="primary"
+                              class="btn-sm"
+                              type="button"
+                              (click)="grantAccess(item.user)"
+                              [disabled]="grantingAccess()">
+                              <i class="fi fi-rr-check" aria-hidden="true"></i>
+                              {{ 'admin.modules.grant' | translate }}
+                            </button>
+                          }
+                        </div>
+                      </div>
+                    }
+                  </div>
+                </div>
+              } @else if (userSearchQuery().trim().length >= 2) {
+                <div class="empty-state empty-state--compact">
+                  <i class="fi fi-rr-search" aria-hidden="true"></i>
+                  <p>{{ 'admin.modules.noUsersFound' | translate }}</p>
+                </div>
+              }
+
+              <div class="users-section">
+                <h4 class="users-section__title">
+                  {{ 'admin.modules.usersWithAccessList' | translate }}
+                  <span class="text-mention">({{ getUsersWithAccess().length }})</span>
+                </h4>
+                @if (getUsersWithAccess().length === 0) {
+                  <p class="text-mention">{{ 'admin.modules.noUsersWithAccess' | translate }}</p>
+                } @else {
+                  <div class="users-list">
+                    @for (item of getUsersWithAccess(); track item.user.id_role) {
+                      <div class="user-item">
+                        <div class="user-item__info">
+                          <span class="user-item__name">{{ item.user.prenom_role }} {{ item.user.nom_role }}</span>
+                          @if (item.user.email) {
+                            <span class="user-item__email">{{ item.user.email }}</span>
+                          }
+                        </div>
+                        <div class="user-item__action">
+                          <button
+                            mat-icon-button
+                            type="button"
+                            class="revoke-btn"
+                            (click)="revokeAccess(item.user)"
+                            [matTooltip]="'admin.modules.revokeAccess' | translate"
+                            [attr.aria-label]="'admin.modules.revokeAccess' | translate">
+                            <i class="fi fi-rr-trash" aria-hidden="true"></i>
+                          </button>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          </section>
+        }
+      </div>
+    </mat-tab>
+  </mat-tab-group>
+</div>

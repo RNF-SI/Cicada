@@ -16,7 +16,6 @@ class ModulesSeeder(BaseSeeder):
     - plans: Mes plans de gestion
     - sites: Mes sites
     - inventaires: Mes inventaires et suivis
-    - zonages: Zonages réglementaires (requires_access=True)
     """
 
     name = 'modules'
@@ -56,17 +55,6 @@ class ModulesSeeder(BaseSeeder):
             'requires_access': False,
             'is_active': True,
             'display_order': 2,
-        },
-        {
-            'code': 'zonages',
-            'name': 'Zonages réglementaires',
-            'description': 'Accès aux zonages réglementaires et leur gestion',
-            'icon': 'fi-rr-map',
-            'color': 'terra-cotta',
-            'route': '/zonages',
-            'requires_access': True,
-            'is_active': True,
-            'display_order': 3,
         },
     ]
 
@@ -111,9 +99,8 @@ class ModulesSeeder(BaseSeeder):
             Liste des lignes du résumé
         """
         return [
-            '\nModules (4):',
+            '\nModules (3):',
             '  - plans: Mes plans de gestion (primary)',
             '  - sites: Mes sites (salmon)',
             '  - inventaires: Mes inventaires et suivis (yellow)',
-            '  - zonages: Zonages réglementaires (terra-cotta) [requires_access]',
         ]

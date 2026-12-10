@@ -17,6 +17,7 @@ from .views import (
 )
 
 from .views_champs import ChampAdditionnelViewSet
+from .views_modules_docker import ModuleCoreBridgeView, ModuleProxyView
 
 router = DefaultRouter()
 router.register(r'modules', ModuleViewSet, basename='module')
@@ -30,6 +31,10 @@ admin_router = DefaultRouter()
 admin_router.register(r'error-logs', ErrorLogViewSet, basename='error-log')
 
 urlpatterns = [
+    # Proxy inverse et pont lecture seule des modules Docker (avant le router `modules`)
+    path('modules/bridge/<str:resource>/', ModuleCoreBridgeView.as_view(), name='module-core-bridge'),
+    path('modules/proxy/<str:code>/', ModuleProxyView.as_view(), name='module-proxy-root'),
+    path('modules/proxy/<str:code>/<path:subpath>', ModuleProxyView.as_view(), name='module-proxy-subpath'),
     path('', include(router.urls)),
     path('admin/', include(admin_router.urls)),
     # Sites et plans orphelins (admin_og+) - remplace l'audit hebdomadaire par email
