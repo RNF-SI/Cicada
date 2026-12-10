@@ -640,11 +640,13 @@
       </ng-template>
       <ng-template matTabContent>
         <div class="tab-panel">
+          <!-- #951 — comment on se connecte aujourd'hui, en tête d'onglet -->
+          <app-connexion-resume #resumeConnexion></app-connexion-resume>
           <!-- #690 — fournisseurs d'identité (Keycloak…) et formulaire de mot de passe :
                en premier (#935), la plupart des instances n'ont pas de GeoNature. -->
-          <app-fournisseurs-identite></app-fournisseurs-identite>
+          <app-fournisseurs-identite (connexionChangee)="resumeConnexion.recharger()"></app-fournisseurs-identite>
           <!-- #769 — connexion GeoNature / UsersHub réglée ici, sans terminal sur ce serveur. -->
-          <app-connexion-geonature></app-connexion-geonature>
+          <app-connexion-geonature (connexionChangee)="resumeConnexion.recharger()"></app-connexion-geonature>
         </div>
       </ng-template>
     </mat-tab>

@@ -36,6 +36,8 @@ L'onglet « Fonctionnalités » regroupe :
 
 ## 6.7.4. La connexion par un fournisseur d'identité
 
+En tête de l'onglet « Connexion », l'encadré « **Comment on se connecte à cette instance aujourd'hui** » dit en une phrase comment on entre, d'après les réglages en vigueur : par le formulaire identifiant / mot de passe (comptes CICADA ou comptes GeoNature), par les boutons des fournisseurs d'identité, ou par les deux. Il se met à jour à chaque changement fait dans l'onglet.
+
 Dans l'onglet « Connexion », la première section, « Fournisseurs d'identité (Keycloak, Microsoft Entra ID…) », ajoute à la page de connexion un bouton « Se connecter avec … » par fournisseur. La personne s'identifie chez le fournisseur (par exemple le Keycloak de votre structure), puis CICADA la reconnaît à son adresse email et ouvre **son** compte CICADA, avec ses droits : le fournisseur dit qui elle est, jamais ce qu'elle peut faire dans CICADA.
 
 1. **Chez le fournisseur**, l'administrateur crée un client pour CICADA et y déclare les deux adresses que CICADA affiche (« Adresse de retour », « Adresse après déconnexion »). Il vous transmet l'adresse du fournisseur, l'identifiant et le secret du client ;
@@ -50,7 +52,7 @@ La connexion par mot de passe reste proposée à côté des boutons. Une fois le
 
 ## 6.7.5. La connexion par GeoNature / UsersHub
 
-Dans l'onglet « Connexion », la section « Connexion par GeoNature / UsersHub », sous celle des fournisseurs d'identité, permet aux utilisateurs de se connecter avec leur compte GeoNature. Seuls ceux qui ont un profil sur l'application CICADA dans UsersHub entrent. Tant que ce mode n'est ni actif ni renseigné, la section est repliée : « **Configurer** » la déplie. Le branchement se fait en quatre étapes, sans fichier à modifier ni redémarrage :
+Dans l'onglet « Connexion », la section « Connexion par GeoNature / UsersHub », sous celle des fournisseurs d'identité, permet aux utilisateurs de se connecter avec leur compte GeoNature. Seuls ceux qui ont un profil sur l'application CICADA dans UsersHub entrent. Tant que ce mode n'est ni actif ni renseigné, la section est repliée : « **Configurer** » la déplie. « Connexion GeoNature : » indique si ce mode est « Active » ou « Inactive ». Le branchement se fait en quatre étapes, sans fichier à modifier ni redémarrage :
 
 1. **Dans UsersHub** : créez l'application CICADA (son **code** compte, pas son nom), donnez un profil sur cette application aux comptes ou aux groupes qui doivent entrer, et vérifiez que chacun a la même adresse email que dans CICADA ;
 2. **La base UsersHub** : renseignez le code de l'application, l'hôte, le nom de la base, le compte et le mot de passe de lecture, le chiffrement (exigé dès que la base est sur un autre serveur) et le nom affiché sur la page de connexion. Le mot de passe n'est jamais réaffiché. Un champ grisé est fixé par la configuration du serveur ;

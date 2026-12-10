@@ -842,10 +842,22 @@
       "connexion": {
         "titre": "Connexion par GeoNature / UsersHub",
         "description": "Pour les structures qui ont un GeoNature : les utilisateurs se connectent avec leur compte GeoNature. CICADA lit la base UsersHub en lecture seule et ne laisse entrer que les comptes qui ont un profil sur l'application CICADA. Tout se règle ici, sans éditer de fichier ni redémarrer CICADA.",
-        "modeActuel": "Connexion en service :",
-        "modes": {
-          "local": "Comptes CICADA (email + mot de passe)",
-          "geonature": "Comptes GeoNature / UsersHub"
+        "etat": {
+          "libelle": "Connexion GeoNature :",
+          "active": "Active",
+          "inactive": "Inactive"
+        },
+        "resume": {
+          "titre": "Comment on se connecte à cette instance aujourd'hui",
+          "comptesCicada": "les comptes CICADA",
+          "comptesGeonature": "les comptes GeoNature ({{libelle}})",
+          "bouton": "« Se connecter avec {{libelle}} »",
+          "ou": " ou ",
+          "formulaireSeul": "Par le formulaire identifiant / mot de passe, avec {{comptes}}.",
+          "formulaireEtBoutons": "Par le formulaire identifiant / mot de passe, avec {{comptes}}, ou par le bouton {{boutons}}.",
+          "boutonsSeuls": "Par le bouton {{boutons}} seulement. Formulaire de mot de passe masqué.",
+          "personne": "Formulaire de mot de passe masqué et aucun fournisseur d'identité actif : personne ne peut se connecter.",
+          "reverification": "Connexion GeoNature active : à chaque renouvellement de session, CICADA revérifie dans UsersHub les comptes qui y sont reliés, même quand la personne est entrée par un fournisseur d'identité."
         },
         "modifiePar": "Dernière modification par {{qui}} le {{quand}}",
         "etape1": {

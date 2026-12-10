@@ -181,6 +181,13 @@ describe('ConnexionGeoNatureComponent — section repliée sans GeoNature (#935)
     expect(el('connexion-saisie')).not.toBeNull();
   });
 
+  it('mode inactif : dit que la connexion GeoNature est inactive, pas « email + mot de passe » (#951)', async () => {
+    await monter(vierge());
+    const texte = el('connexion-mode')?.textContent ?? '';
+    expect(texte).toContain('admin.settings.connexion.etat.inactive');
+    expect(texte).not.toContain('admin.settings.connexion.modes.local');
+  });
+
   it('reste dépliée quand une base est déjà renseignée', async () => {
     await monter(etatFactice({ configuree: false }));
     expect(el('connexion-saisie')).not.toBeNull();

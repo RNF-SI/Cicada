@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, output, signal, viewChild } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
@@ -41,6 +41,9 @@ export class FournisseursIdentiteComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly translate = inject(TranslateService);
+
+  /** #951 — un réglage de connexion a changé (le résumé de l'onglet se relit). */
+  readonly connexionChangee = output<void>();
 
   readonly fournisseurs = signal<FournisseurIdentite[]>([]);
   readonly chargement = signal(true);
@@ -86,6 +89,7 @@ export class FournisseursIdentiteComponent implements OnInit {
       .subscribe(enregistre => {
         if (enregistre) {
           this.notifier(fournisseur ? 'modifie' : 'cree');
+          this.connexionChangee.emit();
           this.charger();
         }
       });
@@ -95,6 +99,7 @@ export class FournisseursIdentiteComponent implements OnInit {
     this.service.modifier(fournisseur.id, { actif: !fournisseur.actif }).subscribe({
       next: () => {
         this.notifier(fournisseur.actif ? 'desactive' : 'active');
+        this.connexionChangee.emit();
         this.charger();
       },
       error: (err: HttpErrorResponse) => this.notifierErreur(err),
@@ -126,6 +131,7 @@ export class FournisseursIdentiteComponent implements OnInit {
         this.service.supprimer(fournisseur.id).subscribe({
           next: () => {
             this.notifier('supprime');
+            this.connexionChangee.emit();
             this.charger();
           },
           error: (err: HttpErrorResponse) => this.notifierErreur(err),
@@ -141,6 +147,7 @@ export class FournisseursIdentiteComponent implements OnInit {
         this.enregistrementMotDePasse.set(false);
         this.motDePasse.set(r.affiche);
         this.notifier(r.affiche ? 'motDePasseAffiche' : 'motDePasseMasque');
+        this.connexionChangee.emit();
       },
       error: (err: HttpErrorResponse) => {
         this.enregistrementMotDePasse.set(false);

@@ -11,7 +11,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatTabsModule } from '@angular/material/tabs';
+import { MatTabGroup, MatTabsModule } from '@angular/material/tabs';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { SettingsService, SiteConfiguration, ImagePosition } from '../../../core/services/settings.service';
@@ -20,6 +20,7 @@ import { FormFieldComponent } from '../../../shared/components/form-field/form-f
 import { FederationRaccordementComponent } from './federation-raccordement/federation-raccordement.component';
 import { ConnexionGeoNatureComponent } from './connexion-geonature/connexion-geonature.component';
 import { FournisseursIdentiteComponent } from './fournisseurs-identite/fournisseurs-identite.component';
+import { ConnexionResumeComponent } from './connexion-resume/connexion-resume.component';
 import { ChampsAdditionnelsAdminComponent } from './champs-additionnels-admin/champs-additionnels-admin.component';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 
@@ -51,7 +52,8 @@ import { ExplorationService } from '../../../core/services/exploration.service';
     FederationRaccordementComponent,
     ConnexionGeoNatureComponent,
     ChampsAdditionnelsAdminComponent,
-    FournisseursIdentiteComponent
+    FournisseursIdentiteComponent,
+    ConnexionResumeComponent
 ],
   templateUrl: './admin-settings.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -74,6 +76,25 @@ export class AdminSettingsComponent implements OnInit {
   readonly ongletIndex = computed(() =>
     Math.max(0, ONGLETS_PARAMETRES.indexOf(this.ongletDemande() as OngletParametres)),
   );
+
+  /**
+   * #951 — Ouvert par l'URL sur un onglet de droite (« Connexion »), la barre
+   * d'onglets se positionnait avant la mise en page (police pas encore
+   * chargée) : le libellé de l'onglet actif restait coupé. Une fois la police
+   * chargée, on recalcule la pagination et on ramène l'onglet actif en vue.
+   */
+  private readonly ongletsGroupe = viewChild(MatTabGroup);
+  private readonly recentrerOnglet = effect(() => {
+    const groupe = this.ongletsGroupe();
+    if (!groupe) {
+      return;
+    }
+    const polices = typeof document !== 'undefined' && document.fonts ? document.fonts.ready : Promise.resolve();
+    polices.then(() => requestAnimationFrame(() => {
+      groupe.updatePagination();
+      groupe._tabHeader?._scrollToLabel(groupe.selectedIndex ?? 0);
+    }));
+  });
 
   // State
   readonly config = this.settingsService.config;

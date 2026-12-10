@@ -12,12 +12,13 @@
   } @else if (etat(); as e) {
     <!-- Mode en service -->
     <div class="connexion-mode" data-testid="connexion-mode">
-      <span class="text-bold">{{ 'admin.settings.connexion.modeActuel' | translate }}</span>
+      <!-- #951 — l'état du seul mode GeoNature : la connexion en service est résumée en tête d'onglet -->
+      <span class="text-bold">{{ 'admin.settings.connexion.etat.libelle' | translate }}</span>
       @if (actif()) {
         <app-tag variant="success" icon="fi-rr-check"
-                 [label]="'admin.settings.connexion.modes.geonature' | translate"></app-tag>
+                 [label]="'admin.settings.connexion.etat.active' | translate"></app-tag>
       } @else {
-        <app-tag variant="neutral" [label]="'admin.settings.connexion.modes.local' | translate"></app-tag>
+        <app-tag variant="neutral" [label]="'admin.settings.connexion.etat.inactive' | translate"></app-tag>
       }
       @if (e.modifie_par) {
         <span class="text-mention">

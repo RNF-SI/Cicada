@@ -128,4 +128,15 @@ describe('FournisseursIdentiteComponent (#690)', () => {
     component.basculer(RNF);
     expect(service['modifier']).toHaveBeenCalledWith(1, { actif: false });
   });
+
+  it('prévient le résumé de l’onglet quand la connexion change (#951)', async () => {
+    await creer([RNF]);
+    const prevenu = jest.fn();
+    component.connexionChangee.subscribe(prevenu);
+    service['modifier'].mockReturnValue(of({ ...RNF, actif: false }));
+    component.basculer(RNF);
+    service['formulaireMotDePasse'].mockReturnValue(of({ affiche: false }));
+    component.changerMotDePasse(false);
+    expect(prevenu).toHaveBeenCalledTimes(2);
+  });
 });

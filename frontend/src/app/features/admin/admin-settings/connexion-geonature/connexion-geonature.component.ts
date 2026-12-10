@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, output, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -52,6 +52,9 @@ export class ConnexionGeoNatureComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly translate = inject(TranslateService);
+
+  /** #951 — le mode GeoNature a été activé ou désactivé (le résumé de l'onglet se relit). */
+  readonly connexionChangee = output<void>();
 
   readonly etat = signal<EtatConnexionGeoNature | null>(null);
   readonly chargement = signal(true);
@@ -185,6 +188,7 @@ export class ConnexionGeoNatureComponent implements OnInit {
       this.test.set(resultat);
       this.annoncer('admin.settings.connexion.active');
       this.charger();
+      this.connexionChangee.emit();
     }, err => {
       const refus = erreurConnexion(err);
       if (refus?.test) {
@@ -207,6 +211,7 @@ export class ConnexionGeoNatureComponent implements OnInit {
       this.lancer(this.service.desactiver(true), etat => {
         this.appliquer(etat);
         this.annoncer('admin.settings.connexion.desactive');
+        this.connexionChangee.emit();
       }),
     );
   }
