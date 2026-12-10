@@ -126,6 +126,11 @@ fi
 echo "=== Index de recherche ==="
 python manage.py rebuild_search_index --if-stale || echo "WARN: rebuild_search_index a échoué (non bloquant)"
 
+# #956 — une version de référentiel livrée attend la décision du super admin :
+# il en est prévenu une fois par version (notification dans l'application).
+echo "=== Nouvelles versions de référentiel ==="
+python manage.py annoncer_referentiels || echo "WARN: annoncer_referentiels a échoué (non bloquant)"
+
 echo "=== Collecte des fichiers statiques ==="
 python manage.py collectstatic --noinput --clear
 

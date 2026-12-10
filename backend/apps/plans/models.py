@@ -67,6 +67,7 @@ from .models_referentiel import (  # noqa: F401 — #751
     PassageReferentielActions,
     PassageReferentielObjet,
     AppariementTypeAction,
+    AnnonceVersionReferentiel,
 )
 
 

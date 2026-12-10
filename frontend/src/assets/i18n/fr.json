@@ -1828,6 +1828,7 @@
       "rgpd": "RGPD",
       "settings": "Paramètres",
       "referentiels": "Référentiels",
+      "referentielsADecider": "Nouvelle version de référentiel livrée, en attente de votre décision",
       "update": "Mise à jour"
     },
     "layout": {

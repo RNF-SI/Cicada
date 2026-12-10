@@ -107,6 +107,27 @@ class PassageReferentielActions(models.Model):
         return f"{self.source.code} → {self.cible.code}"
 
 
+class AnnonceVersionReferentiel(models.Model):
+    """#956 — version livrée déjà annoncée aux super admins : une seule
+    notification par version, même après la purge des notifications lues ou
+    l'annulation d'un passage (`referentiels/livraison.py`)."""
+
+    referentiel = models.CharField(_("Référentiel"), max_length=20, choices=REFERENTIELS)
+    code = models.CharField(_("Code de la version"), max_length=50)
+    date_annonce = models.DateTimeField(_("Annoncée le"), auto_now_add=True)
+
+    class Meta:
+        db_table = '"general"."t_referentiel_annonces"'
+        db_table_comment = "Versions de référentiel livrées et annoncées aux super admins (#956)"
+        constraints = [models.UniqueConstraint(fields=['referentiel', 'code'],
+                                               name='annonce_version_referentiel_unique')]
+        verbose_name = _("Annonce de version de référentiel")
+        verbose_name_plural = _("Annonces de versions de référentiel")
+
+    def __str__(self):
+        return f"{self.referentiel} {self.code}"
+
+
 class PassageReferentielObjet(models.Model):
     """Une action ou un suivi touché par un passage, et ce qu'il en est advenu."""
 

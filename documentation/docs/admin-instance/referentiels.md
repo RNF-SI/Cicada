@@ -7,6 +7,9 @@ Les plans s'appuient sur quatre référentiels nationaux : les types d'action (*
 !!! tip "Mettre à jour CICADA change-t-il un référentiel ?"
     Non. Une nouvelle version d'un référentiel est livrée avec l'application, mais elle n'est **jamais appliquée d'elle-même** : tant que vous n'agissez pas, votre instance garde sa version en service. L'ordre est toujours le même : mise à jour de CICADA ([§ 6.9](mise-a-jour.md)), rien ne change ; puis votre décision sur cette page ; puis les choix des référents.
 
+!!! tip "Comment savoir qu'une nouvelle version est arrivée ?"
+    Après la mise à jour de CICADA qui l'apporte, chaque super admin reçoit **une seule** notification dans l'application, « **Nouvelle version disponible : …** », qui ouvre cette page (sans e-mail). Tant qu'une version livrée n'est pas en service, une pastille sur l'entrée « **Référentiels** » du menu d'administration en donne le nombre : elle reste tant que vous n'avez pas appliqué le passage. Les notes de version de la release l'annoncent aussi, dans une section « Nouvelle version de référentiel ».
+
 ## 6.10.1. La page « Référentiels »
 
 Ouvrez *Administration › Référentiels*. La page présente un bloc par référentiel, avec :

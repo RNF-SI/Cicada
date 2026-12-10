@@ -23,6 +23,7 @@ from .views_referentiels import (
 )
 from .views_referentiels_admin import (
     AttenteReferentielView, EtatReferentielsView, PassageReferentielView, RelancerReferentsView,
+    VersionsADeciderView,
 )
 from .views_referentiels_donnees import ReferentielDonneesCsvView, ReferentielsDonneesView
 from .views_planification_annuelle import (
@@ -92,6 +93,9 @@ urlpatterns = [
          name='referentiels-donnees-csv'),
     # #777 — page super-admin « Référentiels »
     path('referentiels/admin/', EtatReferentielsView.as_view(), name='referentiels-admin'),
+    # #956 — pastille du menu ; avant la route générique.
+    path('referentiels/admin/a-decider/', VersionsADeciderView.as_view(),
+         name='referentiels-admin-a-decider'),
     # #921 — avant la route générique, qui prendrait « attente » pour une action.
     path('referentiels/admin/<str:code>/attente/', AttenteReferentielView.as_view(),
          name='referentiels-admin-attente'),

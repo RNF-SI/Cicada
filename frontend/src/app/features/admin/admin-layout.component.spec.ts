@@ -11,6 +11,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { ErrorLogService } from '../../core/services/error-log.service';
 import { OrphansService } from '../../core/services/orphans.service';
 import { SystemUpdateService } from '../../core/services/system-update.service';
+import { ReferentielActionsService } from '../../core/services/referentiel-actions.service';
 import { HeaderComponent } from '../../shared/components/header/header.component';
 
 /** Le header est testé ailleurs : on le neutralise ici. */
@@ -28,13 +29,16 @@ describe('AdminLayoutComponent — version de l\'application (#646)', () => {
   let fixture: ComponentFixture<AdminLayoutComponent>;
   let component: AdminLayoutComponent;
   let getAppVersion: jest.Mock;
+  let rafraichirVersionsADecider: jest.Mock;
 
   /**
    * @param niveau rôle de l'utilisateur connecté
    * @param version réponse de l'API version (null = échec ou non chargée)
    */
-  async function setup(niveau: string, version: string | null = '0.1.48', isReferent = false) {
+  async function setup(niveau: string, version: string | null = '0.1.48', isReferent = false,
+                       versionsADecider = 0) {
     getAppVersion = jest.fn().mockReturnValue(of(version));
+    rafraichirVersionsADecider = jest.fn();
 
     await TestBed.resetTestingModule()
       .configureTestingModule({
@@ -75,6 +79,10 @@ describe('AdminLayoutComponent — version de l\'application (#646)', () => {
             },
           },
           { provide: SystemUpdateService, useValue: { getAppVersion } },
+          {
+            provide: ReferentielActionsService,
+            useValue: { versionsADecider: signal(versionsADecider), rafraichirVersionsADecider },
+          },
         ],
       })
       .overrideComponent(AdminLayoutComponent, {
@@ -135,5 +143,25 @@ describe('AdminLayoutComponent — version de l\'application (#646)', () => {
     expect(fixture.nativeElement.querySelector('.role-badge').textContent.trim()).toBe('Référent');
     expect(texte).toContain('Retour à l\'accueil');
     expect(texte).not.toMatch(/Referent|Revenir a mon compte|Acces modules/);
+  });
+
+  describe('#956 — pastille « Référentiels » : version livrée qui attend la décision', () => {
+    const lien = () => fixture.nativeElement.querySelector('a[href="/administration/referentiels"]');
+
+    it('affiche le nombre de versions à décider au super admin', async () => {
+      await setup('super_admin', '0.1.48', false, 2);
+      expect(rafraichirVersionsADecider).toHaveBeenCalled();
+      expect(lien().querySelector('.badge')?.textContent.trim()).toBe('2');
+    });
+
+    it('pas de pastille quand toutes les versions livrées sont en service', async () => {
+      await setup('super_admin', '0.1.48', false, 0);
+      expect(lien().querySelector('.badge')).toBeNull();
+    });
+
+    it('n\'interroge pas le serveur pour un admin organisme (page réservée)', async () => {
+      await setup('admin_og');
+      expect(rafraichirVersionsADecider).not.toHaveBeenCalled();
+    });
   });
 });

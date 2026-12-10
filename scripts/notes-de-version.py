@@ -12,11 +12,16 @@ fixe dit à l'administrateur comment mettre à jour et où trouver quoi faire si
 ça se passe mal — la page d'aide de l'instance étant servie par l'application,
 elle renvoie au guide sur GitHub.
 
+Une version de référentiel (Gestref, PressRef, TaxRef, HabRef) livrée depuis
+le tag de départ fait l'objet d'une section (#956) : elle ne s'applique pas
+seule, le super admin en décide dans *Administration › Référentiels*.
+
 `--a-savoir FICHIER` ajoute en tête un texte rédigé à la main : problème connu,
 changement de comportement, geste attendu de l'administrateur… Relire le
 résultat avant `gh release create vX.Y.Z --notes-file release.md`.
 """
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -61,6 +66,34 @@ def commits(depuis, jusqua):
     return [ligne for ligne in sortie.splitlines() if ligne.strip()]
 
 
+# #956 — dossiers des versions livrées, et ce que chacun versionne.
+REFERENTIELS = {
+    'backend/nomenclatures_data/referentiels_types_action/': "types d'action",
+    'backend/nomenclatures_data/referentiels_versions/pressref/': 'types de pression',
+    'backend/nomenclatures_data/referentiels_versions/taxref/': 'taxons',
+    'backend/nomenclatures_data/referentiels_versions/habref/': 'habitats',
+}
+
+
+def versions_livrees(rev):
+    """{code: (libellé, ce qu'elle versionne)} des versions livrées à `rev`."""
+    chemins = git('ls-tree', '-r', '--name-only', rev, '--', *REFERENTIELS).splitlines()
+    out = {}
+    for chemin in chemins:
+        if chemin.endswith('/version.json'):
+            meta = json.loads(git('show', f'{rev}:{chemin}'))
+            quoi = next(v for k, v in REFERENTIELS.items() if chemin.startswith(k))
+            out[meta['code']] = (meta.get('libelle') or meta['code'], quoi)
+    return out
+
+
+def nouveaux_referentiels(depuis, jusqua):
+    """Versions livrées à `jusqua` qui ne l'étaient pas à `depuis` (par code :
+    un dossier renommé ou corrigé n'est pas une nouvelle version)."""
+    avant = versions_livrees(depuis)
+    return [v for code, v in versions_livrees(jusqua).items() if code not in avant]
+
+
 def classer(sujets):
     nouveautes, corrections, technique, autres = [], [], [], []
     for ligne in sujets:
@@ -88,6 +121,14 @@ def notes(tag, depuis, a_savoir=None):
     morceaux = []
     if a_savoir:
         morceaux += ['## À savoir', '', a_savoir.strip(), '']
+    referentiels = nouveaux_referentiels(depuis, tag)
+    if referentiels:
+        morceaux += ['## Nouvelle version de référentiel', '',
+                     *(f'- **{libelle}** ({quoi})' for libelle, quoi in referentiels), '',
+                     'Elle ne s\'applique pas d\'elle-même : rien ne change dans les plans tant que le '
+                     'super admin ne l\'a pas décidé, dans *Administration › Référentiels* (simulation, '
+                     'puis passage). Il en est prévenu par une notification et une pastille sur ce menu.',
+                     '']
     for titre, lignes in (('Nouveautés', nouveautes), ('Corrections', corrections)):
         if lignes:
             morceaux += [f'## {titre}', '', *(f'- {ligne}' for ligne in lignes), '']

@@ -65,6 +65,9 @@
           @if (item.badgeSignal === 'orphansCount' && orphansCount() > 0) {
             <span class="badge">{{ orphansCount() > 99 ? '99+' : orphansCount() }}</span>
           }
+          @if (item.badgeSignal === 'referentielsCount' && referentielsCount() > 0) {
+            <span class="badge" [attr.title]="'admin.nav.referentielsADecider' | translate">{{ referentielsCount() }}</span>
+          }
         </a>
       }
     </nav>

@@ -244,6 +244,22 @@ export class ReferentielActionsService {
     this.compte.set(null);
   }
 
+  /** #956 — versions livrées qui ne sont pas en service (pastille « Référentiels » du menu). */
+  readonly versionsADecider = signal(0);
+
+  rafraichirVersionsADecider(): void {
+    this.http.get<{ total: number }>('/api/plans/referentiels/admin/a-decider/').subscribe({
+      next: r => this.versionsADecider.set(r.total),
+      error: () => this.versionsADecider.set(0),
+    });
+  }
+
+  /** Même règle que le serveur : une version livrée est à décider tant qu'elle est `applicable`. */
+  private noterVersionsADecider(referentiels: EtatReferentiel[]): void {
+    this.versionsADecider.set(
+      referentiels.reduce((n, r) => n + r.versions.filter(v => v.applicable).length, 0));
+  }
+
   aActualiser(planId?: number | null): Observable<ActionsAActualiserReponse> {
     const params: Record<string, string> = planId ? { plan: String(planId) } : {};
     return this.http.get<ActionsAActualiserReponse>(
@@ -292,7 +308,8 @@ export class ReferentielActionsService {
 
   // ── #777 — page super-admin « Référentiels » ─────────────────────────
   etatAdmin(): Observable<{ referentiels: EtatReferentiel[] }> {
-    return this.http.get<{ referentiels: EtatReferentiel[] }>('/api/plans/referentiels/admin/');
+    return this.http.get<{ referentiels: EtatReferentiel[] }>('/api/plans/referentiels/admin/')
+      .pipe(tap(r => this.noterVersionsADecider(r.referentiels)));
   }
 
   simulerAdmin(code: string, version: string): Observable<{ rapport: RapportPassage }> {
@@ -304,7 +321,10 @@ export class ReferentielActionsService {
       Observable<{ referentiels: EtatReferentiel[] }> {
     return this.http.post<{ referentiels: EtatReferentiel[] }>(
       `/api/plans/referentiels/admin/${code}/${action}/`, { version, sans_email: sansEmail })
-      .pipe(tap(() => this.rafraichirCompte()));
+      .pipe(tap(r => {
+        this.rafraichirCompte();
+        this.noterVersionsADecider(r.referentiels);
+      }));
   }
 
   /** #921 — ce qui attend encore le choix d'un référent, plan par plan. */

@@ -5,6 +5,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { ErrorLogService } from '../../core/services/error-log.service';
 import { OrphansService } from '../../core/services/orphans.service';
 import { SystemUpdateService } from '../../core/services/system-update.service';
+import { ReferentielActionsService } from '../../core/services/referentiel-actions.service';
 import { HeaderComponent } from '../../shared/components/header/header.component';
 import { filter } from 'rxjs/operators';
 import { TranslateModule } from '@ngx-translate/core';
@@ -37,6 +38,7 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
   private readonly errorLogService = inject(ErrorLogService);
   private readonly orphansService = inject(OrphansService);
   private readonly systemUpdateService = inject(SystemUpdateService);
+  private readonly referentielService = inject(ReferentielActionsService);
 
   readonly currentUser = this.authService.currentUser;
   readonly isSuperAdmin = this.authService.isSuperAdmin;
@@ -47,6 +49,9 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
 
   // Signal pour le badge des sites/plans orphelins
   readonly orphansCount = this.orphansService.count;
+
+  // #956 — versions de référentiel livrées qui attendent la décision du super admin
+  readonly referentielsCount = this.referentielService.versionsADecider;
 
   // Impersonation state
   readonly isImpersonating = this.authService.isImpersonating;
@@ -75,6 +80,9 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
     // Demarrer le rafraichissement du badge si super_admin
     if (this.isSuperAdmin()) {
       this.errorLogService.startAutoRefresh(60000);
+      // #956 — ne change qu'avec une mise à jour ou un passage : lu une fois,
+      // puis tenu à jour par la page « Référentiels ».
+      this.referentielService.rafraichirVersionsADecider();
     }
 
     // Badge orphelins : visible pour admin_og (ses sites) et super_admin (sites + plans)
@@ -136,7 +144,7 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
     { labelKey: 'admin.nav.serverLogs', icon: 'fi-rr-file-code', route: '/administration/logs-serveur', exactRole: 'super_admin' },
     { labelKey: 'admin.nav.rgpd', icon: 'fi-rr-shield-check', route: '/administration/rgpd', exactRole: 'super_admin' },
     { labelKey: 'admin.nav.settings', icon: 'fi-rr-settings', route: '/administration/parametres', exactRole: 'super_admin' },
-    { labelKey: 'admin.nav.referentiels', icon: 'fi-rr-book-alt', route: '/administration/referentiels', exactRole: 'super_admin' },
+    { labelKey: 'admin.nav.referentiels', icon: 'fi-rr-book-alt', route: '/administration/referentiels', exactRole: 'super_admin', badgeSignal: 'referentielsCount' },
     { labelKey: 'admin.nav.update', icon: 'fi-rr-refresh', route: '/administration/mise-a-jour', exactRole: 'super_admin' }
   ];
 
