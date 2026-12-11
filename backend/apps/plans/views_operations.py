@@ -1,8 +1,10 @@
 """
 Vues API REST pour les Opérations (Actions).
 """
+import logging
+
 from django.db import transaction
-from django.db.models import Q, Prefetch
+from django.db.models import F, Q, Prefetch
 from django.shortcuts import get_object_or_404
 
 from rest_framework import viewsets, permissions, status
@@ -37,7 +39,7 @@ from .reorder import do_reorder
 from .serializers_operations import (
     OperationSerializer, OperationListSerializer, OperationCreateSerializer,
     RealisationOperationAnneeSerializer, RealisationOperationAnneeOrganismeSerializer,
-    FonctionSerializer, FinanceurSerializer, PosteSerializer, PosteWriteSerializer, SuiviReglagesSerializer, SuiviDefaultsSerializer,
+    FonctionSerializer, FinanceurSerializer, PosteSerializer, PosteWriteSerializer, SuiviReglagesSerializer, SuiviDefaultsSerializer, VentilationDefaultsSerializer,
 )
 from .filters_operations import OperationFilter
 from drf_spectacular.types import OpenApiTypes
@@ -65,14 +67,13 @@ def _apply_metrique_grid(metrique, data):
 
 
 def operations_du_plan(plan, queryset):
-    """Opérations d'un plan, par métrique ou par indicateur (cf. `_operations_of_plan`)."""
-    return queryset.filter(
-        Q(metriques__id_indicateur__id_ne__id_olt__id_enjeu__id_pg=plan) |
-        Q(metriques__id_indicateur__id_resultat_attendu__id_oo__pressions__id_facteur_influence__enjeux__id_pg=plan) |
-        # #367 — actions rattachées directement à un indicateur (sans métrique)
-        Q(id_indicateur__id_ne__id_olt__id_enjeu__id_pg=plan) |
-        Q(id_indicateur__id_resultat_attendu__id_oo__pressions__id_facteur_influence__enjeux__id_pg=plan)
-    ).distinct()
+    """Opérations d'un plan, par tous les chemins de l'arborescence.
+
+    Même règle que les exports et le Bilan (`plan_operation_ids()`) : une action
+    d'un OO rattaché directement à un FCR, sans pression, est une action du plan
+    (#931).
+    """
+    return queryset.filter(pk__in=plan_operation_ids(plan))
 
 
 def payload_operations_du_plan(plan, operations):
@@ -83,10 +84,16 @@ def payload_operations_du_plan(plan, operations):
     #683), pour que la page d'un plan distant lise la même forme que l'API
     locale.
     """
+    from .serializers_operations import compute_operation_codes_for_plan
+
+    # #943 — un seul contexte pour toutes les actions : la numérotation du plan
+    # est calculée une fois (sans elle, chaque action la recalculait en entier)
+    # et les caches du sérialiseur (`_ops_a_actualiser`…) servent à toutes.
+    contexte = {'operation_codes': compute_operation_codes_for_plan(plan.pk)}
     grouped = defaultdict(list)
     for op in operations:
         key = op.id_type_action.label if op.id_type_action else 'Autre'
-        grouped[key].append(OperationListSerializer(op).data)
+        grouped[key].append(OperationListSerializer(op, context=contexte).data)
 
     groups = [
         {'type_action': key, 'operations': ops, 'count': len(ops)}
@@ -98,6 +105,9 @@ def payload_operations_du_plan(plan, operations):
         'groups': groups,
         'total': operations.count(),
     }
+
+
+logger = logging.getLogger(__name__)
 
 
 class OperationViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin, viewsets.ModelViewSet):
@@ -277,6 +287,7 @@ class OperationViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin
         """
         return operations_du_plan(plan, self.queryset)
 
+    @extend_schema(responses=VentilationDefaultsSerializer)
     @action(detail=False, methods=['get'], url_path=r'ventilation-defaults/(?P<plan_id>\d+)')
     def ventilation_defaults(self, request, plan_id=None):
         """
@@ -285,24 +296,42 @@ class OperationViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin
 
         Le paramétrage du tableau de programmation (mode de ventilation, cases
         « déclinaison par type de coût », « déclinaison par type de poste » et
-        « coût salarial automatique ») est
+        « coût salarial automatique », choix « Par année » / « Globale sur la
+        période ») est
         en pratique le même pour toutes les actions d'un plan : on renvoie donc
-        celui de la dernière action saisie / modifiée, pour que le formulaire de
-        création n'ait pas à le re-saisir à chaque fois. Sans action existante,
-        renvoie les valeurs par défaut du modèle.
+        celui de la dernière action dont la programmation a été enregistrée, pour
+        que le formulaire de création n'ait pas à le re-saisir à chaque fois
+        (#930). Sans action dans le plan : celui de la version précédente ; sans
+        rien à reprendre, les valeurs par défaut du modèle.
 
         GET /api/plans/operations/ventilation-defaults/{plan_id}/
         """
         plan = get_object_or_404(PlanGestion, id_pg=plan_id)
         assert_plan_access(request.user, plan)
-        last = self._operations_of_plan(plan).order_by('-date_maj', '-id_operation').first()
+        # #930 — la référence est la dernière action dont la PROGRAMMATION a été
+        # enregistrée (formulaire, import) : lier une action à un indicateur la
+        # modifie sans la rendre « dernière ». Les actions d'avant #930 n'ont pas
+        # cette date : elles passent après, départagées par leur modification.
+        # Plan sans action : la version précédente (plan parent), puis la sienne.
+        ordre = (F('date_maj_programmation').desc(nulls_last=True), '-date_maj', '-id_operation')
+        last, source, vus = None, plan, set()
+        while source is not None and source.pk not in vus:
+            vus.add(source.pk)
+            last = self._operations_of_plan(source).order_by(*ordre).first()
+            if last is not None:
+                break
+            source = source.plan_parent
         return Response({
             'plan_id': int(plan_id),
             'source_operation_id': last.id_operation if last else None,
+            'source_operation_libelle': last.libelle if last else None,
+            'source_plan_parent': bool(last) and source.pk != plan.pk,
             'ventilation_mode': last.ventilation_mode if last else 'none',
             'declinaison_par_type_cout': last.declinaison_par_type_cout if last else True,
             'declinaison_par_poste': last.temps_par_poste() if last else False,
             'cout_salarial_auto': last.cout_salarial_auto if last else True,
+            # #930 (retour du 04/12) — « Par année » / « Globale sur la période ».
+            'programmation_globale': last.programmation_globale if last else False,
         })
 
     @extend_schema(responses=SuiviDefaultsSerializer)
@@ -776,11 +805,25 @@ class OperationViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Récupère le type indicateur "réponse" si possible, sinon réutilise celui du parent.
+        # Un indicateur de réponse se reconnaît à son type, et à lui seul : sans
+        # lui — ou avec celui de son parent, l'ancien repli —, il passerait pour
+        # un indicateur d'état ou de pression du niveau d'exigence ou du résultat
+        # attendu sous lequel il est rangé. Le type est livré avec les
+        # nomenclatures, rechargées à chaque démarrage : s'il manque, on refuse.
         from apps.core.models import Nomenclature
         type_ind_reponse = Nomenclature.objects.filter(
             id_type__mnemonique='TYPE_INDICATEUR', mnemonique='REPONSE',
         ).first()
+        if type_ind_reponse is None:
+            logger.error(
+                "Nomenclature TYPE_INDICATEUR / REPONSE absente : indicateur de "
+                "réponse non créé (action %s)", operation.pk)
+            return Response(
+                {'detail': "Le type d'indicateur « Réponse » est absent des "
+                           "nomenclatures de l'instance : l'indicateur de réponse "
+                           "n'a pas été créé. Prévenez l'administrateur."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 
         # #477 — un indicateur ne doit avoir QU'UN seul parent (cf. Indicateur.clean()).
         # On recopie donc le parent NE/RA de l'indicateur source en privilégiant le NE
@@ -795,7 +838,7 @@ class OperationViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin
         with transaction.atomic():
             new_ind = Indicateur.objects.create(
                 nom_indicateur=nom_indicateur,
-                type_indicateur=type_ind_reponse or parent_ind.type_indicateur,
+                type_indicateur=type_ind_reponse,
                 id_utilisateur_ajout=request.user,
                 **parent_kwargs,
             )

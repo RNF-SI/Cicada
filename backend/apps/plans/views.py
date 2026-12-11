@@ -76,7 +76,10 @@ from apps.users.permissions import (
 )
 from apps.users.pagination import StandardPagination
 from .permissions import CanCreatePlan, CanModifyOnlyDraftPlan, PeutEcrireLePlan
-from .access import user_can_access_plan, user_can_manage_plan, user_can_write_plan
+from .access import (
+    ids_indicateurs_reponse, plan_operation_ids, user_can_access_plan,
+    user_can_manage_plan, user_can_write_plan,
+)
 from .exploration import LectureExplorationMixin
 
 
@@ -270,9 +273,12 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         org_ids = list(plan.organismes_redacteurs.values_list('uuid_og', flat=True))
 
         from django.db import transaction
+        from .suivi_porte import confirmation_donnee, refuser_suppression_plan_si_suivi
         from .suivi_version import rendre_suivi
         with transaction.atomic():
             rendre_suivi(plan)  # #803 — le suivi du rang revient à la version précédente
+            # #940 — le suivi que personne ne reprend ne part pas sans confirmation.
+            refuser_suppression_plan_si_suivi(plan, confirme=confirmation_donnee(request))
             plan.delete()
 
         # #830 — le plan est supprimé : une notification en échec ne doit pas
@@ -364,6 +370,9 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 # #840 — sinon `has_draft_child()` faisait une requête par plan.
                 _a_brouillon_enfant=Exists(PlanGestion.objects.filter(
                     plan_parent=OuterRef('pk'), statut='draft')),
+                # #939 — idem pour `est_remplacee()`.
+                _remplacee=Exists(PlanGestion.objects.filter(
+                    plan_parent=OuterRef('pk'), rang=OuterRef('rang'))),
             )
         else:
             queryset = self.queryset
@@ -483,9 +492,25 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         - une valeur valide → pose/remplace le lien (après validation serveur) ;
         - `null` / `0` / chaîne vide → retire le lien (plan redevenu indépendant).
         Si la clé est absente du payload, le rattachement courant est inchangé.
-        """
-        plan = serializer.save(id_utilisateur_maj=self.request.user)
 
+        #954 — un changement de dates décale ou non la programmation des
+        actions (`programmation_dates`) et efface, une fois confirmé, le suivi
+        des années touchées (`dates_plan`) : contrôlé avant l'enregistrement,
+        appliqué dans la même transaction.
+        """
+        from django.db import transaction
+
+        from . import dates_plan
+
+        with transaction.atomic():
+            changement = dates_plan.preparer(serializer.instance, serializer.validated_data, self.request)
+            plan = serializer.save(id_utilisateur_maj=self.request.user)
+            if changement is not None:
+                dates_plan.appliquer(changement, acteur=self.request.user)
+            self._maj_plan_parent(plan)
+
+    def _maj_plan_parent(self, plan):
+        """#506 — rattachement au plan du rang précédent (voir `perform_update`)."""
         if 'plan_parent_id' not in self.request.data:
             return
 
@@ -1267,6 +1292,53 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
             return Response({'error': 'Utilisateur non trouvé'},
                           status=status.HTTP_404_NOT_FOUND)
 
+    @extend_schema(
+        summary='Effet d\'un changement de dates sur les actions (#954)',
+        description=(
+            "Avant de changer les dates du plan : pour chaque choix (« decaler » la "
+            "programmation, ou la « conserver » sur ses années), la programmation qui "
+            "sera effacée et le suivi qui sera effacé. `choix_requis` : la première année "
+            "change et une action porte de la programmation saisie ; sinon seul « conserver » "
+            "est rendu. Le changement s'enregistre par la modification du plan, avec "
+            "`programmation_dates` et, si du suivi est effacé, `?effacer_suivi=1`. Le suivi "
+            "n'est détaillé qu'à qui peut le lire (`suivi_masque`)."),
+        parameters=[
+            OpenApiParameter('debut', OpenApiTypes.INT, OpenApiParameter.QUERY, required=True,
+                             description='Nouvelle première année'),
+            OpenApiParameter('fin', OpenApiTypes.INT, OpenApiParameter.QUERY, required=True,
+                             description='Nouvelle dernière année'),
+        ],
+        responses={200: inline_serializer('ApercuDatesPlan', {
+            'choix_requis': drf_serializers.BooleanField(),
+            'modes': drf_serializers.DictField(child=inline_serializer('EffetDatesPlan', {
+                'decalage': drf_serializers.IntegerField(),
+                'programmation_perdue': drf_serializers.ListField(child=drf_serializers.DictField()),
+                'suivi': drf_serializers.ListField(child=drf_serializers.DictField()),
+                'suivi_masque': drf_serializers.BooleanField(),
+                'porte_du_suivi': drf_serializers.BooleanField(),
+            })),
+        }), 400: OpenApiResponse(response=ERREUR_SERIALIZER, description='Années absentes ou invalides')},
+    )
+    @action(detail=True, methods=['get'], url_path='apercu-dates')
+    def apercu_dates(self, request, pk=None):
+        """#954 — GET /api/plans/plans/{id}/apercu-dates/?debut=&fin=
+
+        Pas `annee_debut` / `annee_fin` : ce sont des filtres de la liste des
+        plans, que `get_object()` appliquerait (404)."""
+        from . import dates_plan
+
+        plan = self.get_object()
+        try:
+            debut = int(request.query_params.get('debut', ''))
+            fin = int(request.query_params.get('fin', ''))
+        except ValueError:
+            return Response({'detail': "debut et fin sont attendues (années)."},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if fin < debut:
+            return Response({'detail': "L'année de fin précède l'année de début."},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response(dates_plan.apercu(plan, debut, fin, request.user))
+
     @action(detail=True, methods=['get'], url_path='mindmap')
     def mindmap(self, request, pk=None):
         """
@@ -1277,7 +1349,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         plan = self.get_object()
 
         from .models_enjeux import (
-            Enjeu, FacteurInfluence, Pression,
+            Enjeu, FacteurInfluence, Pression, pressions_du_facteur,
             ObjectifLongTerme, NiveauExigence,
             ObjectifOperationnel, ResultatAttendu
         )
@@ -1308,6 +1380,16 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                     'facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__metriques__mesures',
                     'facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__metriques__operations',
                     'facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__operations',
+                    # #932 — pressions liées au facteur.
+                    'facteurs_influence__pressions__cor_facteurs',
+                    'facteurs_influence__cor_pressions__id_pression__cor_facteurs',
+                    'facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__metriques__mesures',
+                    'facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__metriques__operations',
+                    'facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__operations',
+                    # #337 / #931 — OO rattachés directement à l'enjeu / FCR, sans pression.
+                    'objectifs_operationnels_directs__resultats_attendus__indicateurs__metriques__mesures',
+                    'objectifs_operationnels_directs__resultats_attendus__indicateurs__metriques__operations',
+                    'objectifs_operationnels_directs__resultats_attendus__indicateurs__operations',
                 )
                 .order_by('id_enjeu')
             )
@@ -1322,13 +1404,22 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 ),
             )
 
+            # Un indicateur de réponse appartient à son action : rangé sous le
+            # même niveau d'exigence ou résultat attendu pour le contexte, il
+            # n'est ni un indicateur d'état ni un indicateur de pression et ne
+            # prend pas place dans leurs colonnes (même règle que l'arborescence
+            # de l'enjeu, #477).
+            ids_reponse = ids_indicateurs_reponse(plan)
+
             def build_indicateur_node(ind, branche):
                 """Build an indicateur node with metriques and their operations nested.
 
                 `branche` (#591) distingue la branche « état actuel → OLT → NE »
-                de la branche « facteur → pression → OO → RA » : les deux portent
-                des indicateurs et des métriques, mais forment des colonnes
-                distinctes (couleur et libellé) dans le tableau d'arborescence.
+                (`etat`, indicateurs d'état) de la branche « facteur → pression
+                → OO → RA » (`pression`, indicateurs de pression) : les deux
+                portent des indicateurs et des métriques, mais forment des
+                colonnes distinctes (couleur et libellé) dans le tableau
+                d'arborescence.
                 """
                 ind_node = {
                     'name': ind.nom_indicateur,
@@ -1337,6 +1428,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                     'id': ind.id_indicateur,
                     'children': []
                 }
+                sous_metrique = set()
                 for met in ind.metriques.all():
                     met_node = {
                         'name': met.nom_metrique,
@@ -1346,6 +1438,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                         'children': [],
                     }
                     for op in met.operations.all():
+                        sous_metrique.add(op.id_operation)
                         met_node['children'].append({
                             'name': op.libelle,
                             'entityType': 'operation',
@@ -1354,13 +1447,41 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                     ind_node['children'].append(met_node)
                 # #567 — actions rattachées directement à l'indicateur (#367),
                 # sans passer par une métrique : les afficher aussi dans l'arbre.
+                # #936 — le formulaire rattache aussi à l'indicateur une action
+                # qui passe par une de ses métriques (#367/#398) : elle est déjà
+                # affichée sous la métrique, ne pas la répéter (même règle que
+                # l'export de l'arborescence).
                 for op in ind.operations.all():
+                    if op.id_operation in sous_metrique:
+                        continue
                     ind_node['children'].append({
                         'name': op.libelle,
                         'entityType': 'operation',
                         'id': op.id_operation,
                     })
                 return ind_node
+
+            def build_oo_node(oo):
+                """OO → RA → indicateurs de pression (→ métriques → actions)."""
+                oo_node = {
+                    'name': oo.libelle,
+                    'entityType': 'oo',
+                    'id': oo.id_oo,
+                    'children': []
+                }
+                for ra in oo.resultats_attendus.all():
+                    ra_node = {
+                        'name': ra.libelle,
+                        'entityType': 'resultat_attendu',
+                        'id': ra.id_ra,
+                        'children': []
+                    }
+                    for ind in ra.indicateurs.all():
+                        if ind.pk in ids_reponse:
+                            continue
+                        ra_node['children'].append(build_indicateur_node(ind, 'pression'))
+                    oo_node['children'].append(ra_node)
+                return oo_node
 
             for enjeu in enjeux:
                 is_fcr = enjeu.id_categorie and enjeu.id_categorie.mnemonique == 'FCR'
@@ -1376,41 +1497,77 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 # #416 — on construit d'abord les facteurs dans une liste, mais
                 # on les rattache APRÈS l'état de l'enjeu (état actuel en premier).
                 facteur_nodes = []
+                oo_ranges = set()
+
+                # #948 — un OO rattaché à plusieurs couples facteur / pression
+                # de cet enjeu n'est pas répété (avec tout son sous-arbre) sous
+                # chacun : il forme un nœud `liens_oo` qui porte ses couples,
+                # affichés à sa gauche, puis l'OO une seule fois.
+                couples = []  # (facteur, pression) dans l'ordre d'affichage
                 for facteur in enjeu.facteurs_influence.all():
-                    facteur_node = {
-                        'name': facteur.libelle,
-                        'entityType': 'facteur',
-                        'id': facteur.id_facteur_influence,
-                        'children': []
-                    }
-                    for pression in facteur.pressions.all():
-                        pression_node = {
-                            'name': pression.libelle,
-                            'entityType': 'pression',
-                            'id': pression.id_pression,
-                            'children': []
-                        }
-                        # OO branch (nested under pression)
+                    # #932 — et les pressions liées à ce facteur.
+                    pressions = list(pressions_du_facteur(facteur))
+                    couples.append((facteur, pressions))
+                liens_par_oo, oos = {}, {}
+                for facteur, pressions in couples:
+                    for pression in pressions:
                         for oo in pression.objectifs_operationnels.all():
-                            oo_node = {
-                                'name': oo.libelle,
-                                'entityType': 'oo',
-                                'id': oo.id_oo,
-                                'children': []
-                            }
-                            for ra in oo.resultats_attendus.all():
-                                ra_node = {
-                                    'name': ra.libelle,
-                                    'entityType': 'resultat_attendu',
-                                    'id': ra.id_ra,
-                                    'children': []
-                                }
-                                for ind in ra.indicateurs.all():
-                                    ra_node['children'].append(build_indicateur_node(ind, 'reponse'))
-                                oo_node['children'].append(ra_node)
-                            pression_node['children'].append(oo_node)
+                            oos.setdefault(oo.id_oo, oo)
+                            liens_par_oo.setdefault(oo.id_oo, []).append((facteur, pression))
+                partages = {i for i, liens in liens_par_oo.items() if len(liens) > 1}
+
+                def noeud_simple(type_, objet, nom):
+                    return {'name': nom, 'entityType': type_, 'id': objet, 'children': []}
+
+                for facteur, pressions in couples:
+                    facteur_node = noeud_simple('facteur', facteur.id_facteur_influence, facteur.libelle)
+                    for pression in pressions:
+                        pression_node = noeud_simple('pression', pression.id_pression, pression.libelle)
+                        oos_pression = list(pression.objectifs_operationnels.all())
+                        # OO branch (nested under pression)
+                        for oo in oos_pression:
+                            oo_ranges.add(oo.id_oo)
+                            if oo.id_oo not in partages:
+                                pression_node['children'].append(build_oo_node(oo))
+                        # Pression dont tous les OO sont partagés : elle figure
+                        # dans leurs groupes, pas une fois de plus vide ici.
+                        if oos_pression and not pression_node['children']:
+                            continue
                         facteur_node['children'].append(pression_node)
+                    if pressions and not facteur_node['children']:
+                        continue
                     facteur_nodes.append(facteur_node)
+
+                for id_oo in liens_par_oo:  # ordre de première apparition
+                    if id_oo not in partages:
+                        continue
+                    facteur_nodes.append({
+                        'name': oos[id_oo].libelle,
+                        'entityType': 'liens_oo',
+                        'id': id_oo,
+                        'liens': [
+                            {
+                                'facteur': noeud_simple('facteur', f.id_facteur_influence, f.libelle),
+                                'pression': noeud_simple('pression', p.id_pression, p.libelle),
+                            }
+                            for f, p in liens_par_oo[id_oo]
+                        ],
+                        'children': [build_oo_node(oos[id_oo])],
+                    })
+
+                # #931 — OO rattachés directement à l'enjeu / FCR (#337) : un FCR
+                # se saisit sans facteur d'influence ni pression. Enfants directs
+                # de l'enjeu, après les facteurs ; l'écran les aligne sur la
+                # colonne des OO. Un OO déjà rangé sous une pression de cet
+                # enjeu n'est pas répété (même règle que l'export).
+                oo_directs_nodes = [
+                    build_oo_node(oo)
+                    for oo in sorted(
+                        enjeu.objectifs_operationnels_directs.all(),
+                        key=lambda o: (o.ordre, o.id_oo),
+                    )
+                    if oo.id_oo not in oo_ranges
+                ]
 
                 # État de l'enjeu -> OLT branch
                 # Build a virtual "état de l'enjeu" node from the etat_enjeu text field
@@ -1437,6 +1594,8 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                             'children': []
                         }
                         for ind in ne.indicateurs.all():
+                            if ind.pk in ids_reponse:
+                                continue
                             ne_node['children'].append(build_indicateur_node(ind, 'etat'))
                         olt_node['children'].append(ne_node)
 
@@ -1444,6 +1603,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 # #416 — état actuel d'abord, puis les facteurs d'influence
                 enjeu_node['children'].append(etat_node)
                 enjeu_node['children'].extend(facteur_nodes)
+                enjeu_node['children'].extend(oo_directs_nodes)
 
                 root['children'].append(enjeu_node)
 
@@ -1492,21 +1652,15 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
             ObjectifLongTerme, NiveauExigence,
             ObjectifOperationnel, ResultatAttendu,
         )
-        from django.db.models import Q, Prefetch
+        from django.db.models import Prefetch
         from .models_indicateurs import Indicateur, Metrique
         from .models_operations import Operation
 
-        # Collect all operations belonging to this plan (via M2M metriques)
+        # Actions du plan par tous les chemins de l'arborescence — OO rattaché
+        # directement à un FCR compris (#931) : même règle que les exports.
         operations = (
             Operation.objects
-            .filter(
-                Q(metriques__id_indicateur__id_ne__id_olt__id_enjeu__id_pg=plan) |
-                Q(metriques__id_indicateur__id_resultat_attendu__id_oo__pressions__id_facteur_influence__enjeux__id_pg=plan) |
-                # #567 — actions rattachées directement à un indicateur (#367)
-                Q(id_indicateur__id_ne__id_olt__id_enjeu__id_pg=plan) |
-                Q(id_indicateur__id_resultat_attendu__id_oo__pressions__id_facteur_influence__enjeux__id_pg=plan)
-            )
-            .distinct()
+            .filter(pk__in=plan_operation_ids(plan))
             .select_related(
                 'id_indicateur',
                 'id_indicateur__id_ne',
@@ -1515,6 +1669,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 'id_indicateur__id_ne__id_olt__id_enjeu__id_categorie',
                 'id_indicateur__id_resultat_attendu',
                 'id_indicateur__id_resultat_attendu__id_oo',
+                'id_indicateur__id_resultat_attendu__id_oo__id_enjeu__id_categorie',
             )
             .prefetch_related(
                 'id_indicateur__id_resultat_attendu__id_oo__pressions__id_facteur_influence__enjeux',
@@ -1526,6 +1681,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                     'id_indicateur__id_ne__id_olt__id_enjeu__id_categorie',
                     'id_indicateur__id_resultat_attendu',
                     'id_indicateur__id_resultat_attendu__id_oo',
+                    'id_indicateur__id_resultat_attendu__id_oo__id_enjeu__id_categorie',
                 ).prefetch_related(
                     'id_indicateur__id_resultat_attendu__id_oo__pressions__id_facteur_influence__enjeux',
                 ))
@@ -1591,20 +1747,43 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
             # M2M: pick first pression (prefetched)
             oo_pressions = list(oo.pressions.all())
             pression = oo_pressions[0] if oo_pressions else None
-            if not pression:
-                return None
-            facteur = pression.id_facteur_influence
-            # #552 — facteur partagé entre plusieurs enjeux (M2M) : on retient le
-            # premier lié, comme pour la pression ci-dessus (chemin d'ascendance).
-            enjeu = facteur.enjeux.first()
+            if pression:
+                facteur = pression.id_facteur_influence
+                # #552 — facteur partagé entre plusieurs enjeux (M2M) : on retient le
+                # premier lié, comme pour la pression ci-dessus (chemin d'ascendance).
+                enjeu = facteur.enjeux.first()
+            else:
+                # #337 / #931 — OO rattaché directement à l'enjeu / FCR : le
+                # chemin remonte de l'OO à l'enjeu, sans facteur ni pression.
+                facteur = None
+                enjeu = oo.id_enjeu
             if not enjeu:
                 return None
             is_fcr = enjeu.id_categorie and enjeu.id_categorie.mnemonique == 'FCR'
+            enjeu_node = {
+                'name': enjeu.intitule_court or enjeu.libelle,
+                'entityType': 'fcr' if is_fcr else 'enjeu',
+                'id': enjeu.id_enjeu,
+            }
+            if pression:
+                parents_oo = [{
+                    'name': pression.libelle,
+                    'entityType': 'pression',
+                    'id': pression.id_pression,
+                    'children': [{
+                        'name': facteur.libelle,
+                        'entityType': 'facteur',
+                        'id': facteur.id_facteur_influence,
+                        'children': [enjeu_node],
+                    }]
+                }]
+            else:
+                parents_oo = [enjeu_node]
 
             return {
                 'name': ind.nom_indicateur,
                 'entityType': 'indicateur',
-                'branche': 'reponse',
+                'branche': 'pression',
                 'id': ind.id_indicateur,
                 'children': [{
                     'name': ra.libelle,
@@ -1614,21 +1793,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                         'name': oo.libelle,
                         'entityType': 'oo',
                         'id': oo.id_oo,
-                        'children': [{
-                            'name': pression.libelle,
-                            'entityType': 'pression',
-                            'id': pression.id_pression,
-                            'children': [{
-                                'name': facteur.libelle,
-                                'entityType': 'facteur',
-                                'id': facteur.id_facteur_influence,
-                                'children': [{
-                                    'name': enjeu.intitule_court or enjeu.libelle,
-                                    'entityType': 'fcr' if is_fcr else 'enjeu',
-                                    'id': enjeu.id_enjeu,
-                                }]
-                            }]
-                        }]
+                        'children': parents_oo,
                     }]
                 }]
             }
@@ -1641,7 +1806,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
             return {
                 'name': met.nom_metrique,
                 'entityType': 'metrique',
-                'branche': 'reponse',
+                'branche': 'pression',
                 'id': met.id_metrique,
                 'children': [node]
             }
@@ -1654,13 +1819,19 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 return build_ind_oo_ancestry(ind)
             return None
 
+        # Les indicateurs de réponse mesurent l'action : ils ne la rattachent
+        # pas à l'arborescence (voir `mindmap`).
+        ids_reponse = ids_indicateurs_reponse(plan)
+
         # Build operation nodes — group all métriques under each operation
         for op in operations:
             ancestry_children = []
+            indicateurs_par_metrique = set()
             for met in op.metriques.all():
                 ind = met.id_indicateur
-                if not ind:
+                if not ind or ind.pk in ids_reponse:
                     continue
+                indicateurs_par_metrique.add(ind.pk)
                 if ind.id_ne:
                     ancestry_children.append(build_olt_ancestry(met))
                 elif ind.id_resultat_attendu:
@@ -1668,8 +1839,13 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                     if node:
                         ancestry_children.append(node)
             # #567 — action rattachée directement à un indicateur (#367), sans
-            # métrique : son ascendance part du nœud indicateur.
-            if op.id_indicateur:
+            # métrique : son ascendance part du nœud indicateur. #936 — pas si
+            # une métrique de ce même indicateur porte déjà l'action.
+            if (
+                op.id_indicateur
+                and op.id_indicateur_id not in ids_reponse
+                and op.id_indicateur_id not in indicateurs_par_metrique
+            ):
                 node = build_ancestry_from_indicateur(op.id_indicateur)
                 if node:
                     ancestry_children.append(node)
@@ -1716,6 +1892,12 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         if plan.has_draft_child():
             return Response(
                 {'error': "Un brouillon est déjà en cours sur ce plan. Validez ou supprimez le brouillon existant avant d'en créer un nouveau."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if plan.est_remplacee():  # #939
+            return Response(
+                {'error': PlanGestion.MESSAGE_VERSION_REMPLACEE},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -2765,6 +2947,12 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
+        if plan.est_remplacee():  # #939
+            return Response(
+                {'error': PlanGestion.MESSAGE_VERSION_REMPLACEE},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         # Année de fin renseignée.
         if not plan.annee_fin:
             return Response(
@@ -3054,8 +3242,11 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
             # deviendraient des racines orphelines).
             # #803 — La version qui porte le suivi du rang le rend à la
             # précédente au lieu de l'emporter dans la cascade.
+            from .suivi_porte import confirmation_donnee, refuser_suppression_plan_si_suivi
             from .suivi_version import rendre_suivi
             rendre_suivi(plan)
+            # #940 — le suivi que personne ne reprend ne part pas sans confirmation.
+            refuser_suppression_plan_si_suivi(plan, confirme=confirmation_donnee(request))
             plan.children.update(plan_parent=parent)
             plan.delete()
             # Renuméroter les versions restantes de la chaîne, par rang.
@@ -3134,6 +3325,12 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
             return Response(
                 {'error': "Un brouillon est déjà en cours sur ce plan. Validez ou supprimez le brouillon existant avant d'en créer un nouveau."},
                 status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if plan.est_remplacee():  # #939
+            return Response(
+                {'error': PlanGestion.MESSAGE_VERSION_REMPLACEE},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         from apps.core.models import Nomenclature
@@ -3220,6 +3417,12 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
             return Response(
                 {'error': "Un brouillon est déjà en cours sur ce plan. Validez ou supprimez le brouillon existant avant d'en créer un nouveau."},
                 status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if plan.est_remplacee():  # #939
+            return Response(
+                {'error': PlanGestion.MESSAGE_VERSION_REMPLACEE},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         # Récupérer la nomenclature EVAL_MI_PARCOURS

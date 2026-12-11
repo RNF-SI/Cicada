@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from .adhesion import (ESSAIS_MAX, EchecEnrolement, code_correct, enroler_sur_hub,
                        envoyer_message_contact, notifier_nouvelle_demande, normaliser_code)
+from .arriere_plan import apres_reponse
 from .models import AdhesionHub, Instance
 from .serializers import (ConfirmationSerializer, ContactSerializer, DeclarationSerializer,
                           DemandeAdhesionSerializer, InstanceSerializer)
@@ -76,6 +77,13 @@ def get_client_ip(request):
     return remote
 
 
+def _texte(valeur, longueur=200):
+    """Texte libre reçu d'une instance, borné à la taille de la colonne ; `None` s'il est vide."""
+    if not isinstance(valeur, str):
+        return None
+    return valeur.strip()[:longueur] or None
+
+
 @csrf_exempt
 @api_view(['POST'])
 @permission_classes([AllowAny])
@@ -101,11 +109,12 @@ def register_instance(request):
         return Response({'status': 'already_registered'}, status=200)
 
     instance = Instance(token_empreinte=empreinte, version=data.get('version', 'unknown'), ip_address=ip,
-                        rgpd_consent=bool(data.get('rgpd_consent', False)))
+                        rgpd_consent=bool(data.get('rgpd_consent', False)),
+                        # Nom d'un organisme, pas d'une personne : il ne dépend pas du consentement.
+                        structure_name=_texte(data.get('structure_name')))
     if instance.rgpd_consent:
-        instance.admin_name = data.get('admin_name')
-        instance.admin_email = data.get('admin_email')
-        instance.structure_name = data.get('structure_name')
+        instance.admin_name = _texte(data.get('admin_name'))
+        instance.admin_email = _texte(data.get('admin_email'))
         instance.rgpd_consent_date = timezone.now()
     instance.save()
     logger.info("Instance %s enregistrée (v%s, IP %s, structure déclarée : %s)",
@@ -161,17 +170,33 @@ def check_version(request):
     })
 
 
-def _effacer_donnees_personnelles(instance):
+def _retirer_contact(instance):
+    """Efface la personne à prévenir : la seule donnée personnelle, tenue par le consentement."""
+    if instance.rgpd_consent or instance.admin_name or instance.admin_email:
+        instance.rgpd_withdrawal_date = timezone.now()
     instance.admin_name = None
     instance.admin_email = None
-    instance.structure_name = None
     instance.rgpd_consent = False
+
+
+def _effacer_donnees_personnelles(instance):
+    """Effacement complet (DELETE) : le contact et le nom de l'organisme."""
+    _retirer_contact(instance)
     instance.rgpd_withdrawal_date = timezone.now()
+    instance.structure_name = None
 
 
 @api_view(['GET', 'PATCH', 'DELETE'])
 def instance_me(request):
-    """Infos (GET), mise à jour des coordonnées déclarées (PATCH) ou effacement RGPD (DELETE)."""
+    """Infos (GET), mise à jour de ce que l'instance déclare (PATCH) ou effacement complet (DELETE).
+
+    Deux informations de nature différente : le nom de l'organisme, qui ne
+    désigne pas une personne et se garde sans consentement, et la personne à
+    prévenir (nom, e-mail), gardée seulement avec `rgpd_consent`. Sans
+    consentement, PATCH efface le contact et garde le nom **que l'instance
+    envoie** : une instance d'avant cette séparation, qui n'envoie pas de nom
+    sans consentement, voit donc tout effacé comme avant.
+    """
     instance = request.user
 
     if request.method == 'DELETE':
@@ -198,9 +223,10 @@ def instance_me(request):
                 if champ in donnees:
                     setattr(instance, champ, donnees[champ] or None)
         else:
-            _effacer_donnees_personnelles(instance)
+            _retirer_contact(instance)
+            instance.structure_name = donnees.get('structure_name') or None
         instance.save()
-        logger.info("Instance %s : coordonnées mises à jour (IP %s, structure déclarée : %s)",
+        logger.info("Instance %s : déclaration mise à jour (IP %s, structure déclarée : %s)",
                     instance.id_court, get_client_ip(request), instance.structure_name or '—')
 
     return Response(InstanceSerializer(instance).data)
@@ -232,6 +258,12 @@ def adhesion_hub(request):
             'code_expire_le': (adhesion.code_expire_le.isoformat()
                                if adhesion.statut == AdhesionHub.CODE_ENVOYE and adhesion.code_expire_le
                                else None),
+            # #923 — l'instance vérifie que la demande enregistrée porte bien
+            # les jetons qu'elle a gardés (réponse à sa demande perdue en
+            # route). Des empreintes qu'elle a elle-même envoyées : rien n'est
+            # révélé, et elles ne permettent pas de retrouver un jeton.
+            'empreinte_depot': adhesion.empreinte_depot,
+            'empreinte_lecture': adhesion.empreinte_lecture,
         })
 
     serializer = DemandeAdhesionSerializer(data=request.data)
@@ -279,7 +311,9 @@ def adhesion_hub(request):
     adhesion.traitee_le = None
     adhesion.traitee_par = ''
     adhesion.save()
-    notifier_nouvelle_demande(adhesion)
+    # Après la réponse : l'instance n'attend que quelques secondes, un serveur
+    # d'e-mails lent lui faisait abandonner une demande pourtant enregistrée.
+    apres_reponse(notifier_nouvelle_demande, adhesion)
 
     return Response({
         'statut': adhesion.statut,

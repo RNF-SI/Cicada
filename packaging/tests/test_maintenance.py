@@ -31,6 +31,13 @@ sys.path.insert(0, str(RACINE_PAQUET / 'usr/share/cicada/maintenance'))
 
 import cicada_maintenance as cm  # noqa: E402
 
+# Outil de sauvegarde de l'image (cicada-db) : sa partie fichiers déposés est
+# jouée pour de vrai par le serveur simulé (#922), sans base de données.
+_spec = importlib.util.spec_from_file_location(
+    'cicada_db', pathlib.Path(__file__).resolve().parents[2] / 'backend' / 'docker' / 'cicada_db.py')
+cicada_db = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(cicada_db)
+
 BACKEND = 'ghcr.io/rnf-si/cicada-backend'
 FRONTEND = 'ghcr.io/rnf-si/cicada-frontend'
 SERVICES = {
@@ -64,6 +71,11 @@ class Serveur:
         self.archives_illisibles = set()  # sauvegardes dont la restauration échoue
         self.sans_outil = set()         # versions dont l'image n'a pas cicada-db (antérieures à #796)
         self.paquet = depart
+        # Fichiers déposés (volume /app/media du conteneur web)
+        self.media = racine / 'media'
+        (self.media / 'plans' / '42').mkdir(parents=True, exist_ok=True)
+        (self.media / 'plans' / '42' / 'plan.pdf').write_bytes(b'%PDF ' + b'p' * 200_000)
+        (self.media / 'logo.png').write_bytes(b'\x89PNG')
         self.depot_apt = {'1.0.0', '1.1.0'}
         self.postinst = None            # appelé par « apt-get install » (déroulé du paquet)
         for service in ('db', 'redis', 'web', 'frontend', 'celery-worker', 'celery-beat'):
@@ -166,13 +178,25 @@ class Serveur:
                 (dossier / 'base.json').write_text('{}')
                 resultat = {'base': {'taille': 4096, 'lignes': len(self.base['donnees'])}}
                 if '--fichiers' in args:
-                    resultat['fichiers'] = {'taille': 100, 'nombre': 3}
+                    resultat['fichiers'] = cicada_db.sauvegarder_fichiers(str(dossier), str(self.media))
                 return ok('Sauvegarde…\n' + json.dumps({'ok': True, **resultat}))
             if action == 'restaurer' and str(dossier) in self.archives_illisibles:
                 return ok(json.dumps({'ok': False, 'erreur': "Restauration annulée, la base n'a pas été modifiée"}))
             if action == 'restaurer':
+                if '--fichiers' in args:
+                    try:
+                        cicada_db.verifier_fichiers(str(dossier))
+                    except cicada_db.Erreur as e:
+                        return ok(json.dumps({'ok': False, 'erreur': str(e)}))
                 self.base = copy.deepcopy(self.archives[str(dossier)])
+                if '--fichiers' in args:
+                    cicada_db.restaurer_fichiers(str(dossier), str(self.media))
                 return ok(json.dumps({'ok': True, 'base': {}}))
+            if action == 'verifier' and (dossier / 'fichiers.json').exists():
+                try:
+                    cicada_db.verifier_fichiers(str(dossier))
+                except cicada_db.Erreur as e:
+                    return ok(json.dumps({'ok': False, 'erreur': str(e)}))
             return ok(json.dumps({'ok': True}))
         raise AssertionError(f'compose inattendu : {args}')
 
@@ -272,7 +296,7 @@ def test_mise_a_jour_reussie(instance):
     assert instance.serveur.base['donnees'] == ['plan A', 'plan B']
     sauvegarde = pathlib.Path(t['sauvegarde'])
     manifeste = json.loads((sauvegarde / 'sauvegarde.json').read_text())
-    assert manifeste['ok'] and manifeste['version'] == '1.0.0' and manifeste['fichiers']['nombre'] == 3
+    assert manifeste['ok'] and manifeste['version'] == '1.0.0' and manifeste['fichiers']['nombre'] == 2
     assert (sauvegarde / 'env').read_text().startswith('SECRET_KEY=')
     # Fichiers de déploiement de la version sauvegardée (#800)
     assert (sauvegarde / 'compose/docker-compose.yml').read_text() == '# 1.0.0\n'
@@ -941,3 +965,164 @@ def test_les_journaux_d_echec_ne_s_accumulent_pas(instance):
     assert pathlib.Path(chemin) in restants            # le journal du jour est gardé
     assert not anciens[0].exists()                     # le plus ancien est parti
     assert autre.exists()                              # les autres journaux ne sont pas touchés
+
+
+# ---------------------------------------------------------------------------
+# #922 — fichiers déposés : seuls les nouveaux ou modifiés sont recopiés
+# ---------------------------------------------------------------------------
+
+def _inode(chemin):
+    return os.stat(chemin).st_ino
+
+
+def _fichiers(dossier):
+    return json.loads((pathlib.Path(dossier) / 'fichiers.json').read_text())
+
+
+def _contenu(racine):
+    racine = pathlib.Path(racine)
+    return {str(p.relative_to(racine)): p.read_bytes() for p in sorted(racine.rglob('*')) if p.is_file()}
+
+
+PLAN = 'fichiers/plans/42/plan.pdf'
+
+
+def test_fichiers_inchanges_partages_avec_la_precedente(instance):
+    s1 = instance.sauvegarder('quotidienne')
+    (instance.serveur.media / 'annexe.pdf').write_bytes(b'annexe du jour')
+    s2 = instance.sauvegarder('quotidienne')
+
+    assert _inode(s1 / PLAN) == _inode(s2 / PLAN)
+    mf = _fichiers(s2)
+    assert mf['reference'] == s1.name and mf['nouveaux'] == 1 and mf['partages'] == 2
+    assert not (s2 / 'fichiers.precedent.json').exists()
+    assert (s2 / 'fichiers' / 'annexe.pdf').read_bytes() == b'annexe du jour'
+    assert not (s1 / 'fichiers' / 'annexe.pdf').exists()
+
+
+def test_sans_precedente_copie_complete(instance):
+    s1 = instance.sauvegarder('quotidienne')
+    assert _fichiers(s1)['reference'] is None and _fichiers(s1)['nouveaux'] == 2
+
+
+def test_precedente_a_l_ancien_format_copie_complete(instance):
+    """Sauvegarde d'avant #922 (fichiers.tar.gz) : jamais une base de liens."""
+    s1 = instance.sauvegarder('quotidienne')
+    shutil.rmtree(s1 / 'fichiers')
+    (s1 / 'fichiers.json').write_text(json.dumps({'outil': 1, 'fichier': 'fichiers.tar.gz', 'taille': 10,
+                                                   'sha256': 'x', 'nombre': 2}))
+    m = json.loads((s1 / 'sauvegarde.json').read_text())
+    m['fichiers'] = {'taille': 10, 'sha256': 'x', 'nombre': 2}
+    (s1 / 'sauvegarde.json').write_text(json.dumps(m))
+
+    s2 = instance.sauvegarder('quotidienne')
+
+    assert _fichiers(s2)['reference'] is None and _fichiers(s2)['nouveaux'] == 2
+
+
+def test_autre_systeme_de_fichiers_copie_complete_signalee(instance, monkeypatch):
+    import errno
+    s1 = instance.sauvegarder('quotidienne')
+
+    def refuse(*_a, **_k):
+        raise OSError(errno.EXDEV, 'Invalid cross-device link')
+    monkeypatch.setattr(cm.os, 'link', refuse)
+    s2 = instance.sauvegarder('quotidienne')
+
+    mf = _fichiers(s2)
+    assert mf['nouveaux'] == 2 and mf['reference'] is None
+    assert 'liens physiques impossibles' in mf['repli']
+    assert 'copie complète' in instance.sortie.getvalue()
+    assert _inode(s1 / PLAN) != _inode(s2 / PLAN)
+
+
+def test_sauvegarde_interrompue_jamais_prise_comme_reference(instance):
+    s1 = instance.sauvegarder('quotidienne')
+    tuee = instance.dossier_sauvegardes() / '29990101-000000-tuee'   # plus récente, sans manifeste
+    shutil.copytree(s1 / 'fichiers', tuee / 'fichiers')
+    (tuee / 'fichiers.json').write_text((s1 / 'fichiers.json').read_text())
+
+    s2 = instance.sauvegarder('quotidienne')
+
+    assert _fichiers(s2)['reference'] == s1.name
+    assert _inode(s2 / PLAN) == _inode(s1 / PLAN) != _inode(tuee / PLAN)
+
+
+def test_modifie_meme_taille_et_supprime_la_precedente_intacte(instance):
+    media = instance.serveur.media
+    s1 = instance.sauvegarder('quotidienne')
+    avant = _contenu(media)
+    logo = media / 'logo.png'
+    logo.write_bytes(b'\x89PNH')
+    os.utime(logo, ns=(logo.stat().st_atime_ns, logo.stat().st_mtime_ns + 10 ** 9))
+    (media / 'plans' / '42' / 'plan.pdf').unlink()
+    s2 = instance.sauvegarder('quotidienne')
+
+    assert (s1 / 'fichiers' / 'logo.png').read_bytes() == b'\x89PNG'
+    assert (s1 / PLAN).exists() and not (s2 / PLAN).exists()
+    instance.restaurer(s1.name, fichiers=True, confirme=True)
+    assert _contenu(media) == avant
+
+
+def test_elagage_de_la_reference_puis_restauration_des_suivantes(instance):
+    env = instance.racine / 'var/lib/cicada/.env'
+    env.write_text(env.read_text() + 'CICADA_SAUVEGARDES_A_GARDER=2\n')
+    media = instance.serveur.media
+    s1 = instance.sauvegarder('quotidienne')
+    (media / 'annexe.pdf').write_bytes(b'annexe')
+    instance.sauvegarder('quotidienne')
+    (media / 'autre.pdf').write_bytes(b'autre')
+    s3 = instance.sauvegarder('quotidienne')
+    attendu = _contenu(media)
+    assert not s1.exists()                 # la référence d'origine est élaguée
+
+    for p in list(media.rglob('*')):
+        if p.is_file():
+            p.unlink()
+    assert cm.main_backup(['--verifier', s3.name], instance=instance) == 0
+    instance.restaurer(s3.name, fichiers=True, confirme=True)
+    assert _contenu(media) == attendu
+
+
+def test_restauration_refusee_si_un_fichier_est_abime(instance):
+    s1 = instance.sauvegarder('quotidienne')
+    (s1 / 'fichiers' / 'logo.png').write_bytes(b'abim')
+    instance.serveur.base['donnees'].append('saisie à garder')
+
+    with pytest.raises(cm.ErreurMaintenance, match='logo.png'):
+        instance.restaurer(s1.name, fichiers=True, confirme=True)
+    assert 'saisie à garder' in instance.serveur.base['donnees']
+
+
+def test_place_reellement_occupee(instance):
+    """Trois sauvegardes du même gros fichier : il n'occupe le disque qu'une fois."""
+    for _ in range(3):
+        instance.sauvegarder('quotidienne')
+    pdf = len(b'%PDF ') + 200_000
+
+    publie = _publie(instance)
+    assert publie['place_totale'] < 2 * pdf
+    assert publie['derniere']['taille'] >= pdf          # contenu de la sauvegarde
+    assert publie['derniere']['place'] < pdf             # ce qu'elle ajoute au disque
+
+    sortie = io.StringIO()
+    cm.afficher_sauvegardes(instance.sauvegardes(), instance.dossier_sauvegardes(), sortie,
+                            places=instance.places_occupees())
+    texte = sortie.getvalue()
+    assert 'sur le disque' in texte and 'Total' in texte
+
+
+def test_controle_d_espace_sur_la_place_reellement_consommee(instance):
+    s1 = instance.sauvegarder('quotidienne')
+    m = json.loads((s1 / 'sauvegarde.json').read_text())
+    m['fichiers'].update(taille=40 * 1024 ** 3, octets_nouveaux=1024)   # 40 Gio de contenu, 1 Kio nouveau
+    (s1 / 'sauvegarde.json').write_text(json.dumps(m))
+    instance.espace_libre = lambda chemin: 3 * 1024 ** 3
+
+    instance.controler_espace_sauvegarde()      # 2 × (base + 1 Kio) : passe
+
+    m['fichiers'].pop('format')                 # ancien format : l'archive entière compte
+    (s1 / 'sauvegarde.json').write_text(json.dumps(m))
+    with pytest.raises(cm.ErreurMaintenance, match='Espace disque insuffisant'):
+        instance.controler_espace_sauvegarde()
+

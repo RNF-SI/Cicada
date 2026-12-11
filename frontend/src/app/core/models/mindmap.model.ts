@@ -6,16 +6,28 @@ export interface MindmapNode {
   slug?: string;
   /**
    * Branche de l'arborescence à laquelle appartient un indicateur / une métrique (#591).
-   * `etat` = branche état actuel → OLT → NE ; `reponse` = branche facteur → pression → OO → RA.
+   * `etat` = branche état actuel → OLT → NE ; `pression` = branche facteur → pression → OO → RA.
    * Sert à colorer et libeller distinctement les colonnes « indicateur d'état » et
-   * « indicateur de réponse », qui partagent le même `entityType`.
+   * « indicateur de pression », qui partagent le même `entityType`. Les indicateurs
+   * de réponse, propres à une action, ne figurent pas dans ces colonnes.
    */
   branche?: MindmapBranche;
   children?: MindmapNode[];
   _children?: MindmapNode[];
+  /**
+   * #948 — Couples facteur / pression d'un OO rattaché à plusieurs pressions
+   * (nœud `liens_oo`) : affichés empilés à gauche de l'OO, qui n'apparaît
+   * qu'une fois (au lieu d'être répété sous chaque pression).
+   */
+  liens?: MindmapLien[];
 }
 
-export type MindmapBranche = 'etat' | 'reponse';
+export interface MindmapLien {
+  facteur: MindmapNode;
+  pression: MindmapNode;
+}
+
+export type MindmapBranche = 'etat' | 'pression';
 
 export type MindmapEntityType =
   | 'plan' | 'enjeu' | 'fcr' | 'facteur' | 'pression'
@@ -23,21 +35,22 @@ export type MindmapEntityType =
   | 'oo' | 'resultat_attendu'
   | 'indicateur' | 'metrique' | 'mesure'
   | 'operation' | 'operation_annee' | 'finance'
-  | 'suivi' | 'protocole';
+  | 'suivi' | 'protocole'
+  | 'liens_oo';
 
 /**
  * Clé de style d'une case : le `entityType`, sauf pour les indicateurs et
- * métriques de la branche « réponse » qui ont leur propre couleur / libellé.
+ * métriques de la branche « pression » qui ont leur propre couleur / libellé.
  */
 export type MindmapStyleKey =
   | MindmapEntityType
-  | 'indicateur_reponse'
-  | 'metrique_reponse';
+  | 'indicateur_pression'
+  | 'metrique_pression';
 
 /** Résout la clé de style d'un nœud (cf. `MindmapStyleKey`). */
 export function mindmapStyleKey(node: Pick<MindmapNode, 'entityType' | 'branche'>): MindmapStyleKey {
-  if (node.branche === 'reponse' && (node.entityType === 'indicateur' || node.entityType === 'metrique')) {
-    return `${node.entityType}_reponse`;
+  if (node.branche === 'pression' && (node.entityType === 'indicateur' || node.entityType === 'metrique')) {
+    return `${node.entityType}_pression`;
   }
   return node.entityType;
 }
@@ -64,7 +77,7 @@ export const MINDMAP_COLORS: Record<MindmapStyleKey, string> = {
   etat_enjeu: '#C0E3CF',
   facteur: '#C0E3CF',
   pression: '#C0E3CF',
-  // Colonne 4-5 — OLT + niveau d'exigence (branche état) / OO + RA (branche réponse)
+  // Colonne 4-5 — OLT + niveau d'exigence (branche état) / OO + RA (branche pression)
   olt: '#F5B399',
   niveau_exigence: '#F5B399',
   oo: '#FEC180',
@@ -72,8 +85,8 @@ export const MINDMAP_COLORS: Record<MindmapStyleKey, string> = {
   // Colonne 6-7 — indicateurs et métriques, par branche
   indicateur: '#F8CAB8',
   metrique: '#F8CAB8',
-  indicateur_reponse: '#FED4A6',
-  metrique_reponse: '#FED4A6',
+  indicateur_pression: '#FED4A6',
+  metrique_pression: '#FED4A6',
   // Colonne 8 — action
   operation: '#B74D5D',
   // Hors tableau principal (vue inverse, sous-niveaux)
@@ -82,6 +95,7 @@ export const MINDMAP_COLORS: Record<MindmapStyleKey, string> = {
   finance: '#FEC180',
   suivi: '#04854B',
   protocole: '#C0E3CF',
+  liens_oo: '#C0E3CF',
 };
 
 /**
@@ -103,8 +117,8 @@ export const MINDMAP_TEXT_COLORS: Partial<Record<MindmapStyleKey, string>> = {
   resultat_attendu: '#025359',
   indicateur: '#025359',
   metrique: '#025359',
-  indicateur_reponse: '#025359',
-  metrique_reponse: '#025359',
+  indicateur_pression: '#025359',
+  metrique_pression: '#025359',
 };
 
 /**
@@ -115,7 +129,31 @@ export const MINDMAP_TEXT_COLORS: Partial<Record<MindmapStyleKey, string>> = {
  */
 export const MINDMAP_SPANS: Partial<Record<MindmapStyleKey, number>> = {
   etat_enjeu: 2,
+  // #948 — les couples facteur / pression occupent les deux colonnes.
+  liens_oo: 2,
 };
+
+/**
+ * Nombre de colonnes laissées vides avant la case d'un nœud (#931).
+ *
+ * Un FCR se saisit sans facteur d'influence ni pression : son objectif
+ * opérationnel est alors l'enfant direct du FCR. Pour qu'il reste dans la
+ * colonne des OO — et que sa branche finisse sur la colonne « Action » comme les
+ * autres —, les deux colonnes « facteur » et « pression » restent vides devant
+ * lui. Dans la vue par actions, lue dans l'autre sens, c'est l'enjeu ou le FCR
+ * qui suit directement l'OO.
+ */
+export function mindmapOffset(
+  node: Pick<MindmapNode, 'entityType'>,
+  parent: Pick<MindmapNode, 'entityType'> | null | undefined,
+): number {
+  if (!parent) return 0;
+  const estEnjeu = (n: Pick<MindmapNode, 'entityType'>) =>
+    n.entityType === 'enjeu' || n.entityType === 'fcr';
+  if (node.entityType === 'oo' && estEnjeu(parent)) return 2;
+  if (estEnjeu(node) && parent.entityType === 'oo') return 2;
+  return 0;
+}
 
 /** Clés i18n des libellés de type (`plans.mindmap.entities.*`). */
 export const MINDMAP_LABEL_KEYS: Record<MindmapStyleKey, string> = {
@@ -130,13 +168,14 @@ export const MINDMAP_LABEL_KEYS: Record<MindmapStyleKey, string> = {
   oo: 'plans.mindmap.entities.oo',
   resultat_attendu: 'plans.mindmap.entities.resultat_attendu',
   indicateur: 'plans.mindmap.entities.indicateur',
-  indicateur_reponse: 'plans.mindmap.entities.indicateur_reponse',
+  indicateur_pression: 'plans.mindmap.entities.indicateur_pression',
   metrique: 'plans.mindmap.entities.metrique',
-  metrique_reponse: 'plans.mindmap.entities.metrique_reponse',
+  metrique_pression: 'plans.mindmap.entities.metrique_pression',
   mesure: 'plans.mindmap.entities.mesure',
   operation: 'plans.mindmap.entities.operation',
   operation_annee: 'plans.mindmap.entities.operation_annee',
   finance: 'plans.mindmap.entities.finance',
   suivi: 'plans.mindmap.entities.suivi',
   protocole: 'plans.mindmap.entities.protocole',
+  liens_oo: 'plans.mindmap.entities.facteur',
 };

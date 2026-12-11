@@ -90,11 +90,59 @@ export class MetriqueBlockComponent {
     if (i >= 0) {
       this.block.inactive_levels.splice(i, 1);
     } else {
+      // Les deux limites du niveau décoché n'en font plus qu'une, entre ses
+      // voisins actifs. Celle de gauche est gardée ; si elle est vide, celle de
+      // droite prend sa place plutôt que d'être perdue.
+      const ordered = this.scoreMetaOrdered;
+      const idx = ordered.findIndex(m => m.level === level);
+      const sup = (this.block as any)[`score_${level}_sup`];
+      for (let k = idx - 1; k >= 0; k--) {
+        if (!this.isLevelActive(ordered[k].level)) continue;
+        (this.block as any)[`score_${ordered[k].level}_sup`] ??= sup ?? null;
+        break;
+      }
       this.block.inactive_levels.push(level);
       (this.block as any)[`score_${level}_inf`] = null;
       (this.block as any)[`score_${level}_sup`] = null;
     }
+    this.relierBornes();
     this.emit();
+  }
+
+  /**
+   * Recale les bornes sur les valeurs-limites affichées, après qu'un niveau a
+   * été coché ou décoché.
+   *
+   * Une limite s'écrit deux fois : borne sup du niveau à sa gauche, borne inf du
+   * prochain niveau ACTIF à sa droite. Décocher un niveau change ce voisin, et
+   * laissait chez l'ancien une borne inf que l'écran ne montrait plus : elle
+   * partait à l'enregistrement, refusé dès qu'elle atteignait la borne sup
+   * (« la borne sup doit être strictement supérieure à la borne inf »), ou bien
+   * trouait la grille sans rien dire. De même, le premier et le dernier niveau
+   * actifs gardaient une borne qu'aucun champ ne permettait plus de modifier.
+   *
+   * Le « inclus dans » d'une limite reste sur le niveau à sa gauche : tous les
+   * lecteurs le cherchent sur le voisin actif (`inclusiviteBornes()`, #917).
+   */
+  private relierBornes(): void {
+    const b = this.block as any;
+    const ordered = this.scoreMetaOrdered;
+    const actifs = ordered
+      .map((_, k) => k)
+      .filter(k => this.isLevelActive(ordered[k].level));
+    if (!actifs.length) return;
+
+    // Hors des niveaux extrêmes (borne facultative, laissée telle quelle), le
+    // premier niveau actif est ouvert vers le bas et le dernier vers le haut.
+    const premier = actifs[0];
+    const dernier = actifs[actifs.length - 1];
+    if (premier > 0) b[`score_${ordered[premier].level}_inf`] = null;
+    if (dernier < ordered.length - 1) b[`score_${ordered[dernier].level}_sup`] = null;
+
+    for (let a = 0; a < actifs.length - 1; a++) {
+      const gauche = ordered[actifs[a]].level;
+      b[`score_${ordered[actifs[a + 1]].level}_inf`] = b[`score_${gauche}_sup`] ?? null;
+    }
   }
 
   // ---------------------------------------------------------------------------

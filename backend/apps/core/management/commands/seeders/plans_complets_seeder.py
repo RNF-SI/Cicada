@@ -71,6 +71,9 @@ ACTIONS_MECENAT = ('CAM-SE02', 'REM-TU06', 'VER-CC01')
 ACTION_ECART_BUDGET = 'AR-PR01'
 #: Financeur non prévu, apparu au suivi de l'an dernier.
 FINANCEUR_NON_PREVU = ('CAM-IP02', ('Commune des Saintes-Maries-de-la-Mer', 'COMMUNE'))
+#: #915 — financeur que le plan de gestion ne prévoit pas sur l'action, inscrit
+#: par le seul ajustement de l'année en cours (action « revue avec ajustement »).
+FINANCEUR_AJUSTE_SEUL = ('AR-CS01', ("Agence de l'eau Rhône-Méditerranée-Corse", 'ETAT'), Decimal('1200'))
 
 #: #792 — type complémentaire selon la famille du type principal.
 COMPLEMENTAIRES = {
@@ -382,6 +385,12 @@ class PlansCompletsSeeder(BaseSeeder):
                         {'id_financeur': f.id_financeur_id,
                          'montant': _arrondi(f.montant / nb_annees * Decimal('0.85'))}
                         for f in op.finances.all() if f.montant is not None and f.id_financeur_id]
+                    code_seul, (nom_seul, cat_seul), montant_seul = FINANCEUR_AJUSTE_SEUL
+                    if op.code_operation == code_seul:
+                        seul = Financeur.pour(
+                            plan, nom_seul, self._nomenclature('CATEGORIE_FINANCE', cat_seul))
+                        contenu['financeurs'].append(
+                            {'id_financeur': seul.pk, 'montant': montant_seul})
                     ecrire(op, annee, contenu, admin)
                 elif cas == NON_PREVUE:
                     contenu = contenu_vide(STATUT_NON_PREVUE)

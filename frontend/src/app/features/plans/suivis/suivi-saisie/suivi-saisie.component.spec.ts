@@ -1716,6 +1716,75 @@ describe('SuiviSaisieComponent — montants par financeur (#790)', () => {
     c.retirerFinanceur(3);
     expect(c.financeursAnnee().map((l: any) => l.id_financeur)).toEqual([1, 2]);
   });
+
+  describe('financeurs de l\'ajustement annuel (#915)', () => {
+    /** Action 7, année 2026 : l'ajustement prévoit la Région (absente du plan)
+     *  et revoit le montant de l'Agence. */
+    function ajuste(statut = 'planifiee', finances: any[] | null = null): any {
+      const c = finComp();
+      if (finances) c.operation = signal({ id_operation: 7, finances });
+      else c.operation = signal({ ...c.operation(), id_operation: 7 });
+      c.selectedYear = signal(2026);
+      c.ajustements = new Map([[7, new Map([[2026, {
+        id_operation: 7, annee: 2026, statut,
+        financeurs: [
+          { id_financeur: 3, montant: '2000.00' },
+          { id_financeur: 1, montant: '500.00' },
+        ],
+      }]])]]);
+      return c;
+    }
+
+    it('un financeur prévu par le seul ajustement s\'affiche avec son montant ajusté', () => {
+      // Le cas de l'issue : aucun financeur prévu au plan de gestion.
+      const c = ajuste('planifiee', []);
+      c.hydrateFinanceurs({ realisation: null });
+
+      expect(c.financeursAnnee().map((l: any) => [l.id_financeur, l.prevu, l.prevuAjuste, l.montant])).toEqual([
+        [3, null, 2000, null],
+        [1, null, 500, null],
+      ]);
+      // Son nom et sa catégorie viennent des financeurs du plan.
+      expect(c.nomFinanceur(c.financeursAnnee()[0])).toBe('Région');
+      expect(c.categorieFinanceur(c.financeursAnnee()[0])).toBe('Fonds spécial');
+      expect(c.aDuPrevuAjuste()).toBe(true);
+      // Prévu pour l'année : ni « non prévu », ni retirable, ni proposé à l'ajout.
+      expect(c.estPrevu(c.financeursAnnee()[0])).toBe(true);
+      c.retirerFinanceur(3);
+      expect(c.financeursAnnee().length).toBe(2);
+      expect(c.financeursAjoutables().map((f: any) => f.id_financeur)).toEqual([2]);
+      // Laissé vide, il n'est pas envoyé.
+      expect(c.financeursAEnvoyer()).toEqual([]);
+    });
+
+    it('un financeur du plan garde son prévu global, à côté du prévu ajusté de l\'année', () => {
+      const c = ajuste();
+      c.hydrateFinanceurs({ realisation: { financeurs: [{ id_financeur: 3, montant: '1800.00' }] } });
+
+      expect(c.financeursAnnee().map((l: any) => [l.id_financeur, l.prevu, l.prevuAjuste, l.montant])).toEqual([
+        [1, 900, 500, null],
+        [2, null, null, null],
+        [3, null, 2000, 1800],
+      ]);
+      expect(c.totalPrevuAjuste()).toBe(2500);
+    });
+
+    it('une année non prévue ou reportée n\'a pas de financeur ajusté', () => {
+      const c = ajuste('non_prevue');
+      c.hydrateFinanceurs({ realisation: null });
+
+      expect(c.financeursAnnee().map((l: any) => l.id_financeur)).toEqual([1, 2]);
+      expect(c.aDuPrevuAjuste()).toBe(false);
+    });
+
+    it('sans ajustement, rien ne change', () => {
+      const c = finComp();
+      c.hydrateFinanceurs({ realisation: null });
+
+      expect(c.aDuPrevuAjuste()).toBe(false);
+      expect(c.financeursAnnee().every((l: any) => l.prevuAjuste === null)).toBe(true);
+    });
+  });
 });
 
 // -----------------------------------------------------------------------------

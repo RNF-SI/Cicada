@@ -158,7 +158,12 @@ class IndicateurPublicSerializer(serializers.Serializer):
 
     @extend_schema_field(OpenApiTypes.STR)
     def get_type_indicateur(self, indicateur):
-        return _label(indicateur.type_indicateur)
+        # Type saisi, sinon la place : sous un même niveau d'exigence, un
+        # indicateur d'état créé à l'écran (sans type) se lirait sans mention à
+        # côté d'un indicateur « Réponse ».
+        from apps.plans.models_indicateurs import libelle_sorte_indicateur
+
+        return libelle_sorte_indicateur(indicateur)
 
 
 def _texte(valeur):

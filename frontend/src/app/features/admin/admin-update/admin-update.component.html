@@ -31,6 +31,10 @@
               taille: formatSize(derniere.taille),
               nombre: versionInfo()?.last_backup?.nombre
             } }}
+            @if (versionInfo()?.last_backup?.place_totale != null) {
+              {{ 'admin.update.backup.place' | translate:{
+                total: formatSize(versionInfo()?.last_backup?.place_totale) } }}
+            }
           } @else {
             {{ 'admin.update.backup.none' | translate }}
           }
@@ -172,5 +176,15 @@
         }
       </div>
     }
+  </section>
+
+  <!-- #938 — annoncer la mise à jour à tous les utilisateurs -->
+  <section class="update-section">
+    <app-admin-annonce (etatChange)="annonce.set($event)"></app-admin-annonce>
+  </section>
+
+  <!-- Dire au service de suivi RNF qui est la structure -->
+  <section class="update-section" id="declaration">
+    <app-admin-declaration></app-admin-declaration>
   </section>
 </div>

@@ -324,6 +324,55 @@ class TestImportDUnClasseurDUneAutreVersion:
         assert (importe.type.cd_nomenclature, importe.converti) == ('CS.4.1', False)
 
 
+class TestImportParUnePrecisionDeNiveau4:
+    """#914 — une cellule qui donne un libellé de niveau 4 (une précision du
+    type, « Comprend : … ») désigne son type de niveau 3, s'il est seul à
+    l'avoir parmi les types actifs."""
+
+    @pytest.fixture
+    def en_v1(self, versions):
+        ref.appliquer(ref.charger_version('v1'), envoyer_email=False)
+        return ref.ResolveurTypesImport
+
+    def test_une_precision_designe_son_type(self, en_v1):
+        importe = en_v1().resoudre('État chimique')
+        assert importe is not None
+        assert (importe.type.cd_nomenclature, importe.converti) == ('CS.1.3', False)
+
+    def test_sans_accent_ni_majuscule(self, en_v1):
+        assert en_v1().resoudre('etat ECOLOGIQUE').type.cd_nomenclature == 'CS.1.3'
+
+    def test_la_parenthese_de_la_precision_est_facultative(self, en_v1):
+        Nomenclature.objects.filter(cd_nomenclature='CS.1.2', actif=True).update(
+            definition="Comprend : Suivis des niveaux d'eau ; "
+                       "Suivis piézométriques (dont relevés des piézomètres)")
+        resolveur = en_v1()
+        assert resolveur.resoudre('Suivis piézométriques').type.cd_nomenclature == 'CS.1.2'
+        assert resolveur.resoudre(
+            'Suivis piézométriques (dont relevés des piézomètres)').type.cd_nomenclature == 'CS.1.2'
+
+    def test_une_precision_qui_contient_un_point_virgule(self, en_v1):
+        Nomenclature.objects.filter(cd_nomenclature='CS.1.4', actif=True).update(
+            definition='Comprend : Reprofilage des berges ; bouchage des drains ; Curage')
+        resolveur = en_v1()
+        assert resolveur.resoudre('Reprofilage des berges ; bouchage des drains').type.cd_nomenclature == 'CS.1.4'
+        assert resolveur.resoudre('Curage').type.cd_nomenclature == 'CS.1.4'
+
+    def test_une_precision_de_plusieurs_types_ne_designe_rien(self, en_v1):
+        Nomenclature.objects.filter(cd_nomenclature='CS.1.4', actif=True).update(
+            definition='Comprend : État chimique')
+        assert en_v1().resoudre('État chimique') is None
+
+    def test_une_valeur_inconnue_ne_designe_rien(self, en_v1):
+        assert en_v1().resoudre('Comprend') is None
+        assert en_v1().resoudre('Inventaire des licornes') is None
+
+    def test_le_libelle_d_un_type_passe_avant_une_precision(self, en_v1):
+        Nomenclature.objects.filter(cd_nomenclature='CS.1.4', actif=True).update(
+            definition='Comprend : Qualité des eaux')
+        assert en_v1().resoudre('Qualité des eaux').type.cd_nomenclature == 'CS.1.3'
+
+
 class TestDepuisEden:
     def test_une_instance_jamais_passee_va_droit_a_la_v1(self, versions):
         """La production n'a jamais appliqué la bêta : elle prend la table d'Eden 62."""

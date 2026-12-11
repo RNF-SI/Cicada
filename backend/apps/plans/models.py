@@ -22,6 +22,8 @@ from .models_enjeux import (
     ResultatAttendu,
     CorOoPression,
     CorFacteurEnjeu,
+    CorPressionFacteur,
+    CorPressionTypePression,
     CorResponsabiliteTaxon,
     CorResponsabiliteHabitat,
     CorResponsabiliteGeologie,
@@ -647,15 +649,35 @@ class PlanGestion(models.Model):
             return annote
         return self.children.filter(statut='draft').exists()
 
+    MESSAGE_VERSION_REMPLACEE = (
+        "Cette version a déjà été remplacée par une version plus récente du même "
+        "plan de gestion. Partez de la dernière version pour en créer une nouvelle."
+    )
+
+    def est_remplacee(self):
+        """#939 — Vrai si une version ultérieure du **même rang** existe déjà.
+
+        Une nouvelle version, une prolongation, une évaluation ou le rang
+        suivant ne partent que de la dernière version du rang : partir d'une
+        version remplacée dédoublait la chaîne (le suivi, passé sur la version
+        suivante, n'était pas repris). Un enfant d'un autre rang (rang suivant)
+        ne remplace pas la version.
+        """
+        annote = getattr(self, '_remplacee', None)
+        if annote is not None:
+            return annote
+        return self.children.filter(rang=self.rang).exists()
+
     def can_have_new_draft_child(self):
         """Vrai si on peut créer un nouveau brouillon enfant de ce plan.
 
-        Combine : statut dans DRAFTABLE_PARENT_STATUSES ET pas de brouillon
-        enfant déjà présent.
+        Combine : statut dans DRAFTABLE_PARENT_STATUSES, pas de brouillon
+        enfant déjà présent, et dernière version de son rang (#939).
         """
         return (
             self.statut in self.DRAFTABLE_PARENT_STATUSES
             and not self.has_draft_child()
+            and not self.est_remplacee()
         )
 
     def is_modification(self):

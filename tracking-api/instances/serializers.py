@@ -14,23 +14,21 @@ class InstanceSerializer(serializers.ModelSerializer):
         read_only_fields = ('id', 'first_seen', 'created_at', 'updated_at')
 
     def to_representation(self, instance):
-        """Masque les données personnelles si pas de consentement"""
+        """Masque la personne à prévenir sans consentement (le nom de l'organisme n'en dépend pas)."""
         data = super().to_representation(instance)
-        
-        # Si pas de consentement RGPD, masquer les données nominatives
         if not instance.rgpd_consent:
             data['admin_name'] = None
             data['admin_email'] = None
-            data['structure_name'] = None
-        
         return data
 
 
 class DeclarationSerializer(serializers.Serializer):
-    """Corps de PATCH /instances/me/ : coordonnées déclarées par l'instance (#697).
+    """Corps de PATCH /instances/me/ : ce que l'instance déclare d'elle-même (#697).
 
-    Seule route qui les modifie : l'enregistrement ne réécrit plus une instance
-    déjà connue.
+    Seule route qui le modifie : l'enregistrement ne réécrit plus une instance
+    déjà connue. `rgpd_consent` ne porte que sur la personne à prévenir
+    (`admin_name`, `admin_email`) ; `structure_name`, nom d'un organisme, est
+    gardé sans lui.
     """
     rgpd_consent = serializers.BooleanField()
     admin_name = serializers.CharField(max_length=200, required=False, allow_blank=True, allow_null=True)

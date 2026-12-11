@@ -48,6 +48,13 @@ export class FournisseurDialogComponent {
     scopes: [this.f?.scopes ?? 'openid email profile', [Validators.required]],
     role_requis: [this.f?.role_requis ?? ''],
     creer: [this.f ? this.f.nouveaux_comptes === 'creer' : false],
+    reprendre_organisme: [this.f?.reprendre_organisme ?? false],
+    creer_organismes: [this.f?.creer_organismes ?? false],
+    reprendre_sites: [this.f?.reprendre_sites ?? false],
+    revendication_sites: [this.f?.revendication_sites ?? 'groups'],
+    modele_site: [this.f?.modele_site ?? '/reserves/{code}'],
+    modele_site_referent: [this.f?.modele_site_referent ?? '/reserves/{code}/referent'],
+    champ_site: [this.f?.champ_site ?? 'id_local' as FournisseurIdentite['champ_site']],
     deconnexion_fournisseur: [this.f?.deconnexion_fournisseur ?? true],
     actif: [this.f?.actif ?? false],
   });
@@ -91,8 +98,18 @@ export class FournisseurDialogComponent {
       libelle: v.libelle.trim(), issuer: v.issuer.trim(), client_id: v.client_id.trim(),
       scopes: v.scopes.trim(), role_requis: v.role_requis.trim(),
       nouveaux_comptes: v.creer ? 'creer' : 'refuser',
+      reprendre_organisme: v.reprendre_organisme,
+      creer_organismes: v.reprendre_organisme && v.creer_organismes,
+      reprendre_sites: v.reprendre_sites,
       deconnexion_fournisseur: v.deconnexion_fournisseur, actif: v.actif,
     };
+    // Décochée, la façon de lire les sites n'est pas envoyée : elle reste telle qu'enregistrée.
+    if (v.reprendre_sites) {
+      saisie.revendication_sites = v.revendication_sites.trim();
+      saisie.modele_site = v.modele_site.trim();
+      saisie.modele_site_referent = v.modele_site_referent.trim();
+      saisie.champ_site = v.champ_site;
+    }
     if (!this.form.controls.code.disabled) {
       saisie.code = v.code.trim();
     }

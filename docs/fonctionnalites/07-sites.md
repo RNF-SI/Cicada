@@ -24,6 +24,7 @@ La page `/sites` (`sites-list.component`) affiche carte et liste. Admin OG et su
 - **Utilisateurs** : modale unifiée `ManageSiteUsersModalComponent`. On n'y ajoute que des utilisateurs des organismes **déjà liés** au site ; pour un autre, inviter d'abord son organisme.
 - **Inviter un organisme** (`invite_organisme`) ou **un utilisateur** (`invite_user`) : action **directe**, sans demande (les types `invite_*` sont obsolètes) ; crée un `CorOgSite` non principal ou un `CorRoleSite` et prévient les admins OG des deux organismes, les référents du site et les super admins (`notify_site_invitation_done()`).
 - **Organisme principal** : `set_principal_organisme` (super admin).
+- **Rattachement par le fournisseur d'identité** : un fournisseur réglé pour cela rattache un compte, une seule fois, aux sites qu'il transmet à la connexion (membre ou référent validé), sans demande ni validation : voir [24. Connexion](24-connexion.md).
 
 Créer un plan sur un site est ouvert à tout utilisateur rattaché au site, référent ou simple membre : règle dans [23. Rôles et droits](23-droits.md).
 
@@ -40,7 +41,7 @@ Validateurs et effets de chaque type : [03. Validations](03-validations.md). Cô
 
 `SiteViewSet.create` enregistre le site **inactif** et une demande `site_creation` (avec `request_as_referent`, coché par défaut). Si le créateur figure parmi les validateurs (admin OG de son organisme, super admin), `approve_site_creation()` passe aussitôt, sans le notifier. Sinon les validateurs sont prévenus et le site apparaît dans « Sites en attente de validation ».
 
-À l'approbation : site activé, créateur lié en référent ou simple utilisateur (le validateur peut refuser le statut de référent, `override_referent`), organisme du créateur lié — principal s'il n'y en avait pas. Au rejet, les plans déjà rattachés au site sont signalés ([02](02-notifications.md)).
+À l'approbation : site activé, créateur lié en référent ou simple utilisateur (le validateur peut refuser le statut de référent, `override_referent`), organisme du créateur lié — principal s'il n'y en avait pas. Au rejet, comme à l'annulation (#467), le site encore inactif est supprimé avec sa demande (`reject_request()`), sauf s'il porte déjà des données (plan, action ou responsabilité liés, `_site_refuse_supprimable()`) : il reste alors inactif et les plans rattachés sont signalés ([02](02-notifications.md)). La notification du demandeur et le journal d'activité gardent la trace du refus.
 
 ### Doublons
 

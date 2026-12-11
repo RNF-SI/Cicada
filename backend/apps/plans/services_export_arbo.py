@@ -44,6 +44,10 @@ _THEME = {
 }
 
 
+# #932 — mention d'une pression liée à plusieurs facteurs (libellé de l'écran).
+ELEMENT_LIE = "élément lié"
+
+
 def _tint(base: tuple[int, int, int], tint: float) -> str:
     """Applique une teinte OOXML (approximation linéaire par canal) → 'FFrrggbb'."""
     out = []
@@ -209,7 +213,7 @@ def _score_labels(block) -> list[str]:
     return labels
 
 
-def _grille_lignes(met) -> list[tuple[str, str, list[str]]]:
+def _grille_ligne(met) -> tuple[str, str, list[str]]:
     """Ligne de la grille de lecture d'une métrique : (libellé, unité, scores).
 
     #619 — une métrique multi-blocs (#247) tient sur UNE seule ligne : chaque
@@ -238,7 +242,7 @@ def _grille_lignes(met) -> list[tuple[str, str, list[str]]]:
             parts.append(val if single else f"{_prefix(i, block).upper()} : {val}")
         labels.append("\n".join(parts))
 
-    return [(_txt(met.nom_metrique), _txt(getattr(met, "unite", "")), labels)]
+    return _txt(met.nom_metrique), _txt(getattr(met, "unite", "")), labels
 
 
 def _priorite(op) -> str:
@@ -289,46 +293,58 @@ def _leaf_rows_for_indicateurs(indicateurs, group_prefix, codes):
     utilisé pour calculer les fusions verticales sans coller des valeurs
     identiques de parents distincts.
     ``codes`` : {id_operation: code local du plan} (#619).
-    Retourne une liste de dicts {path, ind, met, code, action, priorite}.
+    Retourne une liste de dicts {path, ind, met, met_obj, code, action, priorite} ;
+    ``met_obj`` (la métrique, ou ``None``) place la grille de lecture en face
+    de sa métrique.
+
+    Une action est rattachée à son indicateur (``Operation.id_indicateur``) même
+    quand elle passe par une métrique : le formulaire pose les deux liens
+    (#367/#398). Seules les actions qu'aucune métrique de l'indicateur ne porte
+    sortent en lignes « sans métrique », sinon chaque action sortait deux fois.
     """
     rows = []
-    metriques_grille = []  # (ordre) pour la grille de lecture
     for ind in indicateurs:
         mets = list(ind.metriques.all())
-        if not mets:
-            rows.append({
-                "path": group_prefix + (("i", ind.id_indicateur),),
-                "ind": ind.nom_indicateur, "met": "", "code": "",
-                "action": "", "priorite": "",
-            })
-            continue
+        sous_metrique = set()
         for met in mets:
-            metriques_grille.append(met)
             actions = _actions_for(metrique=met)
+            sous_metrique.update(op.id_operation for op in actions)
             base = group_prefix + (("i", ind.id_indicateur), ("m", met.id_metrique))
             if not actions:
                 rows.append({
                     "path": base, "ind": ind.nom_indicateur,
-                    "met": met.nom_metrique, "code": "", "action": "",
-                    "priorite": "",
+                    "met": met.nom_metrique, "met_obj": met, "code": "",
+                    "action": "", "priorite": "",
                 })
                 continue
             for op in actions:
                 rows.append({
                     "path": base,
                     "ind": ind.nom_indicateur, "met": met.nom_metrique,
+                    "met_obj": met, "op_id": op.id_operation,
                     "code": _code_action(op, codes),
                     "action": op.libelle, "priorite": _priorite(op),
                 })
-        # actions rattachées directement à l'indicateur (sans métrique)
-        for op in _actions_for(indicateur=ind):
+        # actions rattachées à l'indicateur sans passer par une de ses métriques
+        directes = [
+            op for op in _actions_for(indicateur=ind)
+            if op.id_operation not in sous_metrique
+        ]
+        for op in directes:
             rows.append({
                 "path": group_prefix + (("i", ind.id_indicateur), ("m", 0)),
-                "ind": ind.nom_indicateur, "met": "",
+                "ind": ind.nom_indicateur, "met": "", "met_obj": None,
+                "op_id": op.id_operation,
                 "code": _code_action(op, codes),
                 "action": op.libelle, "priorite": _priorite(op),
             })
-    return rows, metriques_grille
+        if not mets and not directes:
+            rows.append({
+                "path": group_prefix + (("i", ind.id_indicateur),),
+                "ind": ind.nom_indicateur, "met": "", "met_obj": None, "code": "",
+                "action": "", "priorite": "",
+            })
+    return rows
 
 
 def _split_indicateurs(indicateurs):
@@ -338,60 +354,110 @@ def _split_indicateurs(indicateurs):
     return non_rep, rep
 
 
-def _collect_top(enjeu, codes):
-    """Bloc haut (vision long terme / état). Retourne (rows, grille)."""
+def _ids_actions_de(ind) -> set:
+    """Actions d'un indicateur : par ses métriques ou rattachées à lui."""
+    ids = {op.id_operation for op in ind.operations.all()}
+    for met in ind.metriques.all():
+        ids.update(op.id_operation for op in met.operations.all())
+    return ids
+
+
+def reponses_par_action(plan) -> dict:
+    """#937 — ``{id action: [noms de ses indicateurs de réponse]}`` pour tout le
+    plan. Un indicateur de réponse n'est rangé que sous UN parent de son action
+    (niveau d'exigence ou résultat attendu) : une action rattachée à des
+    métriques de plusieurs parents sort sur plusieurs lignes, et chacune doit
+    porter ses indicateurs de réponse, pas seulement celle du parent qui les range."""
+    from .access import ids_indicateurs_reponse
+    from .models_indicateurs import Indicateur
+
+    resultat = {}
+    for ind in (Indicateur.objects.filter(pk__in=ids_indicateurs_reponse(plan))
+                .prefetch_related('operations', 'metriques__operations')
+                .order_by('id_indicateur')):
+        for op_id in sorted(_ids_actions_de(ind)):
+            resultat.setdefault(op_id, []).append(ind.nom_indicateur)
+    return resultat
+
+
+def _lignes_avec_reponses(leaf, rep, prefix, reponses=None, actions_du_plan=()):
+    """#937 — Place chaque indicateur de réponse en face de SON action.
+
+    Un indicateur de réponse appartient à une action (``create-indicator``) et
+    n'est rangé sous le niveau d'exigence ou le résultat attendu que pour le
+    contexte. La colonne réunissait tous ceux du niveau dans une case fusionnée
+    sur toutes ses lignes : on ne savait plus lequel répondait à quelle action.
+    Chaque ligne d'action porte maintenant les siens ; un indicateur dont
+    aucune action n'est affichée ici garde une ligne à lui, plutôt que de
+    disparaître de l'export ou de s'afficher en face d'une autre action.
+    """
+    actions_de = [(i, _ids_actions_de(i)) for i in rep]
+    affichees = {r.get("op_id") for r in leaf} - {None}
+    for r in leaf:
+        op_id = r.get("op_id")
+        if reponses is not None:
+            # Ceux de l'action, où qu'ils soient rangés dans le plan.
+            r["reponse"] = " ; ".join(reponses.get(op_id, [])) if op_id is not None else ""
+        else:
+            r["reponse"] = " ; ".join(
+                i.nom_indicateur for i, ids in actions_de if op_id is not None and op_id in ids)
+    for i, ids in actions_de:
+        # Déjà en face de son action, ici ou sous un autre parent du plan.
+        if ids & affichees or ids & set(actions_du_plan):
+            continue
+        leaf.append({
+            "path": prefix + (("r", i.id_indicateur),), "ind": "", "met": "",
+            "met_obj": None, "code": "", "action": "", "priorite": "",
+            "reponse": i.nom_indicateur,
+        })
+    if not leaf:
+        leaf.append({
+            "path": prefix, "ind": "", "met": "", "met_obj": None,
+            "code": "", "action": "", "priorite": "", "reponse": "",
+        })
+    return leaf
+
+
+def _collect_top(enjeu, codes, reponses=None):
+    """Bloc haut (vision long terme / état). Retourne les lignes."""
     rows = []
-    grille = []
     for olt in enjeu.objectifs_long_terme.all():
         for ne in olt.niveaux_exigence.all():
             inds = list(ne.indicateurs.all())
             non_rep, rep = _split_indicateurs(inds)
-            reponse = " ; ".join(i.nom_indicateur for i in rep)
             prefix = (("o", olt.id_olt), ("n", ne.id_ne))
-            leaf, mets = _leaf_rows_for_indicateurs(non_rep, prefix, codes)
-            if not leaf:
-                leaf = [{
-                    "path": prefix, "ind": "", "met": "", "code": "",
-                    "action": "", "priorite": "",
-                }]
+            leaf = _lignes_avec_reponses(
+                _leaf_rows_for_indicateurs(non_rep, prefix, codes), rep, prefix,
+                reponses, codes)
             for r in leaf:
                 r["olt"] = olt.libelle
                 r["ne"] = ne.libelle
-                r["reponse"] = reponse
                 r["ne_key"] = prefix
             rows.extend(leaf)
-            grille.extend(mets)
-    return rows, grille
+    return rows
 
 
-def _collect_bottom(enjeu, codes):
-    """Bloc bas (stratégie d'action / pressions). Retourne (rows, grille)."""
+def _collect_bottom(enjeu, codes, reponses=None):
+    """Bloc bas (stratégie d'action / pressions). Retourne les lignes."""
     from .models_enjeux import ObjectifOperationnel
 
     rows = []
-    grille = []
     seen_oo = set()
 
     def emit_oo(oo, facteur_lbl, pression_lbl, keyprefix):
         for ra in oo.resultats_attendus.all():
             inds = list(ra.indicateurs.all())
             non_rep, rep = _split_indicateurs(inds)
-            reponse = " ; ".join(i.nom_indicateur for i in rep)
             prefix = keyprefix + (("oo", oo.id_oo), ("ra", ra.id_ra))
-            leaf, mets = _leaf_rows_for_indicateurs(non_rep, prefix, codes)
-            if not leaf:
-                leaf = [{
-                    "path": prefix, "ind": "", "met": "", "code": "",
-                    "action": "", "priorite": "",
-                }]
+            leaf = _lignes_avec_reponses(
+                _leaf_rows_for_indicateurs(non_rep, prefix, codes), rep, prefix,
+                reponses, codes)
             for r in leaf:
                 r["facteur"] = facteur_lbl
                 r["pression"] = pression_lbl
                 r["oo"] = oo.libelle
                 r["ra"] = ra.libelle
-                r["reponse"] = reponse
             rows.extend(leaf)
-            grille.extend(mets)
         if not oo.resultats_attendus.all():
             prefix = keyprefix + (("oo", oo.id_oo),)
             rows.append({
@@ -401,27 +467,36 @@ def _collect_bottom(enjeu, codes):
             })
 
     # Via facteurs → pressions → OO
+    # #932 — une pression liée à plusieurs facteurs apparaît sous chacun,
+    # avec la mention « élément lié ».
+    from .models_enjeux import pressions_du_facteur
+
     for facteur in enjeu.facteurs_influence.all():
-        for pression in facteur.pressions.all():
+        for pression in pressions_du_facteur(facteur):
+            pression_lbl = pression.libelle
+            if len(pression.facteur_ids()) > 1:
+                pression_lbl = f"{pression_lbl} ({ELEMENT_LIE})"
             oos = list(pression.objectifs_operationnels.all())
             if not oos:
                 rows.append({
                     "path": (("f", facteur.id_facteur_influence), ("p", pression.id_pression)),
-                    "facteur": facteur.libelle, "pression": pression.libelle,
+                    "facteur": facteur.libelle, "pression": pression_lbl,
                     "oo": "", "ra": "", "ind": "", "met": "", "code": "",
                     "action": "", "priorite": "", "reponse": "",
                 })
                 continue
             for oo in oos:
                 seen_oo.add(oo.id_oo)
-                emit_oo(oo, facteur.libelle, pression.libelle,
+                emit_oo(oo, facteur.libelle, pression_lbl,
                         (("f", facteur.id_facteur_influence), ("p", pression.id_pression)))
 
     # OO rattachés directement à l'enjeu (cas FCR notamment)
     direct = ObjectifOperationnel.objects.filter(id_enjeu=enjeu).exclude(
         id_oo__in=seen_oo
     ).prefetch_related(
-        "resultats_attendus__indicateurs__metriques",
+        "resultats_attendus__indicateurs__metriques__operations",
+        "resultats_attendus__indicateurs__metriques__score_blocks",
+        "resultats_attendus__indicateurs__operations",
         "resultats_attendus__indicateurs__type_indicateur",
     )
     for oo in direct:
@@ -430,7 +505,7 @@ def _collect_bottom(enjeu, codes):
         seen_oo.add(oo.id_oo)
         emit_oo(oo, "", "", (("oo", oo.id_oo),))
 
-    return rows, grille
+    return rows
 
 
 # ---------------------------------------------------------------------------
@@ -461,40 +536,51 @@ def _merge_runs(ws, col, start_row, keys, values, *, fill, font=None, col_end=No
         i = j + 1
 
 
-def _grille_hauteur(metriques) -> int:
-    """Nombre de lignes qu'occupera la grille de lecture (#619).
+def _write_grille(ws, start_row, rows):
+    """Écrit la grille de lecture (N..U) à droite d'un bloc, ligne à ligne.
 
-    Une métrique multi-blocs pesant plusieurs lignes, la grille peut être plus
-    haute que le bloc de données qu'elle accompagne : le bloc suivant doit en
-    tenir compte pour ne pas la recouvrir.
+    La grille suit les lignes du tableau de gauche : chaque métrique est écrite
+    en face de sa première ligne et fusionnée sur toutes celles qu'elle occupe
+    (une ligne par action). Une ligne sans métrique (indicateur sans métrique,
+    action rattachée à l'indicateur seul) laisse la grille vide en face. Écrite
+    d'un seul tenant, une ligne par métrique, la grille se décalait dès qu'une
+    métrique portait deux actions.
     """
-    return sum(len(_grille_lignes(met)) for met in metriques)
-
-
-def _write_grille(ws, start_row, metriques, *, is_etat):
-    """Écrit la grille de lecture (N..U) à droite d'un bloc.
-
-    #619 — une ligne par bloc de scoring (et non par métrique) : les métriques
-    multi-blocs sortent désormais en entier.
-    """
-    if not metriques:
-        return
-    r = start_row
-    for met in metriques:
-        for libelle, unite, labels in _grille_lignes(met):
-            _set(ws, r, GR_MET, libelle, fill=_C_GRILLE, font=_FONT_DATA,
-                 align=_AL_LEFT)
-            _set(ws, r, GR_UNITE, unite, fill=_C_GRILLE, font=_FONT_DATA,
-                 align=_AL_CTR)
-            _set(ws, r, GR_INDET, "", fill=_SCORE_FILLS["indet"], align=_AL_CTR)
-            for s, col in zip(range(1, 6), (GR_S1, GR_S2, GR_S3, GR_S4, GR_S5)):
-                _set(ws, r, col, labels[s - 1], fill=_SCORE_FILLS[s], align=_AL_CTR)
-            # #619 — une case multi-blocs porte plusieurs lignes : hauteur adaptée.
-            nlines = max((lbl.count("\n") + 1 for lbl in labels), default=1)
-            if nlines > 1:
-                cur = ws.row_dimensions[r].height or 15
-                ws.row_dimensions[r].height = max(cur, 15 * nlines)
-            r += 1
+    cols = (GR_MET, GR_UNITE, GR_INDET, GR_S1, GR_S2, GR_S3, GR_S4, GR_S5)
+    fills = (_C_GRILLE, _C_GRILLE, _SCORE_FILLS["indet"], *(
+        _SCORE_FILLS[s] for s in range(1, 6)))
+    aligns = (_AL_LEFT,) + (_AL_CTR,) * 7
+    n = len(rows)
+    i = 0
+    while i < n:
+        met = rows[i].get("met_obj")
+        j = i
+        if met is not None:
+            while (j + 1 < n and rows[j + 1].get("met_obj") is not None
+                   and rows[j + 1]["path"] == rows[i]["path"]):
+                j += 1
+            libelle, unite, labels = _grille_ligne(met)
+            values = (libelle, unite, "", *labels)
+        else:
+            labels = []
+            values = ("",) * len(cols)
+        r1, r2 = start_row + i, start_row + j
+        for col, val, fill, align in zip(cols, values, fills, aligns):
+            if r2 > r1:
+                _merge(ws, r1, col, r2, col, val, fill=fill, font=_FONT_DATA,
+                       align=align)
+            else:
+                _set(ws, r1, col, val, fill=fill, font=_FONT_DATA, align=align)
+        # #619 — une case multi-blocs porte plusieurs lignes : hauteur adaptée,
+        # ajoutée à la dernière ligne quand la métrique en couvre plusieurs.
+        nlines = max((lbl.count("\n") + 1 for lbl in labels), default=1)
+        if nlines > 1:
+            total = sum(ws.row_dimensions[r].height or 15 for r in range(r1, r2 + 1))
+            besoin = 15 * nlines
+            if total < besoin:
+                cur = ws.row_dimensions[r2].height or 15
+                ws.row_dimensions[r2].height = cur + besoin - total
+        i = j + 1
 
 
 def _grille_header(ws, row, title):
@@ -518,7 +604,7 @@ def _grille_subheader(ws, row, met_label):
         _set(ws, row, col, label, fill=_SCORE_FILLS[s], font=_FONT_HDR, align=_AL_CTR)
 
 
-def _render_enjeu_sheet(ws, enjeu, *, is_fcr, codes):
+def _render_enjeu_sheet(ws, enjeu, *, is_fcr, codes, reponses=None):
     for col, w in _COL_WIDTHS.items():
         ws.column_dimensions[get_column_letter(col)].width = w
 
@@ -541,8 +627,8 @@ def _render_enjeu_sheet(ws, enjeu, *, is_fcr, codes):
     _merge(ws, 2, COL_A, 2, COL_K, title, font=_FONT_TITLE, align=_AL_LEFT,
            border=Border())
 
-    top_rows, top_grille = _collect_top(enjeu, codes)
-    bottom_rows, bottom_grille = _collect_bottom(enjeu, codes)
+    top_rows = _collect_top(enjeu, codes, reponses)
+    bottom_rows = _collect_bottom(enjeu, codes, reponses)
 
     # ============================ BLOC HAUT ============================
     h1 = 4  # bandeau
@@ -598,18 +684,15 @@ def _render_enjeu_sheet(ws, enjeu, *, is_fcr, codes):
             rr = data_start + i
             _set(ws, rr, COL_H, r["code"], fill=_C_VLT_DATA, font=_FONT_CODE, align=_AL_CTR)
             _set(ws, rr, COL_I, r["action"], fill=_C_VLT_DATA, font=_FONT_ACTION)
+            # #937 — indicateurs de réponse de l'action de cette ligne
+            _set(ws, rr, COL_J, r["reponse"], fill=_C_VLT_DATA)
             _set(ws, rr, COL_K, r["priorite"], fill=_C_VLT_DATA, align=_AL_CTR)
-        _merge_runs(ws, COL_J, data_start, keys_ne, [r["reponse"] for r in top_rows],
-                    fill=_C_VLT_DATA)
 
-    _write_grille(ws, data_start, top_grille, is_etat=True)
+    _write_grille(ws, data_start, top_rows)
 
     # ============================ BLOC BAS ============================
-    # #619 — la grille de lecture peut dépasser le bloc de données (métriques
-    # multi-blocs) : le bloc bas démarre après la plus haute des deux.
     gap = 1
-    h_top = max(n_top, _grille_hauteur(top_grille))
-    b_h1 = data_start + h_top + gap
+    b_h1 = data_start + n_top + gap
     b_h2 = b_h1 + 1
     b_data = b_h2 + 1
 
@@ -671,11 +754,11 @@ def _render_enjeu_sheet(ws, enjeu, *, is_fcr, codes):
             _set(ws, rr, COL_H, r.get("code", ""), fill=_C_STRAT_DATA, font=_FONT_CODE,
                  align=_AL_CTR)
             _set(ws, rr, COL_I, r.get("action", ""), fill=_C_STRAT_DATA, font=_FONT_ACTION)
+            # #937 — indicateurs de réponse de l'action de cette ligne
+            _set(ws, rr, COL_J, r.get("reponse", ""), fill=_C_STRAT_DATA)
             _set(ws, rr, COL_K, r.get("priorite", ""), fill=_C_STRAT_DATA, align=_AL_CTR)
-        _merge_runs(ws, COL_J, b_data, keys_ra, [r.get("reponse", "") for r in bottom_rows],
-                    fill=_C_STRAT_DATA)
 
-    _write_grille(ws, b_data, bottom_grille, is_etat=False)
+    _write_grille(ws, b_data, bottom_rows)
 
     ws.sheet_view.showGridLines = False
     ws.freeze_panes = "A6"
@@ -699,6 +782,14 @@ def _prefetched_enjeux(plan):
             "facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__type_indicateur",
             "facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__metriques__operations",
             "facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__metriques__score_blocks",
+            "facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__operations",
+            # #932 — pressions liées au facteur, et facteurs de chaque pression.
+            "facteurs_influence__pressions__cor_facteurs",
+            "facteurs_influence__cor_pressions__id_pression__cor_facteurs",
+            "facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__type_indicateur",
+            "facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__metriques__operations",
+            "facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__metriques__score_blocks",
+            "facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__operations",
         )
     )
     enjeux = list(qs)
@@ -721,6 +812,7 @@ def build_presentation_workbook(plan) -> bytes:
     used_titles: set = set()
 
     codes = compute_operation_codes_for_plan(plan.pk)
+    reponses = reponses_par_action(plan)
     enjeux = _prefetched_enjeux(plan)
     if not enjeux:
         ws = wb.create_sheet(_sanitize_sheet_title("Arborescence", used_titles))
@@ -733,7 +825,7 @@ def build_presentation_workbook(plan) -> bytes:
             prefix = "FCR" if is_fcr else "Enjeu"
             title = _sanitize_sheet_title(f"{prefix} - {label}", used_titles)
             ws = wb.create_sheet(title)
-            _render_enjeu_sheet(ws, enjeu, is_fcr=is_fcr, codes=codes)
+            _render_enjeu_sheet(ws, enjeu, is_fcr=is_fcr, codes=codes, reponses=reponses)
 
     buf = io.BytesIO()
     from .export_theme import neutraliser_formules

@@ -146,6 +146,8 @@ class TestPassage:
         assert rapport['actions']['probable'] == 1
         assert rapport['actions']['a_arbitrer'] == 3
         assert rapport['devient_cs']['total'] == 1
+        # EI3 est à arbitrer : il ne passe pas en CS d'office, le référent choisira.
+        assert rapport['devient_cs']['automatiques'] == 0
         plans['op_sure'].refresh_from_db()
         assert plans['op_sure'].id_type_action == referentiel['cs14']
         assert not Nomenclature.objects.filter(cd_nomenclature='CS.1.1').exists()
@@ -381,6 +383,26 @@ class TestActualisation:
         api_client.force_authenticate(user=plans['bob'])
         r = api_client.get('/api/plans/referentiel-actions/a-actualiser/')
         assert {p['id_pg'] for p in r.data['plans']} == {plans['p1'].pk}
+
+    def test_liste_a_actualiser_sans_requete_par_action(self, api_client, referentiel, plans,
+                                                        django_assert_max_num_queries):
+        """La page se recharge après chaque choix : son coût ne doit pas croître
+        avec le nombre d'actions (code d'affichage calculé une fois par plan,
+        équivalents lus en une requête)."""
+        r = referentiel
+        grand, _ops = _plan_avec_actions('valide', *[(r['cs8'], r['cat_cs'])] * 12)
+        grand.referents.add(plans['alice'])
+        _appliquer(referentiel, envoyer_email=False)
+        api_client.force_authenticate(user=plans['alice'])
+        # 4 plans, 17 actions : ~9 requêtes par plan (calcul des codes), aucune
+        # par action. Avant : 377, soit ~22 par action.
+        with django_assert_max_num_queries(45):
+            reponse = api_client.get('/api/plans/referentiel-actions/a-actualiser/')
+        par_plan = {p['id_pg']: p for p in reponse.data['plans']}
+        items = par_plan[grand.pk]['a_actualiser']
+        assert len(items) == 12
+        assert {a['code_affichage'] for a in items} == {f'CS{i}' for i in range(1, 13)}
+        assert all([o['code'] for o in a['options']] == ['CS.1', 'CS.1.1'] for a in items)
 
     def test_compte_pour_le_bandeau(self, api_client, referentiel, plans):
         api_client.force_authenticate(user=plans['alice'])

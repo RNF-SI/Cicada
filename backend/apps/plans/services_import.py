@@ -311,12 +311,20 @@ def _extract_plan(plan) -> _PlanRows:
                 )
                 for pr in facteur.pressions.all().order_by("ordre", "id_pression"):
                     p_code = alloc.code("pression", pr.id_pression)
+                    # #932 — facteur d'origine puis facteurs liés.
+                    facteurs_codes = ",".join(
+                        [f_code] + [
+                            alloc.code("facteur", c.id_facteur_influence_id)
+                            for c in pr.cor_facteurs.all().order_by("ordre", "id")
+                        ]
+                    )
                     rows.pressions.append(
                         {
                             "code": p_code,
-                            "facteur": f_code,
+                            "facteur": facteurs_codes,
                             "libelle": pr.libelle,
                             "type_pression": _nom_label(pr.id_type_pression),
+                            "types_complementaires": _codes_complementaires(pr),
                             "description": pr.description or "",
                         }
                     )
@@ -718,7 +726,7 @@ def _example_plan_rows() -> "_PlanRows":
             {
                 "code": "I4",
                 "parent": "R1",
-                "type": "Réponse",
+                "type": "Pression",
                 "nom_indicateur": "Conformité des niveaux d'eau au règlement",
                 "description": "Écart aux consignes du règlement d'eau.",
             },
@@ -732,14 +740,14 @@ def _example_plan_rows() -> "_PlanRows":
             {
                 "code": "I6",
                 "parent": "R4",
-                "type": "Réponse",
+                "type": "Pression",
                 "nom_indicateur": "Surface colonisée par la Jussie",
                 "description": "Emprise de la Jussie mesurée chaque année.",
             },
             {
                 "code": "I7",
                 "parent": "R5",
-                "type": "Réponse",
+                "type": "Pression",
                 "nom_indicateur": "Nombre de réunions du comité local",
                 "description": "Fréquence des réunions de concertation.",
             },
@@ -925,9 +933,12 @@ def _build_schema() -> list[Sheet]:
                     "facteur",
                     "facteur",
                     required=True,
+                    multi=True,
                     ref="facteurs",
                     width=12,
-                    help="Code du facteur parent (ex : F1).",
+                    help="Code du facteur parent ; plusieurs codes séparés par des virgules "
+                    "pour une pression liée à plusieurs facteurs (ex : F1,F3), le "
+                    "premier étant son facteur d'origine.",
                 ),
                 Column("libelle", "libellé", required=True, width=45),
                 Column(
@@ -936,6 +947,14 @@ def _build_schema() -> list[Sheet]:
                     nomenclature="TYPE_PRESSION",
                     width=30,
                     help="Type PressRef (facultatif).",
+                ),
+                Column(
+                    "types_complementaires",
+                    "codes PressRef complémentaires",
+                    multi=True,
+                    width=30,
+                    help="Codes PressRef complémentaires (facultatif), séparés par « ; » "
+                    "(ex : 2.1 ; 3.4). Le type de pression reste le code principal.",
                 ),
                 Column("description", "description", width=40),
             ],
@@ -1064,8 +1083,8 @@ def _build_schema() -> list[Sheet]:
         Sheet(
             key="indicateurs",
             name="Indicateurs",
-            description="Indicateurs. Rattachés à un niveau d'exigence (état) OU à un "
-            "résultat attendu (pression/réponse).",
+            description="Indicateurs. Rattachés à un niveau d'exigence (indicateur "
+            "d'état) OU à un résultat attendu (indicateur de pression).",
             rows=lambda rows: rows.indicateurs,
             columns=[
                 Column(
@@ -1088,7 +1107,10 @@ def _build_schema() -> list[Sheet]:
                     "type",
                     nomenclature="TYPE_INDICATEUR",
                     width=16,
-                    help="État, Pression ou Réponse.",
+                    help="État sous un niveau d'exigence, Pression sous un résultat "
+                    "attendu. Réponse : indicateur propre à une action, dont il "
+                    "mesure le résultat ; il se range sous le même parent que "
+                    "l'indicateur d'état ou de pression de cette action.",
                 ),
                 Column("nom_indicateur", "nom", required=True, width=45),
                 Column("description", "description", width=40),
@@ -1364,7 +1386,7 @@ def _write_lisez_moi(wb: Workbook, plan, example_name=None, with_hints=False) ->
         ("Enjeu → OLT → Niveau d'exigence → Indicateur (état) → Métrique", None),
         (
             "Enjeu → Facteur → Pression → Objectif opérationnel → Résultat attendu "
-            "→ Indicateur (pression/réponse) → Métrique",
+            "→ Indicateur (pression) → Métrique",
             None,
         ),
         (
@@ -1691,6 +1713,7 @@ from .models_enjeux import (
     Enjeu,
     FacteurInfluence,
     CorFacteurEnjeu,
+    CorPressionFacteur,
     Pression,
     ObjectifLongTerme,
     NiveauExigence,
@@ -1740,6 +1763,19 @@ def _is_example_row(value) -> bool:
     """Vrai si la 1re colonne porte le marqueur « (exemple) » du modèle vide."""
     s = _cell_str(value).lower().lstrip("(").strip()
     return s.startswith("exemple")
+
+
+def _codes_complementaires(pression) -> str:
+    """#929 — codes PressRef complémentaires d'une pression, séparés par « ; »."""
+    return " ; ".join(sorted(
+        t.cd_nomenclature or t.label for t in pression.types_pression_complementaires.all()))
+
+
+def _split_point_virgule(value) -> list[str]:
+    """#929 — cellule à plusieurs valeurs séparées par « ; » seulement (un
+    libellé PressRef peut contenir une virgule)."""
+    raw = _cell_str(value)
+    return [p.strip() for p in raw.split(";") if p.strip()] if raw else []
 
 
 def _split_multi(value) -> list[str]:
@@ -2163,7 +2199,7 @@ def _purge_arborescence(plan, lots=None) -> None:
     plan.enjeux.all().delete()
     # 2) Facteurs (désormais orphelins) → pressions + CorOoPression.
     FacteurInfluence.objects.filter(pk__in=[f.pk for f in facteurs]).delete()
-    # 3) OO restants (branche pression) → RA → indicateurs réponse → opérations.
+    # 3) OO restants (branche pression) → RA → indicateurs de pression → opérations.
     ObjectifOperationnel.objects.filter(pk__in=[o.pk for o in oo]).delete()
     for op in detachees:
         op.delete()
@@ -2408,10 +2444,19 @@ def validate_import(
     # --- Pressions ---
     for row in parsed.get("pressions", []):
         _req("pressions", row, "libelle", "libellé")
-        _ref("pressions", row, "facteur", "facteurs", "facteur")
+        # #932 — un ou plusieurs facteurs (le premier est le facteur d'origine).
+        codes = _split_multi(row.get("facteur"))
+        if not codes:
+            _ref("pressions", row, "facteur", "facteurs", "facteur")
+        for c in codes:
+            _ref("pressions", {**row, "facteur": c}, "facteur", "facteurs", "facteur")
         _nomenclature(
             "pressions", row, "type_pression", "TYPE_PRESSION", "type de pression"
         )
+        for valeur in _split_point_virgule(row.get("types_complementaires")):
+            _nomenclature("pressions", {**row, "types_complementaires": valeur},
+                          "types_complementaires", "TYPE_PRESSION",
+                          "codes PressRef complémentaires")
 
     # --- OLT ---
     for row in parsed.get("olt", []):
@@ -2758,7 +2803,9 @@ def execute_import(
     # --- Pressions ---
     pression_map: dict[str, Pression] = {}
     for i, row in enumerate(parsed.get("pressions", [])):
-        facteur = facteur_map.get(_cell_str(row.get("facteur")))
+        # #932 — premier code : facteur d'origine ; les suivants : facteurs liés.
+        facteurs = [facteur_map[c] for c in _split_multi(row.get("facteur")) if c in facteur_map]
+        facteur = facteurs[0] if facteurs else None
         pression = Pression.objects.create(
             id_facteur_influence=facteur,
             libelle=_cell_str(row.get("libelle")),
@@ -2767,6 +2814,19 @@ def execute_import(
             ordre=i,
             id_utilisateur_ajout=user,
         )
+        # #929 — codes complémentaires (le principal n'y est pas repris).
+        complementaires = {
+            t.pk: t for t in (nom("TYPE_PRESSION", v)
+                              for v in _split_point_virgule(row.get("types_complementaires")))
+            if t is not None and t.pk != pression.id_type_pression_id}
+        if complementaires:
+            pression.types_pression_complementaires.set(complementaires.values())
+        for lie in facteurs[1:]:
+            if lie.pk != facteur.pk:
+                CorPressionFacteur.objects.get_or_create(
+                    id_pression=pression, id_facteur_influence=lie,
+                    defaults={"ordre": i},
+                )
         pression_map[_cell_str(row.get("code"))] = pression
     counts["pressions"] = len(pression_map)
 

@@ -153,6 +153,9 @@ EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
 EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@cicada.reserves-naturelles.org')
-# Les envois sont synchrones (dans la requête de l'instance, ou de l'admin) :
-# un serveur SMTP muet ne doit pas figer la page.
+# Un serveur SMTP muet ne doit pas figer la page de l'admin, où les envois
+# restent synchrones (l'admin doit voir l'échec).
 EMAIL_TIMEOUT = config('EMAIL_TIMEOUT', default=10, cast=int)
+# Les e-mails d'une demande d'adhésion partent après la réponse à l'instance,
+# qui n'attend que quelques secondes (instances/arriere_plan.py).
+ENVOIS_EN_ARRIERE_PLAN = config('ENVOIS_EN_ARRIERE_PLAN', default=True, cast=bool)

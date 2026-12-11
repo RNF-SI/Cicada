@@ -508,6 +508,13 @@ $form-side-margin: $spacing-xxl;
   padding: $spacing-xs;
 }
 
+// #930 — d'où vient le paramétrage proposé à une nouvelle action.
+.parametrage-repris {
+  margin: calc(-1 * #{$spacing-sm}) 0 $spacing-lg;
+  color: $gray-dark;
+  font-size: $font-size-small;
+}
+
 .programmation-mode-toggle {
   display: flex;
   align-items: center;
@@ -924,6 +931,31 @@ app-form-field.finance-montant {
   gap: $spacing-md;
   padding: $spacing-md $spacing-xl;
   background-color: $primary-color;
+}
+
+// Motif d'un enregistrement refusé, en tête de la barre fixe : toujours visible,
+// même quand la bannière du haut est hors de l'écran.
+.action-bar:has(.action-bar-erreur) {
+  flex-wrap: wrap;
+}
+
+.action-bar-erreur {
+  order: -1;
+  flex-basis: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-sm;
+  max-height: 30vh;
+  overflow-y: auto;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $border-radius-sm;
+  background-color: $error-color;
+  color: $white;
+  font-weight: $font-weight-medium;
+
+  i {
+    margin-top: 2px;
+  }
 }
 
 // #531 — Liens « fiche » / « suivi » de l'action, groupés à gauche de la barre.

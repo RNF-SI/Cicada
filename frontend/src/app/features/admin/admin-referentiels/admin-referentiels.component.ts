@@ -5,11 +5,13 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { RouterLink } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import {
-  EtatReferentiel, RapportPassage, ReferentielActionsService, VersionDisponible,
+  AttenteReferentiel, EtatReferentiel, RapportPassage, ReferentielActionsService, VersionDisponible,
 } from '../../../core/services/referentiel-actions.service';
+import { messageErreur } from '../../../shared/utils/erreur-api';
 import { CheckboxComponent } from '../../../shared/components/checkbox/checkbox.component';
 import {
   ConfirmDialogComponent, ConfirmDialogData,
@@ -24,7 +26,8 @@ import {
 @Component({
   selector: 'app-admin-referentiels',
   standalone: true,
-  imports: [DatePipe, MatButtonModule, MatProgressSpinnerModule, TranslateModule, CheckboxComponent],
+  imports: [DatePipe, MatButtonModule, MatProgressSpinnerModule, RouterLink, TranslateModule,
+            CheckboxComponent],
   templateUrl: './admin-referentiels.component.html',
   styleUrl: './admin-referentiels.component.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -42,6 +45,8 @@ export class AdminReferentielsComponent implements OnInit {
   readonly rapports = signal<Record<string, RapportPassage>>({});
   readonly enCours = signal<string | null>(null);
   readonly sansEmail = signal(false);
+  /** #921 — vue de suivi chargée, par code de référentiel. */
+  readonly attentes = signal<Record<string, AttenteReferentiel>>({});
 
   ngOnInit(): void {
     this.charger();
@@ -103,14 +108,53 @@ export class AdminReferentielsComponent implements OnInit {
     const p = ref.passage!;
     const v = ref.versions.find(x => x.code === p.vers_code);
     if (!v) return;
+    // Choix et corrections des référents : défaits à l'annulation, gardés pour
+    // une réapplication (#920). Une case à cocher le fait reconnaître ; sans
+    // eux (passage raté qu'on défait aussitôt), la fenêtre reste simple.
+    const cle = 'admin.referentiels.confirmerAnnuler';
+    const perte = p.actualises > 0;
+    const retour = this.translate.instant(`${cle}.message`, { depuis: p.depuis, vers: p.vers });
     this.confirmer({
-      title: this.translate.instant('admin.referentiels.confirmerAnnuler.titre'),
-      message: this.translate.instant('admin.referentiels.confirmerAnnuler.message', {
-        depuis: p.depuis, vers: p.vers, actualises: p.actualises,
-      }),
+      title: this.translate.instant(`${cle}.titre`),
+      message: perte ? retour : `${retour} ${this.translate.instant(`${cle}.rienAPerdre`)}`,
+      warningText: perte
+        ? this.translate.instant(`${cle}.perte`, { n: p.actualises })
+          + (ref.code === 'TYPE_ACTION' ? ' ' + this.translate.instant(`${cle}.perteSuivis`) : '')
+        : undefined,
+      acknowledgeText: perte ? this.translate.instant(`${cle}.compris`) : undefined,
       confirmText: this.translate.instant('admin.referentiels.annuler'),
       destructive: true,
     }, () => this.lancer(ref, 'annuler', v.nom));
+  }
+
+  /** #921 — plans dont des éléments attendent encore le choix d'un référent. */
+  voirAttente(ref: EtatReferentiel): void {
+    this.erreur.set(null);
+    this.service.attenteAdmin(ref.code).subscribe({
+      next: a => this.attentes.update(m => ({ ...m, [ref.code]: a })),
+      error: (e: HttpErrorResponse) =>
+        this.erreur.set(messageErreur(e, this.translate.instant('admin.referentiels.erreur'))),
+    });
+  }
+
+  attente(ref: EtatReferentiel): AttenteReferentiel | undefined {
+    return this.attentes()[ref.code];
+  }
+
+  /** #921 — une notification avec e-mail à chaque destinataire, tous plans confondus. */
+  relancer(ref: EtatReferentiel): void {
+    const cle = 'admin.referentiels.attente';
+    this.confirmer({
+      title: this.translate.instant(`${cle}.confirmerTitre`),
+      message: this.translate.instant(`${cle}.confirmerMessage`, { referentiel: ref.libelle }),
+      confirmText: this.translate.instant(`${cle}.relancer`),
+    }, () => this.service.relancerAdmin(ref.code, null).subscribe({
+      next: r => this.snackBar.open(
+        this.translate.instant(`${cle}.relances`, { n: r.destinataires }),
+        this.translate.instant('common.actions.close'), { duration: 4000 }),
+      error: (e: HttpErrorResponse) =>
+        this.erreur.set(messageErreur(e, this.translate.instant('admin.referentiels.erreur'))),
+    }));
   }
 
   private confirmer(data: ConfirmDialogData, suite: () => void): void {

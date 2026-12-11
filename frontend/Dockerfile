@@ -46,6 +46,11 @@ LABEL org.opencontainers.image.source="https://github.com/RNF-SI/Cicada"
 LABEL org.opencontainers.image.description="Frontend Angular pour CICADA"
 LABEL org.opencontainers.image.licenses="GPL-3.0"
 
+# Correctifs de sécurité d'Alpine parus depuis la publication de l'image de base
+# (#925) : openssl, libxml2, busybox… Le scan hebdomadaire des images publiées
+# (audit-dependances.yml) dit quand une nouvelle publication est nécessaire.
+RUN apk upgrade --no-cache
+
 # Copie de la configuration Apache personnalisée
 # Note: mod_rewrite est deja inclus dans httpd:2.4-alpine
 COPY frontend/docker/apache/httpd.conf /usr/local/apache2/conf/httpd.conf

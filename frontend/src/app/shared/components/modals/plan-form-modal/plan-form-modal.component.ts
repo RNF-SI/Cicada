@@ -17,7 +17,9 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { RouterModule } from '@angular/router';
-import { Observable, map, startWith, debounceTime } from 'rxjs';
+import { EMPTY, Observable, debounceTime, finalize, map, of, startWith, switchMap } from 'rxjs';
+import { ChoixDatesPlan, apercuSansEffet } from '../../../../core/models/dates-plan.model';
+import { choisirEffetDatesPlan } from '../plan-dates-dialog/plan-dates-dialog.component';
 import { AdminService } from '../../../../core/services/admin.service';
 import { OrganismeFormModalComponent } from '../organisme-form-modal/organisme-form-modal.component';
 import { AuthService } from '../../../../core/services/auth.service';
@@ -724,8 +726,20 @@ export class PlanFormModalComponent implements OnInit {
       payload.plan_parent_id = this.selectedParentId();
     }
 
+    // #954 — dates changées sur un plan qui a des actions : choix du décalage
+    // de la programmation et confirmation de ce qui sera effacé.
     const request$ = this.isEditMode
-      ? this.adminService.updatePlan(this.data!.plan!.id_pg, payload)
+      ? this.choixDates(formValue.annee_debut, formValue.annee_fin).pipe(
+          switchMap(choix => {
+            if (choix === undefined) return EMPTY;  // annulé : rien n'est enregistré
+            if (choix) payload.programmation_dates = choix.mode;
+            const id = this.data!.plan!.id_pg;
+            return choix?.effacerSuivi
+              ? this.adminService.updatePlan(id, payload, { effacerSuivi: true })
+              : this.adminService.updatePlan(id, payload);
+          }),
+          finalize(() => this.isLoading.set(false)),
+        )
       : this.adminService.createPlan(payload);
 
     request$.subscribe({
@@ -738,6 +752,25 @@ export class PlanFormModalComponent implements OnInit {
         this.errorMessage.set(error.message);
       }
     });
+  }
+
+  /**
+   * #954 — Si les dates du plan changent, demande au serveur l'effet sur les
+   * actions et, s'il y en a un, ouvre la fenêtre de choix. Rend `null` (rien à
+   * demander), le choix, ou `undefined` (annulé).
+   */
+  private choixDates(debut: number, fin: number): Observable<ChoixDatesPlan | null | undefined> {
+    const plan = this.data!.plan!;
+    if (debut === plan.annee_debut && fin === plan.annee_fin) return of(null);
+    return this.adminService.apercuDatesPlan(plan.id_pg, debut, fin).pipe(
+      switchMap(apercu => apercuSansEffet(apercu)
+        ? of(null)
+        : choisirEffetDatesPlan(this.dialog, {
+            avant: { debut: plan.annee_debut!, fin: plan.annee_fin! },
+            apres: { debut, fin },
+            apercu,
+          })),
+    );
   }
 
   onCancel(): void {

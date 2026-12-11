@@ -248,6 +248,11 @@ class InstallService:
         for field in required:
             if not data.get(field):
                 errors.append(f"Le champ {field} est requis")
+        organisme = str(data.get('structure_name') or '').strip()
+        if not organisme:
+            errors.append("Indiquez le nom de votre organisme.")
+        elif len(organisme) > 200:
+            errors.append("Le nom de votre organisme ne peut pas dépasser 200 caractères.")
         if data.get('admin_password') and len(data['admin_password']) < 10:
             # Même règle que l'application (validateurs Django, 10 caractères).
             errors.append("Le mot de passe du super administrateur doit compter au moins 10 caractères.")
@@ -1173,33 +1178,51 @@ class InstallService:
         if 'Superuser créé avec succès' not in result.stdout:
             raise Exception(f"La création du superuser semble avoir échoué. Sortie: {result.stdout}\nErreurs: {result.stderr}")
 
+    #: Déclaration (organisme, contact) que le suivi n'a pas reçue : le
+    #: heartbeat de la nuit la renvoie (cicada-heartbeat, même chemin). Dossier
+    #: réservé à root, hors de ce qui est monté dans les conteneurs.
+    DECLARATION_EN_ATTENTE = "/var/lib/cicada/declaration_en_attente.json"
+
+    def _garder_declaration(self, declaration):
+        """Garde la déclaration pour que le heartbeat la renvoie ; jamais d'exception."""
+        if not (declaration.get('structure_name') or declaration.get('rgpd_consent')):
+            return
+        try:
+            chemin = Path(self.DECLARATION_EN_ATTENTE)
+            chemin.touch(mode=0o600, exist_ok=True)
+            chemin.chmod(0o600)
+            chemin.write_text(json.dumps(declaration))
+        except OSError:
+            pass
+
     def register_instance(self, data):
         """
         Enregistre l'instance auprès de l'API de suivi (non bloquant)
-        
+
         Cette méthode ne doit JAMAIS lever d'exception qui bloquerait l'installation.
-        Si l'API est indisponible, l'enregistrement sera tenté plus tard via le heartbeat.
+        Si l'API est indisponible, l'enregistrement sera tenté plus tard via le heartbeat,
+        qui renvoie aussi l'organisme et le contact déclarés ici : sans cela, un suivi
+        injoignable pendant l'installation les faisait perdre pour de bon.
+
+        Le nom de l'organisme part toujours : il ne désigne pas une personne. Le
+        contact (nom, e-mail) ne part qu'avec l'accord donné par la case.
         """
+        declaration = {
+            'rgpd_consent': bool(data.get('rgpd_consent', False)),
+            'structure_name': str(data.get('structure_name') or '').strip(),
+        }
+        if declaration['rgpd_consent']:
+            declaration.update({
+                'admin_name': f"{data.get('admin_prenom', '')} {data.get('admin_nom', '')}".strip(),
+                'admin_email': data.get('contact_email') or data.get('admin_email'),
+            })
         try:
             token = Path("/etc/cicada/instance_token").read_text().strip()
             version = self.get_version()
-
-            payload = {
-                'token': token,
-                'version': version,
-                'rgpd_consent': data.get('rgpd_consent', False),
-            }
-
-            # Ajouter les données nominatives si consentement
-            if data.get('rgpd_consent'):
-                payload.update({
-                    'admin_name': f"{data.get('admin_prenom', '')} {data.get('admin_nom', '')}",
-                    'admin_email': data.get('contact_email') or data.get('admin_email'),
-                    'structure_name': data.get('structure_name'),
-                })
+            payload = {'token': token, 'version': version, **declaration}
 
             tracking_url = get_tracking_api_url()
-            
+
             # Ne pas envoyer X-Instance-Token : l'API l'utilise pour authentifier des instances
             # déjà connues ; à l'enregistrement le token n'existe pas encore (il est dans le body).
             # Timeout court pour ne pas bloquer trop longtemps
@@ -1212,51 +1235,50 @@ class InstallService:
             response.raise_for_status()
 
             if response.json().get('status') == 'already_registered':
-                # Réinstallation : l'API de suivi ne laisse plus l'enregistrement
-                # réécrire une instance connue (#697). Structure et contact se
-                # mettent à jour par la route authentifiée par le jeton.
-                declaration = {k: v for k, v in payload.items() if k not in ('token', 'version')}
+                # Réinstallation, ou heartbeat passé avant la fin du formulaire :
+                # l'API de suivi ne laisse plus l'enregistrement réécrire une
+                # instance connue (#697). Structure et contact se mettent à jour
+                # par la route authentifiée par le jeton.
                 try:
-                    requests.patch(
+                    reponse = requests.patch(
                         f"{tracking_url}/instances/me/",
                         json=declaration,
                         headers={'X-Instance-Token': token},
                         timeout=10,
                     )
+                    if reponse.status_code != 200:
+                        self._garder_declaration(declaration)
                 except requests.exceptions.RequestException:
-                    pass  # Non bloquant : l'instance reste enregistrée, avec ses anciennes coordonnées
+                    # Non bloquant : l'instance reste enregistrée, le heartbeat renverra
+                    self._garder_declaration(declaration)
 
             # Enregistrement réussi
             registration_pending = Path("/var/lib/cicada/registration_pending")
             if registration_pending.exists():
                 registration_pending.unlink()  # Supprimer le fichier d'erreur si présent
+            return
 
         except requests.exceptions.Timeout:
             # Timeout : l'API ne répond pas assez vite, on continue
-            Path("/var/lib/cicada/registration_pending").write_text(
-                "Timeout: L'API de suivi n'a pas répondu dans les délais. "
-                "L'enregistrement sera tenté plus tard via le heartbeat quotidien."
-            )
+            motif = "Timeout: L'API de suivi n'a pas répondu dans les délais."
         except requests.exceptions.ConnectionError:
             # Pas de connexion : l'API est probablement indisponible
-            Path("/var/lib/cicada/registration_pending").write_text(
-                "ConnectionError: Impossible de contacter l'API de suivi. "
-                "L'enregistrement sera tenté plus tard via le heartbeat quotidien."
-            )
+            motif = "ConnectionError: Impossible de contacter l'API de suivi."
         except requests.exceptions.RequestException as e:
             # Autre erreur HTTP
-            Path("/var/lib/cicada/registration_pending").write_text(
-                f"Erreur HTTP: {str(e)}. "
-                "L'enregistrement sera tenté plus tard via le heartbeat quotidien."
-            )
+            motif = f"Erreur HTTP: {str(e)}."
         except Exception as e:
             # Toute autre erreur (fichier manquant, etc.)
-            Path("/var/lib/cicada/registration_pending").write_text(
-                f"Erreur: {str(e)}. "
-                "L'enregistrement sera tenté plus tard via le heartbeat quotidien."
-            )
-        
+            motif = f"Erreur: {str(e)}."
+
         # Ne jamais lever d'exception - l'installation doit toujours continuer
+        try:
+            Path("/var/lib/cicada/registration_pending").write_text(
+                f"{motif} L'enregistrement sera tenté plus tard via le heartbeat quotidien."
+            )
+        except OSError:
+            pass
+        self._garder_declaration(declaration)
 
     def _find_docker_command(self):
         """Trouve la commande docker dans le système"""

@@ -150,11 +150,22 @@ case "$apres" in *exited*|*restarting*|*dead*) echec "worker ou beat arrêté" ;
 
 etape "Une tâche Celery s'exécute sur le worker"
 "${COMPOSE[@]}" exec -T web python manage.py shell -c "
-from apps.notifications.tasks import cleanup_old_notifications as tache
-resultat = tache.delay()
-resultat.get(timeout=120)
-assert resultat.successful(), resultat.state
-print('tâche exécutée :', resultat.id)
+# Les résultats ne sont pas stockés (#851) : la preuve est l'effet de la
+# tâche, le battement que le worker note dans le dossier des journaux (#844).
+import time
+from django.utils import timezone
+from apps.system.supervision import dernier_battement
+from apps.system.tasks import battement
+debut = timezone.now()
+battement.delay()
+for _ in range(120):
+    vu = dernier_battement()
+    if vu and vu >= debut:
+        print('tâche exécutée par le worker :', vu.isoformat())
+        break
+    time.sleep(1)
+else:
+    raise SystemExit('aucun battement 120 s après la mise en file')
 " || echec "la tâche Celery ne s'est pas exécutée"
 
 etape "Accueil, santé et aide à travers le frontend"

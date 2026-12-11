@@ -21,6 +21,8 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import { catchError, throwError } from 'rxjs';
 
+import { AnnonceMiseAJourService } from '../services/annonce-mise-a-jour.service';
+
 const LECTURES = new Set(['GET', 'HEAD', 'OPTIONS']);
 const SILENCE_MS = 8000;
 let dernier: { cle: string; quand: number } | null = null;
@@ -30,7 +32,14 @@ export function oublierDernierMessageReseau(): void {
   dernier = null;
 }
 
-export function cleMessageReseau(statut: number, methode: string): string | null {
+const SERVEUR_INDISPONIBLE = new Set([0, 502, 503, 504]);
+
+/**
+ * #938 — pendant une mise à jour annoncée, « serveur indisponible » a une
+ * cause connue : le message la donne, et rassure sur la saisie restée à l'écran.
+ */
+export function cleMessageReseau(statut: number, methode: string, miseAJourEnCours = false): string | null {
+  if (miseAJourEnCours && SERVEUR_INDISPONIBLE.has(statut)) return 'errors.reseau.miseAJour';
   if (statut === 0) return 'errors.reseau.connexionPerdue';
   if (statut === 413) return 'errors.reseau.tropVolumineux';
   if (statut === 429) return 'errors.reseau.tropDeRequetes';
@@ -44,10 +53,11 @@ export const erreurReseauInterceptor: HttpInterceptorFn = (req, next) => {
   }
   const snackBar = inject(MatSnackBar);
   const translate = inject(TranslateService);
+  const annonce = inject(AnnonceMiseAJourService);
   return next(req).pipe(
     catchError((error: unknown) => {
       if (error instanceof HttpErrorResponse) {
-        const cle = cleMessageReseau(error.status, req.method);
+        const cle = cleMessageReseau(error.status, req.method, annonce.etape() === 'en_cours');
         const maintenant = Date.now();
         if (cle && !(dernier && dernier.cle === cle && maintenant - dernier.quand < SILENCE_MS)) {
           dernier = { cle, quand: maintenant };

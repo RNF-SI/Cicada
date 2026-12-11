@@ -21,6 +21,7 @@ règles vivent donc ici, une seule fois.
 
 from __future__ import annotations
 
+from .models_indicateurs import sorte_indicateur
 from .services_export_fiche_action import oo_enjeux
 
 TYPES_BILAN = ("ETAT", "PRESSION")
@@ -90,15 +91,7 @@ def enjeux_indicateur(ind) -> set[int]:
 
 def type_indicateur(ind) -> str | None:
     """ETAT / PRESSION / REPONSE ; à défaut de type saisi, déduit de la branche."""
-    t = getattr(ind, "type_indicateur", None)
-    mnemo = (getattr(t, "mnemonique", "") or "").upper()
-    if mnemo:
-        return mnemo
-    if getattr(ind, "id_ne_id", None):
-        return "ETAT"
-    if getattr(ind, "id_resultat_attendu_id", None):
-        return "PRESSION"
-    return None
+    return sorte_indicateur(ind)
 
 
 def enjeux_operation(op) -> set[int]:
@@ -118,6 +111,9 @@ OPERATION_PREFETCH = (
     "metriques__id_indicateur__id_ne__id_olt",
     "metriques__id_indicateur__id_resultat_attendu__id_oo__pressions"
     "__id_facteur_influence__enjeux",
+    # #932 — facteurs liés à la pression.
+    "metriques__id_indicateur__id_resultat_attendu__id_oo__pressions"
+    "__cor_facteurs__id_facteur_influence__enjeux",
 )
 
 
@@ -132,6 +128,7 @@ def indicateurs_du_plan(plan, types=TYPES_BILAN, enjeu_ids=()):
     qs = (Indicateur.objects.filter(pk__in=ids)
           .select_related("type_indicateur", "id_ne__id_olt", "id_resultat_attendu__id_oo")
           .prefetch_related("id_resultat_attendu__id_oo__pressions__id_facteur_influence__enjeux",
+                            "id_resultat_attendu__id_oo__pressions__cor_facteurs__id_facteur_influence__enjeux",
                             "metriques__mesures", "metriques__score_blocks")
           .order_by("pk"))
     plan_enjeux = {e["enjeu_id"] for e in enjeux_du_plan(plan)}

@@ -1,3 +1,4 @@
+import { ModeDatesPlan } from './dates-plan.model';
 import { ValeurAffichee, ValeursChamps } from './champ-additionnel.model';
 /**
  * Models for administration features
@@ -176,6 +177,8 @@ export interface GeoJSONFeatureCollection {
 export interface UserSiteRelation {
   site: {
     id_site: number;
+    /** Sert aux appels `/sites/<slug>/…` (assigner, retirer). */
+    slug?: string;
     nom_site: string;
     surf_off?: number;
     active?: boolean;
@@ -245,6 +248,8 @@ export interface OrganismeSiteAssignment {
  */
 export interface OrganismeSite {
   id_site: number;
+  /** Sert aux appels `/sites/<slug>/…` (assigner, retirer). */
+  slug?: string;
   nom_site: string;
   surf_off?: number;
   type_site?: string;
@@ -606,6 +611,8 @@ export interface PlanCreatePayload {
    * `null` retire explicitement le rattachement.
    */
   plan_parent_id?: number | null;
+  /** #954 — changement de dates : décaler ou non la programmation des actions. */
+  programmation_dates?: ModeDatesPlan;
 }
 
 /**

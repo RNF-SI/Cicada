@@ -301,3 +301,101 @@ def test_detacher_un_oo_dont_l_action_suivie_perdrait_son_rattachement_est_refus
     assert reponse.status_code == 409, reponse.content[:300]
     assert any('Action PC-01' in e['libelle'] for e in reponse.json()['elements'])
     assert not ecarts(avant, inventaire())
+
+
+# ---------------------------------------------------------------------------
+# #919 — La suppression n'est plus interdite : elle se confirme. Sans
+# confirmation, rien ne part (409, comme avant) ; le refus dit comment
+# confirmer. Avec, l'élément part avec son suivi, et le journal le note.
+# ---------------------------------------------------------------------------
+
+CONFIRMER = '?effacer_suivi=1'
+
+
+def test_le_refus_dit_que_la_suppression_peut_etre_confirmee():
+    pc = construire_plan_complet()
+    corps = _refus(pc, f'/api/plans/operations/{pc.action.pk}/')
+    # Nom du paramètre à renvoyer pour confirmer.
+    assert corps['confirmation'] == 'effacer_suivi'
+    assert 'définitivement' in corps['detail']
+    assert 'ne peut pas être supprimé' not in corps['detail']
+
+
+def test_confirmee_la_suppression_efface_l_action_et_son_suivi():
+    from apps.core.models import ActivityLog
+    from apps.plans.models_operations import RealisationOperationAnnee
+
+    pc = construire_plan_complet()
+    assert RealisationOperationAnnee.objects.filter(
+        id_operation_annee__id_operation=pc.action).exists()
+    reponse = _client(pc.referent).delete(f'/api/plans/operations/{pc.action.pk}/{CONFIRMER}')
+    assert reponse.status_code == 204, reponse.content[:300]
+    assert not Operation.objects.filter(pk=pc.action.pk).exists()
+    assert not RealisationOperationAnnee.objects.filter(
+        id_operation_annee__id_operation_id=pc.action.pk).exists()
+    # Le journal garde la trace de ce qui a été effacé, et par qui.
+    trace = ActivityLog.objects.filter(metadata__suivi_efface__isnull=False).latest('pk')
+    assert trace.actor == pc.referent
+    assert trace.related_plan == pc.plan
+    assert any('Action PC-01' in e['libelle'] for e in trace.metadata['suivi_efface'])
+
+
+@pytest.mark.parametrize('niveau', ['metrique', 'indicateur', 'ne', 'olt', 'enjeu'])
+def test_confirmee_la_suppression_d_un_parent_emporte_mesures_et_action(niveau):
+    pc = construire_plan_complet()
+    cible = {
+        'metrique': ('metriques', pc.metrique),
+        'indicateur': ('indicateurs', pc.metrique.id_indicateur),
+        'ne': ('niveaux-exigence', pc.metrique.id_indicateur.id_ne),
+        'olt': ('objectifs-long-terme', pc.metrique.id_indicateur.id_ne.id_olt),
+        'enjeu': ('enjeux', pc.metrique.id_indicateur.id_ne.id_olt.id_enjeu),
+    }[niveau]
+    route, objet = cible
+    reponse = _client(pc.referent).delete(f'/api/plans/{route}/{objet.pk}/{CONFIRMER}')
+    assert reponse.status_code == 204, (niveau, reponse.content[:300])
+    assert not Mesure.objects.filter(id_metrique_id=pc.metrique.pk).exists()
+    # L'action suivie que la suppression aurait laissée sans rattachement part
+    # avec elle (#885) : elle ne reste pas, invisible, avec son suivi.
+    assert not Operation.objects.filter(pk=pc.action.pk).exists()
+
+
+def test_confirme_detacher_le_dernier_lien_d_un_oo_suivi_le_supprime():
+    from apps.plans.models_enjeux import ObjectifOperationnel
+
+    pc = construire_plan_complet()
+    pression = PressionFactory(id_facteur_influence=FacteurInfluenceFactory(
+        enjeux=[EnjeuFactory(id_pg=pc.plan)]))
+    oo = ObjectifOperationnelFactory(pressions=[pression])
+    ra = ResultatAttenduFactory(id_oo=oo)
+    metrique = MetriqueFactory(id_indicateur=IndicateurFactory(id_ne=None, id_resultat_attendu=ra))
+    MesureFactory(id_metrique=metrique, valeur='3', date_mesure=date(pc.annee, 3, 1))
+    reponse = _client(pc.referent).post(
+        f'/api/plans/objectifs-operationnels/{oo.pk}/unlink/{CONFIRMER}',
+        {'pression_id': pression.pk}, format='json')
+    assert reponse.status_code < 300, reponse.content[:300]
+    assert not ObjectifOperationnel.objects.filter(pk=oo.pk).exists()
+    assert not Mesure.objects.filter(id_metrique_id=metrique.pk).exists()
+
+
+def test_la_confirmation_ne_donne_aucun_droit():
+    """Confirmer ne dispense ni du droit d'écrire le plan ni du verrou brouillon."""
+    from tests.factories.users import RoleFactory
+
+    pc = construire_plan_complet()
+    reponse = _client(RoleFactory()).delete(f'/api/plans/operations/{pc.action.pk}/{CONFIRMER}')
+    assert reponse.status_code in (403, 404), reponse.status_code
+    assert Operation.objects.filter(pk=pc.action.pk).exists()
+
+
+def test_import_remplacer_reste_refuse_meme_confirme():
+    """Le remplacement de toute l'arborescence n'est pas concerné : il efface
+    le suivi de tout le plan, et reste refusé (#907)."""
+    pc = construire_plan_complet()
+    _nomenclatures_import()
+    avant = inventaire()
+    reponse = _client(pc.referent).post(
+        f'/api/plans/plans/{pc.plan.pk}/import-arborescence/import-data/{CONFIRMER}',
+        _REMPLACEMENT, format='json')
+    assert reponse.status_code == 409, reponse.content[:300]
+    assert 'confirmation' not in reponse.json()
+    assert not ecarts(avant, inventaire())

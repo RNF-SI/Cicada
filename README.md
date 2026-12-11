@@ -34,16 +34,30 @@ Une faille de sécurité ? Ne publiez pas d'issue : voir [SECURITY.md](SECURITY.
 | **Explorer** | Recherche dans le contenu des plans validés, sur son instance ou sur toutes les instances reliées au hub. |
 | **Administrer** | Organismes, sites (avec cartographie), comptes et rôles, demandes d'accès, référentiels nationaux versionnés. |
 
+<p align="center">
+  <img src="docs/assets/readme/parcours.webp" alt="Parcours d'un plan de gestion dans CICADA : liste des plans, vue d'ensemble, arborescence, fiche action, suivi des actions, Bilan" width="780" />
+  <br/><sub>Un plan de gestion, de sa rédaction à son suivi</sub>
+</p>
+
 <table>
 <tr>
-<td width="50%"><img src="documentation/docs/assets/figures/fig46.webp" alt="Formulaire de saisie d'une action de gestion" /><br/><sub>Saisie d'une action de gestion</sub></td>
-<td width="50%"><img src="documentation/docs/assets/figures/fig53.webp" alt="Bilan de la gestion" /><br/><sub>Bilan de la gestion</sub></td>
+<td width="33%" valign="top"><img src="documentation/docs/assets/figures/fig20.webp" alt="Liste des plans de gestion" /><br/><sub><a href="documentation/docs/utilisateur/notice/consulter-plans.md">Les plans de gestion</a></sub></td>
+<td width="33%" valign="top"><img src="docs/assets/readme/plan.webp" alt="Vue d'ensemble d'un plan de gestion" /><br/><sub><a href="documentation/docs/referent/fiche-plan.md">Vue d'ensemble d'un plan</a></sub></td>
+<td width="33%" valign="top"><img src="docs/assets/readme/arborescence.webp" alt="Tableau d'arborescence d'un plan" /><br/><sub><a href="documentation/docs/referent/tableau-arborescence.md">Arborescence : de l'enjeu à l'action</a></sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="documentation/docs/assets/figures/fig51.webp" alt="Suivi des actions" /><br/><sub>Suivi des actions, année par année</sub></td>
-<td width="50%"><img src="documentation/docs/assets/figures/fig24.webp" alt="Exploration des données" /><br/><sub>Exploration des données</sub></td>
+<td width="33%" valign="top"><img src="documentation/docs/assets/figures/fig46.webp" alt="Formulaire de saisie d'une action de gestion" /><br/><sub><a href="documentation/docs/referent/actions.md">Saisie d'une action</a></sub></td>
+<td width="33%" valign="top"><img src="docs/assets/readme/fiche-action.webp" alt="Fiche d'une action de gestion" /><br/><sub><a href="documentation/docs/referent/actions.md">Fiche action</a></sub></td>
+<td width="33%" valign="top"><img src="documentation/docs/assets/figures/fig51.webp" alt="Suivi des actions" /><br/><sub><a href="documentation/docs/referent/suivi.md">Suivi des actions, année par année</a></sub></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="documentation/docs/assets/figures/fig53.webp" alt="Bilan de la gestion" /><br/><sub><a href="documentation/docs/referent/suivi.md">Bilan de la gestion</a></sub></td>
+<td width="33%" valign="top"><img src="docs/assets/readme/exports.webp" alt="Page des exports d'un plan" /><br/><sub><a href="documentation/docs/referent/exports.md">Exports Word et Excel</a></sub></td>
+<td width="33%" valign="top"><img src="documentation/docs/assets/figures/fig24.webp" alt="Exploration des données" /><br/><sub><a href="documentation/docs/utilisateur/notice/exploration.md">Exploration des données</a></sub></td>
 </tr>
 </table>
+
+<sub>Cliquez sur une image pour l'agrandir, sur sa légende pour ouvrir la page du site d'aide. Toutes les captures sont prises sur le jeu d'essai (`seed_testdata`).</sub>
 
 ### Un plan de gestion dans CICADA
 
@@ -61,6 +75,23 @@ flowchart TD
 ---
 
 ## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Structures["Une instance par structure, chacune avec sa base"]
+        direction TB
+        I1[Instance de RNF]
+        I2[Instance d'un CEN]
+        I3[Instance d'une DREAL…]
+    end
+    Structures -.->|plans validés, si la structure y consent| HUB[Hub d'exploration<br/>recherche dans les plans de toutes les instances]
+    Structures -.->|version installée, chaque nuit| SUIVI[API de suivi<br/>annonce les versions disponibles]
+    Structures -.->|installation, mise à jour par bouton| APT[(Paquet Debian : dépôt APT<br/>images Docker : GHCR)]
+```
+
+Plusieurs instances (RNF, un CEN, une DREAL…) gardent chacune leur base ; le **hub** rassemble leurs index pour une exploration nationale, et chaque structure décide de partager ou non ([fonctionnement](docs/fonctionnalites/21-federation.md)). Toutes les flèches partent de l'instance : aucun service commun n'a besoin de la joindre, elle peut rester derrière un pare-feu ([liens, ports, conséquence d'une coupure](documentation/docs/administration/infrastructure.md)).
+
+### Dans une instance
 
 ```mermaid
 flowchart LR
@@ -82,8 +113,6 @@ flowchart LR
 | Frontend | Angular 22, Angular Material, Leaflet, design system maison ([DESIGN_SYSTEM.md](docs/guides/DESIGN_SYSTEM.md)) |
 | Données | PostgreSQL 17 / PostGIS 3.5, Redis ; référentiels INPN (TaxRef, HabRef, CAMPanule), GestRef, PressRef |
 | Livraison | Images Docker (GHCR), paquet Debian avec installeur web et mise à jour par bouton |
-
-Plusieurs instances (RNF, un CEN, une DREAL…) gardent chacune leur base ; le **hub** rassemble leurs index pour une exploration nationale, et chaque structure décide de partager ou non ([fonctionnement](docs/fonctionnalites/21-federation.md)).
 
 ---
 
@@ -122,6 +151,10 @@ curl -fsSL https://apt.cicada.reserves-naturelles.org/install.sh | sudo bash
 ```
 
 Les mises à jour se font ensuite par un bouton dans *Administration › Mise à jour*, avec sauvegarde vérifiée et retour automatique en cas d'échec. Détail : [guide d'installation](documentation/docs/administration/installation.md).
+
+<p align="center">
+  <img src="docs/assets/readme/mise-a-jour.webp" alt="Page Administration › Mise à jour : version installée, dernière sauvegarde, mise à jour disponible" width="600" />
+</p>
 
 ---
 

@@ -21,7 +21,9 @@ from .views_referentiel import (
 from .views_referentiels import (
     AccepterPropositionsReferentielView, ActualiserElementView, ReferentielsAActualiserView,
 )
-from .views_referentiels_admin import EtatReferentielsView, PassageReferentielView
+from .views_referentiels_admin import (
+    AttenteReferentielView, EtatReferentielsView, PassageReferentielView, RelancerReferentsView,
+)
 from .views_referentiels_donnees import ReferentielDonneesCsvView, ReferentielsDonneesView
 from .views_planification_annuelle import (
     AjustementAnnuelView, AjustementsDuPlanView, ReglagesAnnuelsView, ReportAnnuelView,
@@ -90,6 +92,11 @@ urlpatterns = [
          name='referentiels-donnees-csv'),
     # #777 — page super-admin « Référentiels »
     path('referentiels/admin/', EtatReferentielsView.as_view(), name='referentiels-admin'),
+    # #921 — avant la route générique, qui prendrait « attente » pour une action.
+    path('referentiels/admin/<str:code>/attente/', AttenteReferentielView.as_view(),
+         name='referentiels-admin-attente'),
+    path('referentiels/admin/<str:code>/relancer/', RelancerReferentsView.as_view(),
+         name='referentiels-admin-relancer'),
     path('referentiels/admin/<str:code>/<str:action>/', PassageReferentielView.as_view(),
          name='referentiels-admin-passage'),
 

@@ -31,13 +31,35 @@ from .models import CorRolePlan, PlanGestion
 
 
 # Chemins ORM menant d'un Indicateur à son plan : via le niveau d'exigence
-# (indicateur d'état) ou via le résultat attendu (indicateur de réponse),
+# (indicateur d'état) ou via le résultat attendu (indicateur de pression),
 # lui-même rattaché à un OO par ses pressions ou directement par un enjeu (#337).
+# Un indicateur de réponse, propre à une action, suit le même chemin que
+# l'indicateur d'état ou de pression auquel l'action est rattachée.
 INDICATEUR_TO_PG_PATHS = (
     'id_ne__id_olt__id_enjeu__id_pg',
     'id_resultat_attendu__id_oo__pressions__id_facteur_influence__enjeux__id_pg',
     'id_resultat_attendu__id_oo__id_enjeu__id_pg',
 )
+
+
+def ids_indicateurs_reponse(plan) -> set:
+    """Identifiants des indicateurs de réponse d'UN plan.
+
+    Un indicateur de réponse se saisit dans une action et lui appartient. Il est
+    rangé sous le niveau d'exigence ou le résultat attendu de l'action pour le
+    contexte, sans être pour autant un indicateur d'état ou de pression : tout
+    affichage qui parcourt l'arborescence par ses indicateurs l'écarte (#477).
+    """
+    from .models_indicateurs import Indicateur
+
+    du_plan = Q()
+    for chemin in INDICATEUR_TO_PG_PATHS:
+        du_plan |= Q(**{chemin: plan})
+    return set(
+        Indicateur.objects
+        .filter(du_plan, type_indicateur__mnemonique='REPONSE')
+        .values_list('pk', flat=True)
+    )
 
 
 def prefix_paths(prefix, paths):

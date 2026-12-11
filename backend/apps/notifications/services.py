@@ -23,7 +23,8 @@ class NotificationService:
         related_organisme=None,
         related_validation=None,
         action_url=None,
-        send_email=False
+        send_email=False,
+        reference='',
     ):
         """
         Cree une nouvelle notification.
@@ -37,6 +38,7 @@ class NotificationService:
             related_*: Objets lies optionnels
             action_url: URL d'action frontend
             send_email: Envoyer un email en plus
+            reference: événement d'origine (#920), pour retrouver ses notifications
 
         Returns:
             Notification creee
@@ -55,6 +57,7 @@ class NotificationService:
             related_organisme=related_organisme,
             related_validation=related_validation,
             action_url=action_url,
+            reference=reference,
         )
 
         # Envoyer email si demande et priorite haute/critique — #831 : après le
@@ -453,6 +456,105 @@ class NotificationService:
                 related_organisme=organisme,
                 action_url="/administration/utilisateurs",
                 send_email=False,
+            )
+
+    @staticmethod
+    def notify_organisme_fournisseur(user, fournisseur, constat, noms=(), organisme=None):
+        """
+        Previent les super admins de ce que la reprise de l'organisme transmis
+        par un fournisseur d'identite laisse a regarder
+        (`apps.authentication.providers.oidc_organismes`) : organisme cree,
+        organisme inconnu de CICADA, plusieurs organismes transmis, plusieurs
+        organismes de meme nom. Une fois par compte et par constat (par
+        organisme cree). In-app.
+        """
+        from .models import Notification
+
+        nom = f"{user.prenom_role or ''} {user.nom_role or ''}".strip() or user.email
+        transmis = ' », « '.join(noms)
+        action_url = "/administration/utilisateurs"
+        reference = f"organisme-fournisseur:{user.pk}:{constat}"
+        if constat == 'organisme_cree':
+            reference = f"organisme-fournisseur-cree:{organisme.pk}"
+            action_url = "/administration/organismes"
+            title = f"Organisme créé : {organisme.nom_organisme}"
+            message = (f"L'organisme « {organisme.nom_organisme} » a été créé à la connexion de {nom} "
+                       f"({user.email}) par {fournisseur}. Vérifiez qu'il ne fait pas doublon avec un "
+                       f"organisme existant, puis complétez sa fiche.")
+        elif constat == 'organisme_inconnu':
+            title = f"Organisme inconnu : {transmis}"
+            message = (f"{nom} ({user.email}) s'est connecté par {fournisseur} au titre de l'organisme "
+                       f"« {transmis} », que CICADA ne connaît pas : son compte reste sans organisme. "
+                       f"Créez l'organisme sous ce nom (le compte y sera rattaché à sa prochaine connexion) "
+                       f"ou assignez-lui un organisme.")
+        elif constat == 'plusieurs_organismes':
+            title = f"Organisme à choisir : {nom}"
+            message = (f"{nom} ({user.email}) appartient à plusieurs organismes chez {fournisseur} "
+                       f"(« {transmis} ») : son compte reste sans organisme, à assigner.")
+        elif constat == 'organismes_homonymes':
+            title = f"Organisme à choisir : {nom}"
+            message = (f"Plusieurs organismes de CICADA portent le nom « {transmis} », transmis par "
+                       f"{fournisseur} pour {nom} ({user.email}) : son compte reste sans organisme, à assigner.")
+        else:
+            return
+        if Notification.objects.filter(reference=reference).exists():
+            return
+
+        for destinataire in Role.objects.filter(role_level='super_admin', active=True).exclude(pk=user.pk):
+            NotificationService.create_notification(
+                recipient=destinataire,
+                notification_type='info',
+                title=title[:255],
+                message=message,
+                priority='low',
+                related_user=user,
+                related_organisme=organisme,
+                action_url=action_url,
+                send_email=False,
+                reference=reference,
+            )
+
+    @staticmethod
+    def notify_site_fournisseur(user, fournisseur, constat, code):
+        """
+        Previent les super admins d'un site transmis par un fournisseur
+        d'identite que CICADA n'a pas pu rattacher
+        (`apps.authentication.providers.oidc_sites`) : code inconnu, ou porte
+        par plusieurs sites. Une fois par fournisseur et par code, quel que
+        soit le nombre de personnes concernees. In-app.
+        """
+        from .models import Notification
+
+        nom = f"{user.prenom_role or ''} {user.nom_role or ''}".strip() or user.email
+        champ = fournisseur.get_champ_site_display().lower()
+        reference = f"site-fournisseur:{fournisseur.code}:{constat}:{code}"[:255]
+        if constat == 'site_inconnu':
+            title = f"Site inconnu : {code}"
+            message = (f"{nom} ({user.email}) s'est connecté par {fournisseur.libelle} au titre du site "
+                       f"« {code} », que CICADA ne connaît pas (aucun site actif dont le champ "
+                       f"« {champ} » vaut ce code). Créez le site ou renseignez ce champ, puis rattachez-y "
+                       f"cette personne : le fournisseur n'est écouté qu'une fois par compte.")
+        elif constat == 'sites_homonymes':
+            title = f"Site à départager : {code}"
+            message = (f"Plusieurs sites de CICADA portent le code « {code} » (champ « {champ} »), transmis par "
+                       f"{fournisseur.libelle} pour {nom} ({user.email}) : personne n'y est rattaché. "
+                       f"Corrigez ce champ sur l'un des sites.")
+        else:
+            return
+        if Notification.objects.filter(reference=reference).exists():
+            return
+
+        for destinataire in Role.objects.filter(role_level='super_admin', active=True).exclude(pk=user.pk):
+            NotificationService.create_notification(
+                recipient=destinataire,
+                notification_type='info',
+                title=title[:255],
+                message=message,
+                priority='low',
+                related_user=user,
+                action_url="/sites",
+                send_email=False,
+                reference=reference,
             )
 
     @staticmethod
@@ -1224,6 +1326,21 @@ class ValidationService:
                 validators.update(plan.referents.filter(active=True))
 
         return validators
+
+    @staticmethod
+    def _site_refuse_supprimable(site):
+        """Un site dont la création est refusée se supprime s'il ne porte encore
+        aucune donnée saisie : supprimer le site efface en cascade ses liens aux
+        plans, aux actions et ses responsabilités."""
+        from apps.plans.models import CorSitePg
+        from apps.plans.models_enjeux import Responsabilite
+        from apps.plans.models_operations import CorOperationSite
+
+        return not (
+            CorSitePg.objects.filter(site=site).exists()
+            or CorOperationSite.objects.filter(id_site=site).exists()
+            or Responsabilite.objects.filter(id_site=site).exists()
+        )
 
     @staticmethod
     def _get_site_creation_validators(validation_request):
@@ -2427,15 +2544,24 @@ class ValidationService:
             # Notifier les autres validateurs
             NotificationService.notify_other_validators(validation_request, validator, approved=False)
 
-            # Si c'est un rejet de création de site, vérifier les plans liés
+            # Rejet d'une création de site : le site, créé inactif en attendant
+            # la validation, est supprimé (comme à l'annulation, #467) ; sinon il
+            # reste affiché dans Administration › Sites. Il est gardé s'il porte
+            # déjà des données (plans, actions, responsabilités) : les plans
+            # liés sont alors signalés pour être réassignés.
             if validation_request.request_type == 'site_creation':
                 site = validation_request.target_site
-                if site:
-                    # Vérifier si des plans sont liés à ce site
-                    NotificationService.notify_plans_need_reassignment(
-                        site=site,
-                        organisme=validation_request.requested_organisme
-                    )
+                if site and not site.active:
+                    if ValidationService._site_refuse_supprimable(site):
+                        # La demande part en cascade (target_site CASCADE) ; la
+                        # notification au demandeur reste (SET_NULL), le journal
+                        # d'activité a déjà noté le refus.
+                        site.delete()
+                    else:
+                        NotificationService.notify_plans_need_reassignment(
+                            site=site,
+                            organisme=validation_request.requested_organisme
+                        )
 
         # Cascade : une demande de création d'organisme et l'inscription liée
         # vont de pair (compte non plaçable sans organisme). Rejeter l'une rejette

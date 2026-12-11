@@ -81,8 +81,9 @@ class SiteBasicSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = Site
-        fields = ['id_site', 'nom_site', 'surf_off', 'active']
-        read_only_fields = ['id_site']
+        # Le slug sert aux appels /sites/<slug>/… (assigner un compte à un site).
+        fields = ['id_site', 'slug', 'nom_site', 'surf_off', 'active']
+        read_only_fields = ['id_site', 'slug']
 
 
 class CorRoleSiteSerializer(serializers.ModelSerializer):

@@ -56,6 +56,10 @@ _DISTRIBUTION_CURRENT = {
     9: 'TERMINE',
 }
 
+#: #916 — action dont le réalisé de l'an dernier dépasse le prévu (budget et
+#: temps), pour voir l'écart négatif du suivi des actions. Terminée, à 115 %.
+_DEPASSEMENT = ('CAM-SE01', Decimal('1.15'))
+
 
 class RealisationsSeeder(BaseSeeder):
     """
@@ -134,8 +138,10 @@ class RealisationsSeeder(BaseSeeder):
             distribution = _DISTRIBUTION_PAST if is_complete else _DISTRIBUTION_CURRENT
             bucket = (oa.id_operation_id + oa.annee) % 10
             niveau_mnemo = distribution[bucket]
-            niveau = niveaux_cache[niveau_mnemo]
             ratio = _RATIO_BY_NIVEAU[niveau_mnemo]
+            if (oa.id_operation.code_operation, oa.annee) == (_DEPASSEMENT[0], current_year - 1):
+                niveau_mnemo, ratio = 'TERMINE', _DEPASSEMENT[1]
+            niveau = niveaux_cache[niveau_mnemo]
             per_niveau[niveau_mnemo] += 1
 
             mode = oa.id_operation.ventilation_mode

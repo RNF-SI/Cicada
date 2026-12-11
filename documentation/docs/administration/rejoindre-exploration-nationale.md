@@ -57,6 +57,10 @@ C'est le chemin ordinaire. Les clés d'accès au hub (deux jetons, l'un pour pub
 2. RNF prend contact avec cette personne, puis lui envoie un **code de confirmation** par e-mail : 8 caractères, valable 7 jours, invalidé après 5 saisies erronées. La page se met à jour seule ; le bouton « Contacter RNF » écrit à RNF à tout moment.
 3. **Saisir le code** et « Valider le code ». L'adhésion est acceptée : les plans validés partent aussitôt, et l'exploration devient nationale à la première publication reçue par le hub. Si vous avez choisi l'exploration « Locale » dans *Raccordement manuel*, ce choix est respecté.
 
+Le code se saisit dans « Code de confirmation », jamais dans « Jeton de dépôt » ou « Jeton de lecture » du raccordement manuel : ces champs le refusent, et le rappellent sous eux tant qu'une adhésion est en cours.
+
+**Quand la réponse de RNF n'arrive pas.** Une demande peut parvenir à RNF sans que sa réponse revienne à temps (réseau lent, proxy). L'instance garde alors ses jetons et affiche « Réponse de RNF non reçue » : la page vérifie d'elle-même, à chaque ouverture et toutes les quelques secondes, si RNF a reçu la demande. Reçue, elle passe en « En attente de validation » ; non reçue, la page le dit (« La demande n'est pas arrivée chez RNF ») et propose de la refaire. Ne la refaites pas tout de suite : une nouvelle demande remplace la précédente, et un code déjà envoyé pour celle-ci ne vaudrait plus. De même, si la réponse à « Valider le code » n'arrive pas, la page relit l'état aussitôt : le code a peut-être été accepté. Ne le ressaisissez pas aussitôt, chaque saisie compte comme un essai.
+
 L'adhésion n'est pas proposée quand des jetons du hub sont déjà fournis par `/var/lib/cicada/.env` ou saisis dans *Raccordement manuel* : retirez-les d'abord (« Effacer les jetons »).
 
 ## Raccordement manuel avec des jetons
@@ -95,6 +99,8 @@ La commande ne publie rien si la case de partage est décochée. Si un dépôt �
 | L'identifiant ou le nom n'est pas renseigné | « Renseigner l'identité de l'instance » |
 | Jeton de suivi introuvable | l'instance n'a pas été installée par le paquet, ou `/etc/cicada/instance_token` a été perdu : le recopier depuis l'ancien serveur après une réinstallation ([Installation § 7](installation.md#serveur-perdu--repartir-dune-sauvegarde)), ou écrire à RNF |
 | L'API de suivi est injoignable | vérifier l'accès sortant du serveur, puis réessayer |
+| Réponse de RNF non reçue | rien : la page vérifie d'elle-même si la demande est arrivée |
+| Ceci ressemble au code de confirmation | le code se saisit dans « Code de confirmation », pas à la place d'un jeton |
 | Le hub a refusé le jeton | jeton révoqué ou mal recopié : demander un nouveau jeton à RNF (raccordement manuel) |
 | Le partage est désactivé | cocher la case de partage |
 | La dernière publication a échoué | lire le message de l'historique ; si le hub est injoignable depuis un conteneur alors qu'il répond depuis l'extérieur, voir le [DNS interne](hub.md#variante--derrière-un-reverse-proxy-qui-porte-le-https) |

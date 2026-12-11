@@ -13,7 +13,8 @@ import { ExplorationService } from './exploration.service';
 export type SourceJetons = 'environnement' | 'saisie' | 'adhesion' | null;
 /** Origine d'une valeur : le `.env` du serveur (prime, non modifiable ici), la base, ou absente. */
 export type OrigineValeur = 'environnement' | 'base' | null;
-export type StatutAdhesion = '' | 'en_attente' | 'code_envoye' | 'acceptee' | 'refusee';
+/** `envoi_incertain` (#923) : demande envoyée, réponse de RNF non reçue. */
+export type StatutAdhesion = '' | 'envoi_incertain' | 'en_attente' | 'code_envoye' | 'acceptee' | 'refusee';
 export type NiveauDiagnostic = 'erreur' | 'attention' | 'info' | 'ok';
 
 export type CleDiagnostic =
@@ -51,6 +52,9 @@ export const CLES_ERREUR_RACCORDEMENT = [
   'code_expire',
   'trop_d_essais',
   'pas_de_code',
+  // #923 — confirmation sans réponse ; code collé dans un champ de jeton.
+  'reponse_non_recue',
+  'code_au_mauvais_endroit',
   'erreur_inconnue',
 ] as const;
 export type CleErreurRaccordement = (typeof CLES_ERREUR_RACCORDEMENT)[number];

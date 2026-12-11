@@ -290,11 +290,11 @@ Si vous publiez une version sans tag (ou sans CI) :
 | `docker-publish.yml` | tag `v*` | rejoue `tests.yml`, puis construit et pousse les images `cicada-backend`, `cicada-frontend` et `cicada-hub` sur GHCR (tag de version et `latest`), et appelle `build-deb.yml` |
 | `build-deb.yml` | appelé par `docker-publish.yml` après les tests ; à la demande sur un tag | construit le `.deb` de la même version (artefact `cicada-deb-X.Y.Z`) |
 | `sbom.yml` | tag `v*`, à la demande | inventaire des dépendances (§ 10) |
-| `audit-dependances.yml` | pull request, chaque lundi, à la demande | vulnérabilités connues des dépendances |
+| `audit-dependances.yml` | pull request, chaque lundi, à la demande | failles connues des bibliothèques et, hors pull request, des images publiées (§ 10.1) |
 
 L'image backend de production est construite depuis `backend/Dockerfile.prod` (gunicorn, utilisateur non root, code copié dans l'image) ; le `Dockerfile` de développement monte le code en volume. Le frontend a un seul `Dockerfile` (build multi-étapes, servi par Apache, avec le site d'aide sous `/aide/`).
 
-## 10. Inventaire des dépendances (SBOM)
+## 10. Inventaire des dépendances (SBOM) et failles connues
 
 Chaque tag `v*` génère les SBOM CycloneDX du dépôt et les envoie au [Dependency-Track](https://dependencytrack.reserves-naturelles.org) de RNF, qui suit les vulnérabilités connues. Quatre projets : `cicada-backend`, `cicada-frontend` (dépendances de production seules), `cicada-hub`, `cicada-tracking-api`.
 
@@ -311,3 +311,31 @@ Chaque tag `v*` génère les SBOM CycloneDX du dépôt et les envoie au [Depende
 En local, `frontend/node_modules` est souvent le point de montage vide du volume Docker : lancer `npm ci` dans `frontend/` (hors conteneur) avant de générer.
 
 Entre deux releases, Dependabot (`.github/dependabot.yml`) propose les nouvelles versions des dépendances.
+
+### 10.1 Audit hebdomadaire {#audit-hebdomadaire}
+
+`audit-dependances.yml` **échoue dès qu'il trouve une faille** : un passage vert veut dire « rien trouvé », un passage rouge se traite.
+
+| Job | Ce qu'il contrôle | Il échoue sur |
+|---|---|---|
+| `python` | `backend`, `hub`, `tracking-api` et l'outillage du site d'aide (`pip-audit`, dépendances indirectes comprises) | toute faille connue |
+| `npm` | le frontend : ce qui est livré aux navigateurs, puis l'outillage de build et de test | une faille haute ou critique ; les modérées sont listées pour information |
+| `images` | paquets système et bibliothèques des images publiées `cicada-backend`, `cicada-frontend`, `cicada-hub` (`latest`), par Trivy | une faille haute ou critique **qui a un correctif** |
+
+Quand un job est rouge :
+
+1. **Bibliothèque Python ou npm** : montez la version (Dependabot a souvent déjà ouvert la pull request), rejouez les tests, publiez.
+2. **Image** : le correctif existe chez Alpine ou Debian, mais l'image publiée date d'avant. Les `Dockerfile` de production appliquent les correctifs du système à chaque construction (`apk upgrade`, `apt-get upgrade`) : **publier une version suffit**, sans rien changer au code.
+3. **Faille sans effet dans CICADA** (fonction jamais appelée, composant absent de l'image) : inscrivez son identifiant dans `.github/audit/pip-audit-ignore.txt` ou `.github/audit/trivyignore`, **précédé de la raison**. Une exception sans raison fait échouer `packaging/tests/test_audit_dependances.py`. « Pas de correctif disponible » n'est pas une raison.
+
+!!! warning "Une faille exploitable ne se décrit pas dans une issue publique"
+    Le journal du workflow est public, comme le code. Si une faille relevée est réellement atteignable sur une instance, suivez [SECURITY.md](https://github.com/RNF-SI/Cicada/blob/develop/SECURITY.md) : correctif d'abord, détail ensuite.
+
+Pour refaire le relevé à la main :
+
+```bash
+cd frontend && npm audit                      # tout, outillage compris
+pip-audit -r backend/requirements.txt         # idem hub/ et tracking-api/
+docker run --rm aquasec/trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+  ghcr.io/rnf-si/cicada-frontend:latest       # idem cicada-backend, cicada-hub
+```

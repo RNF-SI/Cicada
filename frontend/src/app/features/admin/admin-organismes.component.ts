@@ -166,12 +166,9 @@ export class AdminOrganismesComponent implements OnInit, OnDestroy {
   openAddOrganismeModal(): void {
     const dialogRef = this.dialog.open(OrganismeFormModalComponent, {
       width: '600px',
-      data: {
-        parentOrganismes: this.organismes().map(o => ({
-          id_organisme: o.id,
-          nom_organisme: o.nom
-        }))
-      }
+      // #945 — sans `parentOrganismes`, la fenêtre charge tous les organismes
+      // (`this.organismes()` n'est que la page affichée du tableau).
+      data: {}
     });
 
     dialogRef.afterClosed().subscribe(result => {
@@ -196,11 +193,9 @@ export class AdminOrganismesComponent implements OnInit, OnDestroy {
           email_organisme: org.email,
           url_organisme: org.url,
           id_parent: org.parentId
-        },
-        parentOrganismes: this.organismes().map(o => ({
-          id_organisme: o.id,
-          nom_organisme: o.nom
-        }))
+        }
+        // #945 — sans `parentOrganismes`, la fenêtre charge tous les organismes
+        // (`this.organismes()` n'est que la page affichée du tableau).
       }
     });
 

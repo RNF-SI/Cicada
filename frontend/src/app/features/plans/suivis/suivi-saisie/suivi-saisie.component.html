@@ -1177,7 +1177,8 @@
             <img src="assets/images/ellipses/ellipse-yellow.png" alt="" class="card-ellipse">
             <h2 class="card-title">{{ 'plans.financeurs.suiviTitle' | translate:{ annee: selectedYear() } }}</h2>
           </div>
-          <p class="text-mention">{{ 'plans.financeurs.suiviHint' | translate }}</p>
+          <p class="text-mention">{{ 'plans.financeurs.suiviHint' | translate }}
+            @if (aDuPrevuAjuste()) { {{ 'plans.financeurs.suiviHintAjuste' | translate:{ annee: selectedYear() } }} }</p>
           @if (financeursAnnee().length) {
             <table class="realisation-matrix financeurs-table">
               <thead>
@@ -1185,6 +1186,9 @@
                   <th>{{ 'plans.financeurs.colFinanceur' | translate }}</th>
                   <th>{{ 'plans.financeurs.colCategorie' | translate }}</th>
                   <th class="num">{{ 'plans.financeurs.colPrevu' | translate }}</th>
+                  @if (aDuPrevuAjuste()) {
+                    <th class="num" data-testid="financeurs-col-ajuste">{{ 'plans.financeurs.colPrevuAjuste' | translate:{ annee: selectedYear() } }}</th>
+                  }
                   <th class="num">{{ 'plans.financeurs.colMontantAnnee' | translate:{ annee: selectedYear() } }}</th>
                   <th></th>
                 </tr>
@@ -1192,18 +1196,21 @@
               <tbody>
                 @for (l of financeursAnnee(); track l.id_financeur) {
                   <tr>
-                    <td>{{ l.nom }}@if (!l.prevuParAction) { <span class="text-mention">({{ 'plans.financeurs.nonPrevu' | translate }})</span> }</td>
-                    <td>{{ l.categorie }}</td>
+                    <td>{{ nomFinanceur(l) }}@if (!estPrevu(l)) { <span class="text-mention">({{ 'plans.financeurs.nonPrevu' | translate }})</span> }</td>
+                    <td>{{ categorieFinanceur(l) }}</td>
                     <td class="num">@if (l.prevu !== null) { {{ l.prevu | number:'1.0-2' }} € } @else { — }</td>
+                    @if (aDuPrevuAjuste()) {
+                      <td class="num" [attr.data-testid]="'financeur-ajuste-' + l.id_financeur">@if (l.prevuAjuste !== null) { {{ l.prevuAjuste | number:'1.0-2' }} € } @else { — }</td>
+                    }
                     <td class="num">
                       <input type="number" min="0" step="0.01" class="financeur-montant"
                              [value]="l.montant ?? ''" [disabled]="formVerrouille()"
                              (input)="setMontantFinanceur(l.id_financeur, $any($event.target).value)"
-                             [attr.aria-label]="l.nom"
+                             [attr.aria-label]="nomFinanceur(l)"
                              [attr.data-testid]="'financeur-montant-' + l.id_financeur">
                     </td>
                     <td>
-                      @if (!l.prevuParAction && !formVerrouille()) {
+                      @if (!estPrevu(l) && !formVerrouille()) {
                         <button type="button" class="icon-btn-flat danger" (click)="retirerFinanceur(l.id_financeur)"
                                 [title]="'common.actions.delete' | translate">
                           <i class="fi fi-rr-trash"></i>
@@ -1217,6 +1224,9 @@
                 <tfoot>
                   <tr>
                     <td colspan="3">{{ 'plans.financeurs.total' | translate }}</td>
+                    @if (aDuPrevuAjuste()) {
+                      <td class="num">@if (totalPrevuAjuste(); as ajuste) { {{ ajuste | number:'1.0-2' }} € } @else { — }</td>
+                    }
                     <td class="num">{{ total | number:'1.0-2' }} €</td>
                     <td></td>
                   </tr>

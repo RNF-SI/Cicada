@@ -462,3 +462,60 @@ class TestValueToScoreChiffre:
         m = _TypeMet('CHIFFRE', v1=1, v2=2, v5=8)
         assert _value_to_score('4', m) is None
         assert _value_to_score('', m) is None
+
+
+class TestNiveauxNonUtilises:
+    """#917 — niveaux « non utilisés » entre deux niveaux actifs.
+
+    La limite 0,3 sépare « très mauvais » de « moyen » (« mauvais » décoché) :
+    son « inclus dans » est porté par « très mauvais », le voisin ACTIF de
+    valeur inférieure, pas par « mauvais ». Lu sur le niveau décoché, 0,3 et
+    0,4 n'appartenaient à aucun niveau.
+    """
+
+    class Grille:
+        score_blocks = _NoBlocks()
+        type_metrique = None
+        inactive_levels = [2, 4]
+        sens_variation = 'CROISSANT'
+        score_1_inf = None; score_1_sup = 0.3; score_1_sup_inclusive = False
+        score_2_inf = None; score_2_sup = None; score_2_sup_inclusive = True
+        score_3_inf = 0.3; score_3_sup = 0.4; score_3_sup_inclusive = False
+        score_4_inf = None; score_4_sup = None; score_4_sup_inclusive = True
+        score_5_inf = 0.4; score_5_sup = None; score_5_sup_inclusive = True
+
+    def test_chaque_valeur_limite_appartient_a_un_niveau(self):
+        m = self.Grille()
+        assert _value_to_score(0.29, m) == 1
+        assert _value_to_score(0.3, m) == 3
+        assert _value_to_score(0.35, m) == 3
+        assert _value_to_score(0.4, m) == 5
+        assert _value_to_score(0.9, m) == 5
+
+    def test_les_exports_notent_les_memes_intervalles(self):
+        from apps.plans.metrique_seuils import intervalle_palier
+
+        m = self.Grille()
+        assert intervalle_palier(m, 1) == "< 0.3"
+        assert intervalle_palier(m, 2) == ""
+        assert intervalle_palier(m, 3) == "[0.3 ; 0.4["
+        assert intervalle_palier(m, 5) == "≥ 0.4"
+
+    def test_sens_decroissant(self):
+        from apps.plans.metrique_seuils import intervalle_palier
+
+        class M:
+            score_blocks = _NoBlocks()
+            type_metrique = None
+            inactive_levels = [4]
+            sens_variation = 'DECROISSANT'
+            score_5_inf = None; score_5_sup = 10; score_5_sup_inclusive = False
+            score_4_inf = None; score_4_sup = None; score_4_sup_inclusive = True
+            score_3_inf = 10; score_3_sup = 20; score_3_sup_inclusive = True
+            score_2_inf = 20; score_2_sup = None; score_2_sup_inclusive = True
+            score_1_inf = None; score_1_sup = None; score_1_sup_inclusive = True
+        m = M()
+        assert _value_to_score(10, m) == 3
+        assert _value_to_score(9.9, m) == 5
+        assert intervalle_palier(m, 3) == "[10 ; 20]"
+        assert intervalle_palier(m, 5) == "< 10"

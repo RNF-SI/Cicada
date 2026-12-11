@@ -1,0 +1,39 @@
+<label class="app-mat-label">{{ 'enjeux.pression.pressrefComplementairesLabel' | translate }}</label>
+@if (choisis().length) {
+  <div class="chips-container" data-testid="pressref-complementaires">
+    @for (code of choisis(); track code.id_nomenclature) {
+      <span class="item-chip" [title]="code.label">
+        <span class="item-chip__badge">{{ code.cd_nomenclature }}</span>
+        <span class="item-chip__name">{{ code.label }}</span>
+        <button type="button" class="item-chip__remove" (click)="retirer(code.id_nomenclature)"
+                [attr.aria-label]="'common.actions.delete' | translate">
+          <i class="fi fi-rr-cross-small"></i>
+        </button>
+      </span>
+    }
+  </div>
+}
+<mat-form-field class="app-mat-form-field full-width" appearance="outline">
+  <input matInput #champ
+         [matAutocomplete]="auto"
+         (input)="recherche.set(champ.value)"
+         [placeholder]="'enjeux.pression.pressrefComplementairesPlaceholder' | translate">
+  <mat-autocomplete #auto="matAutocomplete" (optionSelected)="ajouter($event, champ)" class="type-action-autocomplete">
+    @for (group of groupes(); track group.groupLabel) {
+      <mat-optgroup [label]="group.groupLabel">
+        @for (press of group.options; track press.id_nomenclature) {
+          <mat-option [value]="press" [class]="'action-depth-' + getDepth(press)" class="pressref-option">
+            <div class="pressref-option-main">
+              <span class="action-code">{{ press.cd_nomenclature }}</span>
+              <span class="action-label">{{ press.label }}</span>
+            </div>
+            @if (parseDefinition(press.definition).examples) {
+              <div class="pressref-option-examples">{{ parseDefinition(press.definition).examples }}</div>
+            }
+          </mat-option>
+        }
+      </mat-optgroup>
+    }
+  </mat-autocomplete>
+  <mat-hint>{{ 'enjeux.pression.pressrefComplementairesHint' | translate }}</mat-hint>
+</mat-form-field>

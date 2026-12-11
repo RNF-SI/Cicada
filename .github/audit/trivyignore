@@ -1,0 +1,14 @@
+# Failles relevées par Trivy dans les images publiées et sans effet dans CICADA
+# (audit-dependances.yml, #925).
+#
+# Une ligne par faille : son identifiant, précédé d'un commentaire qui dit
+# POURQUOI elle est sans effet ici et ce qui la fera retirer. « Pas de
+# correctif » n'est pas une raison (le scan écarte déjà les failles sans
+# correctif publié) : une faille atteignable se traite, elle ne s'ignore pas.
+
+# setuptools 70.3.0 n'est pas installé dans l'image (c'est setuptools ≥ 84.1) :
+# Trivy le lit dans l'inventaire que pip embarque (pip/_vendor/bom.cdx.json),
+# où il désigne le seul module pkg_resources, repris de cette version. La faille
+# est dans setuptools.package_index, que pip n'embarque pas. À retirer quand pip
+# aura mis à jour sa copie.
+CVE-2025-47273

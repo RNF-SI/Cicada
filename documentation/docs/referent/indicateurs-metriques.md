@@ -13,7 +13,7 @@ Une métrique comporte : un intitulé, une unité, une pondération, un état de
 
 <p style="text-align:center"><em style="color:#025359;font-size:0.78rem">Figure 42 : Les différents types de grilles de métriques</em></p>
 
-Vous pouvez désactiver les niveaux inutiles (« Non utilisé »).
+Vous pouvez désactiver les niveaux inutiles (« Non utilisé »). Dans une grille « Intervalle numérique », les deux valeurs limites d'un niveau désactivé n'en font plus qu'une, entre ses voisins : celle de gauche est conservée (celle de droite si la première était vide). Vérifiez-la avant d'enregistrer.
 
 **Métriques à plusieurs blocs.** Avec une grille « Intervalle numérique », le bouton « Ajouter un bloc » permet de combiner plusieurs mesures (ex. hauteur ET densité). Chaque bloc a son intitulé, son unité et sa grille ; les blocs sont reliés par ET (on retient le moins bon score) ou OU (on retient le meilleur), avec des parenthèses si besoin.
 

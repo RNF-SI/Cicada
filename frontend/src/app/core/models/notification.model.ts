@@ -17,6 +17,8 @@ export type NotificationType =
   // #751 — passage du référentiel des types d'action
   | 'referentiel_actions'
   | 'referentiel_actions_suivi'
+  // #920 — passage de référentiel annulé
+  | 'referentiel_annule'
   | 'site_orphaned'
   | 'organisme_no_admin'
   | 'system_alert'

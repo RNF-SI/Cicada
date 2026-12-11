@@ -237,6 +237,44 @@ class TestExports:
         assert "Région — Fonds régional spécial (non prévu)" in texte
         assert "450" in texte
 
+    def test_fiche_de_suivi_montants_ajustes_de_l_annee(self, donnees, op):
+        """#915 — l'ajustement de la planification prévoit des montants par
+        financeur pour l'année : la fiche de suivi les montre, y compris pour
+        un financeur que le plan de gestion ne prévoyait pas."""
+        from apps.plans.models_planification import (
+            AjustementAnnuel, AjustementAnnuelFinanceur,
+        )
+        from apps.plans.services_export_fiche_suivi import build_fiche_suivi_workbook
+
+        departement = Financeur.objects.create(
+            id_pg=donnees["plan"], nom="Département", categorie_libre="Collectivités")
+        ajustement = AjustementAnnuel.objects.create(
+            id_operation=op, annee=self.annee, statut="planifiee", budget=Decimal("800"))
+        AjustementAnnuelFinanceur.objects.create(
+            id_ajustement_annuel=ajustement, id_financeur=donnees["agence"], montant=Decimal("310"))
+        AjustementAnnuelFinanceur.objects.create(
+            id_ajustement_annuel=ajustement, id_financeur=departement, montant=Decimal("215"))
+
+        wb, _textes = self._textes(build_fiche_suivi_workbook(donnees["plan"], self.annee))
+        ws = wb.worksheets[0]
+        lignes = {
+            str(row[0].value): [str(c.value) for c in row if c.value is not None]
+            for row in ws.iter_rows() if row[0].value is not None
+        }
+        entete = next(v for k, v in lignes.items() if k == "Financeur")
+        assert entete == ["Financeur", "Prévu (période)", f"Prévu ajusté {self.annee}",
+                          f"Réalisé {self.annee}"]
+        # Prévu au plan et ajusté pour l'année.
+        agence = lignes["Agence RMC — Agence de l'eau"]
+        assert "700" in agence[1] and "310" in agence[2] and "450" in agence[3]
+        # Prévu par le seul ajustement : listé, sans « non prévu ».
+        dep = lignes["Département — Collectivités"]
+        assert dep[1] == "—" and "215" in dep[2] and dep[3] == "—"
+        # Saisi au suivi sans être prévu nulle part.
+        assert "Région — Fonds régional spécial (non prévu)" in lignes
+        total = lignes["Total des financeurs"]
+        assert "700" in total[1] and "525" in total[2] and "480" in total[3]
+
     def test_fiche_de_suivi_ligne_financeurs_liste_ceux_de_l_annee(self, donnees, op):
         """Retour 09/11 : la ligne « Financeurs » de la rubrique « Réalisation »
         restait à « — » alors que des montants par financeur étaient saisis.

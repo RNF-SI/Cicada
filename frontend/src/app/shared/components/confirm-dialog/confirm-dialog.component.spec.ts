@@ -104,4 +104,21 @@ describe('ConfirmDialogComponent', () => {
     createComponent({ ...defaultData, confirmColor: 'warn' });
     expect(component.data.confirmColor).toBe('warn');
   });
+
+  it('acknowledgeText : confirmer reste impossible tant que la case n\'est pas cochée', () => {
+    createComponent({ ...defaultData, acknowledgeText: "J'ai compris" });
+    const el = fixture.nativeElement as HTMLElement;
+    const confirmer = () => el.querySelectorAll<HTMLButtonElement>('mat-dialog-actions button')[1];
+    expect(el.querySelector('[data-testid="confirm-acknowledge"]')).not.toBeNull();
+    expect(confirmer().disabled).toBe(true);
+    component.compris = true;
+    fixture.detectChanges();
+    expect(confirmer().disabled).toBe(false);
+  });
+
+  it('sans acknowledgeText : pas de case, confirmation directe', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="confirm-acknowledge"]')).toBeNull();
+    expect(el.querySelectorAll<HTMLButtonElement>('mat-dialog-actions button')[1].disabled).toBe(false);
+  });
 });

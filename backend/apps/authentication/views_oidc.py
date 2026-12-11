@@ -33,7 +33,7 @@ from apps.users.permissions import IsSuperAdmin
 
 from . import echecs, journal_connexion, reglages
 from .models import CompteFournisseur, FournisseurIdentite
-from .providers import oidc
+from .providers import oidc, oidc_sites
 from .serializers import reponse_connexion
 from .throttles import AuthRateThrottle
 
@@ -97,9 +97,12 @@ class OidcRetourView(APIView):
         summary="Retour du fournisseur d'identité",
         description=(
             "Adresse de retour à déclarer chez le fournisseur. Vérifie la réponse, rattache la personne à "
-            "son compte CICADA, puis redirige vers `/auth/retour?ticket=…` (ou `/auth/login?sso_erreur=…`)."
+            "son compte CICADA, puis redirige vers `/auth/retour?ticket=…` (ou `/auth/login?sso_erreur=…`). "
+            "Une personne identifiée mais refusée par CICADA passe d'abord par la fin de session du "
+            "fournisseur, qui la ramène sur `/auth/login?state=sso_erreur.<raison>` : elle peut ainsi "
+            "choisir un autre compte (#952)."
         ),
-        responses={302: OpenApiResponse(description="Vers l'application.")},
+        responses={302: OpenApiResponse(description="Vers l'application, ou vers la fin de session du fournisseur.")},
     )
     def get(self, request, code):
         ip = echecs.adresse(request)
@@ -112,6 +115,7 @@ class OidcRetourView(APIView):
             reponse = _vers_connexion('refus_fournisseur')
             reponse.delete_cookie(oidc.COOKIE_ETAT, path=oidc.CHEMIN_COOKIES)
             return reponse
+        etat = identite = None
         try:
             etat = oidc.lire_etat(fournisseur, request.COOKIES.get(oidc.COOKIE_ETAT),
                                   request.query_params.get('state'))
@@ -119,7 +123,11 @@ class OidcRetourView(APIView):
             compte = oidc.compte_pour(fournisseur, identite)
         except oidc.ErreurOidc as exc:
             journal_connexion.refus(code, ip, f'oidc-{exc.journal}')
-            reponse = _vers_connexion(exc.code)
+            # #952 — refusée après s'être identifiée, la personne garde sa
+            # session chez le fournisseur : on la ferme, sinon l'essai suivant
+            # ramène le même compte et le même refus.
+            sortie = oidc.sortie_apres_refus(fournisseur, identite, etat['r'], exc.code) if identite else ''
+            reponse = HttpResponseRedirect(sortie) if sortie else _vers_connexion(exc.code)
             reponse.delete_cookie(oidc.COOKIE_ETAT, path=oidc.CHEMIN_COOKIES)
             return reponse
 
@@ -203,7 +211,9 @@ class FournisseurIdentiteSerializer(serializers.ModelSerializer):
     class Meta:
         model = FournisseurIdentite
         fields = ['id', 'code', 'libelle', 'issuer', 'client_id', 'client_secret', 'secret_defini', 'scopes',
-                  'role_requis', 'nouveaux_comptes', 'deconnexion_fournisseur', 'actif', 'ordre',
+                  'role_requis', 'nouveaux_comptes', 'reprendre_organisme', 'creer_organismes',
+                  'reprendre_sites', 'revendication_sites', 'modele_site', 'modele_site_referent', 'champ_site',
+                  'deconnexion_fournisseur', 'actif', 'ordre',
                   'comptes_lies', 'adresse_retour', 'adresse_apres_deconnexion']
         read_only_fields = ['id']
 
@@ -235,8 +245,35 @@ class FournisseurIdentiteSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("La portée « openid » est obligatoire.")
         return ' '.join(portees)
 
+    def _regle(self, donnees, champ):
+        if champ in donnees:
+            return donnees[champ]
+        return getattr(self.instance, champ) if self.instance is not None \
+            else FournisseurIdentite._meta.get_field(champ).default
+
+    def _valider_sites(self, donnees):
+        """Les réglages de reprise des sites, une fois réunis à ceux déjà enregistrés."""
+        for champ in ('revendication_sites', 'modele_site', 'modele_site_referent'):
+            if champ in donnees:
+                donnees[champ] = donnees[champ].strip()
+        erreurs = {}
+        referent = self._regle(donnees, 'modele_site_referent')
+        if referent and not oidc_sites.modele_valide(referent):
+            erreurs['modele_site_referent'] = "Le modèle doit contenir {code} une fois, à la place du code du site."
+        if self._regle(donnees, 'reprendre_sites'):
+            if not self._regle(donnees, 'revendication_sites'):
+                erreurs['revendication_sites'] = "Indiquez la revendication qui liste les sites."
+            if not oidc_sites.modele_valide(self._regle(donnees, 'modele_site')):
+                erreurs['modele_site'] = "Le modèle doit contenir {code} une fois, à la place du code du site."
+            elif referent and referent == self._regle(donnees, 'modele_site'):
+                erreurs['modele_site_referent'] = ("Ce modèle est celui des simples membres : toute personne "
+                                                   "rattachée deviendrait référente.")
+        if erreurs:
+            raise serializers.ValidationError(erreurs)
+
     def validate(self, donnees):
         instance = self.instance
+        self._valider_sites(donnees)
         secret = donnees.get('client_secret')
         if instance is None and not secret:
             raise serializers.ValidationError({'client_secret': "Le secret du client est requis."})

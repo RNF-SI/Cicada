@@ -140,12 +140,20 @@ export class OperationFicheComponent implements OnInit {
   /**
    * #613 — Cadre indicateurs affiché en tête de fiche : simple LISTE d'intitulés
    * (indicateurs d'état/pression + métriques avec unité), sans la grille de
-   * scoring, « pour réduire la taille ». Le libellé s'adapte au type.
+   * scoring, « pour réduire la taille ». Le libellé suit la sorte des
+   * indicateurs, comme le cadre de l'export (`cadre_labels()`, #766) : état,
+   * pression, ou les deux. Le serveur donne la sorte de chacun (type saisi,
+   * sinon sa place) ; un indicateur de réponse n'entre jamais dans ce cadre.
    */
   readonly cadreIndicateurs = computed(() => {
     const inds = this.indicateursEtatPression();
     if (!inds.length) return null;
-    const isEtat = inds.some(i => (i.type ?? '').toUpperCase() === 'ETAT');
+    const sortes = new Set(inds.map(i => (i.type ?? '').toUpperCase()));
+    const labelKey = sortes.has('ETAT') && sortes.has('PRESSION')
+      ? 'plans.suivis.actions.fiche.cadreIndicateurEtatPression'
+      : sortes.has('PRESSION')
+        ? 'plans.suivis.actions.fiche.cadreIndicateurPression'
+        : 'plans.suivis.actions.fiche.cadreIndicateurEtat';
     const noms: string[] = [];
     const metriques: string[] = [];
     const seenN = new Set<string>();
@@ -161,9 +169,7 @@ export class OperationFicheComponent implements OnInit {
       }
     }
     return {
-      labelKey: isEtat
-        ? 'plans.suivis.actions.fiche.cadreIndicateurEtat'
-        : 'plans.suivis.actions.fiche.cadreIndicateurPression',
+      labelKey,
       indicateurs: noms.join(' ; '),
       metriques: metriques.join(' ; '),
     };

@@ -19,7 +19,6 @@ export interface ActionAActualiser {
   id_operation: number;
   libelle: string;
   code_affichage: string | null;
-  enjeu_slug: string | null;
   statut: 'applique' | 'a_actualiser' | 'actualise';
   confiance: 'sure' | 'probable' | 'a_arbitrer';
   ancien_code: string;
@@ -36,6 +35,10 @@ export interface ActionAActualiser {
   a_un_suivi: boolean;
   actualise_par: string | null;
   actualise_le: string | null;
+  /** #920 — choix repris d'un passage annulé (la note dit lequel). */
+  repris?: boolean;
+  /** #921 — date du passage précédent dont l'attente se poursuit. */
+  en_attente_depuis?: string | null;
 }
 
 export interface PlanAActualiser {
@@ -131,6 +134,24 @@ export interface EtatReferentiel {
   } | null;
 }
 
+/** #921 — vue de suivi : un plan dont des éléments attendent un choix. */
+export interface PlanEnAttente {
+  id_pg: number | null;
+  nom: string | null;
+  slug: string | null;
+  statut: string | null;
+  en_attente: number;
+  destinataires: string[];
+  /** Personne n'est prévenu : ni référent ni administrateur d'organisme. */
+  sans_destinataire: boolean;
+}
+
+export interface AttenteReferentiel {
+  passage: { id: number; depuis: string; vers: string; date: string } | null;
+  total: number;
+  plans: PlanEnAttente[];
+}
+
 /** Rapport de simulation (types d'action : `actions` ; autres : `objets`). */
 export interface RapportPassage {
   depuis: string;
@@ -140,10 +161,19 @@ export interface RapportPassage {
   actions?: Record<string, number>;
   objets?: Record<string, number>;
   suivis?: Record<string, number>;
-  devient_cs?: { total: number; sans_suivi: number };
+  /** `automatiques` : sans suivi et passées en CS d'office (sûres ou probables). */
+  devient_cs?: { total: number; sans_suivi: number; automatiques?: number };
   a_arbitrer_par_code: [string, number][];
   plans: { plan: string | null; statut: string | null; sure?: number; probable?: number; a_arbitrer?: number }[];
   plans_sans_destinataire: string[];
+  /** #920 — choix d'un passage annulé vers cette version : repris, ou devenus caducs. */
+  choix_repris?: number;
+  choix_non_repris?: number;
+  /** #921 — éléments qui attendent encore un choix du passage en service. */
+  attente?: {
+    total: number; vers: string; depuis: string; options_gardees: number;
+    suggestions_perdues: number; plans: { plan: string | null; n: number }[];
+  } | null;
 }
 
 /** Bandeau affiché sur toutes les pages tant qu'il reste des actions à actualiser. */
@@ -163,6 +193,10 @@ export interface ElementAActualiser {
   note: string;
   actualise_par: string | null;
   actualise_le: string | null;
+  /** #920 — choix repris d'un passage annulé (la note dit lequel). */
+  repris?: boolean;
+  /** #921 — date du passage précédent dont l'attente se poursuit. */
+  en_attente_depuis?: string | null;
 }
 
 export interface PlanElements {
@@ -271,6 +305,17 @@ export class ReferentielActionsService {
     return this.http.post<{ referentiels: EtatReferentiel[] }>(
       `/api/plans/referentiels/admin/${code}/${action}/`, { version, sans_email: sansEmail })
       .pipe(tap(() => this.rafraichirCompte()));
+  }
+
+  /** #921 — ce qui attend encore le choix d'un référent, plan par plan. */
+  attenteAdmin(code: string): Observable<AttenteReferentiel> {
+    return this.http.get<AttenteReferentiel>(`/api/plans/referentiels/admin/${code}/attente/`);
+  }
+
+  /** #921 — une notification avec e-mail par destinataire (`plan` : un seul plan). */
+  relancerAdmin(code: string, plan: number | null): Observable<{ destinataires: number }> {
+    return this.http.post<{ destinataires: number }>(
+      `/api/plans/referentiels/admin/${code}/relancer/`, plan ? { plan } : {});
   }
 
   /** Pose l'équivalent unique des actions à actualiser qui n'en ont qu'un. */

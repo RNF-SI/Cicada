@@ -52,6 +52,8 @@ export class ActionsAActualiserComponent implements OnInit {
   readonly plans = computed<PlanAActualiser[]>(() => this.donnees()?.plans ?? []);
   readonly totalActualisees = computed(() =>
     this.plans().reduce((n, p) => n + p.actualisees.length, 0));
+  /** Plans qui ont encore des actions à actualiser. */
+  readonly plansAActualiser = computed(() => this.plans().filter(p => p.a_actualiser.length).length);
 
   ngOnInit(): void {
     const plan = Number(this.route.snapshot.queryParamMap.get('plan'));
@@ -76,23 +78,42 @@ export class ActionsAActualiserComponent implements OnInit {
     });
   }
 
+  /**
+   * Après un choix : relit la seule liste des types d'action, sans vider la
+   * page (la position dans la liste et les blocs repliés sont gardés).
+   */
+  rechargerTypes(): void {
+    this.service.aActualiser(this.planFiltre()).subscribe({
+      next: d => this.donnees.set(d),
+      error: () => this.erreur.set(true),
+    });
+  }
+
   ficheLink(plan: PlanAActualiser, a: ActionAActualiser): unknown[] | null {
     return plan.slug ? ['/plans', plan.slug, 'enjeux', 'operations', a.id_operation, 'fiche'] : null;
   }
 
   readonly acceptation = signal(false);
 
-  /** « Accepter toutes les propositions » : actions à un seul équivalent (#776). */
-  accepterTout(): void {
+  /** Le bouton d'un plan n'a d'effet que s'il a une action à un seul équivalent. */
+  aUnSeulEquivalent(plan: PlanAActualiser): boolean {
+    return plan.a_actualiser.some(a => a.options.length === 1);
+  }
+
+  /**
+   * « Accepter toutes les propositions » : actions à un seul équivalent (#776),
+   * de tous les plans affichés (`null`) ou d'un seul.
+   */
+  accepter(planId: number | null): void {
     if (this.acceptation()) return;
     this.acceptation.set(true);
-    this.service.accepterPropositions(this.planFiltre()).subscribe({
+    this.service.accepterPropositions(planId ?? this.planFiltre()).subscribe({
       next: b => {
         this.acceptation.set(false);
         this.snackBar.open(this.translate.instant('referentielActions.accepterToutBilan', {
           acceptees: b.acceptees, plusieurs: b.plusieurs_options, suivi: b.suivi_requis,
         }), this.translate.instant('common.actions.close'), { duration: 6000 });
-        this.charger();
+        this.rechargerTypes();
       },
       error: () => {
         this.acceptation.set(false);
@@ -125,7 +146,7 @@ export class ActionsAActualiserComponent implements OnInit {
           this.translate.instant('common.actions.close'), { duration: 3000 });
       }
       // Choix enregistré ou fait par un autre : la liste a changé dans les deux cas.
-      this.charger();
+      this.rechargerTypes();
     });
   }
 }

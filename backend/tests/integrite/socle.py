@@ -49,6 +49,9 @@ MODELES_HORS_INVENTAIRE = {
 CHAMPS_VOLATILS = {
     'date_maj', 'id_utilisateur_maj', 'date_modification', 'updated_at',
     'derniere_activite', 'last_login', 'actualise_le', 'actualise_par',
+    # #930 — date d'enregistrement de la programmation d'une action : elle
+    # bouge à chaque enregistrement du formulaire, c'est son rôle.
+    'date_maj_programmation',
     # Copie à l'écriture (protocoles d'un suivi) : la copie a pour auteur celui
     # qui enregistre ; le contenu, lui, est comparé.
     'id_utilisateur_ajout',
@@ -123,13 +126,16 @@ def _arbre(metrique, site):
     """#867 — Le reste de l'arborescence : facteur, pression, objectif
     opérationnel et son résultat attendu, responsabilité du site."""
     from apps.core.models import TypeNomenclature
-    from apps.plans.models_enjeux import CorOoPression, Responsabilite
+    from apps.plans.models_enjeux import CorOoPression, CorPressionFacteur, Responsabilite
     from tests.factories.core import NomenclatureFactory
 
     ne = metrique.id_indicateur.id_ne
     enjeu = ne.id_olt.id_enjeu
     facteur = FacteurInfluenceFactory(id_enjeu=enjeu, libelle='Assèchement')
     pression = PressionFactory(id_facteur_influence=facteur, libelle='Drainage agricole')
+    # #932 — la pression est aussi liée à un second facteur du même enjeu.
+    facteur_lie = FacteurInfluenceFactory(id_enjeu=enjeu, libelle='Assèchement estival')
+    CorPressionFacteur.objects.create(id_pression=pression, id_facteur_influence=facteur_lie)
     oo = ObjectifOperationnelFactory(libelle='Restaurer le fonctionnement hydraulique')
     CorOoPression.objects.create(id_oo=oo, id_pression=pression)
     ra = ResultatAttenduFactory(id_oo=oo, libelle='Niveau d’eau maintenu au printemps')
@@ -139,12 +145,18 @@ def _arbre(metrique, site):
             mnemonique=mnemonique, defaults={'label': mnemonique})
         return NomenclatureFactory(id_type=type_)
 
+    # #929 — un code PressRef principal et un complémentaire.
+    pression.id_type_pression = nomenclature('TYPE_PRESSION')
+    pression.save(update_fields=['id_type_pression'])
+    pression.types_pression_complementaires.add(nomenclature('TYPE_PRESSION'))
+
     responsabilite = Responsabilite.objects.create(
         id_site=site, description='Tourbière haute active',
         id_type_responsabilite=nomenclature('TYPE_RESPONSABILITE'),
         id_niveau_responsabilite=nomenclature('NIVEAU_RESPONSABILITE'),
         id_utilisateur_ajout=RoleFactory())
-    return {'enjeu': enjeu, 'olt': ne.id_olt, 'ne': ne, 'facteur': facteur, 'pression': pression,
+    return {'enjeu': enjeu, 'olt': ne.id_olt, 'ne': ne, 'facteur': facteur, 'facteur_lie': facteur_lie,
+            'pression': pression,
             'oo': oo, 'ra': ra, 'responsabilite': responsabilite}
 
 

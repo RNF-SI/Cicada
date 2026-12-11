@@ -47,7 +47,7 @@ Si le plan contient déjà une arborescence, vous choisissez d'ajouter le conten
     - un poste absent du plan est créé avec ses fonctions, et le rapport d'import l'annonce ;
     - les suivis et protocoles des actions CS sont créés ;
     - un organisme introuvable dans l'instance est une erreur ; un organisme qui existe mais ne gère aucun site du plan est signalé en avertissement.
-    - le type d'action est écrit avec son code (« CS.8.3 — … »). Un type d'une version antérieure du référentiel (classeur exporté en Eden 62, instance passée à Gestref, par exemple) n'est pas refusé : il est remplacé par son équivalent quand la correspondance est sûre ou probable, modifiable ensuite dans la fiche action ; sinon il est conservé et l'action apparaît dans la page « Référentiels : éléments à actualiser » ([§ 4.8.3](actions.md#483-les-types-daction-à-actualiser)). Le rapport d'import l'annonce pour chaque ligne.
+    - le type d'action est écrit avec son code (« CS.8.3 — … »). Un type d'une version antérieure du référentiel (classeur exporté en Eden 62, instance passée à Gestref, par exemple) n'est pas refusé : il est remplacé par son équivalent quand la correspondance est sûre ou probable, modifiable ensuite dans la fiche action ; sinon il est conservé et l'action apparaît dans la page « Référentiels : éléments à actualiser » ([§ 4.8.3](actions.md#483-les-types-daction-à-actualiser)). Le rapport d'import l'annonce pour chaque ligne. Un libellé plus précis que le type, tel que « Suivis piézométriques », est aussi accepté : il désigne le type qui le comprend (« Études hydrologiques »), celui que propose le sélecteur de types quand on tape ce mot. S'il figure sous plusieurs types, l'import le refuse : écrivez alors le code du type.
     - les types d'action complémentaires ont leur colonne, « types d'action complémentaires » : codes et libellés séparés par « ; », convertis à l'import comme le type principal.
     - **votre propre référentiel de types d'action** : si votre structure utilise sa propre codification, remplissez la colonne « type d'action (référentiel de la structure) » et laissez « type d'action » vide. À l'import, une étape **« Correspondance avec Gestref »** liste chacun de vos types, avec les lignes où il apparaît. Choisissez son équivalent Gestref, puis « Appliquer les correspondances ». Ces correspondances sont gardées pour l'organisme gestionnaire du plan et proposées d'office aux imports suivants (« Déjà apparié »), où elles restent modifiables. Quand la colonne « type d'action » (Gestref) est remplie, c'est elle qui compte.
 
@@ -65,6 +65,17 @@ Si le plan contient déjà une arborescence, vous choisissez d'ajouter le conten
 
     A ce stade il n'est pas possible de permettre un import, à partir d'un modèle différent de celui fourni. Dans cette situation, il est recommandé de passer par la saisie manuelle du plan de gestion.
 
+!!! tip "Comment reprendre un plan saisi sur une autre instance de CICADA ?"
+
+    En quatre étapes, dans cet ordre. Le nom du plan, sa période, son rang et ses sites ne sont dans aucun fichier : le plan se crée à la main, entre l'import des sites et celui des deux classeurs.
+
+    1. **Les sites**, s'ils n'existent pas encore : dans l'instance d'origine, « **Exporter les sites affichés (GeoJSON)** » ([§ 3.4](../utilisateur/notice/consulter-sites.md)) ; dans la nouvelle, « **Import en masse de sites** » ([§ 5.4](../admin-organisme/import-masse.md)).
+    2. **Le plan** : créez-le sur ces sites ([§ 4.1](creer-plan.md)). Il reste en brouillon.
+    3. **Le contenu** : dans l'instance d'origine, « **Exporter le contenu de ce plan (Excel)** » ([§ 4.12](exports.md)) ; dans le nouveau plan, importez ce classeur comme une arborescence.
+    4. **Les actions** : dans l'instance d'origine, « **Exporter les actions (format réimportable, Excel)** » ; dans le nouveau plan, importez ce classeur comme des actions.
+
+    Le suivi (mesures, réalisations) et les documents joints ne sont pas repris.
+
 ## 4.3.3. Supprimer une version
 
-La suppression d'une version se fait aussi via la page « Paramètres », bouton « Supprimer cette version ». **Seule une version en brouillon se supprime** : une version validée ou terminée se retire de l'usage en la terminant depuis le cycle de vie ([§ 4.4](cycle-de-vie.md)). La suppression **efface définitivement son contenu** (enjeux, actions, suivis, fichiers) et ses liens ; les versions restantes sont renumérotées. <u>**Cette action est irréversible.**</u>
+La suppression d'une version se fait aussi via la page « Paramètres », bouton « Supprimer cette version ». **Seule une version en brouillon se supprime** : une version validée ou terminée se retire de l'usage en la terminant depuis le cycle de vie ([§ 4.4](cycle-de-vie.md)). La suppression **efface définitivement son contenu** (enjeux, actions, suivis, fichiers) et ses liens ; les versions restantes sont renumérotées. Si la version porte du suivi saisi qu'aucune autre version ne reprend (par exemple des réalisations saisies sur un brouillon), CICADA liste ce suivi et vous demande de confirmer son effacement avant de supprimer. <u>**Cette action est irréversible.**</u>

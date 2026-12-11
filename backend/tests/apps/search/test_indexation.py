@@ -597,6 +597,51 @@ class TestRattachements:
             'hydrodynamiques', 'search_titre'
         )
 
+    def _type_action(self, code, label, definition):
+        return NomenclatureFactory(
+            id_type=TypeNomenclatureFactory(mnemonique='TYPE_ACTION'),
+            cd_nomenclature=code, mnemonique=code, label=label, definition=definition,
+        )
+
+    def test_une_precision_de_niveau_4_du_type_trouve_l_action(self, plan_indexe):
+        """#914 — Gestref range son niveau 4 dans la définition du type :
+        chercher « piézomètre » trouve une action « Études hydrologiques »."""
+        action = plan_indexe['action']
+        action.id_type_action = self._type_action(
+            'CS.1.1', 'Études hydrologiques',
+            "Comprend : Suivis des niveaux d'eau ; Suivis piézométriques "
+            "(dont relevés des piézomètres)")
+        action.save()
+        index_plan(plan_indexe['plan'])
+
+        assert 'Comptage annuel' in cherche('piezometre', 'search_titre')
+        assert 'Comptage annuel' in cherche('piézomètres', 'search_titre')
+
+    def test_un_type_complementaire_trouve_l_action(self, plan_indexe):
+        """#914 — libellé et précisions des types complémentaires aussi."""
+        from apps.plans.models_operations import CorOperationTypeAction
+
+        CorOperationTypeAction.objects.create(
+            id_operation=plan_indexe['action'], ordre=1,
+            id_type_action=self._type_action(
+                'CS.1.1', 'Études hydrologiques',
+                'Comprend : Suivis piézométriques (dont relevés des piézomètres)'))
+        index_plan(plan_indexe['plan'])
+
+        assert 'Comptage annuel' in cherche('piezometre', 'search_titre')
+        assert 'Comptage annuel' in cherche('hydrologiques', 'search_titre')
+
+    def test_une_definition_sans_precisions_n_est_pas_indexee(self, plan_indexe):
+        """Sans « Comprend : », la définition n'est que le libellé ou une
+        phrase d'explication : elle n'a rien à faire dans l'index."""
+        action = plan_indexe['action']
+        action.id_type_action = self._type_action(
+            'XX1', 'Animation', 'Phrase de définition farfelue')
+        action.save()
+        index_plan(plan_indexe['plan'])
+
+        assert 'Comptage annuel' not in cherche('farfelue', 'search_full')
+
     def test_le_libelle_des_ancetres_reste_reserve_au_mode_elargi(self, plan_indexe):
         """
         La frontière entre les deux modes n'est pas « titre / reste » mais

@@ -214,6 +214,29 @@ def _cmp3(w, label, pg, ajuste, realise, *, total=False):
 
 
 
+def _financeurs_avec_ajustement(lignes, ajustement):
+    """#915 — lignes du bilan par financeur, complétées des financeurs que le
+    seul ajustement de l'année prévoit, et ``{id_financeur: montant ajusté}``
+    (``None`` sans ajustement planifié portant des financeurs : la fiche garde
+    alors ses deux colonnes)."""
+    if ajustement is None:
+        return lignes, None
+    prevus = list(ajustement.financeurs.select_related("id_financeur__id_categorie")
+                  .order_by("id_ajustement_annuel_financeur"))
+    if not prevus:
+        return lignes, None
+    connus = {l["id_financeur"] for l in lignes}
+    lignes = list(lignes)
+    for f in prevus:
+        if f.id_financeur_id not in connus:
+            lignes.append({
+                "id_financeur": f.id_financeur_id, "nom": f.id_financeur.nom,
+                "categorie": f.id_financeur.categorie_affichage, "prevu": None,
+                "prevu_par_action": False, "realise": None, "realise_par_annee": {},
+            })
+    return lignes, {f.id_financeur_id: f.montant for f in prevus}
+
+
 def _financeurs_de_l_annee(real, bilan) -> str:
     """Ligne « Financeurs » de la rubrique « Réalisation » (#790, retour 13/11) :
     les financeurs prévus par l'action, puis ceux ajoutés au suivi de l'année
@@ -234,15 +257,15 @@ def _financeurs_de_l_annee(real, bilan) -> str:
     return ", ".join(n for n in noms if n)
 
 
-def _cmp3_header(w, label, annee):
+def _cmp3_header(w, label, annee, pg="Prévu plan de gestion", realise="Réalisé"):
     ws = w.ws
     ws.merge_cells(start_row=w.r, start_column=1, end_row=w.r, end_column=3)
     lc = ws.cell(w.r, 1, label)
     lc.fill = PatternFill("solid", fgColor=fa._LABEL_FILL)
     lc.font = fa._F_LABEL
     lc.alignment = fa._AL_L
-    for (col, fin), text in ((_PG, "Prévu plan de gestion"), (_AJUSTE, f"Prévu ajusté {annee}"),
-                             (_REALISE3, "Réalisé")):
+    for (col, fin), text in ((_PG, pg), (_AJUSTE, f"Prévu ajusté {annee}"),
+                             (_REALISE3, realise)):
         ws.merge_cells(start_row=w.r, start_column=col, end_row=w.r, end_column=fin)
         c = ws.cell(w.r, col, text)
         c.fill = PatternFill("solid", fgColor=fa._YEARHDR_FILL)
@@ -409,23 +432,42 @@ def _render(ws, plan, op, annee, code):
           fa._euro(cell.rtot), total=True)
 
     # --- Financeurs (#790) : prévu global sur l'action, réalisé de l'année ---
-    if bilan["lignes"]:
+    # #915 — l'ajustement de la planification prévoit, lui, un montant par
+    # financeur pour l'année : colonne « Prévu ajusté », et ligne pour un
+    # financeur que le plan de gestion ne prévoyait pas.
+    lignes_fin, ajustes = _financeurs_avec_ajustement(
+        bilan["lignes"], ajustement if ajuste_planifie else None)
+    if lignes_fin:
         w.section("Financement par financeur (€)")
-        _cmp_header(w, "Financeur", "Prévu (période)", f"Réalisé {annee}")
-        tp = tr = None
-        for l in bilan["lignes"]:
+
+        def montant(v):
+            return fa._euro(v) if v is not None else "—"
+
+        if ajustes is None:
+            _cmp_header(w, "Financeur", "Prévu (période)", f"Réalisé {annee}")
+        else:
+            _cmp3_header(w, "Financeur", annee, pg="Prévu (période)", realise=f"Réalisé {annee}")
+        tp = ta = tr = None
+        for l in lignes_fin:
             r = l["realise_par_annee"].get(annee)
+            a = ajustes.get(l["id_financeur"]) if ajustes is not None else None
             nom = " — ".join(x for x in (fa._txt(l["nom"]), fa._txt(l["categorie"])) if x)
-            if not l["prevu_par_action"]:
+            if not l["prevu_par_action"] and not (ajustes and l["id_financeur"] in ajustes):
                 nom += " (non prévu)"
-            _cmp(w, nom, fa._euro(l["prevu"]) if l["prevu"] is not None else "—",
-                 fa._euro(r) if r is not None else "—")
+            if ajustes is None:
+                _cmp(w, nom, montant(l["prevu"]), montant(r))
+            else:
+                _cmp3(w, nom, montant(l["prevu"]), montant(a), montant(r))
             if l["prevu"] is not None:
                 tp = (tp or 0) + l["prevu"]
+            if a is not None:
+                ta = (ta or 0) + a
             if r is not None:
                 tr = (tr or 0) + r
-        _cmp(w, "Total des financeurs", fa._euro(tp) if tp is not None else "—",
-             fa._euro(tr) if tr is not None else "—", total=True)
+        if ajustes is None:
+            _cmp(w, "Total des financeurs", montant(tp), montant(tr), total=True)
+        else:
+            _cmp3(w, "Total des financeurs", montant(tp), montant(ta), montant(tr), total=True)
 
     # --- Indicateurs de réponse ---
     w.section("Indicateurs de réponse")

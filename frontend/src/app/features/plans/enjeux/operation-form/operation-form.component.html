@@ -48,7 +48,7 @@
       <form [formGroup]="form">
         <!-- Error Message -->
         @if (errorMessage()) {
-          <div class="error-banner">
+          <div class="error-banner" role="alert" data-testid="operation-erreur-haut">
             <i class="fi fi-rr-exclamation"></i>
             <span>{{ errorMessage() }}</span>
           </div>
@@ -689,6 +689,12 @@
                   </mat-button-toggle>
                 </mat-button-toggle-group>
               </div>
+              @if (parametrageRepris(); as repris) {
+                <p class="parametrage-repris" data-testid="parametrage-repris">
+                  {{ (repris.planParent ? 'enjeux.operations.parametrageReprisParent' : 'enjeux.operations.parametrageRepris')
+                     | translate: { libelle: repris.libelle } }}
+                </p>
+              }
 
               <!-- #735 — saisie du budget et du temps de travail : par année ou
                    globale sur la période de l'action. -->
@@ -1895,6 +1901,13 @@
     <!-- Action Bar (masquée en lecture seule) -->
     @if (!isReadOnly()) {
       <div class="action-bar">
+        <!-- Le motif d'un refus reste sous les yeux, à côté des boutons. -->
+        @if (errorMessage()) {
+          <div class="action-bar-erreur" role="alert" data-testid="operation-erreur-bas">
+            <i class="fi fi-rr-exclamation"></i>
+            <span>{{ errorMessage() }}</span>
+          </div>
+        }
         @if (operationId()) {
           <div class="action-bar-nav">
             <button class="btn-action-suivi" type="button" (click)="goToFiche()">

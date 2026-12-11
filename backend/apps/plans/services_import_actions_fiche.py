@@ -31,6 +31,8 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
+from django.utils import timezone
+
 # Une cellule Excel contient au plus 32 767 caractères.
 TAILLE_PARTIE_GEOJSON = 30000
 ANNEE_GLOBALE = "Période"
@@ -812,6 +814,7 @@ def appliquer_fiche(plan, parsed, user, op_by_code, get_annee, resolver):
             if c.genre == "mois" or value is not None:
                 setattr(op, c.cle, value)
         op.id_suivi = suivis.get(_str(row.get("suivi")))
+        op.date_maj_programmation = timezone.now()  # #930
         op.save()
         site_ids = [s.id_site for s in (_site(sites, t) for t in _liste(row.get("sites"), ","))
                     if s is not None]

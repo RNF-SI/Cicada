@@ -63,6 +63,7 @@ answers_json() {
   "federation_hub_url": "${BENCH_HUB_URL:-}",
   "federation_push_token": "${BENCH_HUB_PUSH:-}",
   "federation_read_token": "${BENCH_HUB_READ:-}",
+  "structure_name": "Banc d'essai CICADA",
   "rgpd_consent": false,
   $(scenario_db_answers)
 }

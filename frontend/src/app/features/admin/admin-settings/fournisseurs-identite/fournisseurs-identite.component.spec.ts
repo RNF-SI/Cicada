@@ -17,6 +17,9 @@ import {
 const RNF: FournisseurIdentite = {
   id: 1, code: 'rnf', libelle: 'Compte RNF', issuer: 'https://kc.example/realms/rnf', client_id: 'cicada',
   secret_defini: true, scopes: 'openid email profile', role_requis: 'cicada', nouveaux_comptes: 'creer',
+  reprendre_organisme: false, creer_organismes: false,
+  reprendre_sites: false, revendication_sites: 'groups', modele_site: '/reserves/{code}',
+  modele_site_referent: '/reserves/{code}/referent', champ_site: 'id_local',
   deconnexion_fournisseur: true, actif: true, ordre: 0, comptes_lies: 3,
   adresse_retour: 'https://cicada.example/api/auth/oidc/rnf/retour/',
   adresse_apres_deconnexion: 'https://cicada.example/auth/login',
@@ -63,6 +66,26 @@ describe('FournisseursIdentiteComponent (#690)', () => {
     expect(bloc).toContain(RNF.adresse_retour);
     expect(bloc).toContain(RNF.adresse_apres_deconnexion);
     expect(bloc).toContain('cicada');
+  });
+
+  it('dit d’où vient l’organisme d’un compte sans organisme', async () => {
+    await creer([RNF]);
+    expect(el().querySelector('[data-testid="fournisseur-rnf"]')!.textContent)
+      .toContain('admin.settings.fournisseurs.organisme.jamais');
+    TestBed.resetTestingModule();
+    await creer([{ ...RNF, reprendre_organisme: true, creer_organismes: true }]);
+    expect(el().querySelector('[data-testid="fournisseur-rnf"]')!.textContent)
+      .toContain('admin.settings.fournisseurs.organisme.reprisEtCree');
+  });
+
+  it('dit si les sites d’un compte sont repris du fournisseur', async () => {
+    await creer([RNF]);
+    expect(el().querySelector('[data-testid="sites-rnf"]')!.textContent)
+      .toContain('admin.settings.fournisseurs.sites.jamais');
+    TestBed.resetTestingModule();
+    await creer([{ ...RNF, reprendre_sites: true }]);
+    expect(el().querySelector('[data-testid="sites-rnf"]')!.textContent)
+      .toContain('admin.settings.fournisseurs.sites.repris');
   });
 
   it('tester affiche le résultat', async () => {

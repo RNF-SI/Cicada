@@ -370,6 +370,42 @@ $tree-row-min: 56px;
   }
 }
 
+// Colonnes laissées vides devant une case (#931) : un FCR peut porter un
+// objectif opérationnel sans facteur d'influence ni pression. L'emplacement a la
+// largeur des colonnes sautées, pour que l'OO reste dans sa colonne.
+.tree-gap {
+  flex: 0 0 calc(var(--col-w, #{$tree-col-width}) * var(--cell-span, 1));
+  width: calc(var(--col-w, #{$tree-col-width}) * var(--cell-span, 1));
+  box-sizing: border-box;
+  background: $gray-lightest;
+  box-shadow: inset 0 0 0 1px rgba($white, 0.55);
+}
+
+// #948 — couples facteur / pression d'un OO rattaché à plusieurs pressions,
+// empilés sur les deux colonnes ; ils se partagent la hauteur de l'OO.
+.tree-liens {
+  flex: 0 0 calc(var(--col-w, #{$tree-col-width}) * var(--cell-span, 2));
+  width: calc(var(--col-w, #{$tree-col-width}) * var(--cell-span, 2));
+  display: flex;
+  flex-direction: column;
+}
+
+.tree-lien {
+  // #955 — `--cell-span` s'hérite : sans cette remise à 1, le facteur et la
+  // pression prenaient chacun les deux colonnes du groupe, et la pression
+  // passait sous l'OO.
+  --cell-span: 1;
+  display: flex;
+  flex: 1;
+  min-height: $tree-row-min;
+}
+
+// #955 — l'OO d'un groupe s'étire sur toute la hauteur de ses couples, même
+// quand son propre sous-arbre est moins haut (une seule action, par exemple).
+.tree-liens + .tree-children > .tree-row {
+  flex: 1 0 auto;
+}
+
 .tree-children {
   display: flex;
   flex-direction: column;

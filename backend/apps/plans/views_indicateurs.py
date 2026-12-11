@@ -17,6 +17,7 @@ from django.db.models import Max
 from .models_indicateurs import (
     Indicateur, Metrique, Mesure, IndicateurMesure, IndicateurRealisationGlobale,
     CorIndicateurGeologie, CorIndicateurNe, CorIndicateurRa,
+    libelle_sorte_indicateur, sorte_indicateur,
 )
 from .models_enjeux import NiveauExigence, ResultatAttendu
 from .permissions import CanModifyOnlyDraftPlan, IsReferentOrReadOnly, PeutEcrireLePlan
@@ -212,8 +213,10 @@ class IndicateurViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixi
         return Response({
             'id_indicateur': ind.id_indicateur,
             'nom_indicateur': ind.nom_indicateur,
-            'type_indicateur': getattr(ind.type_indicateur, 'mnemonique', None),
-            'type_indicateur_label': getattr(ind.type_indicateur, 'label', None),
+            # Sorte de l'indicateur : type saisi, sinon sa place (un indicateur
+            # créé à l'écran n'a pas de type).
+            'type_indicateur': sorte_indicateur(ind),
+            'type_indicateur_label': libelle_sorte_indicateur(ind),
             'metriques': metriques_payload,
             'serie': ind_series,
             'etat_courant_score': etat_courant_score,
@@ -845,45 +848,14 @@ def _coerce_float(value):
 
 
 def _palier_inclusivity(metrique, level):
-    """#423 / #545 / #554 — Inclusivité des bornes d'un palier, cohérente avec
-    l'affichage (notation par crochets) ET **sens-aware**.
-
-    L'inclusivité d'une frontière est portée par le flag ``score_L_sup_inclusive``
-    du niveau L qui a cette frontière comme borne SUP ; la valeur-frontière
-    appartient à L si le flag est True (sinon au palier voisin de valeur
-    supérieure). En croissant le voisin de valeur inférieure d'un niveau est
-    ``level-1`` ; en décroissant c'est ``level+1`` (l'ordre des valeurs est
-    inversé). Une borne absente (``None``) = palier ouvert (±∞), inclusivité sans
-    objet. Les anciens raccourcis « niveau 1 → inf inclusive / niveau 5 → sup
-    inclusive » étaient corrects en croissant mais faux en décroissant (où c'est
-    le niveau 5 qui est ouvert vers le bas et le niveau 1 ouvert vers le haut).
+    """#423 / #545 / #554 / #917 — Inclusivité des bornes d'un palier pour le
+    calcul du score : la règle des exports et de l'affichage
+    (`metrique_seuils.inclusivite_palier()`), sens de variation et niveaux
+    « non utilisés » compris. Une borne absente = palier ouvert (±∞).
     """
-    dec = getattr(metrique, 'sens_variation', 'CROISSANT') == 'DECROISSANT'
+    from .metrique_seuils import inclusivite_palier
 
-    # Borne inf : frontière partagée avec le voisin de VALEUR inférieure, dont le
-    # flag sup décide de quel côté tombe la valeur-frontière.
-    if getattr(metrique, f'score_{level}_inf', None) is None:
-        inf_inclusive = True  # palier ouvert vers le bas
-    else:
-        lower_neighbour = level + 1 if dec else level - 1
-        if lower_neighbour < 1 or lower_neighbour > 5:
-            # Borne extrême (has_borne_scoreN) sans voisin de valeur inférieure :
-            # inclusive par défaut, comme « ≥ » / « ≤ » dans l'éditeur.
-            inf_inclusive = True
-        else:
-            flag = getattr(metrique, f'score_{lower_neighbour}_sup_inclusive', None)
-            # La frontière appartient au voisin inférieur si son sup est inclusif ;
-            # donc ce palier-ci ne l'inclut (inf inclusive) que si ce flag est False.
-            inf_inclusive = (flag is False)
-
-    # Borne sup : portée par le propre flag du niveau.
-    if getattr(metrique, f'score_{level}_sup', None) is None:
-        sup_inclusive = True  # palier ouvert vers le haut
-    else:
-        cur = getattr(metrique, f'score_{level}_sup_inclusive', None)
-        sup_inclusive = (cur is not False)
-
-    return inf_inclusive, sup_inclusive
+    return inclusivite_palier(metrique, level)
 
 
 def _resolve_metrique_mnemonique(metrique) -> str:

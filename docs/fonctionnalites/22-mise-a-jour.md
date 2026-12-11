@@ -50,11 +50,36 @@ flowchart TD
 - La base est sauvegardée et restaurée par **`cicada-db`** (`backend/docker/cicada_db.py`, `/usr/local/bin/cicada-db` de l'image, **sans Django**), dans un conteneur ponctuel de `web` : c'est la base que l'application utilise vraiment, Docker ou PostgreSQL existant.
 - Restauration **tout ou rien** : une transaction, compte de l'application sans super-utilisateur, nombre de lignes de chaque table contrôlé avant le COMMIT.
 - Chaque sauvegarde garde les fichiers compose de sa version (`compose/`, `source_compose()`). Le `.env` actuel est conservé.
+- **Fichiers déposés incrémentaux (#922)** : dossier `fichiers/` en clair et manifeste `fichiers.json` (format `dossier`, taille + `mtime_ns` + empreinte de chaque fichier, `outil_minimum` 2). L'**hôte** pré-lie l'arborescence de la dernière sauvegarde complète au même format (`reference_fichiers()`, `preparer_reference_fichiers()`, `lier_arborescence()`) et dépose son manifeste (`fichiers.precedent.json`) ; le conteneur ne voit toujours que le nouveau dossier — un lien physique ne se crée pas d'un point de montage à l'autre. `cicada-db` recopie ce dont la taille ou la date a changé, **toujours dans un fichier neuf renommé** (jamais d'écriture dans un fichier partagé), retire ce qui a disparu, et restaure par **copie**. Liens impossibles → copie complète, notée `repli`. Ancien format (`fichiers.tar.gz`) lu par `verifier_fichiers()` / `restaurer_fichiers()`, jamais pris comme référence ; une sauvegarde interrompue non plus.
+- Place affichée (`--liste`, `backups.json` : `place_totale`, `derniere.place`) : `places_occupees()`, chaque inode compté une fois, dans la plus ancienne sauvegarde qui le contient. Contrôle d'espace sur base + `octets_nouveaux` de la précédente.
 - **Surveillance (#845)** : chaque tentative, réussie ou non, est notée dans `backups.json` (`derniere_tentative`). `alerte_sauvegarde()` (`apps/system/api_views.py`) en tire `backup_alert` — `echec`, ou `ancienne` au-delà de `SAUVEGARDE_ALERTE_HEURES` — exposé par `GET /api/system/version/` (avec `last_backup`) et affiché par la page. L'espace est contrôlé avant d'écrire (`controler_espace_sauvegarde()`) ; un dossier sans manifeste laissé par une sauvegarde interrompue est purgé (`purger_sauvegardes_interrompues()`).
 
 ### Revenir à une version plus ancienne (#800)
 
 `cicada-restore NOM --avec-sa-version` (`Instance.revenir_a()`) reprend la version d'une sauvegarde **avec sa base** : une ancienne version ne lit pas une base migrée depuis, et défaire les migrations perdrait des données. Même filet que la mise à jour (images avant l'arrêt, sauvegarde de l'état actuel, retour automatique) ; défaisable par `rollback`.
+
+### Annoncer la mise à jour aux utilisateurs (#938)
+
+- **Annonce** : réglage d'instance (`SiteConfiguration.maintenance_*` : début, durée de 1 à 240 min, message, version en service à l'annonce, notifiée). Règles dans `apps/system/annonce.py` (`publier()`, `retirer()`, `lancer()`, `annonce()`), journalisées (`entity_type='instance'`, visibilité `system`).
+- **Notification** : facultative, à chaque compte actif non anonymisé (`system_alert`, `reference='annonce_mise_a_jour'`), e-mail en option. Retirer une annonce notifiée et pas commencée prévient de l'annulation, sans e-mail.
+- **Lecture** : `GET /api/system/annonce/` — public, **sans authentification ni limite de débit** (chaque onglet l'interroge ; un jeton périmé ou la limite anonyme partagée par adresse ne doivent pas le faire échouer). Gestion : `GET/PUT/DELETE /api/system/annonce/gestion/` (super admin), qui donne aussi `utilisateurs_actifs` (`derniere_activite` du dernier quart d'heure, hors soi).
+- **Fin d'une annonce**, sans geste : durée écoulée, autre version que celle en service à l'annonce, ou résultat de mise à jour écrit par l'hôte après le début (`update_result.json`, mise à jour défaite comprise).
+- **Lancer la mise à jour** (`trigger-update/`) appelle `lancer()` : sans annonce, une annonce commencée est posée (15 min, sans notification) ; annoncée pour plus tard, elle est avancée à maintenant.
+- **Écran** : `AnnonceMiseAJourService` interroge l'annonce (2 min au repos, 30 s à moins d'un quart d'heure, 15 s pendant), garde l'annonce quand le serveur ne répond plus, et compare la version à celle vue au chargement de l'onglet (`faite`). Le bandeau `app-annonce-mise-a-jour` est monté dans `app.component.html` (toutes les pages, connexion comprise), sans dépendance Material (bundle initial). Pendant la mise à jour, `erreurReseauInterceptor` remplace « connexion perdue » par `errors.reseau.miseAJour`. Jamais de rechargement d'office.
+
+### Faire connaître la structure au service de suivi
+
+- Deux informations de nature différente partent vers le service de suivi RNF, en plus de la version, de l'adresse et de l'état :
+    - le **nom de l'organisme** (`structure_name`). Il ne désigne pas une personne : le formulaire d'installation le demande à tous (champ obligatoire), sans consentement ;
+    - la **personne à prévenir** (`admin_name`, `admin_email`), donnée personnelle : elle ne part qu'avec l'accord de l'administrateur (`rgpd_consent`), case facultative et décochée à l'installation comme à l'écran. RNF s'en sert pour joindre la structure au sujet de son instance (mise à jour de sécurité, incident).
+- Le bloc « Faire connaître votre structure à RNF » de la page *Administration › Mise à jour* corrige le nom, donne ou retire la personne à prévenir. Il sert aussi aux instances installées avant que le nom soit demandé à tous, que le suivi ne sait pas nommer.
+- **Rien n'est conservé par l'application** : l'état se lit au suivi (`GET /instances/me/`), la déclaration s'y écrit (`PATCH /instances/me/`). Règles dans `apps/system/declaration.py` (`etat()`, `declarer()`), exposées par `GET/PUT /api/system/declaration/` (super admin). Sans adresse de contact, `declarer()` envoie `rgpd_consent` faux : le suivi efface le contact et garde le nom. L'écran ne propose pas d'effacer le nom de l'organisme.
+- **Côté suivi** (`tracking-api/instances/views.py`) : sans consentement, `PATCH /instances/me/` efface le contact et garde le nom **que l'instance envoie**. Une instance d'avant cette séparation n'envoie pas de nom sans consentement : pour elle, tout est effacé comme avant, et son ancien « Retirer le consentement » (`DELETE /instances/me/`) efface toujours le nom et le contact. L'API de suivi doit donc être déployée **avant** que les instances reçoivent cette version : un suivi plus ancien ignorerait le nom envoyé sans consentement (l'écran le signale, 502 `declaration_non_enregistree` ; l'installation, elle, ne le voit pas).
+- Une instance que le suivi ne connaît pas encore (401 / 403) s'enregistre du même geste, avec son nom (`POST /instances/register/`). Si le suivi répond qu'il connaît déjà ce jeton, c'est qu'il a désactivé l'instance : 409 `instance_refusee`.
+- **À l'installation** : `install_service.register_instance()` envoie le nom de l'organisme, et le contact si la case est cochée. Si le suivi ne les reçoit pas ce jour-là, la déclaration est gardée dans `/var/lib/cicada/declaration_en_attente.json` (root seul) et renvoyée par `cicada-heartbeat` après un heartbeat réussi (`envoyer_declaration_en_attente()`), jusqu'à ce qu'il réponde ; un refus (400) l'abandonne. Le contenu n'est jamais journalisé.
+- **Rappel aux instances déjà installées** : rien ne les force à se nommer, mais un bandeau (`app-rappel-declaration`, monté dans `app.component.html`, super administrateur seul) le rappelle sur toutes les pages et mène au bloc. `GET /api/system/declaration/rappel/` → `a_declarer`, vrai seulement si le suivi connaît l'instance sans connaître son organisme (`declaration.organisme_a_declarer()`) ; faux quand on ne sait pas (pas de jeton, suivi muet, instance non reconnue). La réponse du suivi est gardée en cache (un jour si le nom est connu, une heure s'il manque, dix minutes sans réponse) et rafraîchie par l'ouverture de la page et par l'enregistrement. « Plus tard » le masque jusqu'à la prochaine session du navigateur (`sessionStorage`) : le bandeau rappelle, il ne bloque ni l'application ni la mise à jour.
+- Sans jeton de suivi (instance de développement, installation sans le paquet) ou suivi injoignable : `disponible` faux et sa `raison` ; l'écran n'affiche pas le formulaire. Une panne du suivi ne touche jamais le reste de la page.
+- Le jeton d'instance ne sort ni vers le navigateur ni dans un journal. Le journal de l'instance garde le nom de l'organisme déclaré, jamais le contact.
 
 ### Supervision des tâches de fond (#844)
 
@@ -91,10 +116,18 @@ Mode d'emploi détaillé : [Installation, §§ 6 et 7](../../documentation/docs/
 | `backend/apps/system/api_views.py` | `GET /api/system/version/`, `alerte_sauvegarde()` |
 | `backend/apps/system/supervision.py` | Battement et `taches_alerte` |
 | `frontend/src/app/features/admin/admin-update/` | Page *Administration › Mise à jour* |
+| `backend/apps/system/annonce.py` | Annonce de la mise à jour (#938) |
+| `backend/apps/system/declaration.py`, `tracking.py` | Déclaration de la structure au service de suivi ; URL et jeton du suivi |
+| `frontend/src/app/features/admin/admin-update/declaration/` | Bloc « Faire connaître votre structure à RNF » |
+| `frontend/src/app/shared/components/rappel-declaration/`, `core/services/rappel-declaration.service.ts` | Bandeau de rappel du super administrateur tant que l'organisme n'est pas connu de RNF |
+| `frontend/src/app/core/services/annonce-mise-a-jour.service.ts`, `shared/components/annonce-mise-a-jour/` | Suivi de l'annonce et bandeau (#938) |
 
 ## Tests
 
 - `packaging/tests/test_maintenance.py` (serveur simulé, un test par cas d'échec), `packaging/tests/test_compose_paquet.py`
+- `packaging/tests/test_heartbeat_declaration.py`, `test_install_service.py` (déclaration gardée puis renvoyée au suivi)
+- `backend/tests/apps/system/test_annonce_938.py` (annonce, droits, notification, fin d'une annonce, lancement)
+- `backend/tests/apps/system/test_declaration.py` (déclaration au suivi simulé : droits, organisme seul, contact donné puis retiré, instance inconnue, refus, pannes, journal, rappel et son cache)
 - `backend/tests/apps/system/test_cicada_db.py` (vrai PostgreSQL, client 17 requis), `test_supervision_taches.py`, `test_api.py`
 - Bancs `upgrade-rollback` et `upgrade-rollback-external` (`packaging/vm-bench/`), hors CI
 

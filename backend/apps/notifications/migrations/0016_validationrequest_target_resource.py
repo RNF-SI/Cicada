@@ -9,10 +9,21 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("notifications", "0014_regles_en_base"),
+        ("notifications", "0015_referentiel_reprise_annulation"),
     ]
 
     operations = [
+        migrations.AlterField(
+            model_name="validationrequest",
+            name="target_module",
+            field=models.CharField(
+                blank=True,
+                help_text="Code du module demandé (ex: zonages_reglementaires)",
+                max_length=50,
+                null=True,
+                verbose_name="Module cible",
+            ),
+        ),
         migrations.AddField(
             model_name="validationrequest",
             name="target_resource",

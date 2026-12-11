@@ -524,7 +524,7 @@
                                   </div>
                                   <div class="inline-form-body">
                                     <app-form-field class="full-width" [label]="'enjeux.pression.libelleLabel' | translate">
-  <input [(ngModel)]="editPressionLibelle">
+  <input [(ngModel)]="editPressionLibelle" data-testid="pression-libelle">
 </app-form-field>
                                     <!-- PressRef autocomplete (edit) -->
                                     <label class="app-mat-label">{{ 'enjeux.pression.pressrefLabel' | translate }}</label>
@@ -561,6 +561,10 @@
                                       </mat-autocomplete>
                                       <mat-hint>{{ 'enjeux.pression.pressrefHint' | translate }}</mat-hint>
                                     </mat-form-field>
+                                    <app-pressref-complementaires
+                                      [options]="pressrefOptions()"
+                                      [principalId]="editSelectedPressref()?.id_nomenclature"
+                                      [(selection)]="editPressrefComplementaires" />
                                     <app-form-field class="full-width" [label]="'enjeux.pression.descriptionLabel' | translate">
   <textarea [(ngModel)]="editPressionDescription" rows="2"></textarea>
 </app-form-field>
@@ -595,20 +599,44 @@
                                        [matTooltip]="'enjeux.pression.tooltip' | translate"
                                        matTooltipPosition="right"
                                        (click)="$event.stopPropagation()"></i>
+                                    @if (isPressionShared(pression)) {
+                                      <span class="shared-badge" data-testid="pression-shared-badge"
+                                            [matTooltip]="'enjeux.share.pression.sharedBanner' | translate:{ count: pressionFacteurIds(pression).length }"
+                                            (click)="$event.stopPropagation()">
+                                        <i class="fi fi-rr-link-alt"></i>
+                                        {{ 'enjeux.share.pression.sharedBadge' | translate }}
+                                      </span>
+                                    }
                                   </h4>
                                   @if (pression.pressref_label) {
                                     <div class="pression-card-type">
                                       <span class="pressref-label">{{ pression.pressref_label }}</span>
                                     </div>
                                   }
+                                  @if (pression.pressref_complementaires?.length) {
+                                    <div class="pression-card-type pression-card-type--complementaires" data-testid="pression-pressref-complementaires">
+                                      <span class="pressref-label">
+                                        {{ 'enjeux.pression.pressrefComplementairesShort' | translate }}
+                                        @for (c of pression.pressref_complementaires; track c.id; let dernier = $last) {
+                                          <span [title]="c.label">{{ c.code }} {{ c.label }}</span>@if (!dernier) {<span> ; </span>}
+                                        }
+                                      </span>
+                                    </div>
+                                  }
                                 </div>
                               </div>
                               <div class="pression-card-actions">
                                 @if (canEditPlan()) {
+                                  <button class="icon-btn-flat" data-testid="pression-link" (click)="openSharePression(pression, 'link'); $event.stopPropagation()" [title]="'enjeux.share.pression.linkAction' | translate">
+                                    <i class="fi fi-rr-link-alt"></i>
+                                  </button>
+                                  <button class="icon-btn-flat" data-testid="pression-copy" (click)="openSharePression(pression, 'copy'); $event.stopPropagation()" [title]="'enjeux.share.pression.copyAction' | translate">
+                                    <i class="fi fi-rr-copy-alt"></i>
+                                  </button>
                                   <button class="icon-btn-flat" (click)="startEditPression(pression); $event.stopPropagation()" [title]="'common.actions.edit' | translate">
                                     <i class="fi fi-rr-pencil"></i>
                                   </button>
-                                  <button class="icon-btn-flat" (click)="deletePression(pression); $event.stopPropagation()" [title]="'common.actions.delete' | translate">
+                                  <button class="icon-btn-flat" (click)="deletePression(pression, facteur); $event.stopPropagation()" [title]="'common.actions.delete' | translate">
                                     <i class="fi fi-rr-trash"></i>
                                   </button>
                                 }
@@ -688,9 +716,13 @@
                                 </mat-autocomplete>
                                 <mat-hint>{{ 'enjeux.pression.pressrefHint' | translate }}</mat-hint>
                               </mat-form-field>
+                              <app-pressref-complementaires
+                                [options]="pressrefOptions()"
+                                [principalId]="selectedPressref()?.id_nomenclature"
+                                [(selection)]="newPressrefComplementaires" />
                               <!-- Libellé de la pression -->
                               <app-form-field [label]="'enjeux.pression.libelleLabel' | translate">
-  <input [(ngModel)]="newPressionLibelle">
+  <input [(ngModel)]="newPressionLibelle" data-testid="pression-libelle">
 </app-form-field>
                               <app-form-field [label]="'enjeux.pression.descriptionLabel' | translate">
   <textarea [(ngModel)]="newPressionDescription" rows="3"></textarea>
@@ -1163,7 +1195,7 @@
                                                     </thead>
                                                     <tbody>
                                                       @for (met of ind.metriques; track met.id_metrique) {
-                                                        <tr [id]="'metrique-row-' + met.id_metrique">
+                                                        <tr [id]="'metrique-' + met.id_metrique">
                                                           <td>{{ met.nom_metrique }}</td>
                                                           <td>{{ met.unite || '-' }}</td>
                                                           <td>{{ met.ponderation || '-' }}</td>
@@ -1623,9 +1655,9 @@
       <mat-form-field class="full-width app-mat-form-field" appearance="outline">
                         <mat-label></mat-label>
                         <mat-select [(ngModel)]="editOoPressionIds" multiple required>
-                          @for (fi of selectedFacteurs(); track fi.id_facteur_influence) {
-                            <mat-optgroup [label]="fi.libelle">
-                              @for (p of fi.pressions || []; track p.id_pression) {
+                          @for (group of ooPressionGroups(); track group.label) {
+                            <mat-optgroup [label]="group.label">
+                              @for (p of group.pressions; track p.id_pression) {
                                 <mat-option [value]="p.id_pression">{{ p.libelle }}</mat-option>
                               }
                             </mat-optgroup>
@@ -2061,7 +2093,7 @@
                                             </thead>
                                             <tbody>
                                               @for (met of ind.metriques; track met.id_metrique) {
-                                                <tr [id]="'metrique-row-' + met.id_metrique">
+                                                <tr [id]="'metrique-' + met.id_metrique">
                                                   <td>{{ met.nom_metrique }}</td>
                                                   <td>{{ met.unite || '-' }}</td>
                                                   <td>{{ met.ponderation || '-' }}</td>
@@ -2429,9 +2461,9 @@
       <mat-form-field class="full-width app-mat-form-field" appearance="outline">
                       <mat-label></mat-label>
                       <mat-select [(ngModel)]="newOoPressionIds" multiple required>
-                        @for (fi of selectedFacteurs(); track fi.id_facteur_influence) {
-                          <mat-optgroup [label]="fi.libelle">
-                            @for (p of fi.pressions || []; track p.id_pression) {
+                        @for (group of ooPressionGroups(); track group.label) {
+                          <mat-optgroup [label]="group.label">
+                            @for (p of group.pressions; track p.id_pression) {
                               <mat-option [value]="p.id_pression">{{ p.libelle }}</mat-option>
                             }
                           </mat-optgroup>
@@ -2650,12 +2682,26 @@
                                                     <span class="meta-label">{{ 'enjeux.operations.metriquesAssocieesLabel' | translate }} :</span>
                                                     @if (opMets.length) {
                                                       @for (m of opMets; track m.id_metrique) {
-                                                        <span class="op-metrique-chip" [matTooltip]="'enjeux.operations.metriqueLinkedTooltip' | translate">
+                                                        @let lieu = emplacementMetrique(m.id_metrique);
+                                                        <ng-template #pastille>
                                                           <i class="fi fi-rr-ruler-horizontal"></i> {{ m.nom_metrique }}
                                                           @if (m.indicateur_nom) {
                                                             <span class="op-metrique-indicateur">— {{ m.indicateur_nom }}</span>
                                                           }
-                                                        </span>
+                                                        </ng-template>
+                                                        @if (lieu) {
+                                                          <button type="button" class="op-metrique-chip op-metrique-chip--lien"
+                                                                  [matTooltip]="lieu.ailleurs
+                                                                    ? ('enjeux.operations.metriqueVoirAilleursTooltip' | translate:{ enjeu: lieu.libelle })
+                                                                    : ('enjeux.operations.metriqueVoirTooltip' | translate)"
+                                                                  (click)="$event.stopPropagation(); allerAMetrique(m.id_metrique)">
+                                                            <ng-container [ngTemplateOutlet]="pastille"></ng-container>
+                                                          </button>
+                                                        } @else {
+                                                          <span class="op-metrique-chip" [matTooltip]="'enjeux.operations.metriqueLinkedTooltip' | translate">
+                                                            <ng-container [ngTemplateOutlet]="pastille"></ng-container>
+                                                          </span>
+                                                        }
                                                       }
                                                     } @else {
                                                       <span class="op-trace-badge op-trace-sans-metrique" [matTooltip]="'enjeux.operations.sansMetriqueTooltip' | translate">

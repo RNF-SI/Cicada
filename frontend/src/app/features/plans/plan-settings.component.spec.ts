@@ -3,7 +3,7 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { EMPTY, of, throwError } from 'rxjs';
 
 import { PlanSettingsComponent } from './plan-settings.component';
 import { AdminService } from '../../core/services/admin.service';
@@ -125,5 +125,31 @@ describe('PlanSettingsComponent — remplacement refusé par le suivi (#907)', (
     expect(dialog.open.mock.calls[0][1].data.elements).toHaveLength(1);
     expect(snackBar.open).not.toHaveBeenCalled();
     expect(c.importing()).toBe(false);
+  });
+});
+
+/** #940 — Supprimer une version qui porte du suivi se confirme (intercepteur) ;
+ *  annulée, la requête se termine sans valeur : la page ne reste pas bloquée. */
+describe('PlanSettingsComponent — suppression annulée (#940)', () => {
+  it('rend la main quand la confirmation de l\'effacement du suivi est annulée', () => {
+    const navigate = jest.fn();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({}) } } },
+        { provide: Router, useValue: { navigate } },
+        { provide: AuthService, useValue: {} },
+        { provide: AdminService, useValue: { deletePlanVersion: jest.fn().mockReturnValue(EMPTY) } },
+        { provide: MatDialog, useValue: {} },
+        { provide: MatSnackBar, useValue: { open: jest.fn() } },
+        { provide: TranslateService, useValue: { instant: (k: string) => k } },
+      ],
+    });
+    const c = TestBed.runInInjectionContext(() => new PlanSettingsComponent());
+    c.plan.set({ id_pg: 7, slug: 'plan' } as any);
+
+    (c as any).deleteCurrent();
+
+    expect(c.deleting()).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

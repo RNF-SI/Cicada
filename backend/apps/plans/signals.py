@@ -3,7 +3,7 @@ Signals Django pour les plans de gestion.
 """
 import logging
 
-from django.db.models.signals import m2m_changed, post_delete, post_save
+from django.db.models.signals import m2m_changed, post_delete, post_save, pre_delete
 from django.dispatch import receiver
 
 logger = logging.getLogger(__name__)
@@ -235,3 +235,34 @@ def clore_lignes_du_journal(sender, instance, **kwargs):
 for _modele in CIBLES_DU_JOURNAL:
     post_delete.connect(clore_lignes_du_journal, sender=f'plans.{_modele}',
                         dispatch_uid=f'clore_lignes_du_journal_{_modele}')
+
+
+def actions_propres_au_plan(plan_id):
+    """#941 — Actions de ``plan_id`` qu'aucun autre plan ne porte."""
+    from .access import OPERATION_TO_PG_PATHS
+    from .models_operations import Operation
+
+    actions, partagees = set(), set()
+    for path in OPERATION_TO_PG_PATHS:
+        ids = set(Operation.objects.filter(**{path: plan_id}).values_list('pk', flat=True))
+        actions |= ids
+    if not actions:
+        return set()
+    for path in OPERATION_TO_PG_PATHS:
+        for pk, autre in Operation.objects.filter(pk__in=actions).values_list('pk', path):
+            if autre is not None and autre != plan_id:
+                partagees.add(pk)
+    return actions - partagees
+
+
+@receiver(pre_delete, sender='plans.PlanGestion')
+def supprimer_les_actions_du_plan(sender, instance, **kwargs):
+    """#941 — Une action tient à son plan par ses métriques (plusieurs-à-
+    plusieurs) : la cascade du plan n'emporte que la liaison, et l'action
+    restait en base, invisible, avec sa programmation, ses postes et son
+    suivi. Elles partent avec le plan, sauf celles qu'un autre plan porte."""
+    from .models_operations import Operation
+
+    ids = actions_propres_au_plan(instance.pk)
+    if ids:
+        Operation.objects.filter(pk__in=ids).delete()

@@ -9,6 +9,7 @@ import { Component, Inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
+import { CheckboxComponent } from '../checkbox/checkbox.component';
 
 export interface CascadeImpactGroup {
   /** Nom du type d'entité au pluriel (ex: "Pressions", "Objectifs à long terme") */
@@ -31,6 +32,11 @@ export interface ConfirmDialogData {
   confirmColor?: 'primary' | 'accent' | 'warn';
   /** Variante destructive : icône d'alerte + couleur rouge */
   destructive?: boolean;
+  /**
+   * Case à cocher obligatoire avant de confirmer (« J'ai compris que… ») :
+   * pour un geste qui fait perdre le travail d'autres personnes.
+   */
+  acknowledgeText?: string;
 }
 
 @Component({
@@ -39,7 +45,8 @@ export interface ConfirmDialogData {
   imports: [
     MatButtonModule,
     MatDialogModule,
-    TranslateModule
+    TranslateModule,
+    CheckboxComponent
 ],
   template: `
     <h2 mat-dialog-title>
@@ -74,6 +81,11 @@ export interface ConfirmDialogData {
           {{ data.warningText }}
         </p>
       }
+
+      @if (data.acknowledgeText) {
+        <app-checkbox [checked]="compris" (checkedChange)="compris = $event"
+                      [label]="data.acknowledgeText" data-testid="confirm-acknowledge"></app-checkbox>
+      }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-stroked-button (click)="onCancel()">
@@ -81,6 +93,7 @@ export interface ConfirmDialogData {
       </button>
       <button mat-flat-button
               [color]="data.confirmColor || (data.destructive ? 'warn' : 'primary')"
+              [disabled]="!!data.acknowledgeText && !compris"
               (click)="onConfirm()">
         {{ data.confirmText || ('common.actions.confirm' | translate) }}
       </button>
@@ -90,6 +103,9 @@ export interface ConfirmDialogData {
   styleUrl: './confirm-dialog.component.scss'
 })
 export class ConfirmDialogComponent {
+  /** Case « J'ai compris » cochée (`acknowledgeText`). */
+  compris = false;
+
   constructor(
     public dialogRef: MatDialogRef<ConfirmDialogComponent>,
     @Inject(MAT_DIALOG_DATA) public data: ConfirmDialogData

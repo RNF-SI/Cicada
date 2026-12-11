@@ -115,6 +115,27 @@
   <!-- Gabarit récursif d'un nœud : [case du nœud | pile verticale des enfants] -->
   <ng-template #nodeTpl let-node>
     <div class="tree-row">
+      @if (node.entityType === 'liens_oo') {
+        <!-- #948 : OO rattaché à plusieurs pressions — ses couples facteur /
+             pression empilés à gauche, l'OO une seule fois à droite. -->
+        <div class="tree-liens" [style.--cell-span]="getSpan(node)">
+          @for (lien of node.liens; track lien) {
+            <div class="tree-lien">
+              <ng-container *ngTemplateOutlet="cellTpl; context: { $implicit: lien.facteur }"></ng-container>
+              <ng-container *ngTemplateOutlet="cellTpl; context: { $implicit: lien.pression }"></ng-container>
+            </div>
+          }
+        </div>
+        <div class="tree-children">
+          @for (child of node.children; track child) {
+            <ng-container *ngTemplateOutlet="nodeTpl; context: { $implicit: child }"></ng-container>
+          }
+        </div>
+      } @else {
+      <!-- #931 : colonnes laissées vides (facteur, pression) devant un OO de FCR -->
+      @if (getOffset(node); as vide) {
+        <span class="tree-gap" aria-hidden="true" [style.--cell-span]="vide"></span>
+      }
       <button type="button" class="tree-cell"
               [style.background-color]="getEntityColor(node)"
               [style.color]="getTextColor(node)"
@@ -143,7 +164,23 @@
           }
         </div>
       }
+      }
     </div>
+  </ng-template>
+
+  <!-- #948 : case simple (facteur, pression) d'un groupe `liens_oo` -->
+  <ng-template #cellTpl let-node>
+    <button type="button" class="tree-cell"
+            [style.background-color]="getEntityColor(node)"
+            [style.color]="getTextColor(node)"
+            [attr.data-testid]="'mindmap-lien-' + node.entityType"
+            (dblclick)="onCellDblClick(node, $event)"
+            (mouseenter)="onCellEnter(node, $event)"
+            (mousemove)="onCellMove($event)"
+            (mouseleave)="onCellLeave()">
+      <span class="cell-type">{{ getEntityLabelKey(node) | translate }}</span>
+      <span class="cell-name">{{ node.name }}</span>
+    </button>
   </ng-template>
 
   <!-- Tooltip personnalisé (#257) : affiche le nom complet d'une cellule -->

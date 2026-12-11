@@ -41,6 +41,10 @@ def operation_test_data(db):
 
     # Nomenclatures
     cat_enjeu = NomenclatureEnjeuFactory()
+    # Type « Réponse » : livré avec les nomenclatures de toute instance, et seul
+    # repère d'un indicateur de réponse (create-indicator le refuse sans lui).
+    NomenclatureTypeIndicateurFactory(
+        mnemonique='REPONSE', cd_nomenclature='REPONSE', label='Réponse')
     priorite_1 = NomenclaturePrioriteOperationFactory(
         mnemonique='PRIORITE_1', cd_nomenclature='P1', label='Priorité 1'
     )
@@ -633,6 +637,35 @@ class TestOperationDetailEndpoint:
         assert proto['nom_protocole'] == ''
         assert proto['nb_etp_cycle'] is None
 
+    def test_suivi_garde_une_longue_liste_de_taxons_et_d_habitats(self, api_client, operation_test_data):
+        """Cinq taxons (JSON [{cd_nom, nom_complet}…]) dépassaient 255 caractères :
+        l'action était refusée, et l'écran n'en disait pas le motif."""
+        import json
+        taxons = json.dumps([
+            {'cd_nom': 83409, 'nom_complet': 'Arabis soyeri Reut. & A.L.P.Huet, 1853'},
+            {'cd_nom': 96499, 'nom_complet': 'Epipogium aphyllum Sw., 1814'},
+            {'cd_nom': 115258, 'nom_complet': 'Potamogeton gramineus L., 1753'},
+            {'cd_nom': 122038, 'nom_complet': 'Scrophularia pyrenaica Benth., 1846'},
+            {'cd_nom': 109503, 'nom_complet': 'Neottia cordata (L.) Rich., 1817'},
+        ], ensure_ascii=False)
+        habitats = ', '.join(f'Habitat de tourbière à sphaignes numéro {i} (7110)' for i in range(12))
+        assert len(taxons) > 255 and len(habitats) > 500
+        api_client.force_authenticate(user=operation_test_data['super_admin'])
+
+        response = api_client.post('/api/plans/operations/', {
+            'libelle': 'Suivi des stations de flore patrimoniale',
+            'est_suivi_existant': False,
+            'suivi_inventaire': {
+                'intitule': 'Suivi des stations de flore patrimoniale',
+                'taxon_taxref': taxons, 'habitat_ref': habitats,
+            },
+        }, format='json')
+
+        assert response.status_code == status.HTTP_201_CREATED, response.data
+        suivi = api_client.get(f"/api/plans/operations/{response.data['id_operation']}/").data['suivi_inventaire']
+        assert suivi['taxon_taxref'] == taxons
+        assert suivi['habitat_ref'] == habitats
+
     def test_detail_non_campanule_protocole_roundtrip(self, api_client, operation_test_data):
         """Test create + GET detail with custom protocol returns all fields for edit form."""
         api_client.force_authenticate(user=operation_test_data['super_admin'])
@@ -1099,6 +1132,28 @@ class TestOperationCreateIndicator:
         from apps.plans.models_indicateurs import Indicateur
         new_ind = Indicateur.objects.get(pk=new_ind_id)
         assert new_ind.id_ne_id == operation_test_data['indicateur1'].id_ne_id
+        # Rangé sous le niveau d'exigence de l'action, il reste un indicateur de
+        # réponse : son type le dit, pas celui de l'indicateur d'état voisin.
+        assert new_ind.type_indicateur.mnemonique == 'REPONSE'
+
+    def test_create_indicator_sans_type_reponse_est_refuse(self, api_client, operation_test_data):
+        """Sans le type « Réponse », l'indicateur passerait pour un indicateur
+        d'état du même niveau d'exigence : rien n'est créé."""
+        from apps.core.models import Nomenclature
+        from apps.plans.models_indicateurs import Indicateur
+
+        Nomenclature.objects.filter(
+            id_type__mnemonique='TYPE_INDICATEUR', mnemonique='REPONSE').delete()
+        avant = Indicateur.objects.count()
+        api_client.force_authenticate(user=operation_test_data['super_admin'])
+        op = operation_test_data['op1']
+        response = api_client.post(
+            f'/api/plans/operations/{op.id_operation}/create-indicator/',
+            {'nom_indicateur': 'Indicateur de réponse A'}, format='json',
+        )
+        assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+        assert 'Réponse' in response.data['detail']
+        assert Indicateur.objects.count() == avant
 
     def test_create_indicator_defaults_to_empty_metric_name(self, api_client, operation_test_data):
         """#398 — sans `nom_metrique`, la métrique reste sans nom (au lieu d'hériter
@@ -1402,6 +1457,27 @@ class TestOperationVentilationDefaults:
         assert response.data['declinaison_par_type_cout'] is False
         assert response.data['cout_salarial_auto'] is False
 
+    def test_reprend_la_programmation_globale(self, api_client, operation_test_data):
+        """#930 (retour du 04/12) — le choix « Par année » / « Globale sur la
+        période » est repris de la dernière action, comme le mode."""
+        op1 = operation_test_data['op1']
+        op1.programmation_globale = False
+        op1.save()
+        op2 = operation_test_data['op2']
+        op2.programmation_globale = True
+        op2.save()
+
+        api_client.force_authenticate(user=operation_test_data['referent'])
+        response = api_client.get(self._url(operation_test_data['plan']))
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data['source_operation_id'] == op2.id_operation
+        assert response.data['programmation_globale'] is True
+
+        op1.save()  # op1 redevient la dernière enregistrée : « Par année »
+        response = api_client.get(self._url(operation_test_data['plan']))
+        assert response.data['programmation_globale'] is False
+
     def test_returns_model_defaults_when_plan_has_no_operation(self, api_client, operation_test_data):
         """Sans action dans le plan, on renvoie les valeurs par défaut du modèle."""
         Operation.objects.all().delete()
@@ -1414,6 +1490,62 @@ class TestOperationVentilationDefaults:
         assert response.data['ventilation_mode'] == 'none'
         assert response.data['declinaison_par_type_cout'] is True
         assert response.data['cout_salarial_auto'] is True
+        assert response.data['programmation_globale'] is False
+
+    def _creer(self, api_client, data, libelle, mode):
+        response = api_client.post('/api/plans/operations/', {
+            'libelle': libelle, 'ventilation_mode': mode,
+            'metrique_ids': [data['metrique1'].id_metrique],
+        }, format='json')
+        assert response.status_code == status.HTTP_201_CREATED, response.data
+        return response.data['id_operation']
+
+    def test_lier_une_action_ne_la_rend_pas_derniere(self, api_client, operation_test_data):
+        """#930 — lier une ancienne action à un indicateur l'enregistre, mais ne
+        change pas sa programmation : elle ne devient pas la référence."""
+        api_client.force_authenticate(user=operation_test_data['referent'])
+        ancienne = self._creer(api_client, operation_test_data, 'Ancienne', 'none')
+        recente = self._creer(api_client, operation_test_data, 'Récente', 'by_type')
+
+        response = api_client.patch(f'/api/plans/operations/{ancienne}/', {
+            'id_indicateur': operation_test_data['indicateur2'].id_indicateur,
+        }, format='json')
+        assert response.status_code == status.HTTP_200_OK, response.data
+
+        response = api_client.get(self._url(operation_test_data['plan']))
+        assert response.data['source_operation_id'] == recente
+        assert response.data['source_operation_libelle'] == 'Récente'
+        assert response.data['ventilation_mode'] == 'by_type'
+        assert response.data['source_plan_parent'] is False
+
+    def test_modifier_la_programmation_la_rend_derniere(self, api_client, operation_test_data):
+        """#930 — enregistrer la programmation d'une action en fait la référence."""
+        api_client.force_authenticate(user=operation_test_data['referent'])
+        ancienne = self._creer(api_client, operation_test_data, 'Ancienne', 'none')
+        self._creer(api_client, operation_test_data, 'Récente', 'by_type')
+
+        response = api_client.patch(f'/api/plans/operations/{ancienne}/', {
+            'ventilation_mode': 'by_type_poste',
+        }, format='json')
+        assert response.status_code == status.HTTP_200_OK, response.data
+
+        response = api_client.get(self._url(operation_test_data['plan']))
+        assert response.data['source_operation_id'] == ancienne
+        assert response.data['ventilation_mode'] == 'by_type_poste'
+
+    def test_plan_sans_action_reprend_la_version_precedente(self, api_client, operation_test_data):
+        """#930 — une version sans action reprend le paramétrage de son plan parent."""
+        api_client.force_authenticate(user=operation_test_data['referent'])
+        source = self._creer(api_client, operation_test_data, 'Du parent', 'by_type')
+        plan = operation_test_data['plan']
+        enfant = PlanGestionFactory(nom='Version suivante', statut='draft', plan_parent=plan)
+        enfant.referents.add(operation_test_data['referent'])
+
+        response = api_client.get(self._url(enfant))
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data['source_operation_id'] == source
+        assert response.data['ventilation_mode'] == 'by_type'
+        assert response.data['source_plan_parent'] is True
 
     def test_user_without_access_is_denied(self, api_client, operation_test_data):
         """Un utilisateur sans accès au plan n'obtient pas son paramétrage."""

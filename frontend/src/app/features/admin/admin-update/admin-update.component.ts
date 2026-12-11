@@ -7,11 +7,14 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import {
+  GestionAnnonce,
   SystemUpdateService,
   SystemUpdateOutcome,
   SystemUpdateResult,
   SystemVersionInfo
 } from '../../../core/services/system-update.service';
+import { AdminAnnonceComponent } from './annonce/admin-annonce.component';
+import { AdminDeclarationComponent } from './declaration/admin-declaration.component';
 
 /** Issues d'échec qui ont un libellé propre (#796) */
 const FAILURE_OUTCOMES: SystemUpdateOutcome[] = ['annulee', 'echec_retour_fait', 'echec_sans_retour'];
@@ -42,7 +45,9 @@ const CHECK_GIVE_UP_AFTER_MS = 60 * 1000;
     MatIconModule,
     MatProgressSpinnerModule,
     MatSnackBarModule,
-    TranslateModule
+    TranslateModule,
+    AdminAnnonceComponent,
+    AdminDeclarationComponent
 ],
   templateUrl: './admin-update.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -54,6 +59,8 @@ export class AdminUpdateComponent implements OnInit, OnDestroy {
   private readonly translate = inject(TranslateService);
 
   readonly versionInfo = signal<SystemVersionInfo | null>(null);
+  /** #938 — annonce en vigueur et personnes connectées, lues par le bloc d'annonce. */
+  readonly annonce = signal<GestionAnnonce | null>(null);
   readonly loading = signal(true);
   readonly updating = signal(false);
   /** Vérification demandée, en attente de la réponse de l'API de suivi */
@@ -112,7 +119,13 @@ export class AdminUpdateComponent implements OnInit, OnDestroy {
     const latest = info?.latest_version;
     if (!latest) return;
 
-    const message = this.translate.instant('admin.update.confirmUpdate', { version: latest });
+    let message = this.translate.instant('admin.update.confirmUpdate', { version: latest });
+    // #938 — personne n'a été prévenu alors que des gens travaillent : le dire.
+    const annonce = this.annonce();
+    if (annonce && !annonce.annonce && annonce.utilisateurs_actifs > 0) {
+      message += '\n\n' + this.translate.instant('admin.update.confirmSansAnnonce',
+        { n: annonce.utilisateurs_actifs });
+    }
     if (!confirm(message)) return;
 
     this.updating.set(true);

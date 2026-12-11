@@ -1,0 +1,33 @@
+@import 'variables';
+
+.annonce-admin {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+
+  &__intro,
+  &__actifs {
+    margin: 0;
+    color: $black;
+  }
+
+  &__message {
+    white-space: pre-line;
+    font-style: italic;
+  }
+
+  &__champs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-md;
+
+    app-form-field {
+      min-width: 160px;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    gap: $spacing-sm;
+  }
+}

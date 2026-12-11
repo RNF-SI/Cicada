@@ -4,6 +4,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateModule } from '@ngx-translate/core';
 
+import { signal } from '@angular/core';
+
+import { AnnonceMiseAJourService, EtapeMiseAJour } from '../services/annonce-mise-a-jour.service';
 import { erreurReseauInterceptor, oublierDernierMessageReseau } from './erreur-reseau.interceptor';
 
 /** #860 — coupure réseau ou refus du serveur pendant une écriture : message explicite. */
@@ -11,8 +14,10 @@ describe('erreurReseauInterceptor (#860)', () => {
   let http: HttpClient;
   let backend: HttpTestingController;
   let ouvrir: jest.Mock;
+  const etape = signal<EtapeMiseAJour | null>(null);
 
   beforeEach(() => {
+    etape.set(null);
     oublierDernierMessageReseau();
     ouvrir = jest.fn();
     TestBed.configureTestingModule({
@@ -21,6 +26,7 @@ describe('erreurReseauInterceptor (#860)', () => {
         provideHttpClient(withInterceptors([erreurReseauInterceptor])),
         provideHttpClientTesting(),
         { provide: MatSnackBar, useValue: { open: ouvrir } },
+        { provide: AnnonceMiseAJourService, useValue: { etape } },
       ],
     });
     http = TestBed.inject(HttpClient);
@@ -70,5 +76,17 @@ describe('erreurReseauInterceptor (#860)', () => {
   it('le suivi de la mise à jour passe tel quel', () => {
     echouer('GET', '/api/system/update/status/', 0);
     expect(ouvrir).not.toHaveBeenCalled();
+  });
+
+  it('#938 — pendant une mise à jour annoncée : message « mise à jour en cours », saisie conservée', () => {
+    etape.set('en_cours');
+    echouer('POST', '/api/plans/enjeux/', 502);
+    expect(ouvrir).toHaveBeenCalledWith('errors.reseau.miseAJour', 'common.actions.close', expect.anything());
+  });
+
+  it('#938 — mise à jour seulement prévue : message habituel', () => {
+    etape.set('prevue');
+    echouer('POST', '/api/plans/enjeux/', 0);
+    expect(ouvrir).toHaveBeenCalledWith('errors.reseau.connexionPerdue', 'common.actions.close', expect.anything());
   });
 });

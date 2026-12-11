@@ -70,7 +70,7 @@ export interface ShareElementDialogData {
    * (#585) désignent les deux branches du partage d'indicateur : par niveau
    * d'exigence, ou par résultat attendu.
    */
-  elementType: 'facteur' | 'oo' | 'ra' | 'operation' | 'indicateurEtat' | 'indicateurPression';
+  elementType: 'facteur' | 'pression' | 'oo' | 'ra' | 'operation' | 'indicateurEtat' | 'indicateurPression';
   /** Libellé de l'élément source (affiché dans l'entête). */
   elementLabel: string;
   /** Mode présélectionné selon le bouton cliqué. */
@@ -152,6 +152,14 @@ export class ShareElementDialogComponent {
    */
   readonly showModeChoice = !this.isIndicateur;
 
+  /** #932 — Pression : on choisit un facteur d'influence sous chaque enjeu. */
+  readonly isPression = this.data.elementType === 'pression';
+  /**
+   * Cible choisie parmi les `parents` de chaque enjeu : niveau d'exigence ou
+   * résultat attendu (indicateur, #585), facteur d'influence (pression, #932).
+   */
+  readonly usesParents = this.isIndicateur || this.isPression;
+
   /** i18n racine des libellés selon le type d'élément. */
   readonly typeKey = this.data.elementType;
 
@@ -186,7 +194,7 @@ export class ShareElementDialogComponent {
     return enjeux
       .map((e) => {
         const enjeuMatch = e.libelle.toLowerCase().includes(term);
-        if (this.isIndicateur) {
+        if (this.usesParents) {
           if (enjeuMatch) return e;
           const parents = (e.parents || []).filter(
             (p) =>
@@ -230,7 +238,7 @@ export class ShareElementDialogComponent {
     if (this.isRa) {
       return this.data.enjeux.some((e) => (e.objectifs || []).length > 0);
     }
-    if (this.isIndicateur) {
+    if (this.usesParents) {
       return this.data.enjeux.some((e) => (e.parents || []).length > 0);
     }
     return this.data.enjeux.length > 0;
@@ -242,7 +250,7 @@ export class ShareElementDialogComponent {
     }
     if (this.isOo) return this.selectedPressionId() !== null;
     if (this.isRa) return this.selectedOoId() !== null;
-    if (this.isIndicateur) return this.selectedParentId() !== null;
+    if (this.usesParents) return this.selectedParentId() !== null;
     return this.selectedEnjeuId() !== null;
   });
 
@@ -299,7 +307,7 @@ export class ShareElementDialogComponent {
       result.targetPressionId = this.selectedPressionId()!;
     } else if (this.isRa) {
       result.targetOoId = this.selectedOoId()!;
-    } else if (this.isIndicateur) {
+    } else if (this.usesParents) {
       result.targetParentId = this.selectedParentId()!;
     } else {
       result.targetEnjeuId = this.selectedEnjeuId()!;

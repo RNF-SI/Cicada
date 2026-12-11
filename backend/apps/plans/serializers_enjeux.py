@@ -16,7 +16,7 @@ from .models_enjeux import (
     ObjectifLongTerme, NiveauExigence,
     ObjectifOperationnel, ResultatAttendu,
     CorEnjeuTaxon, CorEnjeuHabitat, CorEnjeuGeologie, CorEnjeuObjetGeologique,
-    CorEnjeuFichier, CorFacteurEnjeu,
+    CorEnjeuFichier, CorFacteurEnjeu, pressions_du_facteur, enjeu_ids_de_la_pression,
     CorResponsabiliteTaxon, CorResponsabiliteHabitat, CorResponsabiliteGeologie,
     CorResponsabiliteEnjeu
 )
@@ -314,6 +314,7 @@ class PressionLightSerializer(serializers.Serializer):
     id_pression = serializers.IntegerField()
     libelle = serializers.CharField()
     facteur_influence_libelle = serializers.SerializerMethodField()
+    facteurs_influence_libelles = serializers.SerializerMethodField()
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_facteur_influence_libelle(self, obj):
@@ -321,6 +322,20 @@ class PressionLightSerializer(serializers.Serializer):
             return obj.id_facteur_influence.libelle
         except AttributeError:
             return None
+
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_facteurs_influence_libelles(self, obj):
+        """#932 — Facteur d'origine puis facteurs liés : le résumé d'un OO
+        cite tous les facteurs de ses pressions, pas le seul facteur d'origine."""
+        libelles = []
+        origine = getattr(obj, 'id_facteur_influence', None)
+        if origine is not None:
+            libelles.append(origine.libelle)
+        cor = getattr(obj, 'cor_facteurs', None)
+        for lien in (cor.all() if cor is not None else []):
+            if lien.id_facteur_influence_id != obj.id_facteur_influence_id:
+                libelles.append(lien.id_facteur_influence.libelle)
+        return libelles
 
 
 def _oo_shared_enjeu_ids(obj):
@@ -332,9 +347,7 @@ def _oo_shared_enjeu_ids(obj):
     """
     ids = set()
     for p in _prefetched_list(obj, 'pressions'):
-        fi = getattr(p, 'id_facteur_influence', None)
-        if fi is not None:
-            ids.update(e.pk for e in fi.enjeux.all())
+        ids.update(enjeu_ids_de_la_pression(p))  # #932 — facteurs liés compris
     if getattr(obj, 'id_enjeu_id', None):
         ids.add(obj.id_enjeu_id)
     return sorted(ids)
@@ -380,7 +393,8 @@ def compute_oo_numeros_for_plan(plan_id):
             | Q(id_enjeu__id_pg=plan_id)
         )
         .distinct()
-        .prefetch_related('pressions__id_facteur_influence__enjeux')
+        .prefetch_related('pressions__id_facteur_influence__enjeux',
+                          'pressions__cor_facteurs__id_facteur_influence__enjeux')
     )
 
     # Regroupe les OO par enjeu.
@@ -388,9 +402,7 @@ def compute_oo_numeros_for_plan(plan_id):
     for oo in oos:
         oo_enjeu_ids = set()
         for p in oo.pressions.all():
-            fi = p.id_facteur_influence
-            if fi is not None:
-                oo_enjeu_ids.update(e.pk for e in fi.enjeux.all())
+            oo_enjeu_ids.update(enjeu_ids_de_la_pression(p))  # #932
         if oo.id_enjeu_id:
             oo_enjeu_ids.add(oo.id_enjeu_id)
         for eid in oo_enjeu_ids:
@@ -670,6 +682,13 @@ class ObjectifLongTermeCreateSerializer(serializers.ModelSerializer):
 # Serializers pour les Pressions
 # =============================================================================
 
+def _types_complementaires(pression):
+    """#929 — codes PressRef complémentaires, dans l'ordre des codes (lit le
+    prefetch ``types_pression_complementaires`` s'il est posé)."""
+    return sorted(pression.types_pression_complementaires.all(),
+                  key=lambda t: (t.cd_nomenclature or '', t.pk))
+
+
 class PressionSerializer(serializers.ModelSerializer):
     """Serializer pour la lecture d'une Pression avec OO imbriqués."""
     objectifs_operationnels = ObjectifOperationnelSerializer(many=True, read_only=True)
@@ -678,12 +697,23 @@ class PressionSerializer(serializers.ModelSerializer):
     pressref_code = serializers.CharField(source='id_type_pression.cd_nomenclature', read_only=True, default=None)
     pressref_label = serializers.CharField(source='id_type_pression.label', read_only=True, default=None)
     pressref_definition = serializers.CharField(source='id_type_pression.definition', read_only=True, default=None)
+    # #932 — facteur d'origine puis facteurs liés : la pression est partagée
+    # (« élément lié ») quand la liste en compte plusieurs.
+    facteur_ids = serializers.SerializerMethodField()
+    # #932 — vrai quand la pression est rendue sous un facteur auquel elle
+    # n'est que liée (pas son facteur d'origine).
+    lien = serializers.SerializerMethodField()
+    # #929 — codes PressRef complémentaires (le principal reste
+    # ``id_type_pression``, seul retenu pour les regroupements).
+    types_pression_complementaires = serializers.SerializerMethodField()
+    pressref_complementaires = serializers.SerializerMethodField()
 
     class Meta:
         model = Pression
         fields = [
-            'id_pression', 'id_facteur_influence', 'id_pressref',
+            'id_pression', 'id_facteur_influence', 'facteur_ids', 'lien', 'id_pressref',
             'id_type_pression', 'pressref_code', 'pressref_label', 'pressref_definition',
+            'types_pression_complementaires', 'pressref_complementaires',
             'libelle', 'description', 'ordre',
             'objectifs_operationnels', 'nb_objectifs_operationnels',
             'date_ajout', 'date_maj', 'createur_nom'
@@ -694,17 +724,60 @@ class PressionSerializer(serializers.ModelSerializer):
     def get_nb_objectifs_operationnels(self, obj):
         return _prefetched_count(obj, 'objectifs_operationnels')
 
+    @extend_schema_field(serializers.ListField(child=serializers.IntegerField()))
+    def get_facteur_ids(self, obj):
+        return obj.facteur_ids()
+
+    @extend_schema_field(OpenApiTypes.BOOL)
+    def get_lien(self, obj):
+        return bool(getattr(obj, '_lien_facteur', False))
+
+    @extend_schema_field(serializers.ListField(child=serializers.IntegerField()))
+    def get_types_pression_complementaires(self, obj):
+        return [t.pk for t in _types_complementaires(obj)]
+
+    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
+    def get_pressref_complementaires(self, obj):
+        return [{'id': t.pk, 'code': t.cd_nomenclature, 'label': t.label}
+                for t in _types_complementaires(obj)]
+
 
 class PressionCreateSerializer(serializers.ModelSerializer):
     """Serializer pour la création/modification d'une Pression."""
+    # #929 — absent de la requête : inchangé ; liste vide : retirés.
+    types_pression_complementaires = serializers.PrimaryKeyRelatedField(
+        many=True, required=False,
+        queryset=Nomenclature.objects.filter(id_type__mnemonique='TYPE_PRESSION'),
+    )
 
     class Meta:
         model = Pression
         fields = [
             'id_pression', 'id_facteur_influence', 'id_pressref',
-            'id_type_pression', 'libelle', 'description', 'ordre'
+            'id_type_pression', 'types_pression_complementaires', 'libelle', 'description', 'ordre'
         ]
         read_only_fields = ['id_pression']
+
+    def _poser_complementaires(self, pression, types):
+        """Le code principal n'est jamais repris en complémentaire."""
+        if types is None:
+            types = list(pression.types_pression_complementaires.all())
+        pression.types_pression_complementaires.set(
+            [t for t in types if t.pk != pression.id_type_pression_id])
+
+    @transaction.atomic
+    def create(self, validated_data):
+        types = validated_data.pop('types_pression_complementaires', [])
+        pression = super().create(validated_data)
+        self._poser_complementaires(pression, types)
+        return pression
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        types = validated_data.pop('types_pression_complementaires', None)
+        pression = super().update(instance, validated_data)
+        self._poser_complementaires(pression, types)
+        return pression
 
 
 # =============================================================================
@@ -727,7 +800,8 @@ def _facteur_ordre(obj):
 
 class FacteurInfluenceSerializer(serializers.ModelSerializer):
     """Serializer détaillé pour un Facteur d'Influence avec pressions (et OO imbriqués sous pressions)."""
-    pressions = PressionSerializer(many=True, read_only=True)
+    # #932 — ses pressions et celles qui lui sont liées.
+    pressions = serializers.SerializerMethodField()
     nb_pressions = serializers.SerializerMethodField()
     enjeu_ids = serializers.SerializerMethodField()
     ordre = serializers.SerializerMethodField()
@@ -743,9 +817,13 @@ class FacteurInfluenceSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id_facteur_influence', 'date_ajout', 'date_maj']
 
+    @extend_schema_field(PressionSerializer(many=True))
+    def get_pressions(self, obj):
+        return PressionSerializer(pressions_du_facteur(obj), many=True, context=self.context).data
+
     @extend_schema_field(OpenApiTypes.INT)
     def get_nb_pressions(self, obj):
-        return _prefetched_count(obj, 'pressions')
+        return _prefetched_count(obj, 'pressions') + _prefetched_count(obj, 'cor_pressions')
 
     @extend_schema_field(serializers.ListField(child=serializers.IntegerField()))
     def get_enjeu_ids(self, obj):
@@ -775,7 +853,7 @@ class FacteurInfluenceListSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(OpenApiTypes.INT)
     def get_nb_pressions(self, obj):
-        return _prefetched_count(obj, 'pressions')
+        return _prefetched_count(obj, 'pressions') + _prefetched_count(obj, 'cor_pressions')
 
     @extend_schema_field(serializers.ListField(child=serializers.IntegerField()))
     def get_enjeu_ids(self, obj):

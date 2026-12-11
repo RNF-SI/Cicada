@@ -2,6 +2,12 @@
 
 Le **tableau d'arborescence** offre une vue d'ensemble cartographiée du plan : du plan vers les enjeux, les objectifs, les indicateurs et les actions. Il se lit de gauche à droite, une colonne par niveau ; chaque case porte le type de l'élément (Enjeu, FCR, Facteur d'influence, Objectif long terme, Indicateur d'état, Action…), sa couleur et son nom. Tout utilisateur qui consulte le plan peut l'ouvrir.
 
+Un indicateur placé sous un niveau d'exigence y est un « Indicateur d'état », un indicateur placé sous un résultat attendu un « Indicateur de pression ». Les indicateurs de réponse appartiennent à leur action : ils ne forment pas de colonne et se lisent dans la fiche de l'action ([§ 4.8](actions.md)).
+
+Un facteur clé de réussite se saisit sans facteur d'influence ni pression obligatoires ([§ 4.5](enjeux.md)). Son objectif opérationnel s'affiche alors dans la colonne des objectifs opérationnels, comme les autres : les colonnes « Facteur d'influence » et « Pression » restent vides devant lui.
+
+Un objectif opérationnel rattaché à plusieurs pressions ([§ 4.6](lier-copier.md)) ne s'affiche qu'une fois, avec tout ce qui en dépend : ses couples facteur d'influence / pression se répètent à sa gauche, un par ligne. Une pression dont tous les objectifs sont dans ce cas n'apparaît que dans ces groupes.
+
 Ouvrez-le depuis la barre latérale (« **Tableau d'arborescence** ») ou par le bouton « **Voir le tableau d'arborescence** » de la vue d'ensemble du plan.
 
 ## 4.10.1. Deux sens de lecture

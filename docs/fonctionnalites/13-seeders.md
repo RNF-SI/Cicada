@@ -74,6 +74,7 @@ Mot de passe commun : **`Test123!`** (`DEFAULT_PASSWORD`, `users_seeder.py`).
 | *Plan complémentaire 2024-2034 - Littoral et zones humides*, *Lac de Remoray phase 2* | Plans sans membre direct, pour la demande d'accès : simple (Camargue + Scandola, validé) et combinée site + plan (Remoray, brouillon) |
 | *Lacs et zones humides continentales* (brouillon), FCR *Intégration dans les politiques territoriales* | Un OO relié à la pression du FCR, l'autre (*Siéger à la commission locale de l'eau du SAGE*) à aucune → alerte de « Stratégie opérationnelle » (#731) |
 | *Lacs et zones humides continentales* (brouillon), éléments partagés (#585) | Un facteur partagé entre deux enjeux, un résultat attendu entre deux objectifs (porteur : le premier objectif qui en porte un), un indicateur d'état entre deux niveaux d'exigence, un indicateur de pression entre deux résultats. Supprimer le porteur : l'enfant partagé reste sous son autre parent (#832) |
+| Camargue, indicateur *Surface des habitats humides en bon état de conservation*, métrique *Ratio d'espèces typiques (niveaux non utilisés)* (`enjeux`) | Grille numérique dont « mauvais » et « bon » sont décochés : limites 0,3 (incluse dans « moyen ») et 0,4 (incluse dans « très bon »). 0,3 se range en « moyen », 0,4 en « très bon » (#917, #918) |
 | Suivi autonome *Suivi des prairies humides* (`enjeux`) | Suivi sans plan, CS5, habitat EUNIS E3.4, deux protocoles : suivi partagé entre Inventaires et fiche action (#715) |
 
 #### Plans « Ventilation — … » (`ventilation_plans`, #720, #735, #763)
@@ -85,6 +86,7 @@ Un plan **par mode de ventilation** (`Operation.ventilation_mode`) : *aucune ven
 - **Réglages couverts** (#600) : coûts non détaillés dans *par type de budget* et *par organisme et type de budget* ; coût salarial **saisi** (`cout_salarial_auto=False`) dans le seul plan *par organisme, type de budget et type de poste*, à la valeur du calcul. Support de la reprise du paramétrage d'une action à l'autre (#641).
 - L'action CS porte un suivi et deux protocoles, un standardisé et un libre (#642).
 - Codes `CAM-VENT-…` : `RealisationsSeeder` les ignore, le seeder pose lui-même un suivi cohérent avec le mode.
+- **Dépassement** (#916) : `CAM-SE01` (Camargue), année N−1, réalisé à 115 % du prévu — seul écart négatif (« − » rouge) des onglets Budget et RH du suivi des actions (`_DEPASSEMENT`).
 
 | Cas | Ce qu'il permet de recetter |
 |---|---|
@@ -112,7 +114,7 @@ Sur les sept plans de `PLANS_REALISTES` (Camargue, Aiguilles Rouges, Vercors-Éc
 |---|---|
 | Financeurs (#790) | Montant prévu par financeur, réalisé annuel. *AR-PR01* : 80 % du budget → alerte `ecart_budget` ; mécénat à catégorie libre (CAM-SE02, REM-TU06, VER-CC01) ; financeur non prévu au suivi N−1 (CAM-IP02) ; Brouage sans montants |
 | Types complémentaires (#792) | Une partie des actions hors CS (`COMPLEMENTAIRES`) |
-| Planification ajustée de l'année N (#794) | Camargue : revue identique, revue à −15 %, non prévue, report total (dernière année abandonnée), à revoir ; Aiguilles Rouges : report partiel ; Vercors-Écrins : report total (`SCENARIOS_PLANIFICATION`) |
+| Planification ajustée de l'année N (#794) | Camargue : revue identique, revue à −15 %, non prévue, report total (dernière année abandonnée), à revoir ; Aiguilles Rouges : revue à −15 % avec un financeur que le plan ne prévoyait pas (`FINANCEUR_AJUSTE_SEUL`, #915), report partiel ; Vercors-Écrins : report total (`SCENARIOS_PLANIFICATION`) |
 | Appariements (#770) | Référentiel propre de RNF et du CEN AURA vers Gestref, proposé à l'import des actions |
 
 #### Référentiels à actualiser (`referentiels`, #835)

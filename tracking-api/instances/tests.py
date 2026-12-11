@@ -86,6 +86,28 @@ class ContratInstanceTest(TestCase):
         self.assertEqual((instance.structure_name, instance.admin_email, instance.ip_address, instance.version),
                          ('CEN AURA', 'vrai@cen-aura.fr', '192.0.2.1', '0.1.47'))
 
+    def test_enregistrement_garde_l_organisme_sans_consentement(self):
+        """Le nom de l'organisme est demandé à toute installation ; le contact reste sous consentement."""
+        reponse = self.client.post('/api/instances/register/', {
+            'token': self.token, 'version': '1.1.0', 'rgpd_consent': False,
+            'structure_name': '  RNN de Camargue  ', 'admin_name': 'Marie Dupont',
+            'admin_email': 'marie@camargue.test',
+        }, format='json')
+        self.assertEqual(reponse.status_code, 201)
+        instance = Instance.objects.get()
+        self.assertEqual(instance.structure_name, 'RNN de Camargue')
+        self.assertEqual((instance.admin_name, instance.admin_email, instance.rgpd_consent), (None, None, False))
+        self.assertIsNone(instance.rgpd_consent_date)
+
+    def test_enregistrement_borne_le_nom(self):
+        self.client.post('/api/instances/register/', {
+            'token': self.token, 'version': '1.1.0', 'structure_name': 'x' * 500}, format='json')
+        self.assertEqual(len(Instance.objects.get().structure_name), 200)
+        autre = str(uuid.uuid4())
+        self.client.post('/api/instances/register/', {
+            'token': autre, 'version': '1.1.0', 'structure_name': ['pas', 'un', 'texte']}, format='json')
+        self.assertIsNone(Instance.objects.get(token_empreinte=Instance.empreinte_jeton(autre)).structure_name)
+
     def test_jeton_invalide_refuse(self):
         reponse = self.client.post('/api/instances/register/', {'token': 'pas-un-uuid'}, format='json')
         self.assertEqual(reponse.status_code, 400)
@@ -143,12 +165,45 @@ class MiseAJourAuthentifieeTest(TestCase):
         self.assertTrue(instance.rgpd_consent)
         self.assertIsNotNone(instance.rgpd_consent_date)
 
-    def test_retrait_du_consentement_efface(self):
-        self.patch({'rgpd_consent': True, 'admin_email': 'marie@cen-aura.fr', 'structure_name': 'CEN AURA'})
-        self.patch({'rgpd_consent': False, 'structure_name': 'ignoré'})
+    def test_retrait_du_consentement_efface_le_contact_et_garde_l_organisme(self):
+        """Le consentement ne tient que la personne à prévenir : le nom d'un organisme reste."""
+        self.patch({'rgpd_consent': True, 'admin_name': 'Marie Dupont', 'admin_email': 'marie@cen-aura.fr',
+                    'structure_name': 'CEN AURA'})
+        reponse = self.patch({'rgpd_consent': False, 'structure_name': 'CEN Auvergne-Rhône-Alpes',
+                              'admin_name': 'Marie Dupont', 'admin_email': 'marie@cen-aura.fr'})
         instance = Instance.objects.get()
-        self.assertIsNone(instance.structure_name)
-        self.assertIsNone(instance.admin_email)
+        self.assertEqual(instance.structure_name, 'CEN Auvergne-Rhône-Alpes')
+        self.assertEqual((instance.admin_name, instance.admin_email), (None, None))
+        self.assertFalse(instance.rgpd_consent)
+        self.assertIsNotNone(instance.rgpd_withdrawal_date)
+        self.assertEqual(reponse.json()['structure_name'], 'CEN Auvergne-Rhône-Alpes')
+        self.assertIsNone(reponse.json()['admin_email'])
+
+    def test_organisme_seul_sans_consentement(self):
+        reponse = self.patch({'rgpd_consent': False, 'structure_name': 'RNN de Camargue'})
+        self.assertEqual(reponse.status_code, 200)
+        instance = Instance.objects.get()
+        self.assertEqual(instance.structure_name, 'RNN de Camargue')
+        self.assertFalse(instance.rgpd_consent)
+        # Rien n'a été retiré : pas de date de retrait.
+        self.assertIsNone(instance.rgpd_withdrawal_date)
+        lu = self.client.get('/api/instances/me/', HTTP_X_INSTANCE_TOKEN=self.token).json()
+        self.assertEqual(lu['structure_name'], 'RNN de Camargue')
+
+    def test_ancienne_instance_sans_nom_ni_consentement_efface_tout(self):
+        """Une instance d'avant la séparation n'envoie pas de nom sans consentement :
+        pour elle, refuser le consentement efface tout, comme avant."""
+        self.patch({'rgpd_consent': True, 'admin_email': 'marie@cen-aura.fr', 'structure_name': 'CEN AURA'})
+        self.patch({'rgpd_consent': False})
+        instance = Instance.objects.get()
+        self.assertEqual((instance.structure_name, instance.admin_email), (None, None))
+
+    def test_effacement_complet(self):
+        self.patch({'rgpd_consent': True, 'admin_email': 'marie@cen-aura.fr', 'structure_name': 'CEN AURA'})
+        reponse = self.client.delete('/api/instances/me/', HTTP_X_INSTANCE_TOKEN=self.token)
+        self.assertEqual(reponse.status_code, 200)
+        instance = Instance.objects.get()
+        self.assertEqual((instance.structure_name, instance.admin_name, instance.admin_email), (None, None, None))
         self.assertFalse(instance.rgpd_consent)
 
     def test_sans_jeton_refuse(self):
@@ -238,7 +293,7 @@ class CodeTest(TestCase):
 
 
 @override_settings(RNF_CONTACT_EMAIL='si@rnf.test', ADMIN_BASE_URL='https://suivi.test/',
-                   DEFAULT_FROM_EMAIL='noreply@cicada.test')
+                   DEFAULT_FROM_EMAIL='noreply@cicada.test', ENVOIS_EN_ARRIERE_PLAN=False)
 class AdhesionHubApiTest(TestCase):
     URL = '/api/instances/adhesion-hub/'
 
@@ -258,8 +313,10 @@ class AdhesionHubApiTest(TestCase):
         return corps
 
     def demander(self, token=None, **surcharges):
-        return self.client.post(self.URL, self.corps(**surcharges), format='json',
-                                HTTP_X_INSTANCE_TOKEN=token or self.token)
+        # Les e-mails partent après la validation de la transaction.
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(self.URL, self.corps(**surcharges), format='json',
+                                    HTTP_X_INSTANCE_TOKEN=token or self.token)
 
     def lire(self, token=None):
         return self.client.get(self.URL, HTTP_X_INSTANCE_TOKEN=token or self.token)
@@ -310,6 +367,22 @@ class AdhesionHubApiTest(TestCase):
         for message in mail.outbox:
             self.assertEqual(message.from_email, 'noreply@cicada.test')
             self.assertNotIn(EMPREINTE_DEPOT, message.body)
+
+    @override_settings(ENVOIS_EN_ARRIERE_PLAN=True)
+    def test_la_reponse_n_attend_pas_les_emails(self):
+        """Un serveur SMTP lent faisait abandonner l'instance (délai de quelques
+        secondes) : la demande était enregistrée, mais l'instance jetait ses jetons."""
+        fils = []
+        with mock.patch('instances.arriere_plan.threading.Thread') as Thread, \
+                mock.patch('instances.views.notifier_nouvelle_demande') as notifier:
+            Thread.side_effect = lambda **kw: fils.append(kw) or mock.Mock()
+            reponse = self.demander()
+            self.assertEqual(reponse.status_code, 201)
+            notifier.assert_not_called()  # rien d'envoyé avant la réponse
+            self.assertEqual(len(fils), 1)
+            with mock.patch('instances.arriere_plan.connections'):  # base des tests gardée
+                fils[0]['target']()  # le fil, une fois lancé, envoie
+            notifier.assert_called_once_with(AdhesionHub.objects.get())
 
     def test_echec_email_n_echoue_pas_la_demande(self):
         with mock.patch('instances.adhesion.EmailMessage.send', side_effect=OSError('smtp')), \
@@ -391,8 +464,10 @@ class AdhesionHubApiTest(TestCase):
         self.assertEqual(donnees['hub_url'], '')
         self.assertIsNone(donnees['traitee_le'])
         self.assertIsNone(donnees['code_expire_le'])
-        # Aucune empreinte ne repart vers l'instance : elle les a déjà.
-        self.assertNotIn(EMPREINTE_DEPOT, str(donnees))
+        # #923 — les empreintes reviennent à l'instance qui les a envoyées :
+        # elle s'en sert pour savoir si sa demande sans réponse est arrivée.
+        self.assertEqual(donnees['empreinte_depot'], EMPREINTE_DEPOT)
+        self.assertEqual(donnees['empreinte_lecture'], EMPREINTE_LECTURE)
 
     def test_lecture_code_envoye(self):
         self.demander()

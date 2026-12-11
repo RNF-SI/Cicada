@@ -11,9 +11,9 @@ Contact : contact@rnf.fr
 
 ## Données collectées
 
-### Données techniques (collectées automatiquement, sans consentement)
+### Données de suivi de l'instance (collectées sans consentement)
 
-Les données suivantes sont collectées automatiquement pour le suivi technique des instances :
+Les données suivantes sont collectées pour le suivi des instances :
 
 - **Token d'instance** : Identifiant unique (UUID) généré automatiquement
 - **Version de l'application** : Version installée de CICADA
@@ -21,34 +21,34 @@ Les données suivantes sont collectées automatiquement pour le suivi technique 
 - **Heartbeat** : Date et heure du dernier signal de vie
 - **État technique des services** : santé de chaque conteneur de l'instance, âge du dernier battement des tâches de fond, résultat de la dernière sauvegarde (aucune donnée de l'application, aucune donnée personnelle)
 - **Statut** : Indique si l'instance est active ou non
+- **Nom de l'organisme** qui exploite l'instance, demandé à l'installation. C'est le nom d'une personne morale (association, conservatoire, collectivité…), pas celui d'une personne : le formulaire demande de ne pas y saisir le nom d'un individu
 
-Ces données sont **anonymes** et ne permettent pas d'identifier directement une personne physique. Elles sont collectées dans le cadre de l'intérêt légitime du responsable du traitement pour :
+Ces données décrivent une instance et l'organisme qui l'exploite ; elles ne visent pas à identifier une personne physique. Elles sont collectées dans le cadre de l'intérêt légitime du responsable du traitement pour :
 - Assurer le suivi technique des instances
 - Détecter les problèmes techniques
 - Informer les utilisateurs des mises à jour disponibles
+- Savoir quels organismes utilisent CICADA
 
-### Données nominatives (collectées uniquement avec consentement)
+Le nom de l'organisme se corrige depuis *Administration › Mise à jour*, bloc « Faire connaître votre structure à RNF ».
 
-Les données suivantes sont collectées **uniquement si vous donnez votre consentement** lors de l'installation :
+### Personne à prévenir (collectée uniquement avec consentement)
 
-- **Nom et prénom de l'administrateur**
-- **Email de contact**
-- **Nom de la structure/organisme**
+Les données suivantes sont collectées **uniquement si vous donnez votre consentement**, lors de l'installation (case du formulaire, décochée par défaut) ou plus tard depuis *Administration › Mise à jour*, bloc « Faire connaître votre structure à RNF » :
 
-Ces données permettent aux mainteneurs de CICADA de :
-- Contacter les administrateurs en cas de problème critique
-- Informer sur les nouvelles fonctionnalités
-- Améliorer le service
+- **Nom de la personne à prévenir**
+- **Adresse e-mail de contact**
+
+Ces données servent uniquement à joindre la structure au sujet de son instance, par exemple pour la prévenir d'une mise à jour de sécurité ou d'un incident. Elles ne servent à aucun autre usage.
 
 ## Base légale du traitement
 
-- **Données techniques** : Intérêt légitime (article 6.1.f du RGPD)
-- **Données nominatives** : Consentement (article 6.1.a du RGPD)
+- **Données de suivi de l'instance**, nom de l'organisme compris : Intérêt légitime (article 6.1.f du RGPD)
+- **Personne à prévenir** : Consentement (article 6.1.a du RGPD)
 
 ## Durée de conservation
 
-- **Données techniques** : Conservées tant que l'instance est active, puis supprimées après 1 an d'inactivité
-- **Données nominatives** : Conservées tant que le consentement est donné, supprimées immédiatement en cas de retrait du consentement
+- **Données de suivi de l'instance** : Conservées tant que l'instance est active, puis supprimées après 1 an d'inactivité
+- **Personne à prévenir** : Conservée tant que le consentement est donné, supprimée immédiatement en cas de retrait du consentement
 
 ## Vos droits
 
@@ -65,20 +65,20 @@ curl -H "X-Instance-Token: VOTRE_TOKEN" \
 
 ### Droit de rectification (article 16)
 
-Vous pouvez modifier vos données nominatives en contactant les mainteneurs ou via l'interface d'administration.
+Vous pouvez modifier la personne à prévenir, comme le nom de l'organisme, depuis *Administration › Mise à jour*, bloc « Faire connaître votre structure à RNF » (« Enregistrer »), ou en contactant les mainteneurs.
 
 ### Droit à l'effacement (article 17)
 
 Vous pouvez demander la suppression de vos données personnelles à tout moment :
 
-1. Via l'interface d'administration Django : `/admin/system/` → "Retirer le consentement"
-2. Via l'API : `DELETE /api/instances/me/`
+1. Depuis *Administration › Mise à jour*, bloc « Faire connaître votre structure à RNF » : décochez la case « J'autorise RNF à conserver le nom et l'adresse e-mail d'une personne à prévenir », puis « Enregistrer »
+2. Via l'API : `DELETE /api/instances/me/`, qui efface aussi le nom de l'organisme
 
-**Note** : La suppression des données personnelles n'affecte pas les données techniques (token, version, heartbeat) qui continuent d'être collectées.
+**Note** : La suppression des données personnelles n'affecte pas les données de suivi de l'instance (token, version, heartbeat, nom de l'organisme) qui continuent d'être collectées. Le nom de l'organisme n'est pas une donnée personnelle ; pour le faire retirer, contactez les mainteneurs.
 
 ### Droit d'opposition (article 21)
 
-Vous pouvez vous opposer au traitement de vos données nominatives en retirant votre consentement à tout moment.
+Vous pouvez vous opposer au traitement des données de la personne à prévenir en retirant votre consentement à tout moment.
 
 ### Droit à la portabilité (article 20)
 
@@ -94,7 +94,7 @@ Pour exercer vos droits, contactez :
 
 - **Email** : contact@rnf.fr
 - **API** : Via les endpoints décrits ci-dessus
-- **Interface** : Via `/admin/system/` dans votre instance CICADA
+- **Interface** : Via *Administration › Mise à jour*, bloc « Faire connaître votre structure à RNF », dans votre instance CICADA
 
 ## Sécurité des données
 

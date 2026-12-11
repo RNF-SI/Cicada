@@ -35,9 +35,10 @@
       </div>
     </div>
 
-    @if (donnees()!.total_a_actualiser) {
+    <!-- Plusieurs plans : un bouton pour tous ; avec un seul, celui de son bloc suffit. -->
+    @if (donnees()!.total_a_actualiser && plansAActualiser() > 1) {
       <div class="accepter-tout">
-        <button mat-flat-button color="primary" (click)="accepterTout()" [disabled]="acceptation()"
+        <button mat-flat-button color="primary" (click)="accepter(null)" [disabled]="acceptation()"
                 data-testid="a-actualiser-accepter-tout">
           {{ 'referentielActions.accepterTout' | translate }}
         </button>
@@ -48,6 +49,20 @@
     @for (plan of plans(); track plan.id_pg) {
       <app-accordion [title]="plan.nom + ' — ' + (plan.a_actualiser.length ? ('referentielActions.compte' | translate:{ n: plan.a_actualiser.length }) : ('referentielActions.compteAucun' | translate))"
                      [expanded]="plan.a_actualiser.length > 0" class="plan-bloc">
+        <div class="plan-outils">
+          @if (plan.slug) {
+            <a [routerLink]="['/plans', plan.slug]" class="link-default" data-testid="a-actualiser-ouvrir-plan">
+              <i class="fi fi-rr-arrow-right"></i> {{ 'referentielActions.ouvrirPlan' | translate }}
+            </a>
+          }
+          @if (plan.id_pg && aUnSeulEquivalent(plan)) {
+            <button mat-stroked-button class="btn-sm" (click)="accepter(plan.id_pg)" [disabled]="acceptation()"
+                    [title]="'referentielActions.accepterToutAide' | translate"
+                    data-testid="a-actualiser-accepter-plan">
+              {{ 'referentielActions.accepterPlan' | translate }}
+            </button>
+          }
+        </div>
         @if (plan.a_actualiser.length) {
           <h3>{{ 'referentielActions.sections.aActualiser' | translate }}</h3>
           <table class="table-actions" data-testid="a-actualiser-table">
@@ -72,7 +87,14 @@
                       {{ a.libelle }}
                     }
                   </td>
-                  <td><span class="code">{{ a.ancien_code }}</span> {{ a.ancien_libelle }}</td>
+                  <td>
+                    <span class="code">{{ a.ancien_code }}</span> {{ a.ancien_libelle }}
+                    @if (a.en_attente_depuis) {
+                      <span class="note" data-testid="a-actualiser-depuis">
+                        {{ 'referentielActions.enAttenteDepuis' | translate:{ date: (a.en_attente_depuis | date:'dd/MM/yyyy') } }}
+                      </span>
+                    }
+                  </td>
                   <td>
                     @for (o of a.options; track o.id) {
                       <span class="option"><span class="code">{{ o.code }}</span> {{ o.libelle }}</span>
@@ -101,6 +123,7 @@
                 <span class="note">
                   {{ 'referentielActions.par' | translate:{ qui: a.actualise_par || '—', date: (a.actualise_le | date:'dd/MM/yyyy') } }}
                 </span>
+                @if (a.repris) { <span class="note" data-testid="a-actualiser-repris">{{ a.note }}</span> }
               </li>
             }
           </ul>

@@ -30,7 +30,7 @@ La notice d'utilisation de CICADA : connexion, sites, plans de gestion, saisie, 
 
 <a href="administration/" class="tile--yellow">
 <strong>Administration technique</strong>
-Installer, mettre à jour et exploiter une instance CICADA : paquet Debian, Docker, serveur Apache, hub d'exploration fédérée.
+Installer, mettre à jour et exploiter une instance CICADA : paquet Debian (l'application tourne dans des conteneurs Docker), serveur Apache, hub d'exploration fédérée.
 </a>
 
 <a href="api/" class="tile--salmon">

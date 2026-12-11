@@ -31,7 +31,14 @@
           @for (e of plan.a_actualiser; track e.id) {
             <tr>
               <td>{{ e.contexte }}<span class="note">{{ e.cible_libelle }}</span></td>
-              <td><span class="code">{{ e.ancien_code }}</span> {{ e.ancien_libelle }}</td>
+              <td>
+                <span class="code">{{ e.ancien_code }}</span> {{ e.ancien_libelle }}
+                @if (e.en_attente_depuis) {
+                  <span class="note">
+                    {{ 'referentielActions.enAttenteDepuis' | translate:{ date: (e.en_attente_depuis | date:'dd/MM/yyyy') } }}
+                  </span>
+                }
+              </td>
               <td>
                 @for (o of e.options; track o.code) {
                   <span class="option"><span class="code">{{ o.code }}</span> {{ o.libelle }}</span>
@@ -58,6 +65,7 @@
             <span class="code">{{ e.ancien_code }}</span> → <span class="code">{{ e.code_actuel }}</span>
             {{ e.libelle_actuel }} — {{ e.contexte }}
             <span class="note">{{ 'referentielActions.par' | translate:{ qui: e.actualise_par || '—', date: (e.actualise_le | date:'dd/MM/yyyy') } }}</span>
+            @if (e.repris) { <span class="note">{{ e.note }}</span> }
           </li>
         }
       </ul>

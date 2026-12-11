@@ -71,7 +71,7 @@ Les boutons du cycle de vie sont dans la barre d'actions de la page du plan, aff
 - **Rang** = un plan de gestion distinct (1er, 2e…). **Version** = itération d'un même plan au sein d'un rang. La version est un entier qui **repart à 1 à chaque rang** : `get_next_version()` = max des versions du même rang + 1 ; `get_first_version_for_next_rang()` = `'1'` (#279).
 - `id_type_document` (nomenclature) : `PLAN_INITIAL`, `EVAL_MI_PARCOURS`, `PLAN_REVISE`.
 - `version_chain` (détail du plan, `get_version_chain()`) : toute la chaîne depuis la racine, triée par rang puis version.
-- **Un seul brouillon enfant par plan** (`has_draft_child()`), et seulement sur un plan déjà validé (`can_have_new_draft_child()`, exposé en `can_create_modification`). Ces deux règles s'appliquent aux gestes ci-dessous ; le rattachement manuel à la création (`plan_parent_id`) ne les vérifie pas. Le contrôle du brouillon enfant est refait **sous verrou du plan parent** dans la transaction de création (`PlanDuplicationService.verrouiller_parent()`, #838) ; celui du mi-parcours unique, sous verrou de la tête de chaîne (`change_status`). Un seul organisme rédacteur principal par plan : contrainte `redacteur_principal_unique`.
+- **Un seul brouillon enfant par plan** (`has_draft_child()`), seulement sur un plan déjà validé, et seulement sur la **dernière version de son rang** (`est_remplacee()`, #939 : partir d'une version remplacée dédoublait la chaîne et laissait le suivi sur la version intermédiaire) — le tout dans `can_have_new_draft_child()`, exposé en `can_create_modification`. Ces deux règles s'appliquent aux gestes ci-dessous ; le rattachement manuel à la création (`plan_parent_id`) ne les vérifie pas. Le contrôle du brouillon enfant est refait **sous verrou du plan parent** dans la transaction de création (`PlanDuplicationService.verrouiller_parent()`, #838) ; celui du mi-parcours unique, sous verrou de la tête de chaîne (`change_status`). Un seul organisme rédacteur principal par plan : contrainte `redacteur_principal_unique`.
 
 ### Créer une version
 
@@ -82,9 +82,9 @@ Les boutons du cycle de vie sont dans la barre d'actions de la page du plan, aff
 | Prolongation | `POST …/extend-duration/` (`years` 1 ou 2) | Brouillon de version étendue, même rang, `annees_extension` cumulé (2 ans au plus, #250) |
 | Rang suivant | `POST …/create-next-rang/` | Brouillon `PLAN_REVISE`, rang + 1, version 1, période par défaut `annee_fin + 1 → annee_fin + 10` |
 
-Conditions communes : plan source dans `DRAFTABLE_PARENT_STATUSES` (`EXTENDABLE_STATUSES` pour la prolongation), sans brouillon enfant. La prolongation demande aussi `annee_fin` renseignée et l'année courante dans `[échéance effective − 1, échéance effective + 2]` ; `peut_etre_etendu` reflète ces règles. Une prolongation d'un an se reconduit d'un an depuis la version étendue validée.
+Conditions communes : plan source dans `DRAFTABLE_PARENT_STATUSES` (`EXTENDABLE_STATUSES` pour la prolongation), sans brouillon enfant, et non remplacé au même rang (`est_remplacee()`, 400 `MESSAGE_VERSION_REMPLACEE`, #939 ; un enfant de rang suivant ne remplace pas). La prolongation demande aussi `annee_fin` renseignée et l'année courante dans `[échéance effective − 1, échéance effective + 2]` ; `peut_etre_etendu` reflète ces règles. Une prolongation d'un an se reconduit d'un an depuis la version étendue validée.
 
-L'écran « Lancer l'évaluation à mi-parcours » (`StartMiParcoursDialogComponent`) crée le brouillon ou ouvre un brouillon existant ; le bouton n'apparaît que sur un plan `valide` / `modifie` sans mi-parcours dans la chaîne ni brouillon enfant (`canStartMiParcours`).
+L'écran « Lancer l'évaluation à mi-parcours » (`StartMiParcoursDialogComponent`) crée le brouillon ou ouvre un brouillon existant ; le bouton n'apparaît que sur un plan `valide` / `modifie` sans mi-parcours dans la chaîne ni brouillon enfant, et qui n'est pas remplacé (`canStartMiParcours`, qui lit `can_create_modification`).
 
 `remove-extension` (ancien geste) remet `annees_extension` à 0 sur le plan lui-même. `start-revision` (`next_rang_plan_id` facultatif, plan que l'on peut écrire) et `end-revision` posent ou retirent `en_revision` sans toucher au statut.
 
@@ -94,6 +94,7 @@ L'écran « Lancer l'évaluation à mi-parcours » (`StartMiParcoursDialogCompon
 - **Tout le contenu** : enjeux et leurs liens, hiérarchie complète, indicateurs, métriques et blocs de score, postes, suivis / inventaires, actions re-reliées aux copies (`copy_content()`).
 - **Jamais** les données empiriques : mesures, réalisations. Au même rang, elles suivent le plan à la validation (ci-dessous).
 - Chaque action, indicateur, métrique et poste copié pointe sur son original (`origine`). Le clone générique `_dup()` remet `origine` et `suivi_poursuivi_dans` à `None` : seule la copie d'une version pose `origine`. Une action copiée dans le même plan (`ElementCopyService`) part donc sans lien.
+- Les **partages #585** suivent la copie (#942) : un résultat attendu sous plusieurs OO, un indicateur sous plusieurs niveaux d'exigence ou résultats attendus restent partagés entre les copies, avec l'ordre propre à chaque parent (`_copy_enjeux()` repose `CorRaOo`, `CorIndicateurNe`, `CorIndicateurRa` ; l'enregistrement n'a créé que le lien au porteur). Comme les liens facteur ↔ enjeu et OO ↔ pression (#552).
 - Même règle pour la **série** d'un indicateur ou d'une métrique (`uuid_serie`) : reprise par la copie d'une version ou d'un rang, nouvelle pour une copie dans le plan. Rôle : [18. Suivi › Évolutions prévues](18-suivi.md#évolutions-prévues). Un suivi copié tire son propre `uuid_suivi`.
 - Le créateur de la version en devient référent, sauf super admin et rédacteur principal (#736).
 
@@ -117,7 +118,7 @@ Règles dans `apps/plans/suivi_version.py` (paramétrable par modèles, pour la 
 ### Supprimer une version (`POST …/delete-version/`, #348)
 
 - Depuis la page « Paramètres du plan de gestion » (`/plans/:slug/parametres`, `PlanSettingsComponent`, sous-entrée de « Vue d'ensemble » visible des gestionnaires). On ne supprime que la version affichée ; la page sert aussi aux imports ([19. Exports et imports](19-exports-imports.md)).
-- **Seul un brouillon se supprime** ; une version validée ou archivée s'archive. Exception : le super admin (409 `version_non_brouillon` sinon). Même règle à l'écran (`canDeleteVersion`).
+- **Seul un brouillon se supprime** ; une version validée ou archivée s'archive. Exception : le super admin (409 `version_non_brouillon` sinon). Même règle à l'écran (`canDeleteVersion`). Les actions du plan partent avec lui (#941) : une action tient au plan par ses métriques (plusieurs-à-plusieurs), la cascade n'emporterait que la liaison ; le signal `supprimer_les_actions_du_plan` (`signals.py`, `pre_delete`) les supprime d'abord, sauf celles qu'un autre plan porte encore (`actions_propres_au_plan()`).
 - Efface le plan et tout son contenu (cascade), pas les sites, comptes ni organismes liés. Les enfants sont rattachés au parent du plan supprimé, puis les versions sont renumérotées par rang (`renumber_versions_per_rang()`). Les acteurs du plan sont notifiés.
 - `DELETE /api/plans/plans/{id}/` suit la règle de verrou commune : brouillon seulement, pour tous.
 
@@ -152,8 +153,20 @@ Verrouillés : `PlanGestionViewSet`, enjeux, facteurs, pressions, OLT, NE, OO, R
 Un plan repassé en brouillon redevient modifiable alors qu'il porte le suivi. `SuppressionSansPerteDeSuiviMixin` (`apps/plans/suivi_porte.py`) refuse donc, en **409 `porte_du_suivi`**, la suppression d'un élément de l'arborescence dont la cascade emporterait du suivi réalisé (réalisations, niveau global forcé, mesures, scores ou évaluation forcés d'un indicateur). Ce qui partirait est lu par le `Collector` de Django ; la réponse liste les éléments (`elements` : `type`, `libelle`, `suivi`, `ou`) et donne `statut_plan`. Sur un brouillon (#901), le suivi ne s'efface pas depuis l'écran : `ou` est vide et `detail` propose une nouvelle version du plan au lieu de « effacez d'abord ». Le prévu (programmation, ajustements annuels) part avec l'action.
 
 - Appliqué aux ViewSets enjeu, facteur, pression, OLT, NE, OO, RA, indicateur, métrique, action, et aux `unlink` qui suppriment le dernier rattachement (`refuser_si_suivi()`).
-- À l'écran : `ouvrirSiSuppressionRefusee(dialog, err)` (`shared/components/modals/suppression-refusee-dialog/`).
-- La suppression du plan lui-même n'y passe pas : elle relève du verrou brouillon et de `rendre_suivi()`.
+- **Le refus se confirme (#919)** : sur un brouillon, la réponse porte `confirmation` (`effacer_suivi`) ; renvoyée avec `?effacer_suivi=1`, la suppression part avec son suivi, tracée au journal du plan. Détail : [16. Arborescence › Supprimer](16-arborescence.md#supprimer).
+- À l'écran : `suiviEmporteInterceptor` demande la confirmation et rejoue la requête ; `ouvrirSiSuppressionRefusee(dialog, err)` (`shared/components/modals/suppression-refusee-dialog/`) affiche un refus qui ne se confirme pas.
+- La suppression du plan lui-même n'y passe pas : elle relève du verrou brouillon et de `rendre_suivi()`. Ce que `rendre_suivi()` n'a rendu à aucune version (suivi saisi sur un brouillon, version détachée de sa chaîne) refuse la suppression en 409 `porte_du_suivi` tant qu'elle n'est pas confirmée (`?effacer_suivi=1`, #940 : `refuser_suppression_plan_si_suivi()`, appelé par `destroy` et `delete-version` dans la transaction, après `rendre_suivi()`).
+
+### Changer les dates d'un plan qui a des actions (#954)
+
+La programmation est rangée par année (`OperationAnnee`) : changer `annee_debut` / `annee_fin` ne la touchait pas, et l'ancienne première année restait dans la fiche action. Règles (`apps/plans/dates_plan.py`), contrôlées dans `perform_update` avant l'enregistrement et appliquées dans la même transaction :
+
+- **Choix** `programmation_dates` dans le corps de la modification : `decaler` (toute la programmation annuelle suit le décalage de la **première** année ; années ajoutées en fin laissées vides ; `annee_min` / `annee_max` de l'action décalés) ou `conserver`. Exigé (400) seulement si la première année change et qu'une action porte une programmation **saisie** (`programmation_saisie()` : une case laissée vide par la fiche action n'en est pas une) ; sinon `conserver`.
+- Dans les deux cas, une année de programmation qui tombe hors des nouvelles dates (prolongation comprise) est effacée, avec ses lignes par organisme et par poste. Le serveur ne redemande pas : l'écran l'a dit avant. La ligne de programmation globale (#735) n'est jamais touchée.
+- **Le suivi ne se déplace pas.** Celui des années touchées est effacé, seulement avec `?effacer_suivi=1` (sinon 409 `dates_effacent_suivi`, liste `elements` au format #829, sans clé `confirmation` : l'intercepteur #919 ne s'en mêle pas). Avec décalage : réalisé et planification annuelle de toutes les actions, mesures et scores d'indicateurs des anciennes années du plan. Sans décalage : réalisé des années effacées, planification annuelle dont l'année (ou le report) sort du plan, mesures et scores des années qui sortent. Une mesure prise hors des anciennes dates (état initial) reste. Qui ne peut pas saisir le suivi du plan (rédacteur externe) ne peut pas l'effacer ainsi (409, liste vide).
+- Journal du plan : dates avant / après, choix, programmation et suivi effacés.
+- **Aperçu** : `GET …/plans/{id}/apercu-dates/?debut=&fin=` rend `choix_requis` et, par choix, `decalage`, `programmation_perdue`, `suivi` (vide et `suivi_masque` pour qui ne lit pas le suivi). Paramètres `debut` / `fin`, pas `annee_debut` / `annee_fin` : filtres de la liste, que `get_object()` appliquerait.
+- À l'écran : le formulaire du plan (`plan-form-modal`) demande l'aperçu quand les dates changent ; s'il y a un choix ou une perte, `plan-dates-dialog` (rien de coché d'avance ; suivi effacé : case « Je comprends… » puis « Êtes-vous sûr ? »).
 
 ### Fichiers des documents (#833)
 
@@ -227,12 +240,13 @@ Un site rejeté par un administrateur déclenche `notify_plans_need_reassignment
 | Suivi entre versions | `suivi_version.py` | `features/plans/suivis/suivi-poursuivi-banner/` |
 | Verrou, création | `permissions.py` (`CanModifyOnlyDraftPlan`, `CanCreatePlan`, `IsReferentOrReadOnly`, `PeutEcrireLePlan`), `ecriture.py` | `canEditPlan()`, `.lock-banner` |
 | Suppressions | `suivi_porte.py` | `shared/components/modals/suppression-refusee-dialog/` |
+| Changement de dates (#954) | `dates_plan.py`, `views.py` (`perform_update`, `apercu_dates`) | `shared/components/modals/plan-dates-dialog/`, `plan-form-modal` |
 | Lecture | `access.py`, `exploration.py` | `accesExploration` |
 | Création | `views.py` (`perform_create`, `_is_valid_rang_parent`, `for_sites`) | `features/plans/plan-create.component.*` |
 | Paramètres | — | `features/plans/plan-settings.component.*` |
 | Modales du cycle de vie | — | `shared/components/modals/` : `to-draft-choice-dialog`, `mi-parcours-prompt-dialog`, `start-mi-parcours-dialog`, `extend-duration-dialog`, `start-revision-dialog`, `csrpn-step-dialog`, `archive-previous-plan-dialog`, `status-change-dialog` ; `shared/components/plan-version-timeline/` |
 
-Traductions : `plans.lifecycle.*`, `plans.adminValidations.*`, `plans.settings.*`, `plans.duplicate.*`, `modals.planForm.versionChain.*`.
+Traductions : `modals.planDates.*` (#954), `plans.lifecycle.*`, `plans.adminValidations.*`, `plans.settings.*`, `plans.duplicate.*`, `modals.planForm.versionChain.*`.
 
 ## Tests
 
@@ -240,6 +254,7 @@ Traductions : `plans.lifecycle.*`, `plans.adminValidations.*`, `plans.settings.*
 - Copie : `tests/apps/plans/test_duplication.py`, `tests/integrite/test_creation_version.py` (#830).
 - Suivi entre versions : `tests/integrite/test_suivi_version.py`.
 - Suppressions : `tests/integrite/test_suppressions.py` (version validée), `test_suppression_suivi.py` (#829).
+- Changement de dates : `tests/apps/plans/test_dates_plan_954.py`, `plan-dates-dialog.component.spec.ts`, `plan-form-modal.component.spec.ts` (#954).
 - Droits et lecture : `tests/integrite/test_droits_ecriture.py`, `tests/integration/test_api_plan_read_access.py`, `tests/apps/plans/test_lecture_exploration.py`.
 - Création et rangs : `tests/integration/test_api_plans.py` (`TestPlansForSitesEndpoint`, `TestPlansAutoLinkParent`, `TestPlansUpdateParentLink`), `plan-create.component.spec.ts`.
 - E2E : `frontend/e2e/tests/features/plan-edit-lock.spec.ts`, `plan-archive-prompt.spec.ts`, `plan-create.spec.ts`, `plan-views.spec.ts`, `plans-list.spec.ts`.

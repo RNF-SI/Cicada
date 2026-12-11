@@ -328,9 +328,12 @@ class TestAdhesionVautConsentement:
         assert SiteConfiguration.get_instance().federation_partage is True
 
     def test_une_demande_echouee_ne_coche_rien(self, admin_client):
+        # #923 — connexion jamais établie : la demande n'a pas pu partir. Une
+        # réponse perdue en route, elle, laisse la demande (et le consentement
+        # donné en l'envoyant) en état incertain.
         SiteConfiguration.objects.create(federation_partage=False)
         with patch('apps.search.raccordement.requests.post',
-                   side_effect=requests.ConnectionError('non')):
+                   side_effect=requests.ConnectTimeout('non')):
             rep = admin_client.post('/api/federation/raccordement/adhesion/', CONTACT, format='json')
         assert rep.status_code == 400
         assert SiteConfiguration.get_instance().federation_partage is False

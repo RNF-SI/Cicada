@@ -170,7 +170,7 @@ Règles à appliquer en codant. Le détail, les raisons et les fichiers sont dan
 - Secrets (UsersHub, clients OIDC) chiffrés en base (Fernet / `SECRET_KEY`), **jamais renvoyés** ni journalisés.
 - **Tout émetteur de jetons passe par `reponse_connexion()` ou `sessions.ouvrir()`** : sans les claims `session_debut` / `session_fin`, le jeton ne se rafraîchit pas.
 - Désactiver un compte = `Role.active = False` (lu par `regles.compte_autorise()`, refus dès la requête suivante).
-- OIDC : jamais de JWT dans une adresse (ticket à usage unique) ; le fournisseur ne modifie jamais les droits CICADA. La session est revérifiée chez lui à chaque rafraîchissement (`oidc.reverifier()`, jeton de rafraîchissement du fournisseur chiffré dans `SessionFournisseur`, jamais côté navigateur).
+- OIDC : jamais de JWT dans une adresse (ticket à usage unique) ; le fournisseur ne modifie jamais les droits CICADA. Deux exceptions seulement, chacune réglée sur le fournisseur et prise **une seule fois** par compte : l'organisme d'un compte **sans organisme** (`providers/oidc_organismes.py`) — jamais sur un compte qui en a un — et le rattachement aux sites qu'il transmet (`providers/oidc_sites.py`) — en ajout seulement, jamais de retrait ni de rétrogradation. La session est revérifiée chez lui à chaque rafraîchissement (`oidc.reverifier()`, jeton de rafraîchissement du fournisseur chiffré dans `SessionFournisseur`, jamais côté navigateur).
 - Front : ne clore la session que sur `sessionRefusee()` (refus du rafraîchissement) ; une coupure réseau ou un 5xx ne déconnecte jamais.
 - Impersonation : lecture seule **côté serveur** (`activite.py`), une heure au plus ; pas de « dernière activité » notée.
 - **CGU** : `CguGateComponent` monté dans `app.component.html`, **pas une MatDialog** (`AppComponent` ferme les modales à chaque navigation). Rendu Markdown par `renderMarkdown()` (échappé).
@@ -220,6 +220,7 @@ Fiche complète (statuts, versions, validations administratives, verrou, lecture
 - Périmètre par `scope_by_plan()` / `plan_scope_q()` (`apps/plans/access.py`), jamais réécrit dans un `get_queryset()`. Jamais `Q(id_pg__statut='valide')` comme critère de visibilité.
 - Lecture d'exploration (#683) : seulement les actions de `actions_exploration`, avec `scope_by_plan(..., exploration=True)`, réponse élaguée de `CLES_SENSIBLES` — jamais pour une écriture ni des données sensibles.
 - Suivis : `suivi_scope_q(user, lecture=…)` / `assert_suivi_access()` ; `lecture=True` sur les seuls GET.
+- **Parcourir l'arborescence** : un OO tient à son enjeu par ses pressions **ou** directement (`Enjeu.objectifs_operationnels_directs`, FCR sans facteur ni pression, #337) ; suivre les deux chemins, sinon l'OO et ses actions disparaissent (#931). Actions d'un plan : `plan_operation_ids()`. Voir [16-arborescence.md](docs/fonctionnalites/16-arborescence.md).
 
 **Versions et rangs**
 - Rang = autre plan ; version = itération dans un rang. La version repart à 1 à chaque rang : `get_next_version()`, `get_first_version_for_next_rang()`, `renumber_versions_per_rang()` après suppression.
@@ -231,7 +232,7 @@ Fiche complète (statuts, versions, validations administratives, verrou, lecture
 
 **Suppressions**
 - Une version validée ou archivée ne se supprime pas (409 `version_non_brouillon`, sauf super admin) : elle s'archive.
-- Supprimer un élément de l'arborescence qui emporterait du suivi réalisé : 409 `porte_du_suivi` par `SuppressionSansPerteDeSuiviMixin` (`apps/plans/suivi_porte.py`, #829) ; tout nouveau ViewSet de l'arborescence doit en hériter, et tout `unlink` qui supprime appelle `refuser_si_suivi()`. Côté écran : `ouvrirSiSuppressionRefusee()`.
+- Supprimer un élément de l'arborescence qui emporterait du suivi réalisé : 409 `porte_du_suivi` par `SuppressionSansPerteDeSuiviMixin` (`apps/plans/suivi_porte.py`, #829), tant que la suppression n'est pas confirmée (`?effacer_suivi=1`, #919 — tracée au journal du plan) ; tout nouveau ViewSet de l'arborescence doit en hériter, et tout `unlink` qui supprime appelle `refuser_si_suivi(…, confirme=confirmation_donnee(request), acteur=request.user)`. Côté écran : `suiviEmporteInterceptor` demande la confirmation et rejoue la requête (annulée, l'appel se termine sans valeur : un `forkJoin` le prévoit par `defaultIfEmpty`) ; `ouvrirSiSuppressionRefusee()` pour un refus qui ne se confirme pas.
 
 **Gérer un plan** (cycle de vie, exports, suppression, documents, surcharges globales du suivi) = `user_can_manage_plan(user, plan)` (`apps/plans/access.py`), même règle que l'écriture : jamais un test sur le seul rôle. **Écran** : `canManageLifecycle()` lit `peut_gerer` du détail du plan, `canEditPlan()` = ce droit **et** `isPlanDraft()` ; lecteur d'exploration (`accesExploration`) = aucun droit.
 
@@ -265,6 +266,8 @@ Description complète : [17. Actions](docs/fonctionnalites/17-actions.md) · [18
 - Anciens codes désactivés, jamais supprimés. Aucune réparation de données par commande ou SQL manuel : migration de données.
 - `equivalences.py` existe en deux exemplaires (CICADA, hub) : les garder alignés.
 - **Protocoles CAMPanule** : à l'écran on dit « protocole standardisé », jamais « Campanule ». Les protocoles MhéO et RNF, hors INPN, sont ajoutés dans les mêmes tables (`data_mheo.py`, `data_rnf.py`, codes à partir de `MHEO_BASE` / `RNF_BASE`) ; voir [20-referentiels.md](docs/fonctionnalites/20-referentiels.md).
+
+**Indicateurs : état, pression, réponse.** La sorte d'un indicateur se lit par `sorte_indicateur()` / `libelle_sorte_indicateur()` (`apps/plans/models_indicateurs.py`), jamais par son seul `type_indicateur` (un indicateur créé à l'écran n'en a pas : sa place le qualifie, NE → état, RA → pression) ni par sa seule place (un indicateur de réponse, typé `REPONSE`, est rangé sous le parent de son action). Un affichage qui parcourt l'arborescence par ses indicateurs écarte les indicateurs de réponse (`ids_indicateurs_reponse()`, `apps/plans/access.py`). Voir [16-arborescence.md](docs/fonctionnalites/16-arborescence.md).
 
 **Types d'action (#792).** Le type principal fait le code, le Bilan, les totaux et les exports par catégorie. Un suivi : `Operation.type_de_suivi()` (un seul type CS suffit). Libellé obligatoire dès qu'un type complémentaire est posé.
 

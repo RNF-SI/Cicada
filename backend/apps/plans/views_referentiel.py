@@ -33,7 +33,6 @@ class ActionAActualiserSerializer(serializers.Serializer):
     id_operation = serializers.IntegerField()
     libelle = serializers.CharField()
     code_affichage = serializers.CharField(allow_null=True)
-    enjeu_slug = serializers.CharField(allow_null=True)
     statut = serializers.CharField()
     confiance = serializers.CharField()
     ancien_code = serializers.CharField()
@@ -49,6 +48,9 @@ class ActionAActualiserSerializer(serializers.Serializer):
     a_un_suivi = serializers.BooleanField()
     actualise_par = serializers.CharField(allow_null=True)
     actualise_le = serializers.DateTimeField(allow_null=True)
+    repris = serializers.BooleanField(help_text="#920 — choix repris d'un passage annulé")
+    en_attente_depuis = serializers.DateTimeField(
+        allow_null=True, help_text="#921 — date du passage précédent dont l'attente se poursuit")
 
 
 class PlanAActualiserSerializer(serializers.Serializer):
@@ -67,17 +69,14 @@ class AActualiserReponseSerializer(serializers.Serializer):
     plans = PlanAActualiserSerializer(many=True)
 
 
-def _item(obj, suggestions, enjeux):
+def _item(obj, types_par_code, codes_du_plan):
     op = obj.operation
     t = op.id_type_action
-    sugg = suggestions.get(obj.suggestion_code)
-    from .serializers_operations import _compute_operation_code_affichage
-
+    sugg = types_par_code.get(obj.suggestion_code)
     return {
         'id_operation': op.pk,
         'libelle': op.libelle,
-        'code_affichage': _compute_operation_code_affichage(op),
-        'enjeu_slug': enjeux.get(op.pk),
+        'code_affichage': codes_du_plan.get(op.pk, f"{op.code_prefix}?"),
         'statut': obj.statut,
         'confiance': obj.confiance,
         'ancien_code': obj.ancien_code,
@@ -89,24 +88,13 @@ def _item(obj, suggestions, enjeux):
         'type_actuel_id': t.pk if t else None,
         'type_actuel_code': t.cd_nomenclature if t else None,
         'type_actuel_libelle': t.label if t else None,
-        'options': [ref._option(n) for n in ref.options_de(obj)],
+        'options': [ref._option(n) for n in ref.options_de(obj, types_par_code)],
         'a_un_suivi': bool(op.id_suivi_id),
         'actualise_par': obj.actualise_par.get_full_name() if obj.actualise_par else None,
         'actualise_le': obj.actualise_le,
+        'repris': ref.est_repris(obj),
+        'en_attente_depuis': ref.en_attente_depuis(obj),
     }
-
-
-def _enjeu_slugs(operations) -> dict:
-    """Slug d'un enjeu de chaque action, pour ouvrir sa fiche."""
-    from .serializers_operations import _operation_enjeu_slug
-
-    out = {}
-    for op in operations:
-        try:
-            out[op.pk] = _operation_enjeu_slug(op)
-        except Exception:  # noqa: BLE001 — une action sans enjeu reste listée
-            out[op.pk] = None
-    return out
 
 
 class ActionsAActualiserView(APIView):
@@ -135,7 +123,7 @@ class ActionsAActualiserView(APIView):
 
         objets = (passage.objets.filter(operation__isnull=False)
                   .select_related('operation__id_type_action', 'operation__id_categorie_action_reserve',
-                                  'plan', 'actualise_par')
+                                  'plan', 'actualise_par', 'precedent__passage')
                   .order_by('plan__nom', 'operation_id'))
         q = ref.plans_q_pour(request.user)
         if q is not None:
@@ -144,10 +132,21 @@ class ActionsAActualiserView(APIView):
         if plan_id and plan_id.isdigit():
             objets = objets.filter(plan_id=int(plan_id))
 
-        suggestions = {n.cd_nomenclature: n for n in Nomenclature.objects.filter(
-            id_type__mnemonique=ref.TYPE_ACTION, actif=True,
-            cd_nomenclature__in={o.suggestion_code for o in objets if o.suggestion_code})}
-        enjeux = _enjeu_slugs([o.operation for o in objets])
+        from .serializers_operations import compute_operation_codes_for_plan
+
+        # La page se recharge après chaque choix : un coût fixe, pas par action.
+        # Types proposés lus en une requête ; codes d'affichage calculés une
+        # fois par plan (le calcul parcourt tout le plan).
+        objets = list(objets)
+        codes = set()
+        for o in objets:
+            codes.update(o.options or [])
+            if o.suggestion_code:
+                codes.add(o.suggestion_code)
+        types_par_code = {n.cd_nomenclature: n for n in Nomenclature.objects.filter(
+            id_type__mnemonique=ref.TYPE_ACTION, actif=True, cd_nomenclature__in=codes)}
+        codes_par_plan = {pid: compute_operation_codes_for_plan(pid) if pid else {}
+                          for pid in {o.plan_id for o in objets}}
         groupes = defaultdict(lambda: {'a_actualiser': [], 'actualisees': [], 'automatiques': []})
         plans = {}
         cle = {PassageReferentielObjet.STATUT_A_ACTUALISER: 'a_actualiser',
@@ -155,7 +154,8 @@ class ActionsAActualiserView(APIView):
                PassageReferentielObjet.STATUT_APPLIQUE: 'automatiques'}
         for o in objets:
             plans[o.plan_id] = o.plan
-            groupes[o.plan_id][cle[o.statut]].append(_item(o, suggestions, enjeux))
+            groupes[o.plan_id][cle[o.statut]].append(
+                _item(o, types_par_code, codes_par_plan[o.plan_id]))
 
         resultat = []
         for pid, g in groupes.items():

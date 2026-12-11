@@ -29,7 +29,9 @@ Règles :
   un autre référent actualise une action, les autres reçoivent une
   notification de suivi regroupée (mise à jour tant qu'elle n'est pas lue) ;
 - un passage s'annule : les anciens types et catégories sont restaurés à
-  partir du journal (`PassageReferentielObjet`).
+  partir du journal (`PassageReferentielObjet`), et les destinataires en sont
+  prévenus ; réappliqué vers la même version, il reprend les choix des
+  référents que rien n'a rendus caducs depuis (#920).
 """
 from __future__ import annotations
 
@@ -39,6 +41,7 @@ import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from types import SimpleNamespace
 
 from django.db import transaction
 from django.db.models import Max, Q
@@ -50,6 +53,7 @@ from .models_referentiel import (
     REFERENTIEL_TYPES_ACTION, PassageReferentielActions, PassageReferentielObjet,
     VersionReferentielActions,
 )
+from .referentiels import enchainement
 
 TYPE_ACTION = 'TYPE_ACTION'
 # #788 — la catégorie d'action réserve (les 9 domaines CT88 : SP, CS, EI, IP,
@@ -79,6 +83,32 @@ CONFIANCES_APPLIQUEES = (
 )
 
 URL_A_ACTUALISER = '/actions-a-actualiser'
+
+
+def reference_passage(passage) -> str:
+    """#920 — `Notification.reference` des notifications d'un passage."""
+    return f'passage-referentiel:{passage.pk}'
+
+
+def est_repris(obj) -> bool:
+    """#920 — entrée dont le choix a été repris d'un passage annulé."""
+    return obj.statut == PassageReferentielObjet.STATUT_ACTUALISE and obj.precedent_id is not None
+
+
+def _date(valeur) -> str:
+    return timezone.localtime(valeur).strftime('%d/%m/%Y') if valeur else '—'
+
+
+def en_attente_depuis(obj):
+    """#921 — date du passage d'où vient l'attente d'un élément « à
+    actualiser » : celle du premier passage d'une suite d'entrées reportées
+    d'une version à la suivante ; None s'il attend depuis le passage en service."""
+    date = None
+    precedent = obj.precedent if obj.precedent_id else None
+    while precedent is not None and precedent.statut == PassageReferentielObjet.STATUT_REPORTE:
+        date = precedent.passage.date_application
+        precedent = precedent.precedent if precedent.precedent_id else None
+    return date
 
 
 class ReferentielErreur(Exception):
@@ -275,6 +305,7 @@ def _releve_version_initiale() -> VersionReferentielActions:
 
 NOTE_SANS_TABLE = ("Instance en retard de plusieurs versions : aucune correspondance "
                    "automatique, le nouveau type est à choisir")
+NOTE_ABSENT = "Code absent de la table de correspondance"
 
 
 def version_de_depart(definition: DefinitionVersion) -> VersionReferentielActions:
@@ -367,6 +398,14 @@ def definition_du_type(definition: DefinitionVersion, code: str, libelle: str) -
     sélecteur de types cherche aussi dans ce texte."""
     mots = definition.mots_cles.get(code)
     return PREFIXE_MOTS_CLES + ' ; '.join(mots) if mots else libelle
+
+
+def precisions_du_type(nom: Nomenclature | None) -> str:
+    """Précisions de niveau 4 d'un type (« Suivis piézométriques ; … »), lues
+    dans sa définition ; '' quand elle n'en porte pas (définition = libellé ou
+    phrase d'explication). Servent à la recherche de l'exploration (#914)."""
+    texte = (nom.definition or '') if nom is not None else ''
+    return texte[len(PREFIXE_MOTS_CLES):].strip() if texte.startswith(PREFIXE_MOTS_CLES) else ''
 
 
 def activer(version: VersionReferentielActions) -> None:
@@ -487,6 +526,16 @@ class ObjetPrevu:
     corr: Correspondance
     # Vrai quand la correspondance part du type d'avant la version provisoire.
     depuis_l_origine: bool = False
+    # #920 — entrée « actualisé » d'un passage annulé vers la même version :
+    # `reprise` quand le choix est repris ; sinon `note_reprise` dit pourquoi.
+    reprise: PassageReferentielObjet | None = None
+    note_reprise: str = ''
+    # Code de la nouvelle version que reprend `reprise` (#921 : converti
+    # quand le choix avait été fait dans une autre version).
+    code_repris: str = ''
+    # #921 — entrée « à actualiser » du passage en service dont l'attente se
+    # poursuit dans le nouveau passage.
+    attente: PassageReferentielObjet | None = None
 
 
 def _correspondance(definition, ancien_type, table=None) -> Correspondance:
@@ -495,7 +544,7 @@ def _correspondance(definition, ancien_type, table=None) -> Correspondance:
     code = ancien_type.cd_nomenclature or ancien_type.mnemonique or ''
     if table is not None:
         return table.get(code) or Correspondance(
-            '', PassageReferentielObjet.CONFIANCE_A_ARBITRER, "Code absent de la table de correspondance")
+            '', PassageReferentielObjet.CONFIANCE_A_ARBITRER, NOTE_ABSENT)
     # La table d'abord : un code peut exister dans les deux versions sans y
     # désigner la même chose (renumérotation). Ce n'est que si elle n'en dit
     # rien que le code est tenu pour repris tel quel.
@@ -505,8 +554,84 @@ def _correspondance(definition, ancien_type, table=None) -> Correspondance:
         return Correspondance(code, PassageReferentielObjet.CONFIANCE_SURE, options=[code])
     if definition.sans_table:
         return Correspondance('', PassageReferentielObjet.CONFIANCE_A_ARBITRER, NOTE_SANS_TABLE)
-    return Correspondance(
-        '', PassageReferentielObjet.CONFIANCE_A_ARBITRER, "Code absent de la table de correspondance")
+    return Correspondance('', PassageReferentielObjet.CONFIANCE_A_ARBITRER, NOTE_ABSENT)
+
+
+class _Enchainement:
+    """
+    #921 — la version précédente n'est pas finie d'actualiser.
+
+    - Un objet encore « à actualiser » dans le passage en service garde son
+      ancien type : la nouvelle table ne le connaît pas. Ses aides (options,
+      suggestion, note) sont converties par cette table (`traduire_aides`),
+      sauf si la version livrée a une table directe depuis la version de son
+      type, qui passe alors avant.
+    - Un objet sans entrée au journal dont le type vient d'une version plus
+      ancienne (import d'un ancien classeur) suit les tables gardées en base
+      jusqu'à la nouvelle version (`enchainer`).
+    """
+
+    def __init__(self, definition: DefinitionVersion):
+        self.definition = definition
+        self.passage = passage_en_service()
+        self.par_operation, self.par_suivi = {}, {}
+        self._graphe = self._versions = None
+        if self.passage is None or self.passage.cible.code != definition.en_service:
+            self.passage = None
+            return
+        self.etape = enchainement.Etape(
+            self.passage.cible.libelle, definition.libelle,
+            {} if definition.sans_table else definition.correspondance, definition.codes_types)
+        self.etiquette = f"{self.passage.source.libelle} → {self.passage.cible.libelle}"
+        for e in (self.passage.objets.filter(statut=PassageReferentielObjet.STATUT_A_ACTUALISER)
+                  .select_related('passage__source').order_by('pk')):
+            if e.operation_id:
+                self.par_operation[e.operation_id] = e
+            elif e.suivi_id:
+                self.par_suivi[e.suivi_id] = e
+
+    def attente(self, objet, est_operation) -> tuple[Correspondance, PassageReferentielObjet] | None:
+        """(correspondance, entrée en attente) d'un objet qui attend encore un choix."""
+        e = (self.par_operation if est_operation else self.par_suivi).get(objet.pk)
+        if e is None or objet.id_type_action_id != e.ancien_type_id:
+            return None
+        depart = e.passage.source.code
+        direct = (self.definition.tables.get(depart)
+                  if depart != self.definition.en_service else None)
+        if direct and e.ancien_code in direct:
+            return direct[e.ancien_code], e
+        propose, confiance, note, options = enchainement.traduire_aides(
+            e.options, e.suggestion_code, e.note, self.etiquette, self.etape)
+        return Correspondance(propose, confiance, note, options), e
+
+    def _version_des_types(self) -> dict[int, str]:
+        """Type → version la plus récente qui le contient, hors version en service."""
+        if self._versions is None:
+            par_type, en_service = {}, set()
+            for v in (VersionReferentielActions.objects.filter(referentiel=REFERENTIEL_TYPES_ACTION)
+                      .order_by('date_creation', 'pk')):
+                ids = {l['id'] for l in v.lignes if l.get('nomenclature') == TYPE_ACTION and 'id' in l}
+                if v.code == self.definition.en_service:
+                    en_service = ids
+                elif v.code != self.definition.code:
+                    par_type.update(dict.fromkeys(ids, v.code))
+            self._versions = {i: c for i, c in par_type.items() if i not in en_service}
+        return self._versions
+
+    def ancienne(self, type_actuel) -> Correspondance | None:
+        """Correspondance d'un type d'une version plus ancienne, table après table."""
+        depart = self._version_des_types().get(type_actuel.pk)
+        if depart is None:
+            return None
+        if self._graphe is None:
+            self._graphe = enchainement.Graphe(
+                REFERENTIEL_TYPES_ACTION, self.definition, Correspondance,
+                lambda v: {l['code'] for l in v.lignes if l.get('nomenclature') == TYPE_ACTION},
+                self.definition.codes_types)
+        etapes = self._graphe.etapes(depart)
+        if not etapes:
+            return None
+        return Correspondance(*enchainement.enchainer(type_actuel.cd_nomenclature or '', etapes))
 
 
 class _Origines:
@@ -551,25 +676,137 @@ class _Origines:
         return replace(corr, note=f"{origine} — {corr.note}" if corr.note else origine), True
 
 
+class _Reprises:
+    """
+    #920 — choix d'un passage annulé vers la **même** version, à reprendre.
+
+    Un passage annulé garde au journal les choix des référents (`type_choisi`,
+    `actualise_par`, `actualise_le`). Réappliqué, il les reprend au lieu de les
+    redemander, à deux conditions :
+
+    - personne n'a touché à l'objet depuis l'annulation : son type est encore
+      l'`ancien_type` de l'entrée ;
+    - le type choisi est un type de la version réappliquée.
+
+    Une action que le choix avait fait passer en CS garde le suivi rattaché à
+    ce moment (l'annulation n'y touche pas) ; s'il a été supprimé depuis, le
+    choix n'est pas repris.
+    """
+
+    def __init__(self, definition: DefinitionVersion):
+        self.par_operation, self.par_suivi = {}, {}
+        self.annule_le = None
+        self.definition, self.conversion, self.annule = definition, None, None
+        annules = (PassageReferentielActions.objects
+                   .filter(cible__referentiel=REFERENTIEL_TYPES_ACTION,
+                           statut=PassageReferentielActions.STATUT_ANNULE)
+                   .select_related('cible').order_by('-date_annulation', '-pk'))
+        annule = annules.filter(cible__code=definition.code).first()
+        if annule is None:
+            # #921 — un passage annulé vers une autre version, parti de la
+            # version en service : ses choix sont convertis par la table livrée
+            # depuis cette version, s'ils y ont un équivalent unique.
+            annule = annules.filter(source__code=definition.en_service,
+                                    cible__code__in=list(definition.tables)).first()
+            if annule is not None:
+                self.conversion = enchainement.Etape(
+                    annule.cible.libelle, definition.libelle,
+                    definition.tables[annule.cible.code], definition.codes_types)
+        if annule is None:
+            return
+        self.annule = annule
+        self.annule_le = annule.date_annulation
+        self.ids_version = {l['id'] for l in annule.cible.lignes
+                            if l.get('nomenclature') == TYPE_ACTION and 'id' in l}
+        for entree in (annule.objets.filter(statut=PassageReferentielObjet.STATUT_ACTUALISE,
+                                            type_choisi__isnull=False)
+                       .select_related('type_choisi', 'actualise_par').order_by('pk')):
+            if entree.operation_id:
+                self.par_operation[entree.operation_id] = entree
+            elif entree.suivi_id:
+                self.par_suivi[entree.suivi_id] = entree
+
+    def examiner(self, objet, est_operation) -> tuple[PassageReferentielObjet | None, str, str]:
+        """(entrée reprise, note, code repris) ; (None, '', '') sans choix antérieur."""
+        entree = (self.par_operation if est_operation else self.par_suivi).get(objet.pk)
+        if entree is None:
+            return None, '', ''
+        choisi = entree.type_choisi
+        code = choisi.cd_nomenclature or ''
+        if self.conversion is not None:
+            code = enchainement.reprendre(code, self.conversion) or ''
+        if objet.id_type_action_id != entree.ancien_type_id:
+            raison = ("l'action a été modifiée depuis" if est_operation
+                      else "le suivi a été modifié depuis")
+        elif self.conversion is None and choisi.pk not in self.ids_version:
+            raison = "ce type n'existe plus"
+        elif self.conversion is not None and not code:
+            raison = f"pas d'équivalent unique en {self.definition.libelle}"
+        elif est_operation and devient_cs(objet, SimpleNamespace(cd_nomenclature=code)):
+            raison = "le suivi rattaché à ce choix a été supprimé"
+        else:
+            qui = entree.actualise_par.get_full_name() if entree.actualise_par else '—'
+            if self.conversion is None:
+                return entree, (f"Repris du passage annulé du {_date(self.annule_le)} "
+                                f"(choix de {qui} le {_date(entree.actualise_le)})"), code
+            return entree, (f"Repris du passage annulé vers {self.annule.cible.libelle} du "
+                            f"{_date(self.annule_le)} (choix de {qui} le {_date(entree.actualise_le)} : "
+                            f"{choisi.cd_nomenclature} → {code})"), code
+        return None, (f"Votre choix du {_date(entree.actualise_le)} ({choisi.cd_nomenclature}) "
+                      f"n'a pas pu être repris : {raison}"), ''
+
+
 def _objets_prevus(definition) -> list[ObjetPrevu]:
     from .models_operations import Operation, SuiviInventaire
 
     plans = _plan_par_operation()
     origines = _Origines(definition)
+    reprises = _Reprises(definition)
+    suite = _Enchainement(definition)
+
+    def prevu(objet, est_operation, plan, categorie, entree_origine):
+        corr, depuis_origine = origines.correspondance(definition, objet.id_type_action, entree_origine)
+        attente = None
+        if not depuis_origine:
+            en_attente = suite.attente(objet, est_operation)
+            if en_attente is not None:
+                corr, attente = en_attente
+            elif corr.note == NOTE_ABSENT:
+                corr = suite.ancienne(objet.id_type_action) or corr
+        reprise, note_reprise, code_repris = reprises.examiner(objet, est_operation)
+        return ObjetPrevu(objet, est_operation, plan, objet.id_type_action, categorie, corr,
+                          depuis_origine, reprise, note_reprise, code_repris, attente)
+
     out = []
     for op in (Operation.objects.filter(id_type_action__isnull=False)
                .select_related('id_type_action', 'id_categorie_action_reserve')
+               .prefetch_related('types_complementaires_lignes__id_type_action')
                .order_by('pk')):
-        corr, reprise = origines.correspondance(
-            definition, op.id_type_action, origines.par_operation.get(op.pk))
-        out.append(ObjetPrevu(op, True, plans.get(op.pk), op.id_type_action,
-                              op.id_categorie_action_reserve, corr, reprise))
+        out.append(prevu(op, True, plans.get(op.pk), op.id_categorie_action_reserve,
+                         origines.par_operation.get(op.pk)))
     for suivi in (SuiviInventaire.objects.filter(id_type_action__isnull=False)
                   .select_related('id_type_action', 'id_pg').order_by('pk')):
-        corr, reprise = origines.correspondance(
-            definition, suivi.id_type_action, origines.par_suivi.get(suivi.pk))
-        out.append(ObjetPrevu(suivi, False, suivi.id_pg, suivi.id_type_action, None, corr, reprise))
+        out.append(prevu(suivi, False, suivi.id_pg, None, origines.par_suivi.get(suivi.pk)))
     return out
+
+
+def _rapport_attente(prevus, etape) -> dict | None:
+    """#921 — simulation : actions qui attendent encore un choix du passage en service."""
+    attentes = [p for p in prevus if p.attente is not None and p.reprise is None]
+    if not attentes:
+        return None
+    passage = attentes[0].attente.passage
+    par_plan = Counter(p.plan.nom if p.plan else None for p in attentes)
+    return {
+        'total': len(attentes),
+        'vers': passage.cible.libelle,
+        'depuis': passage.date_application,
+        'options_gardees': sum(1 for p in attentes if p.corr.options),
+        'suggestions_perdues': sum(1 for p in attentes if etape is not None
+                                   and enchainement.suggestion_perdue(p.attente.suggestion_code, etape)),
+        'plans': [{'plan': nom, 'n': n} for nom, n in sorted(
+            par_plan.items(), key=lambda x: (x[0] is None, x[0] or ''))],
+    }
 
 
 def simuler(definition: DefinitionVersion) -> dict:
@@ -577,6 +814,9 @@ def simuler(definition: DefinitionVersion) -> dict:
     version_de_depart(definition)
     prevus = _objets_prevus(definition)
     ops = [p for p in prevus if p.est_operation]
+    etape = enchainement.Etape('', definition.libelle,
+                               {} if definition.sans_table else definition.correspondance,
+                               definition.codes_types)
     suivis = [p for p in prevus if not p.est_operation]
     from .models_operations import Operation
 
@@ -598,6 +838,12 @@ def simuler(definition: DefinitionVersion) -> dict:
         'tables': sorted(definition.tables),
         # Objets repris depuis leur type d'avant une version provisoire.
         'repris_de_l_origine': sum(1 for p in prevus if p.depuis_l_origine),
+        # #920 — choix d'un passage annulé vers cette version : repris, ou
+        # devenus caducs (objet modifié depuis, type disparu, suivi supprimé).
+        'choix_repris': sum(1 for p in prevus if p.reprise),
+        'choix_non_repris': sum(1 for p in prevus if p.note_reprise and not p.reprise),
+        # #921 — actions qui attendent encore un choix du passage en service.
+        'attente': _rapport_attente(ops, etape),
         'types': len(definition.types),
         'categories': [c for c, _l in definition.categories],
         'exclues': definition.exclues,
@@ -608,7 +854,11 @@ def simuler(definition: DefinitionVersion) -> dict:
         },
         'suivis': dict(Counter(p.corr.confiance for p in suivis)),
         'devient_cs': {'total': len(devient_cs),
-                       'sans_suivi': sum(1 for p in devient_cs if not p.objet.id_suivi_id)},
+                       'sans_suivi': sum(1 for p in devient_cs if not p.objet.id_suivi_id),
+                       # Sûres ou probables : passent en CS d'office, sans suivi
+                       # rattaché ; les autres posent les questions du suivi au choix.
+                       'automatiques': sum(1 for p in devient_cs if not p.objet.id_suivi_id
+                                           and p.corr.confiance in CONFIANCES_APPLIQUEES)},
         'a_arbitrer_par_code': a_arbitrer.most_common(),
         'plans': sorted(
             ({'plan': pl.nom if pl else None, 'statut': pl.statut if pl else None,
@@ -634,18 +884,46 @@ def appliquer(definition: DefinitionVersion, *, envoyer_email=True) -> PassageRe
     cible, _ = VersionReferentielActions.objects.update_or_create(
         code=definition.code,
         defaults={'libelle': definition.libelle, 'lignes': _creer_lignes_version(definition),
-                  'courante': False, 'referentiel': REFERENTIEL_TYPES_ACTION},
+                  'courante': False, 'referentiel': REFERENTIEL_TYPES_ACTION,
+                  # #921 — gardées pour enchaîner à la version suivante.
+                  'tables': enchainement.tables_en_json(definition.tables)},
     )
     nouveaux = _type_par_code(cible)
     types_cible = {c: n for c, n in nouveaux.items() if n.id_type.mnemonique == TYPE_ACTION}
 
     prevus = _objets_prevus(definition)
+    precedent = passage_en_service()
     passage = PassageReferentielActions.objects.create(source=source, cible=cible)
     journal = []
+    repris = []
     for p in prevus:
         corr = p.corr
         applique = corr.confiance in CONFIANCES_APPLIQUEES
         nouveau_type = types_cible.get(corr.nouveau_code) if applique else None
+        note = ' — '.join(n for n in (p.note_reprise, corr.note) if n)
+        if p.reprise is not None:
+            # #920 — le choix fait avant l'annulation est repris tel quel
+            # (#921 : converti s'il avait été fait dans une autre version).
+            type_repris = types_cible.get(p.code_repris) or p.reprise.type_choisi
+            p.objet.id_type_action = type_repris
+            p.objet.save(update_fields=['id_type_action'])
+            if p.est_operation:
+                repris.append(p.objet)
+            journal.append(PassageReferentielObjet(
+                passage=passage,
+                operation=p.objet if p.est_operation else None,
+                suivi=None if p.est_operation else p.objet,
+                plan=p.plan, ancien_type=p.ancien_type,
+                ancien_code=p.ancien_type.cd_nomenclature or p.ancien_type.mnemonique or '',
+                ancien_libelle=p.ancien_type.label or '',
+                ancienne_categorie=p.ancienne_categorie, nouveau_type=nouveau_type,
+                nouvelle_categorie=p.ancienne_categorie, suggestion_code=corr.nouveau_code,
+                options=corr.options, confiance=corr.confiance, note=note,
+                statut=PassageReferentielObjet.STATUT_ACTUALISE,
+                type_choisi=type_repris, actualise_par=p.reprise.actualise_par,
+                actualise_le=p.reprise.actualise_le, precedent=p.reprise,
+            ))
+            continue
         # À arbitrer : cohabitation, l'objet garde son ancien type jusqu'au
         # choix du référent (#776). La catégorie réserve ne bouge jamais (#788).
         if applique:
@@ -665,11 +943,26 @@ def appliquer(definition: DefinitionVersion, *, envoyer_email=True) -> PassageRe
             suggestion_code=corr.nouveau_code,
             options=corr.options,
             confiance=corr.confiance,
-            note=corr.note,
+            note=note,
             statut=(PassageReferentielObjet.STATUT_APPLIQUE if applique
                     else PassageReferentielObjet.STATUT_A_ACTUALISER),
+            precedent=p.attente,
         ))
     PassageReferentielObjet.objects.bulk_create(journal)
+    # #921 — l'attente se poursuit dans ce passage ; le précédent n'a plus
+    # rien à actualiser, et sa notification est remplacée par la nouvelle.
+    PassageReferentielObjet.objects.filter(
+        pk__in=[o.precedent_id for o in journal
+                if o.precedent_id and o.statut != PassageReferentielObjet.STATUT_ACTUALISE],
+    ).update(statut=PassageReferentielObjet.STATUT_REPORTE)
+    if precedent is not None:
+        _retirer_notifications(precedent)
+    # Le suivi rattaché prend le type repris, comme au choix (#715) : après la
+    # boucle, que la ligne du suivi lui-même ne l'écrase pas.
+    for op in repris:
+        if op.id_suivi_id and est_cs(op.id_type_action):
+            op.id_suivi.id_type_action = op.id_type_action
+            op.id_suivi.save(update_fields=['id_type_action'])
     _convertir_complementaires(definition, passage, types_cible)
 
     activer(cible)
@@ -694,6 +987,8 @@ def annuler(definition: DefinitionVersion) -> PassageReferentielActions:
     if version_courante() != passage.cible:
         raise ReferentielErreur(
             f"La version en service n'est plus {definition.code} : annuler d'abord les passages suivants.")
+    # Ce que chaque destinataire perd ou garde, lu avant de défaire.
+    bilan = bilan_annulation(passage.objets.filter(operation__isnull=False))
     for obj in passage.objets.select_related('operation', 'suivi'):
         # La catégorie réserve n'a pas été touchée par le passage (#788) : on
         # ne la restaure pas, ce qui défairait un choix fait depuis.
@@ -702,12 +997,23 @@ def annuler(definition: DefinitionVersion) -> PassageReferentielActions:
             objet.id_type_action = obj.ancien_type
             objet.save(update_fields=['id_type_action'])
     _annuler_complementaires(passage)
+    reprendre_attentes(passage)
     activer(passage.source)
     passage.statut = PassageReferentielActions.STATUT_ANNULE
     passage.date_annulation = timezone.now()
     passage.save(update_fields=['statut', 'date_annulation'])
     _retirer_notifications(passage)
+    transaction.on_commit(lambda: notifier_annulation(passage, bilan))
     return passage
+
+
+def reprendre_attentes(passage) -> int:
+    """#921 — à l'annulation d'un passage, les entrées du passage précédent
+    dont il avait poursuivi l'attente redeviennent « à actualiser »."""
+    return PassageReferentielObjet.objects.filter(
+        pk__in=passage.objets.filter(precedent__isnull=False).values('precedent_id'),
+        statut=PassageReferentielObjet.STATUT_REPORTE,
+    ).update(statut=PassageReferentielObjet.STATUT_A_ACTUALISER)
 
 
 def _convertir_complementaires(definition, passage, types_cible) -> None:
@@ -777,16 +1083,26 @@ def notifier_passage(passage, *, envoyer_email=True) -> int:
     """Une notification par destinataire, tous plans confondus."""
     from apps.notifications.services import NotificationService
 
-    par_dest = defaultdict(lambda: {'plans': Counter(), 'auto': 0})
-    objets = passage.objets.filter(operation__isnull=False, plan__isnull=False).select_related('plan')
+    par_dest = defaultdict(lambda: {'plans': Counter(), 'auto': 0, 'repris': 0, 'reportes': 0})
+    objets = (passage.objets.filter(operation__isnull=False, plan__isnull=False)
+              .select_related('plan', 'precedent__passage'))
     par_plan = {}
+    depuis = None
     for obj in objets:
         if obj.plan_id not in par_plan:
             par_plan[obj.plan_id] = destinataires(obj.plan)
+        reporte = (obj.statut == PassageReferentielObjet.STATUT_A_ACTUALISER
+                   and obj.precedent_id is not None)
+        if reporte:
+            depuis = en_attente_depuis(obj) or depuis
         for dest in par_plan[obj.plan_id]:
             entree = par_dest[dest]
             if obj.statut == PassageReferentielObjet.STATUT_A_ACTUALISER:
                 entree['plans'][obj.plan.nom] += 1
+                entree['reportes'] += reporte
+            elif obj.statut == PassageReferentielObjet.STATUT_ACTUALISE:
+                # #920 — seule une reprise crée une entrée déjà actualisée.
+                entree['repris'] += 1
             else:
                 entree['auto'] += 1
     envoyees = 0
@@ -797,27 +1113,145 @@ def notifier_passage(passage, *, envoyer_email=True) -> int:
                    f"à « {passage.cible.libelle} ». ")
         if e['auto']:
             message += f"{e['auto']} action(s) de vos plans ont reçu leur nouveau type automatiquement. "
+        if e['repris']:
+            message += (f"{e['repris']} choix fait(s) avant l'annulation de ce passage ont été repris : "
+                        "ils figurent parmi les actions déjà actualisées et restent modifiables. ")
         if a_faire:
             message += (f"{a_faire} action(s) n'ont pas d'équivalent certain : elles gardent leur "
                         f"ancien type en attendant que vous choisissiez le nouveau ({detail}).")
+        if e['reportes']:
+            message += (f" {e['reportes']} d'entre elles attendaient encore votre choix depuis le "
+                        f"passage du {_date(depuis)} : les équivalents proposés alors ont été "
+                        f"convertis vers « {passage.cible.libelle} ».")
         NotificationService.create_notification(
             recipient=dest, notification_type='referentiel_actions',
             title=("Types d'action à actualiser" if a_faire
                    else "Types d'action mis à jour automatiquement"),
             message=message.strip(), priority='medium',
             action_url=URL_A_ACTUALISER, send_email=envoyer_email and bool(a_faire),
+            reference=reference_passage(passage),
         )
         envoyees += 1
     return envoyees
 
 
-def _retirer_notifications(passage) -> None:
+TYPES_NOTIFICATION_PASSAGE = ('referentiel_actions', 'referentiel_actions_suivi')
+
+
+def retirer_notifications(passage, prefixe_titre: str) -> None:
+    """#920 — retire les notifications **de ce passage**, et elles seules.
+
+    Elles portent sa référence. Celles créées avant #920 n'en ont pas : on les
+    reconnaît, comme avant, à leur date et au début de leur titre (« Types
+    d'action… », « Types de pression (PressRef) : … »), qui distingue les
+    référentiels entre eux."""
     from apps.notifications.models import Notification
 
-    Notification.objects.filter(
-        notification_type__in=('referentiel_actions', 'referentiel_actions_suivi'),
-        created_at__gte=passage.date_application,
+    Notification.objects.filter(notification_type__in=TYPES_NOTIFICATION_PASSAGE).filter(
+        Q(reference=reference_passage(passage))
+        | Q(reference='', created_at__gte=passage.date_application,
+            title__startswith=prefixe_titre)
     ).delete()
+
+
+def _retirer_notifications(passage) -> None:
+    retirer_notifications(passage, "Types d'action")
+
+
+def bilan_annulation(objets) -> dict:
+    """{destinataire: {'choix': n, 'attente': n, 'auto': n}} des objets d'un
+    passage, par plan (à lire avant d'annuler)."""
+    par_dest = defaultdict(Counter)
+    cache = {}
+    for obj in objets.filter(plan__isnull=False).select_related('plan'):
+        if obj.plan_id not in cache:
+            cache[obj.plan_id] = destinataires(obj.plan)
+        cle = {PassageReferentielObjet.STATUT_ACTUALISE: 'choix',
+               PassageReferentielObjet.STATUT_A_ACTUALISER: 'attente'}.get(obj.statut, 'auto')
+        if cle == 'attente' and obj.precedent_id:
+            cle = 'reporte'           # #921 — attendra de nouveau dans le passage précédent
+        for dest in cache[obj.plan_id]:
+            par_dest[dest][cle] += 1
+    return par_dest
+
+
+def notifier_annulation(passage, bilan: dict, *, sujet: str = "référentiel des types d'action",
+                        quoi: str = "actions", modifies: str = "actions modifiées",
+                        valeur: str = "type") -> int:
+    """#920 — une notification dans l'application par destinataire, tous
+    plans confondus, sans e-mail : le passage est annulé ; ses choix sont
+    gardés pour une réapplication."""
+    from apps.notifications.services import NotificationService
+
+    debut = (f"Le passage du {sujet} de « {passage.source.libelle} » "
+             f"à « {passage.cible.libelle} » a été annulé")
+    for dest, c in bilan.items():
+        if c['choix']:
+            message = (f"{debut}. Les choix faits dans vos plans ({c['choix']}) sont conservés : "
+                       f"ils seront repris si le passage est appliqué de nouveau, sauf pour les "
+                       f"{modifies} entre-temps.")
+        elif c['attente'] and not c['reporte']:
+            message = f"{debut} : vous n'avez plus rien à actualiser pour l'instant."
+        elif not c['reporte']:
+            message = f"{debut} : les {quoi} de vos plans reprennent leur {valeur} d'avant."
+        else:
+            message = f"{debut}."
+        if c['reporte']:
+            message += (f" {c['reporte']} {quoi} de vos plans attendent de nouveau votre choix, "
+                        f"pour la version « {passage.source.libelle} ».")
+        NotificationService.create_notification(
+            recipient=dest, notification_type='referentiel_annule',
+            title="Passage de référentiel annulé", message=message, priority='low',
+            send_email=False, reference=reference_passage(passage),
+        )
+    return len(bilan)
+
+
+def attente_par_plan(objets) -> list[dict]:
+    """#921 — vue de suivi du super admin : par plan, les objets qui attendent
+    encore le choix d'un référent, et qui en est prévenu. `objets` : lignes « à
+    actualiser » du passage en service."""
+    par_plan, plans = Counter(), {}
+    for obj in objets.select_related('plan'):
+        par_plan[obj.plan_id] += 1
+        plans[obj.plan_id] = obj.plan
+    out = []
+    for pid, n in par_plan.items():
+        plan = plans[pid]
+        dests = destinataires(plan) if plan is not None else []
+        out.append({
+            'id_pg': pid, 'nom': plan.nom if plan else None, 'slug': plan.slug if plan else None,
+            'statut': plan.statut if plan else None, 'en_attente': n,
+            'destinataires': sorted(d.get_full_name() for d in dests),
+            # Personne n'est prévenu : à régler avant de relancer.
+            'sans_destinataire': plan is not None and not dests,
+        })
+    return sorted(out, key=lambda p: (-p['en_attente'], p['nom'] or ''))
+
+
+def relancer_referents(passage, objets, *, titre: str, quoi: str = "action(s)",
+                       attente: str = "le choix de leur nouveau type", sujet: str = '') -> int:
+    """#921 — « Relancer les référents » : une notification avec e-mail par
+    destinataire, tous plans confondus, pour les objets encore en attente."""
+    from apps.notifications.services import NotificationService
+
+    par_dest, cache = defaultdict(Counter), {}
+    for obj in objets.filter(plan__isnull=False).select_related('plan'):
+        if obj.plan_id not in cache:
+            cache[obj.plan_id] = destinataires(obj.plan)
+        for dest in cache[obj.plan_id]:
+            par_dest[dest][obj.plan.nom] += 1
+    for dest, plans in par_dest.items():
+        detail = ', '.join(f"« {nom} » : {n}" for nom, n in plans.most_common())
+        NotificationService.create_notification(
+            recipient=dest, notification_type='referentiel_actions', title=titre,
+            message=(f"{sujet}Rappel : {sum(plans.values())} {quoi} de vos plans attendent encore "
+                     f"{attente} depuis le passage du {_date(passage.date_application)} de "
+                     f"« {passage.source.libelle} » à « {passage.cible.libelle} » ({detail})."),
+            priority='medium', action_url=URL_A_ACTUALISER, send_email=True,
+            reference=reference_passage(passage),
+        )
+    return len(par_dest)
 
 
 def _notifier_suivi(obj, auteur) -> None:
@@ -858,6 +1292,7 @@ def _notifier_suivi(obj, auteur) -> None:
                 recipient=dest, notification_type='referentiel_actions_suivi',
                 title="Types d'action actualisés", message=message, priority='low',
                 related_plan=obj.plan, related_user=auteur, action_url=URL_A_ACTUALISER,
+                reference=reference_passage(obj.passage),
             )
 
 
@@ -1014,11 +1449,13 @@ def actualiser_type(operation, nouveau_type, user, *, type_attendu_id,
         return noter_actualisation(op, user)
 
 
-def options_de(obj) -> list[Nomenclature]:
-    """Équivalents proposés (types actifs), dans l'ordre de la table."""
+def options_de(obj, types_par_code: dict | None = None) -> list[Nomenclature]:
+    """Équivalents proposés (types actifs), dans l'ordre de la table.
+    `types_par_code` : {code: type actif} déjà lus, pour une liste d'objets."""
     codes = obj.options or ([obj.suggestion_code] if obj.suggestion_code else [])
-    par_code = {n.cd_nomenclature: n for n in Nomenclature.objects.filter(
-        id_type__mnemonique=TYPE_ACTION, actif=True, cd_nomenclature__in=codes)}
+    par_code = types_par_code if types_par_code is not None else {
+        n.cd_nomenclature: n for n in Nomenclature.objects.filter(
+            id_type__mnemonique=TYPE_ACTION, actif=True, cd_nomenclature__in=codes)}
     return [par_code[c] for c in codes if c in par_code]
 
 
@@ -1126,6 +1563,7 @@ class ResolveurTypesImport:
 
     def __init__(self):
         self._index = {}
+        self._precisions = None
         self._definition = None
         self._definition_lue = False
 
@@ -1141,6 +1579,29 @@ class ResolveurTypesImport:
                     par_libelle.setdefault(_cle(n.label), n)
             self._index[actif] = (par_code, par_libelle)
         return self._index[actif]
+
+    def _par_precision(self, valeur: str):
+        """#914 — type actif désigné par une de ses précisions de niveau 4, à
+        condition qu'il soit le seul à l'avoir ; None sinon. La parenthèse
+        d'une précision (« Suivis piézométriques (dont relevés des
+        piézomètres) ») est facultative. Une précision peut contenir elle-même
+        « ; » : toute suite de segments consécutifs en est une candidate."""
+        if self._precisions is None:
+            index = defaultdict(set)
+            types = {}
+            for n in Nomenclature.objects.filter(id_type__mnemonique=TYPE_ACTION, actif=True):
+                segments = [s.strip() for s in precisions_du_type(n).split(' ; ') if s.strip()]
+                for i in range(len(segments)):
+                    for j in range(i + 1, len(segments) + 1):
+                        candidate = ' ; '.join(segments[i:j])
+                        for forme in {candidate, re.sub(r'\s*\([^()]*\)\s*$', '', candidate)}:
+                            if forme:
+                                index[_cle(forme)].add(n.pk)
+                types[n.pk] = n
+            self._precisions = (index, types)
+        index, types = self._precisions
+        trouves = index.get(_cle(valeur)) or set()
+        return types[next(iter(trouves))] if len(trouves) == 1 else None
 
     def _ancien_de_ce_nom(self, code: str, libelle: str):
         """Type désactivé qui porte ce code **et** ce libellé : d'une version à
@@ -1208,6 +1669,11 @@ class ResolveurTypesImport:
             ancien = self._trouver(False, c, v, l)
             if ancien is not None:
                 return self._depuis_ancien(ancien)
+        # Ni code ni libellé : un libellé de niveau 4 (#914).
+        for v in (valeur, libelle):
+            precise = self._par_precision(v) if v else None
+            if precise is not None:
+                return TypeImporte(precise)
         return None
 
     def _depuis_ancien(self, ancien: Nomenclature) -> TypeImporte:

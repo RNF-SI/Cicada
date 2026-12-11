@@ -3,7 +3,7 @@
 ## En bref
 
 - Un module est une partie de l'application ouverte par une tuile de l'accueil : une ligne `Module` (`ccd_commons.t_modules`) avec `code`, nom, icône, couleur, route, ordre, deux drapeaux `requires_access` et `is_active`, et un type `module_type` (`builtin` pour les modules intégrés, `docker` pour un module externe en conteneur).
-- Trois modules intégrés de base (`plans`, `sites`, `inventaires`, ouverts à tous) ; l'ancien module fictif `zonages` est supprimé par la migration `core.0024_remove_legacy_zonages_module` au profit de modules Docker externes installables à la demande.
+- Trois modules intégrés de base (`plans`, `sites`, `inventaires`, ouverts à tous) ; l'ancien module fictif `zonages` est supprimé par la migration `core.0025_remove_legacy_zonages_module` au profit de modules Docker externes installables à la demande.
 - L'accès à un module **sur demande** repose sur les demandes `module_access` (`ValidationRequest`) : soit au niveau du module entier (`target_resource = null`), soit au niveau d'une ressource précise du module (`target_resource = "texte:42"`, libellé stocké dans `requested_data.resource_label`). Pas de table de droits à part.
 - Seul le super admin accorde ou retire ces accès, et installe/pilote les modules Docker.
 - Les droits **dans** les plans et les sites ne relèvent pas des modules : voir [23. Rôles et droits](23-droits.md) et [07. Sites](07-sites.md).

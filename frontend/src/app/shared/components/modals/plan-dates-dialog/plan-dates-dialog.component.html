@@ -1,0 +1,100 @@
+<h2 mat-dialog-title>
+  <i class="fi title-icon" [class]="etape() === 'confirmation' ? 'fi-rr-exclamation' : 'fi-rr-calendar'"></i>
+  {{ (etape() === 'confirmation' ? 'modals.planDates.titreConfirmation' : 'modals.planDates.titre') | translate }}
+</h2>
+
+<mat-dialog-content>
+  @if (etape() === 'choix') {
+    <p class="message" data-testid="dates-intro">
+      {{ 'modals.planDates.intro' | translate: {
+        avant: data.avant.debut + '-' + data.avant.fin,
+        apres: data.apres.debut + '-' + data.apres.fin } }}
+    </p>
+
+    @if (data.apercu.choix_requis) {
+      <p class="liste-titre">{{ 'modals.planDates.choixTitre' | translate }}</p>
+      <mat-radio-group class="choix" [value]="mode()" (change)="choisir($event.value)"
+                       data-testid="dates-mode">
+        <mat-radio-button value="decaler" data-testid="dates-decaler">
+          <span class="choix-libelle">
+            {{ (decalage > 0 ? 'modals.planDates.decalerAvance' : 'modals.planDates.decalerRecule')
+               | translate: { n: decalage > 0 ? decalage : -decalage } }}
+          </span>
+          <span class="choix-aide">{{ 'modals.planDates.decalerAide' | translate }}</span>
+        </mat-radio-button>
+        <mat-radio-button value="conserver" data-testid="dates-conserver">
+          <span class="choix-libelle">{{ 'modals.planDates.conserver' | translate }}</span>
+          <span class="choix-aide">{{ 'modals.planDates.conserverAide' | translate }}</span>
+        </mat-radio-button>
+      </mat-radio-group>
+    }
+
+    @if (effet(); as e) {
+      <p class="liste-titre">{{ 'modals.planDates.programmationEffacee' | translate }}</p>
+      @if (e.programmation_perdue.length) {
+        <ul class="elements" data-testid="dates-programmation-perdue">
+          @for (p of e.programmation_perdue; track $index) {
+            <li class="element">
+              <i class="fi fi-rr-list-check"></i>
+              <div class="element-texte">
+                <span class="element-libelle">{{ p.libelle }}</span>
+                <span class="element-suivi">{{ 'modals.planDates.annees' | translate: { annees: p.annees } }}</span>
+              </div>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="message" data-testid="dates-programmation-intacte">{{ 'modals.planDates.aucuneProgrammation' | translate }}</p>
+      }
+
+      @if (e.porte_du_suivi) {
+        <div class="alerte-suivi" data-testid="dates-suivi">
+          <p class="alerte-titre">
+            <i class="fi fi-rr-exclamation"></i>
+            {{ 'modals.planDates.suiviEfface' | translate }}
+          </p>
+          @if (e.suivi_masque) {
+            <p class="message" data-testid="dates-suivi-masque">{{ 'modals.planDates.suiviMasque' | translate }}</p>
+          } @else {
+            <ul class="elements elements-suivi" tabindex="0"
+                [attr.aria-label]="'modals.planDates.suiviEfface' | translate">
+              @for (el of e.suivi; track $index) {
+                <li class="element element-suivi-efface">
+                  <i class="fi" [class]="icone(el)"></i>
+                  <div class="element-texte">
+                    <span class="element-libelle">{{ el.libelle }}</span>
+                    <span class="element-suivi">{{ el.suivi }}</span>
+                  </div>
+                </li>
+              }
+            </ul>
+            <app-checkbox class="compris" data-testid="dates-compris"
+                          [checked]="compris()" (checkedChange)="compris.set($event)"
+                          [label]="'modals.planDates.compris' | translate"></app-checkbox>
+          }
+        </div>
+      }
+    }
+  } @else {
+    <p class="message" data-testid="dates-confirmation">{{ 'modals.planDates.confirmation' | translate }}</p>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  @if (etape() === 'choix') {
+    <button mat-stroked-button data-testid="dates-annuler" (click)="annuler()">
+      {{ 'common.actions.cancel' | translate }}
+    </button>
+    <button mat-flat-button color="primary" data-testid="dates-valider"
+            [disabled]="!peutValider()" (click)="valider()">
+      {{ (effet()?.porte_du_suivi ? 'modals.planDates.continuer' : 'modals.planDates.valider') | translate }}
+    </button>
+  } @else {
+    <button mat-stroked-button data-testid="dates-retour" (click)="retour()">
+      {{ 'common.actions.back' | translate }}
+    </button>
+    <button mat-flat-button class="confirmer-effacement" data-testid="dates-confirmer" (click)="valider()">
+      {{ 'modals.planDates.confirmer' | translate }}
+    </button>
+  }
+</mat-dialog-actions>

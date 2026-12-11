@@ -41,6 +41,8 @@ import { toutesLesPages } from '../../shared/utils/toutes-les-pages';
 // Interface for display site
 interface DisplaySite {
   id: number;
+  /** Sert aux appels `/sites/<slug>/…` de la fenêtre « Assigner un site ». */
+  slug?: string;
   nom: string;
   isReferent: boolean;
 }
@@ -107,7 +109,7 @@ export function donneesAssignationSites(user: Pick<DisplayUser,
         ? { id_organisme: user.organismeId, uuid_organisme: user.organismeUuid, nom_organisme: user.organisme }
         : undefined,
       sites_lies: user.sites.map(s => ({
-        site: { id_site: s.id, nom_site: s.nom, active: true },
+        site: { id_site: s.id, slug: s.slug, nom_site: s.nom, active: true },
         referent: s.isReferent,
       })),
     },
@@ -318,6 +320,7 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
   private mapUser(user: ApiUser): DisplayUser {
     const sites: DisplaySite[] = (user.sites_lies || []).map(relation => ({
       id: relation.site.id_site,
+      slug: relation.site.slug,
       nom: relation.site.nom_site,
       isReferent: relation.referent
     }));

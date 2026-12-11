@@ -617,3 +617,50 @@ describe('PlanSuiviActionsComponent — planification annuelle ajustée (#794)',
     expect([total.previsionnelPg, total.previsionnel]).toEqual([3000, 3500]);
   });
 });
+
+// -----------------------------------------------------------------------------
+// #916 — écart entre prévu et réalisé (onglets Budget et RH) : « + » en vert
+// quand il reste du prévu, « − » en rouge quand il est dépassé. Les flèches
+// d'avant ne disaient pas dans quel sens lire l'écart.
+// -----------------------------------------------------------------------------
+describe('PlanSuiviActionsComponent — écart prévu / réalisé (#916)', () => {
+  const ecart = (previsionnel: number, realise: number) =>
+    (PlanSuiviActionsComponent.prototype as any).ecart({ previsionnel, realise });
+
+  it('il reste du prévu : « + » et le montant restant', () => {
+    expect(ecart(34600, 4960)).toEqual({ sens: 'positive', signe: '+', valeur: 29640 });
+  });
+
+  it('le réalisé dépasse le prévu : « − » et le montant du dépassement', () => {
+    expect(ecart(4700, 4960)).toEqual({ sens: 'negative', signe: '−', valeur: 260 });
+  });
+
+  it('réalisé égal au prévu : ni signe ni couleur', () => {
+    expect(ecart(4700, 4700)).toEqual({ sens: 'egal', signe: '', valeur: 0 });
+  });
+
+  it('ne laisse pas un écart d\'arrondi passer pour un reste ou un dépassement', () => {
+    expect(ecart(0.1 + 0.2, 0.3).sens).toBe('egal');
+  });
+
+  describe('rendu', () => {
+    const dossier = join(__dirname);
+    const gabarit = readFileSync(join(dossier, 'plan-suivi-actions.component.html'), 'utf8');
+    const styles = readFileSync(join(dossier, 'plan-suivi-actions.component.scss'), 'utf8');
+
+    it('le gabarit affiche le signe, plus de flèche', () => {
+      expect(gabarit).toContain('{{ e.signe }}');
+      expect(gabarit).not.toContain('fi-rr-arrow-up');
+      expect(gabarit).not.toContain('fi-rr-arrow-down');
+    });
+
+    it('la cellule « Réalisé » colore l\'écart : vert pour un reste, rouge pour un dépassement', () => {
+      // Le style vivait sous `.agg-sub`, que la cellule n'a plus depuis les
+      // trois colonnes Prévu PG / Prévu ajusté / Réalisé (#794).
+      const bloc = styles.slice(styles.indexOf('td.col-agg.col-realise {'));
+      const regle = bloc.slice(bloc.indexOf('.ecart {'), bloc.indexOf('.ecart {') + 600);
+      expect(regle).toMatch(/&\.positive\s*\{\s*color:\s*\$success-color;/);
+      expect(regle).toMatch(/&\.negative\s*\{\s*color:\s*\$error-color;/);
+    });
+  });
+});

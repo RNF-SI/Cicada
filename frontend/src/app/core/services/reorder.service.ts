@@ -38,6 +38,8 @@ export interface MoveIndicateurPayload {
 export interface MovePressionPayload {
   new_facteur_id: number;
   position: number;
+  /** #932 — Facteur d'où l'on déplace : s'il n'est qu'un lien, c'est le lien qui bouge. */
+  from_facteur_id?: number;
 }
 
 /** #586 — Déplacement d'une action vers un autre indicateur (état ou réponse). */

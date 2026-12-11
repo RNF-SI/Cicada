@@ -7,7 +7,11 @@ distincts de la mise à jour de l'application.
   disponibles (dossiers livrés), passage en cours et sa progression ;
 - `POST /api/plans/referentiels/admin/<ref>/simuler|appliquer|annuler/` :
   `{version, sans_email?}`. Rien ne se fait au démarrage : seul ce geste (ou la
-  commande `passage_referentiel`) change les données d'une instance.
+  commande `passage_referentiel`) change les données d'une instance ;
+- `GET  /api/plans/referentiels/admin/<ref>/attente/` (#921) : par plan, ce
+  qui attend encore le choix d'un référent, et qui en est prévenu ;
+- `POST /api/plans/referentiels/admin/<ref>/relancer/` (#921) : `{plan?}`, une
+  notification avec e-mail par destinataire.
 """
 import json
 
@@ -161,6 +165,101 @@ def _annuler(code, nom):
 
 
 ERREURS = (ra.ReferentielErreur, moteur.ReferentielErreur)
+
+
+def _en_attente(code):
+    """(passage en service, lignes « à actualiser ») d'un référentiel ;
+    (None, None) sans passage. KeyError : référentiel inconnu."""
+    S = PassageReferentielObjet
+    if code == TYPES_ACTION:
+        passage = ra.passage_en_service()
+        objets = passage.objets.filter(operation__isnull=False) if passage else None
+    else:
+        r = moteur.referentiel(code)
+        passage = _passage_courant(code)
+        objets = moteur.objets_courants(r) if passage else None
+    if passage is None:
+        return None, None
+    return passage, objets.filter(statut=S.STATUT_A_ACTUALISER)
+
+
+class PlanEnAttenteSerializer(serializers.Serializer):
+    id_pg = serializers.IntegerField(allow_null=True)
+    nom = serializers.CharField(allow_null=True)
+    slug = serializers.CharField(allow_null=True)
+    statut = serializers.CharField(allow_null=True)
+    en_attente = serializers.IntegerField()
+    destinataires = serializers.ListField(child=serializers.CharField())
+    sans_destinataire = serializers.BooleanField()
+
+
+class AttenteReponseSerializer(serializers.Serializer):
+    passage = serializers.JSONField(allow_null=True)
+    total = serializers.IntegerField()
+    plans = PlanEnAttenteSerializer(many=True)
+
+
+class AttenteReferentielView(APIView):
+    """#921 — vue de suivi : ce qui attend encore un choix, plan par plan."""
+
+    permission_classes = [IsAuthenticated, IsSuperAdmin]
+
+    @extend_schema(tags=['administration'], summary="Référentiels : éléments en attente, par plan (#921)",
+                   responses={200: AttenteReponseSerializer,
+                              404: OpenApiResponse(description="Référentiel inconnu")})
+    def get(self, request, code):
+        try:
+            passage, objets = _en_attente(code.upper())
+        except (KeyError, *ERREURS):
+            return Response({'detail': "Référentiel inconnu."}, status=status.HTTP_404_NOT_FOUND)
+        if passage is None:
+            return Response({'passage': None, 'total': 0, 'plans': []})
+        plans = ra.attente_par_plan(objets)
+        return Response({
+            'passage': {'id': passage.pk, 'depuis': passage.source.libelle,
+                        'vers': passage.cible.libelle, 'date': passage.date_application},
+            'total': sum(p['en_attente'] for p in plans),
+            'plans': plans,
+        })
+
+
+class RelanceDemandeSerializer(serializers.Serializer):
+    plan = serializers.IntegerField(required=False, allow_null=True)
+
+
+class RelanceReponseSerializer(serializers.Serializer):
+    destinataires = serializers.IntegerField()
+
+
+class RelancerReferentsView(APIView):
+    """#921 — « Relancer les référents » d'un référentiel (ou d'un plan)."""
+
+    permission_classes = [IsAuthenticated, IsSuperAdmin]
+
+    @extend_schema(tags=['administration'], summary="Référentiels : relancer les référents (#921)",
+                   request=RelanceDemandeSerializer,
+                   responses={200: RelanceReponseSerializer,
+                              404: OpenApiResponse(description="Référentiel inconnu")})
+    def post(self, request, code):
+        data = RelanceDemandeSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        code = code.upper()
+        try:
+            passage, objets = _en_attente(code)
+        except (KeyError, *ERREURS):
+            return Response({'detail': "Référentiel inconnu."}, status=status.HTTP_404_NOT_FOUND)
+        if passage is None:
+            return Response({'destinataires': 0})
+        if data.validated_data.get('plan'):
+            objets = objets.filter(plan_id=data.validated_data['plan'])
+        if code == TYPES_ACTION:
+            n = ra.relancer_referents(passage, objets, titre="Rappel : types d'action à actualiser")
+        else:
+            libelle = moteur.referentiel(code).libelle
+            n = ra.relancer_referents(
+                passage, objets, titre=f"Rappel : {libelle}, éléments à actualiser",
+                quoi="élément(s)", attente="le choix de leur nouveau code", sujet=f"{libelle} — ")
+        return Response({'destinataires': n})
 
 
 class PassageReferentielView(APIView):

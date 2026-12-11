@@ -173,7 +173,7 @@ La colonne `rattachements` porte les objets de référentiel attachés à l'obje
 | Éléments géologiques | `CorEnjeuGeologie`, `CorIndicateurGeologie` (nom + `id_inpg`) |
 | Protocoles standardisés | `SuiviInventaire.protocoles` — `nom_protocole` et `protocole_campanule_nom` |
 | Référence PressRef | `Pression.id_type_pression` (nomenclature `TYPE_PRESSION`) et `id_pressref` |
-| Catégorie et type d'action | `CATEGORIE_ACTION_RESERVE` et `TYPE_ACTION` |
+| Catégorie et types d'action | `CATEGORIE_ACTION_RESERVE`, `TYPE_ACTION` du type principal et des types complémentaires (libellé), et leurs précisions de niveau 4 Gestref (`precisions_du_type()`, #914) |
 
 Ces rattachements étant dans `search_titre`, chercher « STOC » remonte les
 actions qui **appliquent** ce protocole et pas seulement celles qui le nomment ;
@@ -429,7 +429,7 @@ reprend. Pour une nouvelle version des extracteurs, incrémenter
 | Organismes gestionnaires | `organisme_ids` — gestionnaires des sites du plan (`cor_ep_og`) |
 | Types d'aires protégées | `type_site_codes` — nomenclature `Espace naturel` (RNN, RNR, PNR, ENS…) |
 | Enjeux : écologiques / socio-économiques | `sous_type` d'une ligne `enjeu` (`ecologique` / `socioeco`) |
-| Indicateurs : état / pression / réponse | `sous_type` d'une ligne `indicateur` (nomenclature `TYPE_INDICATEUR`) |
+| Indicateurs : état / pression / réponse | `sous_type` d'une ligne `indicateur` : type saisi (nomenclature `TYPE_INDICATEUR`), sinon déduit de la place de l'indicateur (`sorte_indicateur()`) — un indicateur créé à l'écran n'a pas de type |
 | Objectifs : opérationnels / à long terme | `type_contenu` (`objectif_op` / `objectif_lt`) |
 | Actions de gestion | `sous_type` d'une ligne `action` (nomenclature `CATEGORIE_ACTION_RESERVE` : SP, CS, EI, IP…) |
 | Statut du plan de gestion | `statut_pg` + `annee_debut` / `annee_fin` / `annees_extension` (« en cours » = plan validé dont l'année courante est dans la période, prolongation comprise — #676) |

@@ -68,6 +68,22 @@
   }
 }
 
+// #921 — vue de suivi : plans en attente d'un choix.
+.attente {
+  margin-top: $spacing-sm;
+}
+
+.attente-entete {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: $spacing-sm;
+
+  h3 {
+    margin: 0;
+  }
+}
+
 .version {
   padding: $spacing-sm 0;
   border-top: 1px solid $gray-lighter;

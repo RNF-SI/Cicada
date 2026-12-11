@@ -234,9 +234,9 @@ class SuiviInventaire(models.Model):
         default='',
         help_text=_("Cible secondaire du suivi/inventaire")
     )
-    habitat_ref = models.CharField(
+    # Texte sans limite : la liste grandit avec les habitats cités.
+    habitat_ref = models.TextField(
         _("Référentiel habitat"),
-        max_length=500,
         blank=True,
         default='',
         help_text=_("Référentiel habitat associé (noms, conservé pour l'affichage hérité)")
@@ -321,9 +321,10 @@ class SuiviInventaire(models.Model):
         default='',
         help_text=_("Cible principale (mnémonique nomenclature CIBLE_SUIVI)")
     )
-    taxon_taxref = models.CharField(
+    # JSON [{cd_nom, nom_complet}…] (#563) : texte sans limite, 255 caractères
+    # ne tenaient pas quatre taxons.
+    taxon_taxref = models.TextField(
         _("Taxon - Taxref"),
-        max_length=255,
         blank=True,
         default='',
         help_text=_("Référence taxon dans Taxref")
@@ -766,6 +767,14 @@ class Operation(models.Model):
     # Audit
     date_ajout = models.DateTimeField(_("Date d'ajout"), auto_now_add=True)
     date_maj = models.DateTimeField(_("Date de modification"), auto_now=True)
+    # #930 — dernière fois que la programmation de l'action (mode de
+    # ventilation, cases du tableau, années) a été enregistrée par le
+    # formulaire ou un import. `date_maj`, lui, bouge aussi quand on lie
+    # l'action à un indicateur : il ne dit pas quel paramétrage reprendre pour
+    # une nouvelle action (`ventilation-defaults`). Vide avant #930.
+    date_maj_programmation = models.DateTimeField(
+        _("Programmation enregistrée le"), null=True, blank=True, editable=False,
+    )
     id_utilisateur_ajout = models.ForeignKey(
         'users.Role',
         on_delete=models.PROTECT,

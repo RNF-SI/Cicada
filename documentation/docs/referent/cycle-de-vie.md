@@ -21,7 +21,7 @@ Des étiquettes peuvent s'ajouter au statut :
 
 !!! tip "Un plan remis en brouillon garde son suivi"
 
-    Un élément de l'arborescence qui porte du suivi saisi ne peut pas être supprimé, même sur un plan remis en brouillon : voir [§ 4.5.1](enjeux.md#451-supprimer-un-élément-qui-porte-du-suivi). Pour retravailler en profondeur un plan déjà suivi, préférez « Créer une nouvelle version ».
+    Supprimer un élément de l'arborescence qui porte du suivi saisi efface ce suivi, définitivement, après une confirmation qui le liste : voir [§ 4.5.1](enjeux.md#451-supprimer-un-élément-qui-porte-du-suivi). Pour retravailler en profondeur un plan déjà suivi, préférez « Créer une nouvelle version ».
 
 Selon le statut et vos droits, vous disposez d'**actions de cycle de vie** :
 

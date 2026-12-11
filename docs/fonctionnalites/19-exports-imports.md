@@ -50,6 +50,12 @@ Une seule action : `GET /api/plans/operations/{id}/export-fiche-xlsx/`, `export-
 - **Aucune cellule n'est une formule** : chaque classeur passe par `neutraliser_formules()` (`export_theme.py`) avant d'être écrit. Un libellé saisi « =HYPERLINK(…) » deviendrait sinon une formule active chez celui qui ouvre l'export. Les exports n'écrivent aucune formule volontaire.
 - La couleur des en-têtes suit le réglage de l'instance (`SiteConfiguration.export_color`, voir [11. Configuration](11-configuration.md)).
 
+#### Arborescence (présentation)
+
+Un onglet par enjeu et par FCR (`build_presentation_workbook()`), une ligne par action sous sa métrique ; une action rattachée à une métrique et à son indicateur ne sort qu'une fois, et la grille de lecture suit les lignes de ses métriques.
+
+- **Indicateurs de réponse** (#937) : chacun est écrit en face de **son** action (`_lignes_avec_reponses()`), jamais dans une case fusionnée sur tout le niveau d'exigence ou le résultat attendu. Une action qui en a plusieurs les réunit dans sa case (« ; »). Ils sont lus pour tout le plan (`reponses_par_action()`) : une action rattachée à des métriques de plusieurs niveaux sort sur plusieurs lignes, et chacune porte ses indicateurs de réponse, même si un seul de ces niveaux les range. Un indicateur de réponse dont aucune action n'est affichée dans le plan garde une ligne à lui.
+
 #### Fiches de suivi (#727)
 
 Une fiche (onglet) par action dont le suivi est saisi l'année choisie (`build_fiche_suivi_workbook()`).
@@ -57,6 +63,7 @@ Une fiche (onglet) par action dont le suivi est saisi l'année choisie (`build_f
 - En tête : rappel de l'indicateur d'état / de pression et de l'objectif, libellés selon la branche (`cadre_labels()`, #766).
 - Opérateurs et financeurs **réalisés** seuls. La ligne « Financeurs » nomme ceux prévus par l'action puis ceux ajoutés au suivi de l'année, même sans montant (`_financeurs_de_l_annee()`). L'ancien texte libre `financeurs_realises` n'est lu que pour les suivis antérieurs.
 - Prévu / réalisé : temps par poste, budget par poste de dépense (`_budget_postes()`, partagé avec l'onglet « Détail par action » des exports de suivi).
+- « Financement par financeur » : prévu global de l'action et réalisé de l'année ; quand l'ajustement de l'année prévoit des montants par financeur, une colonne « Prévu ajusté » s'intercale et un financeur prévu par le seul ajustement a sa ligne (`_financeurs_avec_ajustement()`, #915).
 - Résultat de l'indicateur : mesure de l'année, à défaut la dernière antérieure (`_mesure_au_plus_tard()`), rangée dans la colonne de son score.
 - Carte : emprise prévue et réalisée (`_geom_png(prevu, realise=…)`).
 
@@ -71,6 +78,7 @@ Une fiche (onglet) par action dont le suivi est saisi l'année choisie (`build_f
 - Plan **en brouillon** et droit d'écrire dans **ce** plan (`PeutEcrireLePlan` + `CanModifyOnlyDraftPlan` sur les `POST`, validation comprise) : référents du plan, admin d'un organisme gestionnaire, RP, super admin.
 - Chaque import passe d'abord par une **validation** qui n'écrit rien (rapport d'erreurs et d'avertissements, `…/validate/`), puis s'exécute dans **une transaction** : une erreur et rien n'est écrit (400, rapport joint).
 - Les classeurs **exemples** (`example-arborescence-xlsx`, `example-actions-xlsx`) sont fictifs et indépendants d'un plan.
+- **Le plan lui-même n'est dans aucun classeur** : nom, période, rang, sites et référents se saisissent à sa création. Reprendre un plan d'une autre instance enchaîne donc l'import des sites ([15. Import en masse](15-import-masse.md)), la création du plan, puis les deux classeurs. Parcours : notice référent, [§ 4.3.2](../../documentation/docs/referent/parametrage.md#432-importer-un-plan-depuis-un-fichier-excel). Un export et un import du plan complet en un seul fichier restent à faire (#912).
 
 #### 1. Contenu du plan (arborescence, #787)
 
@@ -93,7 +101,8 @@ Une fiche (onglet) par action dont le suivi est saisi l'année choisie (`build_f
 - **Type d'action** écrit `CODE — libellé` (`libelle_type_action()`). À l'import (`ResolveurTypesImport`) :
   - type d'une version antérieure → converti par la table de la version en service : sûre / probable → équivalent ; à arbitrer → gardé et « à actualiser », inscrit dans le passage en service (`journaliser_import()`) ;
   - code et libellé en désaccord → le libellé est suivi (un même code peut changer de sens d'une version à l'autre, voir [20. Référentiels](20-referentiels.md)) ;
-  - type inconnu → erreur.
+  - ni code ni libellé reconnus, mais un libellé de niveau 4 de Gestref (« Suivis piézométriques », parenthèse facultative) → le type actif qui le porte dans ses précisions, s'il est **seul** à le porter (#914, `_par_precision()`) ;
+  - type inconnu, ou précision portée par plusieurs types → erreur.
 - **Référentiel de la structure** (#770) : colonne « type d'action (référentiel de la structure) », utilisée seulement si la colonne Gestref est vide ; une valeur sans équivalent est une erreur. L'étape « Correspondance avec Gestref » (*Paramètres › Import*) envoie les choix dans le champ `appariements` (JSON `{valeur: id}`). Ils sont gardés **par organisme** (gestionnaire du site principal, à défaut celui de l'utilisateur) dans `AppariementTypeAction` et proposés aux imports suivants (`apps/plans/appariements_types_action.py`).
 
 Import en masse de sites : voir [15. Import en masse](15-import-masse.md).

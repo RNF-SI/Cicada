@@ -15,6 +15,20 @@ export interface FournisseurIdentite {
   scopes: string;
   role_requis: string;
   nouveaux_comptes: 'refuser' | 'creer';
+  /** Un compte sans organisme reçoit, une fois, celui que transmet le fournisseur. */
+  reprendre_organisme: boolean;
+  /** Créer l'organisme transmis quand CICADA ne le connaît pas. */
+  creer_organismes: boolean;
+  /** Le compte est rattaché, une seule fois, aux sites que transmet le fournisseur. */
+  reprendre_sites: boolean;
+  /** Revendication du jeton qui liste les sites (« groups »). */
+  revendication_sites: string;
+  /** Forme d'une valeur qui rattache à un site ; {code} tient la place du code. */
+  modele_site: string;
+  /** Forme d'une valeur qui nomme référent ; vide = aucun référent par le fournisseur. */
+  modele_site_referent: string;
+  /** Champ du site auquel le code est comparé. */
+  champ_site: 'id_local' | 'id_inpn';
   deconnexion_fournisseur: boolean;
   actif: boolean;
   ordre: number;

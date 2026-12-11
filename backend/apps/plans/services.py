@@ -423,12 +423,13 @@ class PlanDuplicationService:
             ObjectifLongTerme, NiveauExigence,
             ObjectifOperationnel, ResultatAttendu,
             CorEnjeuTaxon, CorEnjeuHabitat, CorEnjeuGeologie,
-            CorFacteurEnjeu, CorOoEnjeu,
+            CorFacteurEnjeu, CorOoEnjeu, CorPressionFacteur,
         )
         from .models_indicateurs import (
             Indicateur, Metrique, MetriqueScoreBlock,
-            CorIndicateurGeologie,
+            CorIndicateurGeologie, CorIndicateurNe, CorIndicateurRa,
         )
+        from .models_enjeux import CorRaOo
 
         dup = PlanDuplicationService._dup
         indicateur_map = {}
@@ -442,10 +443,15 @@ class PlanDuplicationService:
         #   - OO partagé       → M2M `pressions`, un même OO pouvant être
         #     rattaché aux pressions de DEUX facteurs, donc de deux enjeux.
         facteur_map = {}
+        pression_map = {}  # #932 — pour reposer les liens pression ↔ facteur
         oo_map = {}
         # #552 — ancien enjeu → nouvel enjeu, pour recopier l'ordre des OO
         # propre à chaque enjeu (CorOoEnjeu) une fois tous les OO créés.
         enjeu_map = {}
+        # #942 — RA et niveaux d'exigence copiés, pour reposer les partages
+        # #585 (un RA sous plusieurs OO, un indicateur sous plusieurs NE / RA).
+        ra_map = {}
+        ne_map = {}
 
         def _copy_indicateur(old_ind, **parent_override):
             # #803 — `origine` relie la copie à l'original : le suivi (mesures,
@@ -468,6 +474,26 @@ class PlanDuplicationService:
                     new_blk = dup(blk, user, id_metrique=new_met)
                     new_blk.save()
             return new_ind
+
+        def _copy_oo(old_oo):
+            """Copie un OO une seule fois (#552), avec ses RA et leurs indicateurs.
+
+            Le rattachement direct à un enjeu / FCR (#337) est reposé après la
+            boucle, quand tous les enjeux sont copiés : laissé tel quel, la copie
+            pointerait sur le FCR du plan source (#931).
+            """
+            if old_oo.id_oo in oo_map:
+                return oo_map[old_oo.id_oo]
+            new_oo = dup(old_oo, user, id_enjeu=None)
+            new_oo.save()
+            oo_map[old_oo.id_oo] = new_oo
+            for old_ra in ResultatAttendu.objects.filter(id_oo=old_oo):
+                new_ra = dup(old_ra, user, id_oo=new_oo)
+                new_ra.save()
+                ra_map[old_ra.pk] = new_ra
+                for old_ind in Indicateur.objects.filter(id_resultat_attendu=old_ra):
+                    _copy_indicateur(old_ind, id_ne=None, id_resultat_attendu=new_ra)
+            return new_oo
 
         for old_enjeu in Enjeu.objects.filter(id_pg_id=source_plan_id):
             new_enjeu = dup(old_enjeu, user, id_pg=new_plan, slug='')
@@ -518,19 +544,11 @@ class PlanDuplicationService:
                 for old_pr in Pression.objects.filter(id_facteur_influence=old_fi):
                     new_pr = dup(old_pr, user, id_facteur_influence=new_fi)
                     new_pr.save()
+                    new_pr.types_pression_complementaires.set(  # #929
+                        old_pr.types_pression_complementaires.all())
+                    pression_map[old_pr.pk] = new_pr
                     for old_oo in old_pr.objectifs_operationnels.all():
-                        if old_oo.id_oo not in oo_map:
-                            new_oo = dup(old_oo, user)
-                            new_oo.save()
-                            oo_map[old_oo.id_oo] = new_oo
-                            for old_ra in ResultatAttendu.objects.filter(id_oo=old_oo):
-                                new_ra = dup(old_ra, user, id_oo=new_oo)
-                                new_ra.save()
-                                for old_ind in Indicateur.objects.filter(id_resultat_attendu=old_ra):
-                                    _copy_indicateur(
-                                        old_ind, id_ne=None, id_resultat_attendu=new_ra
-                                    )
-                        oo_map[old_oo.id_oo].pressions.add(new_pr)
+                        _copy_oo(old_oo).pressions.add(new_pr)
 
             # OLT → Niveaux d'exigence → Indicateurs
             for old_olt in ObjectifLongTerme.objects.filter(id_enjeu=old_enjeu):
@@ -539,8 +557,33 @@ class PlanDuplicationService:
                 for old_ne in NiveauExigence.objects.filter(id_olt=old_olt):
                     new_ne = dup(old_ne, user, id_olt=new_olt)
                     new_ne.save()
+                    ne_map[old_ne.pk] = new_ne
                     for old_ind in Indicateur.objects.filter(id_ne=old_ne):
                         _copy_indicateur(old_ind, id_ne=new_ne, id_resultat_attendu=None)
+
+        # #932 — pressions liées à d'autres facteurs : le lien suit, entre les
+        # copies, quand la pression et le facteur ont tous deux été copiés.
+        for cor in CorPressionFacteur.objects.filter(
+            id_pression_id__in=pression_map.keys(),
+            id_facteur_influence_id__in=facteur_map.keys(),
+        ):
+            CorPressionFacteur.objects.get_or_create(
+                id_pression=pression_map[cor.id_pression_id],
+                id_facteur_influence=facteur_map[cor.id_facteur_influence_id],
+                defaults={'ordre': cor.ordre},
+            )
+
+        # #337 / #931 — OO rattachés directement à un enjeu / FCR, sans pression :
+        # aucun facteur n'y mène, la boucle ci-dessus ne les rencontre pas. Ceux
+        # qui ont aussi une pression sont déjà copiés : seul le lien est reposé.
+        if copy_sub_elements and enjeu_map:
+            directs = ObjectifOperationnel.objects.filter(
+                id_enjeu_id__in=enjeu_map.keys()
+            ).order_by('ordre', 'id_oo')
+            for old_oo in directs:
+                new_oo = _copy_oo(old_oo)
+                new_oo.id_enjeu = enjeu_map[old_oo.id_enjeu_id]
+                new_oo.save(update_fields=['id_enjeu'])
 
         # #552 — Ordre des OO propre à chaque enjeu (CorOoEnjeu). Recopié en
         # dernier, une fois OO et enjeux créés, via les deux maps. Sans ça, une
@@ -554,6 +597,25 @@ class PlanDuplicationService:
                     CorOoEnjeu.objects.create(
                         id_oo=new_oo, id_enjeu=new_enjeu, ordre=cor.ordre,
                     )
+
+        # #942 — Partages #585 : la copie n'a créé que le lien au porteur (à
+        # l'enregistrement). Les autres liens, et l'ordre propre à chaque
+        # parent, sont reposés entre les copies.
+        for modele, enfant, parent, enfants, parents in (
+            (CorRaOo, 'id_ra', 'id_oo', ra_map, oo_map),
+            (CorIndicateurNe, 'id_indicateur', 'id_ne', indicateur_map, ne_map),
+            (CorIndicateurRa, 'id_indicateur', 'id_resultat_attendu', indicateur_map, ra_map),
+        ):
+            if not enfants or not parents:
+                continue
+            for cor in modele.objects.filter(**{f'{enfant}_id__in': list(enfants)}):
+                nouveau_parent = parents.get(getattr(cor, f'{parent}_id'))
+                if nouveau_parent is None:
+                    continue
+                modele.objects.update_or_create(
+                    **{enfant: enfants[getattr(cor, f'{enfant}_id')], parent: nouveau_parent},
+                    defaults={'ordre': cor.ordre},
+                )
 
         return indicateur_map, metrique_map
 

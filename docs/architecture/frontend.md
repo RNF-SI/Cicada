@@ -84,7 +84,7 @@ Une règle utilisée par plus d'un écran va dans `shared/utils/` (fonction pure
 | seule la dernière demande compte (`DerniereDemande.lancer()` : un changement de filtre annule la requête précédente, une réponse en retard n'écrase plus la plus récente, #861) | `shared/utils/derniere-demande.ts` | — |
 | export CSV des tableaux affichés (`;`, BOM UTF-8, formules neutralisées) | `shared/utils/csv-export.ts` | — |
 | catalogue des exports d'un plan (page Exports et bouton « Générer ») | `features/plans/exports/plan-exports.catalog.ts` | actions `export-*` de `PlanGestionViewSet` |
-| refus d'une suppression qui emporterait du suivi (409 `porte_du_suivi`) | `ouvrirSiSuppressionRefusee()` (`shared/components/modals/suppression-refusee-dialog/`) | `apps/plans/suivi_porte.py` |
+| suppression qui emporterait du suivi (409 `porte_du_suivi`) : confirmation puis rejeu (#919), ou refus | `suiviEmporteInterceptor` (`core/interceptors/`), `ouvrirSiSuppressionRefusee()` (`shared/components/modals/suppression-refusee-dialog/`) | `apps/plans/suivi_porte.py` |
 | référence d'un plan d'exploration (`referencePlan()`, `instance:slug`) et noms des structures | `core/models/exploration.model.ts` | — |
 
 ## 6. Appels à l'API

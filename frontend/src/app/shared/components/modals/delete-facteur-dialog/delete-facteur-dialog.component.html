@@ -1,8 +1,8 @@
-<h2 mat-dialog-title>{{ 'enjeux.facteurInfluence.deleteDialog.title' | translate }}</h2>
+<h2 mat-dialog-title>{{ (cle + '.title') | translate }}</h2>
 
 <mat-dialog-content>
   <p class="dialog-subtitle">
-    {{ 'enjeux.facteurInfluence.deleteDialog.subtitle' | translate:{ libelle: data.libelle, count: data.nbEnjeux } }}
+    {{ (cle + '.subtitle') | translate:{ libelle: data.libelle, count: data.nbEnjeux } }}
   </p>
 
   <div class="choice-list">
@@ -14,8 +14,8 @@
         <span class="radio-dot" [class.active]="mode() === 'unlink'"></span>
       </div>
       <div class="choice-content">
-        <span class="choice-label">{{ 'enjeux.facteurInfluence.deleteDialog.unlinkLabel' | translate:{ enjeu: data.enjeuLibelle } }}</span>
-        <span class="choice-description">{{ 'enjeux.facteurInfluence.deleteDialog.unlinkDescription' | translate }}</span>
+        <span class="choice-label">{{ (cle + '.unlinkLabel') | translate:{ enjeu: data.enjeuLibelle } }}</span>
+        <span class="choice-description">{{ (cle + '.unlinkDescription') | translate }}</span>
       </div>
     </button>
 
@@ -27,8 +27,8 @@
         <span class="radio-dot" [class.active]="mode() === 'delete'"></span>
       </div>
       <div class="choice-content">
-        <span class="choice-label">{{ 'enjeux.facteurInfluence.deleteDialog.deleteLabel' | translate:{ count: data.nbEnjeux } }}</span>
-        <span class="choice-description">{{ 'enjeux.facteurInfluence.deleteDialog.deleteDescription' | translate }}</span>
+        <span class="choice-label">{{ (cle + '.deleteLabel') | translate:{ count: data.nbEnjeux } }}</span>
+        <span class="choice-description">{{ (cle + '.deleteDescription') | translate }}</span>
       </div>
     </button>
   </div>
@@ -40,11 +40,11 @@
   </button>
   @if (mode() === 'delete') {
     <button mat-flat-button color="warn" data-testid="facteur-delete-confirm" (click)="confirm()">
-      {{ 'enjeux.facteurInfluence.deleteDialog.confirmDelete' | translate }}
+      {{ (cle + '.confirmDelete') | translate }}
     </button>
   } @else {
     <button mat-flat-button color="primary" data-testid="facteur-delete-confirm" (click)="confirm()">
-      {{ 'enjeux.facteurInfluence.deleteDialog.confirmUnlink' | translate }}
+      {{ (cle + '.confirmUnlink') | translate }}
     </button>
   }
 </mat-dialog-actions>

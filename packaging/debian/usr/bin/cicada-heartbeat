@@ -27,6 +27,9 @@ LOG_FILE = "/var/log/cicada-maint/heartbeat.log"
 # toutes les 5 min par le worker, #844) et sauvegardes (#845).
 BATTEMENT_FILE = "/var/log/cicada/battement-taches"
 BACKUPS_FILE = "/var/lib/cicada/updates/backups.json"
+# Structure et contact donnés à l'installation, que le suivi n'a pas reçus
+# (injoignable ce jour-là) : écrit par l'installateur, renvoyé ici.
+DECLARATION_FILE = "/var/lib/cicada/declaration_en_attente.json"
 SEUIL_BATTEMENT_MINUTES = 15
 SAUVEGARDE_ALERTE_HEURES = 48
 
@@ -170,6 +173,44 @@ def etat_instance():
         return None
 
 
+def envoyer_declaration_en_attente(tracking_url, token):
+    """Renvoie au suivi la structure et le contact donnés à l'installation,
+    s'il ne les a pas reçus ce jour-là. Sans cela, l'instance enregistrée par
+    ce heartbeat restait anonyme pour de bon. Jamais d'exception, et jamais le
+    contenu dans le journal : ce sont des données personnelles."""
+    path = Path(DECLARATION_FILE)
+    try:
+        declaration = json.loads(path.read_text())
+    except FileNotFoundError:
+        return
+    except (OSError, ValueError):
+        declaration = None
+    if not isinstance(declaration, dict):
+        logger.error("Déclaration en attente illisible : abandonnée")
+        path.unlink(missing_ok=True)
+        return
+    try:
+        response = requests.patch(
+            f"{tracking_url}/instances/me/",
+            json=declaration,
+            headers={'X-Instance-Token': token},
+            timeout=10,
+        )
+    except requests.exceptions.RequestException as e:
+        logger.warning(f"Déclaration de la structure non transmise, nouvel essai au prochain passage : {e}")
+        return
+    if response.status_code == 200:
+        path.unlink(missing_ok=True)
+        logger.info("Déclaration de la structure transmise à l'API de suivi")
+    elif response.status_code == 400:
+        # Refusée telle quelle (adresse invalide…) : la renvoyer n'y changera
+        # rien. Elle se refait dans Administration › Mise à jour.
+        path.unlink(missing_ok=True)
+        logger.error("Déclaration de la structure refusée par l'API de suivi : abandonnée")
+    else:
+        logger.warning(f"Déclaration de la structure non transmise (HTTP {response.status_code}), nouvel essai au prochain passage")
+
+
 def post_heartbeat(tracking_url, token, version):
     corps = {'version': version}
     etat = etat_instance()
@@ -214,6 +255,11 @@ def send_heartbeat():
 
         if data.get('update_available'):
             logger.warning(f"Mise à jour disponible: {data.get('latest_version')}")
+
+        try:
+            envoyer_declaration_en_attente(tracking_url, token)
+        except Exception as e:  # noqa: BLE001 — le heartbeat, lui, a réussi
+            logger.error(f"Déclaration de la structure : {type(e).__name__}")
 
         return True
 

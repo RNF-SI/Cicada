@@ -22,6 +22,7 @@ pytest_plugins = ['tests.factories']
 # (`t_roles_groups` → `auth_group`) bloque le TRUNCATE. Avec
 # `serialized_rollback=True`, les tables qualifiées sont vidées aussi.
 from django.core.management.commands.flush import Command as _FlushCommand  # noqa: E402
+from django.db.backends.base.creation import BaseDatabaseCreation as _Creation  # noqa: E402
 
 _flush_d_origine = _FlushCommand.handle
 
@@ -38,14 +39,29 @@ def _flush_en_cascade(self, *args, **options):
 def _vider_tables_qualifiees(alias):
     """`flush` ne voit que les tables au nom nu du `search_path` : celles de
     CICADA, qualifiées par leur schéma (`"utilisateurs"."t_roles"`), gardaient
-    les données du test. Elles sont vidées, puis les données des migrations
-    sont rechargées aussitôt — le test suivant, transactionnel ou non, repart
-    de la base de début de session."""
-    from django.apps import apps
+    les données du test. Les données des migrations sont rechargées aussitôt
+    (la restauration vide d'abord ces tables) — le test suivant,
+    transactionnel ou non, repart de la base de début de session."""
     from django.db import connections
     connection = connections[alias]
+    contenu = getattr(connection, '_test_serialized_contents', None)
+    if contenu:
+        connection.creation.deserialize_db_from_string(contenu)
+    else:
+        _vider_avant_restauration(connection)
+
+
+def _vider_avant_restauration(connection):
+    """Vide ce que la restauration sérialisée va réécrire. Après un test
+    transactionnel sans `serialized_rollback`, `flush` a laissé les content
+    types recréés par `post_migrate` sous de nouveaux identifiants, et les
+    tables qualifiées pleines : la restauration se heurtait à l'unicité
+    (`admin.logentry` déjà présent). Les permissions et tout ce qui désigne un
+    content type partent avec lui (CASCADE), la restauration les réécrit."""
+    from django.apps import apps
     tables = sorted({m._meta.db_table for m in apps.get_models(include_auto_created=True)
                      if '.' in m._meta.db_table and m._meta.managed})
+    tables.append('django_content_type')
     with connection.cursor() as cur:
         existantes = []
         for table in tables:
@@ -54,12 +70,18 @@ def _vider_tables_qualifiees(alias):
                 existantes.append(table)
         if existantes:
             cur.execute(f"TRUNCATE {', '.join(existantes)} CASCADE")
-    contenu = getattr(connection, '_test_serialized_contents', None)
-    if contenu:
-        connection.creation.deserialize_db_from_string(contenu)
+
+
+_restauration_d_origine = _Creation.deserialize_db_from_string
+
+
+def _restaurer_sur_base_videe(self, data):
+    _vider_avant_restauration(self.connection)
+    return _restauration_d_origine(self, data)
 
 
 _FlushCommand.handle = _flush_en_cascade
+_Creation.deserialize_db_from_string = _restaurer_sur_base_videe
 
 
 @pytest.fixture(scope='session', autouse=True)

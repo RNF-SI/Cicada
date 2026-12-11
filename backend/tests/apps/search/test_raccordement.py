@@ -320,8 +320,10 @@ class TestDemandeAdhesion:
     def test_suivi_injoignable(self, admin_client):
         import requests
 
+        # #923 — connexion jamais établie : rien n'a pu partir. Une réponse
+        # perdue en route garde au contraire la demande (état incertain).
         with patch('apps.search.raccordement.requests.post',
-                   side_effect=requests.ConnectionError('non')):
+                   side_effect=requests.ConnectTimeout('non')):
             rep = admin_client.post(URL_RACCORDEMENT + 'adhesion/', CONTACT, format='json')
         assert rep.status_code == 400
         assert rep.json()['erreur'] == 'suivi_indisponible'
@@ -737,17 +739,27 @@ class TestConfirmation:
 
     def test_reponse_inattendue_du_suivi(self, admin_client):
         adhesion_code_envoye()
-        poster, _ = suivi_confirmation(500, {'erreur': 'autre_chose'})
+        poster, _ = suivi_confirmation(400, {'erreur': 'autre_chose'})
         with patch('apps.search.raccordement.requests.post', side_effect=poster):
             rep = admin_client.post(URL_CONFIRMATION, {'code': CODE}, format='json')
         assert rep.json()['erreur'] == 'suivi_indisponible'
+
+    def test_erreur_du_suivi_le_code_a_peut_etre_ete_accepte(self, admin_client):
+        """#923 — un 5xx peut suivre l'enrôlement : l'état est relu."""
+        adhesion_code_envoye()
+        poster, _ = suivi_confirmation(500, {'erreur': 'autre_chose'})
+        with patch('apps.search.raccordement.requests.post', side_effect=poster), \
+                patch('apps.search.raccordement.requests.get',
+                      return_value=reponse(200, {'statut': 'code_envoye'})):
+            rep = admin_client.post(URL_CONFIRMATION, {'code': CODE}, format='json')
+        assert rep.json()['erreur'] == 'reponse_non_recue'
 
     def test_suivi_injoignable(self, admin_client):
         import requests
 
         adhesion_code_envoye()
         with patch('apps.search.raccordement.requests.post',
-                   side_effect=requests.ConnectionError('non')):
+                   side_effect=requests.ConnectTimeout('non')):
             rep = admin_client.post(URL_CONFIRMATION, {'code': CODE}, format='json')
         assert rep.json()['erreur'] == 'suivi_indisponible'
 

@@ -9,7 +9,7 @@ import { RouterTestingModule } from '@angular/router/testing';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateModule, TranslateLoader, TranslateService } from '@ngx-translate/core';
-import { Observable, of, throwError, Subject } from 'rxjs';
+import { EMPTY, Observable, of, throwError, Subject } from 'rxjs';
 
 import { EnjeuxListComponent } from './enjeux-list.component';
 import { EnjeuService } from '../../../../core/services/enjeu.service';
@@ -302,6 +302,9 @@ describe('EnjeuxListComponent', () => {
       updateFacteurInfluence: jest.fn().mockReturnValue(of({ id_facteur_influence: 101, id_enjeu: 1, libelle: 'Modifié', date_ajout: '', date_maj: '' })),
       deleteFacteurInfluence: jest.fn().mockReturnValue(of(void 0)),
       unlinkFacteurFromEnjeu: jest.fn().mockReturnValue(of(void 0)),
+      unlinkPressionFromFacteur: jest.fn().mockReturnValue(of(void 0)),
+      linkPressionToFacteur: jest.fn().mockReturnValue(of({})),
+      copyPressionToFacteur: jest.fn().mockReturnValue(of({})),
       // Pressions
       createPression: jest.fn().mockReturnValue(of({ id_pression: 888, id_facteur_influence: 101, libelle: 'Nouvelle', date_ajout: '', date_maj: '' })),
       updatePression: jest.fn().mockReturnValue(of({ id_pression: 301, id_facteur_influence: 101, libelle: 'Modifiée', date_ajout: '', date_maj: '' })),
@@ -1028,6 +1031,129 @@ describe('EnjeuxListComponent', () => {
     });
   });
 
+  describe('pastille « métrique associée » : aller à la métrique', () => {
+    beforeEach(() => {
+      setup();
+      // Le défilement attend le rendu par minuterie : inutile ici.
+      jest.useFakeTimers();
+      (router.navigate as jest.Mock).mockClear();
+    });
+    afterEach(() => jest.useRealTimers());
+
+    /** Métrique 9901 sous l'enjeu affiché (OO → RA), 9902 sous un autre enjeu (OLT → NE). */
+    function semer(): void {
+      const affiche = JSON.parse(JSON.stringify(mockEnjeu1));
+      affiche.facteurs_influence[0].pressions[0].objectifs_operationnels[0]
+        .resultats_attendus[0].indicateurs = [
+          { id_indicateur: 8801, metriques: [{ id_metrique: 9901 }] },
+        ];
+      const autre = JSON.parse(JSON.stringify(mockEnjeu2));
+      autre.objectifs_long_terme = [{
+        id_olt: 601,
+        niveaux_exigence: [{
+          id_ne: 771,
+          indicateurs: [{ id_indicateur: 8802, metriques: [{ id_metrique: 9902 }] }],
+        }],
+      }];
+      component.planEnjeuxData.set({ ...mockPlanEnjeuxResponse, enjeux: [affiche, autre] });
+      component['selectedEnjeuSlug'].set('protection-zones-humides');
+    }
+
+    it('situe chaque métrique : enjeu affiché, autre enjeu, ou introuvable', () => {
+      semer();
+
+      expect(component.emplacementMetrique(9901)).toEqual({
+        slug: 'protection-zones-humides', libelle: 'Protection zones humides', ailleurs: false,
+      });
+      expect(component.emplacementMetrique(9902)).toEqual({
+        slug: 'biodiversite-aquatique', libelle: 'Biodiversité aquatique', ailleurs: true,
+      });
+      expect(component.emplacementMetrique(12345)).toBeNull();
+    });
+
+    it('dans l\'enjeu affiché : déplie les parents sans changer de page', () => {
+      semer();
+      component.expandedRaIds.set(new Set());
+
+      component.allerAMetrique(9901);
+
+      expect(router.navigate).not.toHaveBeenCalled();
+      expect(component.activeTab()).toBe('operations');
+      expect(component.expandedOoIds().has(1001)).toBe(true);
+      expect(component.expandedRaIds().has(1101)).toBe(true);
+      expect(component.expandedOoIndicateurIds().has(8801)).toBe(true);
+    });
+
+    it('dans un autre enjeu : ouvre cet enjeu, puis déplie jusqu\'à la métrique', async () => {
+      semer();
+      component.collapsedNeIds.set(new Set([771]));
+      (router.navigate as jest.Mock).mockImplementation(() => {
+        // La route fait de l'enjeu visé l'enjeu affiché.
+        component['selectedEnjeuSlug'].set('biodiversite-aquatique');
+        return Promise.resolve(true);
+      });
+
+      component.allerAMetrique(9902);
+      // Rien n'est déplié avant que la page de l'enjeu soit ouverte.
+      expect(component.expandedOltIds().has(601)).toBe(false);
+      await Promise.resolve();
+
+      expect(router.navigate).toHaveBeenCalledWith(['/plans', 'plan-test', 'enjeux', 'biodiversite-aquatique']);
+      expect(component.activeTab()).toBe('olt');
+      expect(component.expandedOltIds().has(601)).toBe(true);
+      expect(component.collapsedNeIds().has(771)).toBe(false);
+      expect(component.expandedIndicateurIds().has(8802)).toBe(true);
+    });
+
+    it('navigation refusée : aucune ancre ne reste en attente', async () => {
+      semer();
+      (router.navigate as jest.Mock).mockResolvedValue(false);
+
+      component.allerAMetrique(9902);
+      await Promise.resolve();
+
+      expect(component.pendingScrollToAnchor()).toBeNull();
+      expect(component.expandedOltIds().has(601)).toBe(false);
+    });
+  });
+
+  describe('enregistrement des métriques : suppression qui efface du suivi (#919)', () => {
+    beforeEach(() => setup());
+
+    const metrique = (id: number, extra: object = {}): any => ({
+      id_metrique: id, nom_metrique: `Métrique ${id}`, type_metrique: null, unite: '',
+      etat_reference: '', scores: {}, ...extra,
+    });
+
+    it('suppression non confirmée : la métrique est gardée, le reste est enregistré, sans message de refus', (done) => {
+      // La fenêtre de confirmation, annulée, termine l'appel sans réponse ni erreur.
+      mockEnjeuService.deleteMetrique = jest.fn().mockReturnValue(EMPTY);
+      mockEnjeuService.updateMetrique = jest.fn().mockReturnValue(of({ id_metrique: 2 }));
+      const gardee = metrique(1, { _deleted: true });
+      const modifiee = metrique(2);
+
+      component['enregistrerMetriques'](800, [gardee, modifiee]).subscribe((bilan: any) => {
+        expect(mockEnjeuService.updateMetrique).toHaveBeenCalled();
+        expect(gardee._deleted).toBe(false);
+        expect(bilan.supprimees.size).toBe(0);
+        expect(bilan.echecs).toEqual([]);
+        expect(bilan.refusSuppression).toBeUndefined();
+        done();
+      });
+    });
+
+    it('suppression confirmée : la métrique part', (done) => {
+      mockEnjeuService.deleteMetrique = jest.fn().mockReturnValue(of(null));
+      const supprimee = metrique(1, { _deleted: true });
+
+      component['enregistrerMetriques'](800, [supprimee]).subscribe((bilan: any) => {
+        expect(bilan.supprimees.has(supprimee)).toBe(true);
+        expect(bilan.echecs).toEqual([]);
+        done();
+      });
+    });
+  });
+
   // =========================================================================
   // Delete enjeu
   // =========================================================================
@@ -1252,6 +1378,131 @@ describe('EnjeuxListComponent', () => {
       });
     });
 
+    // #932 — Pression liée à plusieurs facteurs d'influence.
+    describe('codes PressRef complémentaires (#929)', () => {
+      const facteur: FacteurInfluence = {
+        id_facteur_influence: 101, id_enjeu: 1, libelle: 'Fréquentation', date_ajout: '', date_maj: '',
+      };
+      const opt = (id: number, code: string) =>
+        ({ id_nomenclature: id, cd_nomenclature: code, label: `Pression ${code}`, mnemonique: code }) as any;
+
+      beforeEach(() => component.pressrefOptions.set([opt(1, '1.1'), opt(2, '1.2'), opt(3, '2.1')]));
+
+      it('envoie les codes complémentaires à la création', () => {
+        component.startAddPression(101);
+        component.newPressionLibelle = 'Drainage';
+        component.onPressrefSelected(opt(1, '1.1'));
+        component.newPressrefComplementaires.set([2, 3]);
+        component.savePression(facteur);
+        expect(mockEnjeuService.createPression).toHaveBeenCalledWith(expect.objectContaining({
+          id_type_pression: 1, types_pression_complementaires: [2, 3],
+        }));
+      });
+
+      it('retire un complémentaire choisi ensuite comme principal', () => {
+        component.startAddPression(101);
+        component.newPressrefComplementaires.set([2, 3]);
+        component.onPressrefSelected(opt(2, '1.2'));
+        expect(component.newPressrefComplementaires()).toEqual([3]);
+      });
+
+      it('reprend les codes de la pression en modification et les renvoie', () => {
+        const pression = {
+          id_pression: 301, id_facteur_influence: 101, libelle: 'Drainage', id_type_pression: 1,
+          types_pression_complementaires: [3], date_ajout: '', date_maj: '',
+        } as Pression;
+        component.startEditPression(pression);
+        expect(component.editPressrefComplementaires()).toEqual([3]);
+        component.editPressrefComplementaires.set([3, 2]);
+        component.saveEditPression(pression);
+        expect(mockEnjeuService.updatePression).toHaveBeenCalledWith(301, expect.objectContaining({
+          id_type_pression: 1, types_pression_complementaires: [3, 2],
+        }));
+      });
+
+      it('vide la sélection à l\'abandon', () => {
+        component.startAddPression(101);
+        component.newPressrefComplementaires.set([2]);
+        component.cancelAddPression();
+        expect(component.newPressrefComplementaires()).toEqual([]);
+      });
+    });
+
+    describe('pression liée à plusieurs facteurs (#932)', () => {
+      const facteur: FacteurInfluence = {
+        id_facteur_influence: 101, id_enjeu: 1, libelle: 'Fréquentation', date_ajout: '', date_maj: '',
+      };
+      const liee = {
+        id_pression: 501, id_facteur_influence: 101, facteur_ids: [101, 102],
+        libelle: 'Piétinement', date_ajout: '', date_maj: '',
+      } as any;
+      const seule = { ...liee, id_pression: 502, facteur_ids: [101] };
+
+      function supprimer(pression: any, resultat: unknown): void {
+        const ref = { afterClosed: () => of(resultat) } as MatDialogRef<any>;
+        mockDialogOpen = jest.spyOn(MatDialog.prototype, 'open').mockReturnValue(ref);
+        component.deletePression(pression, facteur);
+      }
+
+      it('signale la pression liée', () => {
+        expect(component.isPressionShared(liee)).toBe(true);
+        expect(component.isPressionShared(seule)).toBe(false);
+      });
+
+      it('propose de la retirer du seul facteur affiché', () => {
+        supprimer(liee, { action: 'unlink' });
+        expect(mockDialogOpen.mock.calls[0][0]).toBe(DeleteFacteurDialogComponent);
+        expect(mockDialogOpen.mock.calls[0][1].data).toEqual(expect.objectContaining({
+          libelle: 'Piétinement', enjeuLibelle: 'Fréquentation', nbEnjeux: 2,
+          cle: 'enjeux.pression.deleteDialog',
+        }));
+        expect(mockEnjeuService['unlinkPressionFromFacteur']).toHaveBeenCalledWith(501, 101);
+        expect(mockEnjeuService.deletePression).not.toHaveBeenCalled();
+      });
+
+      it('la supprime partout sur demande', () => {
+        supprimer(liee, { action: 'delete' });
+        expect(mockEnjeuService.deletePression).toHaveBeenCalledWith(501);
+        expect(mockEnjeuService['unlinkPressionFromFacteur']).not.toHaveBeenCalled();
+      });
+
+      it('garde la confirmation simple pour une pression non liée', () => {
+        supprimer(seule, true);
+        expect(mockDialogOpen.mock.calls[0][0]).toBe(ConfirmDialogComponent);
+        expect(mockEnjeuService.deletePression).toHaveBeenCalledWith(502);
+      });
+
+      function partager(mode: 'link' | 'copy', resultat: unknown): any {
+        jest.spyOn(component as any, 'canEditPlan').mockReturnValue(true);
+        jest.spyOn(component as any, 'allEnjeuxAndFcr').mockReturnValue([
+          { id_enjeu: 1, libelle: 'Tourbière', facteurs_influence: [facteur] },
+          { id_enjeu: 2, libelle: 'Pelouses', facteurs_influence: [
+            { id_facteur_influence: 102, libelle: 'Surpâturage' },
+            { id_facteur_influence: 103, libelle: 'Abandon pastoral' },
+          ] },
+        ]);
+        const ref = { afterClosed: () => of(resultat) } as MatDialogRef<any>;
+        mockDialogOpen = jest.spyOn(MatDialog.prototype, 'open').mockReturnValue(ref);
+        component.openSharePression(liee, mode);
+        return mockDialogOpen.mock.calls[0][1].data;
+      }
+
+      it('lier : propose les facteurs où elle n\'est pas encore', () => {
+        const data = partager('link', { mode: 'link', targetParentId: 103 });
+        expect(data.elementType).toBe('pression');
+        expect(data.enjeux).toEqual([
+          { id_enjeu: 2, libelle: 'Pelouses', parents: [{ id: 103, libelle: 'Abandon pastoral' }] },
+        ]);
+        expect(mockEnjeuService['linkPressionToFacteur']).toHaveBeenCalledWith(501, 103);
+      });
+
+      it('copier : vers n\'importe quel facteur, y compris le sien', () => {
+        const data = partager('copy', { mode: 'copy', targetParentId: 101 });
+        expect(data.enjeux.flatMap((e: any) => e.parents.map((p: any) => p.id))).toEqual([101, 102, 103]);
+        expect(mockEnjeuService['copyPressionToFacteur']).toHaveBeenCalledWith(501, 101);
+      });
+    });
+
     it('should not call deleteFacteurInfluence when dialog cancelled', () => {
       const mockDialogRef = { afterClosed: () => of(false) } as MatDialogRef<any>;
       mockDialogOpen = jest.spyOn(MatDialog.prototype, 'open').mockReturnValue(mockDialogRef);
@@ -1405,6 +1656,8 @@ describe('EnjeuxListComponent', () => {
 
       expect(mockEnjeuService.createPression).toHaveBeenCalledWith({
         id_facteur_influence: 101,
+        // #929 — la liste des codes complémentaires est toujours envoyée.
+        types_pression_complementaires: [],
         libelle: 'Nouvelle pression',
         description: 'Desc',
       });
@@ -1498,6 +1751,7 @@ describe('EnjeuxListComponent', () => {
 
       expect(mockEnjeuService.updatePression).toHaveBeenCalledWith(301, {
         id_type_pression: null,
+        types_pression_complementaires: [],
         libelle: 'Pression modifiée',
         description: 'Nouvelle desc',
       });
@@ -2330,6 +2584,41 @@ describe('EnjeuxListComponent', () => {
 
     it('should return dash for no scores', () => {
       expect(component.getScoreRange({}, 1)).toBe('- - -');
+    });
+
+    describe('le tableau des métriques dit la même chose que l\'éditeur de grille (#918)', () => {
+      const lisible = (v: string) => v.replace(/\u00A0/g, ' ');
+
+      it('niveaux décochés : la limite garde le « inclus dans » choisi', () => {
+        // L'issue : « mauvais » et « bon » décochés, 0,3 inclus dans « moyen »,
+        // 0,4 inclus dans « très bon ». L'éditeur affichait « 0.3 ≤ x < 0.4 » et
+        // « x ≥ 0.4 » ; le tableau, après enregistrement, « ]0.3 ; 0.4[ » et « > 0.4 ».
+        const met = {
+          type_metrique_mnemonique: 'NUMERIQUE', sens_variation: 'CROISSANT',
+          inactive_levels: [2, 4],
+          score_1_sup: 0.3, score_1_sup_inclusive: false,
+          score_2_sup_inclusive: true,
+          score_3_inf: 0.3, score_3_sup: 0.4, score_3_sup_inclusive: false,
+          score_4_sup_inclusive: true,
+          score_5_inf: 0.4, score_5_sup_inclusive: true,
+        };
+        expect(lisible(component.getScoreRange(met, 1))).toBe('< 0.3');
+        expect(lisible(component.getScoreRange(met, 3))).toBe('[0.3 ; 0.4[');
+        expect(lisible(component.getScoreRange(met, 5))).toBe('≥ 0.4');
+      });
+
+      it('sens décroissant : la borne basse se lit sur le niveau suivant', () => {
+        // Très bon ≤ 10 · bon ]10 ; 20] : 10 appartient à « très bon ».
+        const met = {
+          type_metrique_mnemonique: 'NUMERIQUE', sens_variation: 'DECROISSANT',
+          score_5_sup: 10, score_5_sup_inclusive: true,
+          score_4_inf: 10, score_4_sup: 20, score_4_sup_inclusive: true,
+          score_3_inf: 20, score_3_sup_inclusive: false,
+        };
+        expect(lisible(component.getScoreRange(met, 5))).toBe('≤ 10');
+        expect(lisible(component.getScoreRange(met, 4))).toBe(']10 ; 20]');
+        expect(lisible(component.getScoreRange(met, 3))).toBe('> 20');
+      });
     });
   });
 

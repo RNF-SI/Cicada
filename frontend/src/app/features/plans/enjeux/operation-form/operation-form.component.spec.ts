@@ -9,6 +9,7 @@ import { join } from 'path';
 import { TestBed } from '@angular/core/testing';
 import { signal, computed } from '@angular/core';
 import { Subject, of, throwError } from 'rxjs';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { FormBuilder, FormControl, FormGroup, Validators } from '@angular/forms';
 import { rhModeFor, salaryIsComputed, salaryOptionAvailable } from '../../../../shared/utils/operation-budget';
 import {
@@ -1640,6 +1641,13 @@ describe('OperationFormComponent — paramétrage de ventilation par défaut (#6
       const m = (comp as any).ventilationMode();
       return m === 'by_type_poste' || m === 'by_org_type_poste';
     });
+    (comp as any).parametrageRepris = signal(null);
+    // #930 — « Par année » / « Globale sur la période ».
+    (comp as any).programmationGlobale = signal(false);
+    (comp as any).operationAnnees = [];
+    (comp as any).mergeBudgetIntoFirstColumn = jest.fn();
+    (comp as any).clearYearBudget = jest.fn();
+    (comp as any).rhLines = [];
     (comp as any).enjeuService = { getVentilationDefaults };
     (comp as any).syncRhLines = syncRhLines;
     return { comp, getVentilationDefaults, syncRhLines };
@@ -1679,6 +1687,64 @@ describe('OperationFormComponent — paramétrage de ventilation par défaut (#6
     expect((comp as any).ventilationMode()).toBe('none');
     expect((comp as any).declinaisonParTypeCout()).toBe(true);
     expect((comp as any).coutSalarialAuto()).toBe(true);
+  });
+
+  it('dit de quelle action le paramétrage est repris (#930)', () => {
+    const { comp } = makeInstance({
+      plan_id: 7, source_operation_id: 12, source_operation_libelle: 'Fauche tardive',
+      source_plan_parent: false, ventilation_mode: 'by_type',
+      declinaison_par_type_cout: true, cout_salarial_auto: true,
+    });
+    (comp as any).applyVentilationDefaults();
+    expect((comp as any).parametrageRepris()).toEqual({ libelle: 'Fauche tardive', planParent: false });
+  });
+
+  it('signale un paramétrage repris de la version précédente (#930)', () => {
+    const { comp } = makeInstance({
+      plan_id: 7, source_operation_id: 40, source_operation_libelle: 'Pâturage',
+      source_plan_parent: true, ventilation_mode: 'by_org',
+      declinaison_par_type_cout: true, cout_salarial_auto: true,
+    });
+    (comp as any).applyVentilationDefaults();
+    expect((comp as any).parametrageRepris()).toEqual({ libelle: 'Pâturage', planParent: true });
+    expect((comp as any).ventilationMode()).toBe('by_org');
+  });
+
+  it('reprend « Globale sur la période » de la dernière action (#930, retour du 04/12)', () => {
+    const { comp } = makeInstance({
+      plan_id: 7, source_operation_id: 12, source_operation_libelle: 'Fauche tardive',
+      ventilation_mode: 'by_type', programmation_globale: true,
+      declinaison_par_type_cout: true, cout_salarial_auto: true,
+    });
+    (comp as any).applyVentilationDefaults();
+    expect((comp as any).programmationGlobale()).toBe(true);
+  });
+
+  it('reprend « Par année » de la dernière action (#930)', () => {
+    const { comp } = makeInstance({
+      plan_id: 7, source_operation_id: 12, ventilation_mode: 'by_type',
+      programmation_globale: false,
+    });
+    (comp as any).programmationGlobale.set(true);
+    (comp as any).applyVentilationDefaults();
+    expect((comp as any).programmationGlobale()).toBe(false);
+  });
+
+  it('ne bascule pas « Par année » / « Globale » si un montant est déjà saisi (#930)', () => {
+    const { comp } = makeInstance({
+      plan_id: 7, source_operation_id: 12, ventilation_mode: 'by_type',
+      programmation_globale: true,
+    });
+    (comp as any).operationAnnees = [{ annee: 2026 }];
+    (comp as any).budgetIndexHasData = jest.fn().mockReturnValue(true);
+    (comp as any).applyVentilationDefaults();
+    expect((comp as any).programmationGlobale()).toBe(false);
+  });
+
+  it('ne dit rien quand rien n\'est repris (#930)', () => {
+    const { comp } = makeInstance({ plan_id: 7, source_operation_id: null, ventilation_mode: 'none' });
+    (comp as any).applyVentilationDefaults();
+    expect((comp as any).parametrageRepris()).toBeNull();
   });
 
   it('ne réclame rien au serveur sans plan résolu, en édition ou en lecture seule', () => {
@@ -2366,5 +2432,54 @@ describe('OperationFormComponent — populateForm puis buildPayload rend l\'acti
     const payload = allerRetour(op);
     expect(payload.cout_salarial_auto).toBe(true);
     attendreLesAnnees(payload, op, [], ['cout_stage', 'cout_prestataire', 'autre_cout_invest']);
+  });
+});
+
+// ===========================================================================
+// Enregistrement refusé : le motif nomme le champ, et reste visible en bas
+// ===========================================================================
+
+describe('OperationFormComponent — enregistrement refusé', () => {
+  function soumettre(erreur: HttpErrorResponse): OperationFormComponent {
+    const comp = Object.create(OperationFormComponent.prototype) as OperationFormComponent;
+    (comp as any).enjeuService = { createOperation: jest.fn(() => throwError(() => erreur)) };
+    const libelles: Record<string, string> = {
+      'enjeux.operations.detailsSuiviTitle': "Détails de l'inventaire ou du suivi",
+      'enjeux.operations.taxonTaxref': 'Taxon(s) référé(s)',
+    };
+    (comp as any).translate = {
+      instant: (k: string, p?: { reference?: string }) => libelles[k] ?? (p?.reference ? `${k} ${p.reference}` : k),
+    };
+    (comp as any).isEditMode = signal(false);
+    (comp as any).isLoading = signal(true);
+    (comp as any).errorMessage = signal<string | null>(null);
+    (comp as any).scrollToError = jest.fn();
+    (comp as any).doSubmitToApi({ libelle: 'x' }, { stayOnForm: false, statut: 'valide' });
+    return comp;
+  }
+
+  it("une erreur d'un champ du suivi nomme ce champ (taxons trop longs)", () => {
+    const comp = soumettre(new HttpErrorResponse({ status: 400, error: {
+      suivi_inventaire: { taxon_taxref: ['Assurez-vous que ce champ comporte au plus 255 caractères.'] },
+      correlation_id: '9664536f-ae6a',
+    } }));
+    expect((comp as any).errorMessage()).toBe(
+      "Détails de l'inventaire ou du suivi › Taxon(s) référé(s) : "
+      + 'Assurez-vous que ce champ comporte au plus 255 caractères.');
+    expect((comp as any).isLoading()).toBe(false);
+  });
+
+  it('sans motif, le message donne la référence de l\'erreur', () => {
+    const comp = soumettre(new HttpErrorResponse({
+      status: 500, error: '<html>Server Error</html>',
+      headers: new HttpHeaders({ 'X-Correlation-ID': 'abcdef12-3456-7890' }),
+    }));
+    expect((comp as any).errorMessage()).toBe('enjeux.operations.enregistrementRefuseReference abcdef12');
+  });
+
+  it('le gabarit affiche le motif en haut et dans la barre du bas', () => {
+    const html = readFileSync(join(__dirname, 'operation-form.component.html'), 'utf8');
+    expect(html).toContain('data-testid="operation-erreur-haut"');
+    expect(html).toContain('data-testid="operation-erreur-bas"');
   });
 });

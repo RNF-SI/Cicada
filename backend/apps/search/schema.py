@@ -268,7 +268,7 @@ ERREUR_RACCORDEMENT = inline_serializer('RaccordementErreur', fields={
                   "`contact_invalide`, `pas_de_code`, `code_invalide`, "
                   "`jeton_suivi_absent`, `suivi_indisponible`, `hub_injoignable`, "
                   "`identite_invalide`, `identite_verrouillee`, `identifiant_pris`, "
-                  "`valeur_environnement`, "
+                  "`valeur_environnement`, `reponse_non_recue`, `code_au_mauvais_endroit`, "
                   "`erreur_inconnue`."),
     'detail': serializers.CharField(help_text="Message lisible."),
 })
@@ -297,13 +297,17 @@ ETAT_RACCORDEMENT = inline_serializer('RaccordementEtat', fields={
     }),
     'adhesion': inline_serializer('RaccordementAdhesion', fields={
         'statut': serializers.CharField(
-            help_text="`''` (aucune), `en_attente`, `code_envoye`, `acceptee`, `refusee`."),
+            help_text="`''` (aucune), `envoi_incertain` (demande envoyée, réponse non reçue), "
+                      "`en_attente`, `code_envoye`, `acceptee`, `refusee`."),
         'demandee_le': serializers.DateTimeField(allow_null=True),
         'motif': serializers.CharField(allow_null=True),
         'code_expire_le': serializers.DateTimeField(allow_null=True),
         'contact_email': serializers.CharField(allow_null=True),
         'possible': serializers.BooleanField(),
-        'erreur_suivi': serializers.CharField(allow_null=True),
+        'erreur_suivi': serializers.CharField(
+            allow_null=True,
+            help_text="Clé d'erreur de la relecture : `suivi_indisponible`, `erreur_inconnue`, "
+                      "ou `demande_non_recue` (demande sans réponse jamais arrivée : à refaire)."),
     }),
     'publications': inline_serializer('RaccordementPublication', many=True, fields={
         'date': serializers.DateTimeField(),

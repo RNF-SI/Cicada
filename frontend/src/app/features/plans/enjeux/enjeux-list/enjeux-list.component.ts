@@ -9,7 +9,7 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { FormsModule, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, EMPTY, finalize, forkJoin, map, Observable, of, switchMap } from 'rxjs';
+import { catchError, defaultIfEmpty, EMPTY, finalize, forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import { PlanStatut } from '../../../../core/models/admin.model';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatButtonModule } from '@angular/material/button';
@@ -87,9 +87,12 @@ import { planEndYear } from '../../../../shared/utils/plan-periode';
 type TabType = 'detail' | 'olt' | 'operations';
 
 import { SurlignerDirective } from '../../../../shared/directives/surligner.directive';
+import { PressrefComplementairesComponent } from '../../../../shared/components/pressref-complementaires/pressref-complementaires.component';
 import { PlanGenerateMenuComponent } from '../../exports/plan-generate-menu/plan-generate-menu.component';
 import { ouvrirSiSuppressionRefusee } from '../../../../shared/components/modals/suppression-refusee-dialog/suppression-refusee-dialog.component';
 import { messageErreur, messageErreurApi } from '../../../../shared/utils/erreur-api';
+import { inclusiviteBornes } from '../../../../shared/utils/metrique-bornes';
+import { facteursDeOO, regrouperPressions } from './oo-pressions';
 
 /** #497/#574 — résultat de l'enregistrement des métriques d'un indicateur. */
 interface BilanMetriques {
@@ -107,6 +110,7 @@ interface BilanMetriques {
   imports: [
     PlanGenerateMenuComponent,
     SurlignerDirective,
+    PressrefComplementairesComponent,
     CommonModule,
     RouterModule,
     PriorityBadgeComponent,
@@ -253,6 +257,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
   pressrefSearchCtrl = new FormControl('');
   pressrefSearchText = signal('');
   selectedPressref = signal<NomenclatureOption | null>(null);
+  /** #929 — codes PressRef complémentaires de la pression en création. */
+  newPressrefComplementaires = signal<number[]>([]);
   pressrefGroups = computed<NomenclatureGroup[]>(() => {
     return buildNomenclatureGroups(this.pressrefOptions(), this.pressrefSearchText(), { searchInDefinition: true });
   });
@@ -262,6 +268,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
   editPressrefSearchCtrl = new FormControl('');
   editPressrefSearchText = signal('');
   editSelectedPressref = signal<NomenclatureOption | null>(null);
+  /** #929 — codes PressRef complémentaires de la pression en modification. */
+  editPressrefComplementaires = signal<number[]>([]);
   editPressrefGroups = computed<NomenclatureGroup[]>(() => {
     return buildNomenclatureGroups(this.pressrefOptions(), this.editPressrefSearchText(), { searchInDefinition: true });
   });
@@ -677,7 +685,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         // sauvegardé pour le nouvel enjeu. Au premier load, applyPostLoadNavigation
         // s'en occupera après le chargement des données.
         if (previousEnjeuSlug && previousEnjeuSlug !== enjeuSlug) {
-          const hasUrlScrollTarget = !!this.pendingScrollToOperation() || !!this.pendingScrollToMetrique();
+          const hasUrlScrollTarget = !!this.pendingScrollToOperation() || !!this.pendingScrollToMetrique()
+            || !!this.pendingScrollToAnchor();
           this.restoreUiState(hasUrlScrollTarget);
           this.hasRestoredUiState = true;
         }
@@ -993,6 +1002,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
             if (isInd || isMet) {
               this.activeTab.set('olt');
               expandOlt(olt.id_olt);
+              // Un niveau d'exigence replié cacherait la cible.
+              this.collapsedNeIds.update(s => { const ns = new Set(s); ns.delete(ne.id_ne); return ns; });
               expandIndicateur(ind.id_indicateur);
               return;
             }
@@ -1010,6 +1021,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
                 if (isInd || isMet) {
                   this.activeTab.set('operations');
                   expandOo(oo.id_oo);
+                  this.expandedRaIds.update(s => { const ns = new Set(s); ns.add(ra.id_ra); return ns; });
                   expandOoIndicateur(ind.id_indicateur);
                   return;
                 }
@@ -1295,6 +1307,15 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     return this.selectedEnjeu()?.facteurs_influence || [];
   });
 
+  /**
+   * #932 — Pressions proposées au rattachement d'un OO d'enjeu, groupées par
+   * facteur d'influence. Une pression liée à plusieurs facteurs n'apparaît
+   * qu'une fois, dans un groupe qui les nomme tous.
+   */
+  ooPressionGroups = computed(() => regrouperPressions(
+    this.selectedFacteurs().map(fi => ({ label: fi.libelle, pressions: fi.pressions || [] })),
+  ));
+
   // #474 — pressions proposées (de façon FACULTATIVE) au rattachement d'un OO de
   // FCR, groupées par « enjeu › facteur d'influence » pour le sélecteur.
   // Retour 02/07/2026 : un FCR PEUT porter ses propres pressions ; on les
@@ -1326,7 +1347,9 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
       pushGroups(enjeu);
     }
 
-    return groups;
+    // #932 — une pression liée à plusieurs facteurs (ou sous un facteur
+    // partagé entre enjeux, #552) n'est proposée qu'une fois.
+    return regrouperPressions(groups);
   });
 
   // Computed pour le nombre d'OLT de l'enjeu sélectionné
@@ -1812,6 +1835,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     this.selectedPressref.set(null);
     this.pressrefSearchCtrl.setValue('', { emitEvent: false });
     this.pressrefSearchText.set('');
+    this.newPressrefComplementaires.set([]);
   }
 
   cancelAddPression(): void {
@@ -1821,10 +1845,13 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     this.selectedPressref.set(null);
     this.pressrefSearchCtrl.setValue('', { emitEvent: false });
     this.pressrefSearchText.set('');
+    this.newPressrefComplementaires.set([]);
   }
 
   onPressrefSelected(option: NomenclatureOption): void {
     this.selectedPressref.set(option);
+    // #929 — le principal n'est pas aussi complémentaire.
+    this.newPressrefComplementaires.update(ids => ids.filter(id => id !== option.id_nomenclature));
     // Pré-remplir l'intitulé seulement s'il est vide
     if (!this.newPressionLibelle.trim()) {
       this.newPressionLibelle = option.label;
@@ -1839,6 +1866,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
 
   onEditPressrefSelected(option: NomenclatureOption): void {
     this.editSelectedPressref.set(option);
+    this.editPressrefComplementaires.update(ids => ids.filter(id => id !== option.id_nomenclature));
   }
 
   clearEditPressref(): void {
@@ -1855,6 +1883,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     this.unSeulEnvoi('pression', () => this.enjeuService.createPression({
       id_facteur_influence: facteur.id_facteur_influence,
       id_type_pression: this.selectedPressref()?.id_nomenclature || undefined,
+      types_pression_complementaires: this.newPressrefComplementaires(),
       libelle: this.newPressionLibelle.trim(),
       description: this.newPressionDescription.trim() || undefined
     })).subscribe({
@@ -1873,7 +1902,32 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     });
   }
 
-  deletePression(pression: Pression): void {
+  deletePression(pression: Pression, facteur?: FacteurInfluence): void {
+    // #932 — pression liée à plusieurs facteurs : proposer de la retirer du
+    // seul facteur affiché plutôt que de tout supprimer (comme un facteur, #730).
+    if (facteur && this.isPressionShared(pression)) {
+      this.dialog.open(DeleteFacteurDialogComponent, {
+        width: '520px', maxWidth: '95vw',
+        data: {
+          libelle: pression.libelle,
+          enjeuLibelle: facteur.libelle,
+          nbEnjeux: this.pressionFacteurIds(pression).length,
+          cle: 'enjeux.pression.deleteDialog',
+        } as DeleteFacteurDialogData,
+      }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((result: DeleteFacteurDialogResult | undefined) => {
+          if (result?.action === 'unlink') {
+            this.runShareCall(
+              this.enjeuService.unlinkPressionFromFacteur(pression.id_pression, facteur.id_facteur_influence),
+              'enjeux.pression.unlinkSuccess', 'enjeux.messages.deleteError',
+            );
+          } else if (result?.action === 'delete') {
+            this.performDeletePression(pression);
+          }
+        });
+      return;
+    }
+
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       width: '450px',
       data: {
@@ -1887,20 +1941,25 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
 
     dialogRef.afterClosed().subscribe(confirmed => {
       if (confirmed) {
-        this.enjeuService.deletePression(pression.id_pression).subscribe({
-          next: () => {
-            this.snackBar.open(
-              this.translate.instant('enjeux.pression.deleteSuccess'),
-              this.translate.instant('common.actions.close'),
-              { duration: 3000 }
-            );
-            this.loadPlanData(true);
-          },
-          error: (err) => {
-            if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
-            this.signalerEchec(err, 'enjeux.messages.deleteError');
-          }
-        });
+        this.performDeletePression(pression);
+      }
+    });
+  }
+
+  /** Suppression de la pression et de son sous-arbre, sous tous ses facteurs. */
+  private performDeletePression(pression: Pression): void {
+    this.enjeuService.deletePression(pression.id_pression).subscribe({
+      next: () => {
+        this.snackBar.open(
+          this.translate.instant('enjeux.pression.deleteSuccess'),
+          this.translate.instant('common.actions.close'),
+          { duration: 3000 }
+        );
+        this.loadPlanData(true);
+      },
+      error: (err) => {
+        if (ouvrirSiSuppressionRefusee(this.dialog, err)) return;
+        this.signalerEchec(err, 'enjeux.messages.deleteError');
       }
     });
   }
@@ -1922,6 +1981,53 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
   /** #552 — Vrai si le facteur est partagé entre plusieurs enjeux. */
   isFacteurShared(facteur: FacteurInfluence): boolean {
     return this.facteurEnjeuIds(facteur).length > 1;
+  }
+
+  /** #932 — Facteurs sous lesquels une pression est présente (origine puis liens). */
+  pressionFacteurIds(pression: Pression): number[] {
+    return pression.facteur_ids?.length ? pression.facteur_ids : [pression.id_facteur_influence];
+  }
+
+  /** #932 — Vrai si la pression est liée à plusieurs facteurs d'influence. */
+  isPressionShared(pression: Pression): boolean {
+    return this.pressionFacteurIds(pression).length > 1;
+  }
+
+  /**
+   * #932 — Dialogue « Lier / Copier » d'une pression vers un autre facteur
+   * d'influence du plan (élément unique partagé, ou copie indépendante).
+   */
+  openSharePression(pression: Pression, mode: 'link' | 'copy'): void {
+    if (!this.canEditPlan()) return;
+    const presents = new Set(this.pressionFacteurIds(pression));
+    const vus = new Set<number>();
+    const targets: ShareEnjeuTarget[] = [];
+    for (const e of this.allEnjeuxAndFcr()) {
+      const parents = (e.facteurs_influence || [])
+        .filter((fi) => !(mode === 'link' && presents.has(fi.id_facteur_influence)))
+        .filter((fi) => !vus.has(fi.id_facteur_influence))
+        .map((fi) => {
+          vus.add(fi.id_facteur_influence);
+          return { id: fi.id_facteur_influence, libelle: fi.libelle };
+        });
+      if (parents.length) {
+        targets.push({ id_enjeu: e.id_enjeu, libelle: e.libelle, parents });
+      }
+    }
+
+    this.dialog.open(ShareElementDialogComponent, {
+      width: '640px', maxWidth: '95vw', maxHeight: '90vh',
+      data: { elementType: 'pression', elementLabel: pression.libelle, mode, enjeux: targets } as ShareElementDialogData,
+    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((result: ShareElementDialogResult | null) => {
+        if (!result || result.targetParentId == null) return;
+        const isCopy = result.mode === 'copy';
+        const call$ = isCopy
+          ? this.enjeuService.copyPressionToFacteur(pression.id_pression, result.targetParentId)
+          : this.enjeuService.linkPressionToFacteur(pression.id_pression, result.targetParentId);
+        this.runShareCall(call$, isCopy ? 'enjeux.share.pression.copySuccess' : 'enjeux.share.pression.linkSuccess',
+          isCopy ? 'enjeux.share.pression.copyError' : 'enjeux.share.pression.linkError');
+      });
   }
 
   /** #552 — Vrai si l'OO est partagé entre plusieurs enjeux. */
@@ -2317,7 +2423,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
 
   /**
    * #585 — Cibles de partage/copie d'une action : tous les indicateurs du plan
-   * (branche état via NE, branche réponse via RA) avec leurs métriques. On exclut
+   * (branche état via NE, branche pression via RA) avec leurs métriques. On exclut
    * l'indicateur porteur de l'action et les métriques auxquelles elle est déjà
    * liée, qui ne sont pas des destinations valides.
    */
@@ -2500,6 +2606,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
       this.editPressrefSearchCtrl.setValue('', { emitEvent: false });
     }
     this.editPressrefSearchText.set('');
+    this.editPressrefComplementaires.set([...(pression.types_pression_complementaires ?? [])]);
   }
 
   cancelEditPression(): void {
@@ -2509,6 +2616,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     this.editSelectedPressref.set(null);
     this.editPressrefSearchCtrl.setValue('', { emitEvent: false });
     this.editPressrefSearchText.set('');
+    this.editPressrefComplementaires.set([]);
   }
 
   saveEditPression(pression: Pression): void {
@@ -2519,6 +2627,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
 
     this.enjeuService.updatePression(pression.id_pression, {
       id_type_pression: newTypePression as any,
+      types_pression_complementaires: this.editPressrefComplementaires(),
       libelle: newLibelle,
       description: newDescription
     }).subscribe({
@@ -3896,16 +4005,25 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
       item['ordre'] = i;
     });
 
+    // #932 — facteur d'où part la pression : si elle n'y était que liée,
+    // c'est ce lien qui se déplace, pas son facteur d'origine.
+    const depuis = Number(String(event.previousContainer.id).replace('pressions-droplist-', ''));
+    const lienDeplace = !!pression.lien;
     this.reorderService.movePression(pressionId, {
       new_facteur_id: newFacteurId,
       position: event.currentIndex,
+      ...(Number.isFinite(depuis) ? { from_facteur_id: depuis } : {}),
     }).pipe(
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
       next: () => {
         // #472 — le nouveau facteur doit se voir SANS recharger la page, y
         // compris sous les OO (onglet « Stratégie opérationnelle »).
-        this.propagateFacteurToPressionCopies(pressionId, newFacteurId);
+        if (lienDeplace) {
+          this.loadPlanData(true);
+        } else {
+          this.propagateFacteurToPressionCopies(pressionId, newFacteurId);
+        }
         this.snackBar.open(
           this.translate.instant('enjeux.dnd.moveSuccess'),
           this.translate.instant('common.actions.close'),
@@ -4025,20 +4143,12 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
 
   /**
    * #236 — Extrait les libellés uniques des facteurs d'influence rattachés
-   * aux pressions d'un OO. Préserve l'ordre d'apparition (premier rencontré
+   * aux pressions d'un OO (#932 : facteurs liés compris). Préserve l'ordre d'apparition (premier rencontré
    * = premier affiché).
    */
   uniqueFacteursFromOO(oo: ObjectifOperationnel): string[] {
-    const seen = new Set<string>();
-    const out: string[] = [];
-    for (const p of (oo.pressions || [])) {
-      const lib = (p as any).facteur_influence_libelle;
-      if (lib && !seen.has(lib)) {
-        seen.add(lib);
-        out.push(lib);
-      }
-    }
-    return out;
+    // #932 — facteurs liés d'une pression compris.
+    return facteursDeOO(oo);
   }
 
   /**
@@ -4066,7 +4176,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
 
   /**
    * Liste des IDs des droplists d'actions des AUTRES indicateurs de l'enjeu
-   * courant, toutes branches confondues (état via NE, réponse via RA) — utilisé
+   * courant, toutes branches confondues (état via NE, pression via RA) — utilisé
    * par `cdkDropListConnectedTo` pour activer le DnD inter-indicateurs (#586).
    */
   connectedOperationDroplistIds(currentIndicateurId: number): string[] {
@@ -4317,7 +4427,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
    * suppression refusée la remet dans la liste.
    */
   private enregistrerMetriques(idIndicateur: number, metriques: MetriqueFormData[]): Observable<BilanMetriques> {
-    type Resultat = { met: MetriqueFormData; ok: boolean; suppression: boolean; err?: unknown };
+    type Resultat = { met: MetriqueFormData; ok: boolean; suppression: boolean; err?: unknown; annulee?: boolean };
     const suivre = (met: MetriqueFormData, appel: Observable<any>, suppression = false) =>
       appel.pipe(
         map((res: any): Resultat => {
@@ -4325,6 +4435,11 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
           return { met, ok: true, suppression };
         }),
         catchError((err: unknown) => of<Resultat>({ met, ok: false, suppression, err })),
+        // #919 — une suppression qui effacerait du suivi demande confirmation
+        // (`suiviEmporteInterceptor`) : annulée, l'appel se termine sans
+        // réponse. Sans ce repli, `forkJoin` s'arrêterait sans rien rendre et
+        // l'enregistrement des autres métriques resterait sans suite.
+        defaultIfEmpty({ met, ok: false, suppression, annulee: true } as Resultat),
       );
 
     const ops: Observable<Resultat>[] = [];
@@ -4347,6 +4462,10 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
       for (const r of resultats) {
         r.met._erreur = undefined;
         if (r.ok) continue;
+        if (r.annulee) {
+          r.met._deleted = false;  // suppression non confirmée : la métrique est gardée
+          continue;
+        }
         r.met._erreur = messageErreurApi(r.err) ?? this.translate.instant('enjeux.metriques.partialError');
         r.met._expanded = true;
         if (r.suppression) {
@@ -4654,20 +4773,12 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
 
     if (inf == null && sup == null) return '- - -';
 
-    // Determine inclusivity for the inf side (from previous level's boundary)
-    let infInclusive = true; // level 1: inclusive by default
-    if (level > 1) {
-      const prevSupInclusive = met[`score_${level - 1}_sup_inclusive`];
-      // If prev sup is inclusive (≤), this level's inf is exclusive (>)
-      infInclusive = !(prevSupInclusive === true || prevSupInclusive == null);
-    }
-
-    // Determine inclusivity for the sup side
-    let supInclusive = true; // level 5: inclusive by default
-    if (level < 5) {
-      const si = met[`score_${level}_sup_inclusive`];
-      supInclusive = (si === true || si == null);
-    }
+    // #918 — même règle que l'éditeur de grille, le suivi et les exports
+    // (`inclusiviteBornes()`) : le « inclus dans » d'une limite se lit sur le
+    // niveau ACTIF de valeur inférieure, sens de variation compris. La copie
+    // locale lisait toujours le niveau précédent : fausse dès qu'un niveau
+    // décoché séparait deux niveaux actifs, et en sens décroissant.
+    const { inf: infInclusive, sup: supInclusive } = inclusiviteBornes(met, level);
 
     // Open interval: only one bound → compact notation (< 10, > 10, ≤ 10, ≥ 10)
     if (inf != null && sup == null) {
@@ -5440,6 +5551,73 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     return (op.metriques || []).filter(m =>
       m.indicateur_type !== 'REPONSE' && (m.nom_metrique || '').trim().length > 0,
     );
+  }
+
+  /**
+   * Enjeux (ou FCR) sous lesquels chaque métrique du plan est affichée. Une
+   * métrique peut apparaître sous plusieurs enjeux quand son facteur d'influence
+   * est partagé (#552).
+   */
+  private enjeuxParMetrique = computed(() => {
+    const carte = new Map<number, { slug: string; libelle: string }[]>();
+    for (const enjeu of [...this.enjeux(), ...this.fcr()]) {
+      if (!enjeu.slug) continue;
+      const lieu = { slug: enjeu.slug, libelle: enjeu.intitule_court || enjeu.libelle };
+      const noter = (indicateurs: Indicateur[] | undefined) => {
+        for (const ind of indicateurs || []) {
+          for (const met of ind.metriques || []) {
+            const lieux = carte.get(met.id_metrique) ?? [];
+            if (!lieux.includes(lieu)) lieux.push(lieu);
+            carte.set(met.id_metrique, lieux);
+          }
+        }
+      };
+      for (const olt of enjeu.objectifs_long_terme || []) {
+        for (const ne of olt.niveaux_exigence || []) noter(ne.indicateurs);
+      }
+      for (const fi of enjeu.facteurs_influence || []) {
+        for (const p of fi.pressions || []) {
+          for (const oo of p.objectifs_operationnels || []) {
+            for (const ra of oo.resultats_attendus || []) noter(ra.indicateurs);
+          }
+        }
+      }
+    }
+    return carte;
+  });
+
+  /**
+   * Où afficher une métrique associée à une action : l'enjeu ouvert s'il la
+   * porte, sinon le premier qui la porte. `null` = métrique absente de
+   * l'arborescence chargée (la pastille reste alors un simple libellé).
+   */
+  emplacementMetrique(metriqueId: number): { slug: string; libelle: string; ailleurs: boolean } | null {
+    const lieux = this.enjeuxParMetrique().get(metriqueId);
+    if (!lieux?.length) return null;
+    const ici = lieux.find(l => l.slug === this.selectedEnjeuSlug());
+    return ici ? { ...ici, ailleurs: false } : { ...lieux[0], ailleurs: true };
+  }
+
+  /**
+   * Clic sur une pastille « métrique associée » : ouvre l'enjeu qui porte la
+   * métrique si ce n'est pas celui affiché, déplie ses parents, puis défile
+   * jusqu'à sa ligne et la met brièvement en évidence.
+   */
+  allerAMetrique(metriqueId: number): void {
+    const planSlug = this.planSlug();
+    const lieu = this.emplacementMetrique(metriqueId);
+    if (!planSlug || !lieu) return;
+    this.pendingScrollToAnchor.set(`metrique-${metriqueId}`);
+    if (!lieu.ailleurs) {
+      this.expandAndScrollToAnchor();
+      return;
+    }
+    // L'ancre posée avant la navigation empêche le changement d'enjeu de
+    // restaurer son ancienne position de défilement par-dessus.
+    this.router.navigate(['/plans', planSlug, 'enjeux', lieu.slug]).then(ok => {
+      if (ok) this.expandAndScrollToAnchor();
+      else this.pendingScrollToAnchor.set(null);
+    });
   }
 
   navigateToEditOperation(operationId: number): void {

@@ -319,6 +319,33 @@ def test_roundtrip_preserves_shared_factor():
     assert facteurs.first().enjeux.count() == 2
 
 
+def test_roundtrip_preserves_linked_pression():
+    """#932 — Une pression liée à un second facteur le reste après import."""
+    from apps.plans.models_enjeux import CorPressionFacteur, Pression
+
+    user = SuperAdminFactory()
+    _base_nomenclatures()
+    source = PlanGestionFactory(id_utilisateur_ajout=user)
+    e1 = EnjeuFactory(id_pg=source, id_utilisateur_ajout=user)
+    f1 = FacteurInfluenceFactory(enjeux=[e1], id_utilisateur_ajout=user, libelle='Fréquentation')
+    f2 = FacteurInfluenceFactory(enjeux=[e1], id_utilisateur_ajout=user, libelle='Pâturage')
+    pression = PressionFactory(id_facteur_influence=f1, libelle='Piétinement', id_utilisateur_ajout=user)
+    CorPressionFacteur.objects.create(id_pression=pression, id_facteur_influence=f2)
+
+    parsed = parse_workbook(build_arborescence_workbook(plan=source))
+    assert len(parsed["pressions"]) == 1
+    assert len(parsed["pressions"][0]["facteur"].split(",")) == 2
+
+    target = PlanGestionFactory(id_utilisateur_ajout=user)
+    report = validate_import(target, parsed)
+    assert report.can_import, report.errors
+    execute_import(target, parsed, user)
+
+    copie = Pression.objects.get(id_facteur_influence__enjeux__id_pg=target)
+    assert copie.id_facteur_influence.libelle == 'Fréquentation'
+    assert [c.id_facteur_influence.libelle for c in copie.cor_facteurs.all()] == ['Pâturage']
+
+
 # ---------------------------------------------------------------------------
 # Validation (dry-run)
 # ---------------------------------------------------------------------------

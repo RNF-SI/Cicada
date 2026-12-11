@@ -490,6 +490,17 @@ describe('LoginComponent', () => {
       expect(el().querySelector('[data-testid="sso-erreur"]')).not.toBeNull();
     });
 
+    it('affiche la raison d’un refus revenue par la déconnexion du fournisseur (#952)', async () => {
+      await setupTestBed(null, KEYCLOAK, { state: 'sso_erreur.acces_refuse' });
+      expect(component.ssoErreur()).toBe('acces_refuse');
+      expect(el().querySelector('[data-testid="sso-erreur"]')).not.toBeNull();
+    });
+
+    it('un état de déconnexion sans raison de refus n’affiche rien (#952)', async () => {
+      await setupTestBed(null, KEYCLOAK, { state: 'autre-chose' });
+      expect(component.ssoErreur()).toBeNull();
+    });
+
     it('une raison inconnue n’affiche pas une clé de traduction inventée', async () => {
       await setupTestBed(null, KEYCLOAK, { sso_erreur: '<script>' });
       expect(component.ssoErreur()).toBe('inconnue');

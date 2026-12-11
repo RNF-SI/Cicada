@@ -123,6 +123,33 @@ describe('OperationFicheComponent — grilles/blocs des indicateurs (#516)', () 
     // plus aucune grille de blocs pour l'état/pression
     expect(fixture.nativeElement.querySelectorAll('app-metrique-grid-display').length).toBe(0);
   });
+
+  describe('en-tête : le cadre nomme la sorte des indicateurs', () => {
+    const cle = (types: (string | null)[]) => setup(operationWith(types.map((t, k) =>
+      multiBlockMetrique({ id_metrique: k + 1, indicateur_id: 100 + k, indicateur_nom: `Ind ${k}`, indicateur_type: t }),
+    ))).componentInstance.cadreIndicateurs()?.labelKey;
+
+    it('indicateur d\'état', () => {
+      expect(cle(['ETAT'])).toBe('plans.suivis.actions.fiche.cadreIndicateurEtat');
+    });
+
+    it('indicateur de pression', () => {
+      expect(cle(['PRESSION'])).toBe('plans.suivis.actions.fiche.cadreIndicateurPression');
+    });
+
+    it('les deux branches : état et pression sont nommés', () => {
+      expect(cle(['ETAT', 'PRESSION'])).toBe('plans.suivis.actions.fiche.cadreIndicateurEtatPression');
+    });
+
+    it('un indicateur de réponse ne change pas le nom du cadre et n\'y figure pas', () => {
+      const c = setup(operationWith([
+        multiBlockMetrique({ id_metrique: 1, indicateur_id: 100, indicateur_nom: 'Rép', indicateur_type: 'REPONSE' }),
+        multiBlockMetrique({ id_metrique: 2, indicateur_id: 200, indicateur_nom: 'État', indicateur_type: 'ETAT' }),
+      ])).componentInstance;
+      expect(c.cadreIndicateurs()?.labelKey).toBe('plans.suivis.actions.fiche.cadreIndicateurEtat');
+      expect(c.cadreIndicateurs()?.indicateurs).toBe('État');
+    });
+  });
 });
 
 describe('OperationFicheComponent — programmation détaillée (#556)', () => {

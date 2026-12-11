@@ -4,6 +4,7 @@ Serializers pour l'API REST Opérations (Actions).
 from django.db import transaction
 
 from apps.core.serializer_mixins import SansValeurParDefautEnMiseAJourMixin
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
@@ -12,6 +13,7 @@ from drf_spectacular.types import OpenApiTypes
 from config.spectacular import geojson_geometry_schema
 
 from .rh_total import est_temps_total_unique, fusionner_annee, fusionner_temps_total
+from .models_indicateurs import sorte_indicateur
 from .models_operations import (
     Protocole, SuiviInventaire,
     Operation, CorOperationSite, CorOperationMetrique,
@@ -43,6 +45,7 @@ def compute_operation_codes_for_plan(plan_id, overrides=None, pending=None):
       Enjeu → OLT → NE → Indicateur → Métrique → Action
               (puis branche OO/RA en parallèle)
               Facteur → Pression → OO → RA → Indicateur → Métrique → Action
+              (puis les OO rattachés directement à l'enjeu / FCR, #337)
 
     À chaque niveau, le tri se fait par `(ordre, id)`. Une Operation
     rattachée à plusieurs métriques (M2M) est comptée **une seule fois**
@@ -69,7 +72,7 @@ def compute_operation_codes_for_plan(plan_id, overrides=None, pending=None):
     from django.db.models import Prefetch
     from .models import PlanGestion
     from .models_enjeux import (
-        Enjeu, CorFacteurEnjeu, Pression,
+        Enjeu, CorFacteurEnjeu, CorPressionFacteur, Pression, pressions_du_facteur,
         ObjectifLongTerme, NiveauExigence,
         ObjectifOperationnel, ResultatAttendu,
     )
@@ -135,7 +138,11 @@ def compute_operation_codes_for_plan(plan_id, overrides=None, pending=None):
         .order_by('ordre', 'id')
         .select_related('id_facteur_influence')
         .prefetch_related(
-            Prefetch('id_facteur_influence__pressions', queryset=pression_qs)
+            Prefetch('id_facteur_influence__pressions', queryset=pression_qs),
+            # #932 — pressions liées au facteur.
+            Prefetch('id_facteur_influence__cor_pressions', queryset=CorPressionFacteur.objects
+                     .select_related('id_pression')
+                     .prefetch_related(Prefetch('id_pression__objectifs_operationnels', queryset=oo_qs))),
         )
     )
     enjeux = (
@@ -145,6 +152,8 @@ def compute_operation_codes_for_plan(plan_id, overrides=None, pending=None):
         .prefetch_related(
             Prefetch('objectifs_long_terme', queryset=olt_qs),
             Prefetch('cor_facteurs', queryset=cor_facteur_qs),
+            # #337 / #931 — OO rattachés directement à l'enjeu / FCR, sans pression.
+            Prefetch('objectifs_operationnels_directs', queryset=oo_qs),
         )
     )
 
@@ -183,6 +192,14 @@ def compute_operation_codes_for_plan(plan_id, overrides=None, pending=None):
             seen_op_ids.append(op.pk)
         append_pending_if_parent('indicateur', indicateur.pk)
 
+    def visit_oo(oo):
+        if oo.pk in seen_oos:
+            return
+        seen_oos.add(oo.pk)
+        for ra in oo.resultats_attendus.all():
+            for indicateur in ra.indicateurs.all():
+                visit_indicateur_metriques(indicateur)
+
     for enjeu in enjeux:
         # Branche NE : Enjeu → OLT → NE → Indicateur → Métrique → Action
         for olt in enjeu.objectifs_long_terme.all():
@@ -194,14 +211,13 @@ def compute_operation_codes_for_plan(plan_id, overrides=None, pending=None):
         # (#552 — via CorFacteurEnjeu, trié par l'ordre propre à cet enjeu)
         for cor_facteur in enjeu.cor_facteurs.all():
             facteur = cor_facteur.id_facteur_influence
-            for pression in facteur.pressions.all():
+            for pression in pressions_du_facteur(facteur):  # #932
                 for oo in pression.objectifs_operationnels.all():
-                    if oo.pk in seen_oos:
-                        continue
-                    seen_oos.add(oo.pk)
-                    for ra in oo.resultats_attendus.all():
-                        for indicateur in ra.indicateurs.all():
-                            visit_indicateur_metriques(indicateur)
+                    visit_oo(oo)
+        # OO rattachés directement à l'enjeu / FCR (#337), après ses facteurs :
+        # sans ce passage, leurs actions n'avaient pas de numéro (#931).
+        for oo in enjeu.objectifs_operationnels_directs.all():
+            visit_oo(oo)
 
     # #486 — L'action en création dont le parent n'a pas été atteint (métrique
     # orpheline, indicateur hors arbre…) est tout de même numérotée, en fin de
@@ -898,6 +914,21 @@ class SuiviDefaultsSerializer(serializers.Serializer):
     declinaison_par_poste_realise = serializers.BooleanField(allow_null=True)
 
 
+class VentilationDefaultsSerializer(serializers.Serializer):
+    """#641 / #930 — paramétrage de programmation proposé à une nouvelle action."""
+    plan_id = serializers.IntegerField()
+    source_operation_id = serializers.IntegerField(allow_null=True)
+    source_operation_libelle = serializers.CharField(allow_null=True)
+    source_plan_parent = serializers.BooleanField(
+        help_text="Repris de la version précédente du plan (le plan n'a pas encore d'action).")
+    ventilation_mode = serializers.CharField()
+    declinaison_par_type_cout = serializers.BooleanField()
+    declinaison_par_poste = serializers.BooleanField()
+    cout_salarial_auto = serializers.BooleanField()
+    programmation_globale = serializers.BooleanField(
+        help_text="Programmation « Globale sur la période » plutôt que « Par année » (#735).")
+
+
 class OperationAnneeOrganismeSerializer(serializers.ModelSerializer):
     """Serializer pour la ventilation budget/travail par organisme."""
     organisme_nom = serializers.CharField(source='id_organisme.nom_organisme', read_only=True)
@@ -1252,7 +1283,9 @@ class MetriqueLieeSerializer(serializers.Serializer):
     nom_metrique = serializers.CharField()
     indicateur_id = serializers.IntegerField(allow_null=True)
     indicateur_nom = serializers.CharField(allow_null=True)
-    indicateur_type = serializers.CharField(allow_null=True, help_text="Mnémonique du type d'indicateur")
+    indicateur_type = serializers.CharField(
+        allow_null=True,
+        help_text="ETAT, PRESSION ou REPONSE : type saisi, sinon déduit de la place de l'indicateur")
     etat_reference = serializers.CharField(required=False)
     type_metrique_id = serializers.IntegerField(required=False, allow_null=True)
     type_metrique_label = serializers.CharField(required=False, allow_null=True)
@@ -1475,14 +1508,16 @@ class OperationSerializer(serializers.ModelSerializer):
         # Use prefetched data if available — avoids extra query
         result = []
         for m in obj.metriques.all():
-            ind_type = getattr(getattr(m.id_indicateur, 'type_indicateur', None), 'mnemonique', None) if m.id_indicateur_id else None
+            ind_type = sorte_indicateur(m.id_indicateur) if m.id_indicateur_id else None
             data = {
                 'id_metrique': m.id_metrique,
                 'nom_metrique': m.nom_metrique,
                 'indicateur_id': m.id_indicateur_id,
                 'indicateur_nom': getattr(m.id_indicateur, 'nom_indicateur', None) if m.id_indicateur_id else None,
-                # #347/réponse — type de l'indicateur (ETAT/PRESSION/REPONSE) pour
+                # #347/réponse — sorte de l'indicateur (ETAT/PRESSION/REPONSE) pour
                 # distinguer les indicateurs de réponse des métriques associées.
+                # Sans type saisi, sa place la donne (`sorte_indicateur`) : sinon
+                # un indicateur d'état créé à l'écran arrive sans sorte.
                 'indicateur_type': ind_type,
                 'etat_reference': m.etat_reference or '',
                 'type_metrique_id': m.type_metrique_id,
@@ -1614,7 +1649,7 @@ class OperationListSerializer(serializers.ModelSerializer):
     def get_metriques(self, obj):
         result = []
         for m in obj.metriques.all():
-            ind_type = getattr(getattr(m.id_indicateur, 'type_indicateur', None), 'mnemonique', None) if m.id_indicateur_id else None
+            ind_type = sorte_indicateur(m.id_indicateur) if m.id_indicateur_id else None
             data = {
                 'id_metrique': m.id_metrique,
                 'nom_metrique': m.nom_metrique,
@@ -1806,6 +1841,14 @@ class OperationAnneeGlobaleWriteSerializer(OperationAnneeWriteSerializer):
     periodicite = None
     periodicite_mensuelle = None
     geom = None
+
+
+# #930 — champs dont l'enregistrement fait d'une action la référence du
+# paramétrage proposé aux nouvelles actions du plan (`ventilation-defaults`).
+CHAMPS_PROGRAMMATION = frozenset({
+    'ventilation_mode', 'declinaison_par_type_cout', 'declinaison_par_poste', 'cout_salarial_auto',
+    'operation_annees', 'operation_annee_globale', 'programmation_globale',
+})
 
 
 class OperationCreateSerializer(SansValeurParDefautEnMiseAJourMixin, serializers.ModelSerializer):
@@ -2124,6 +2167,7 @@ class OperationCreateSerializer(SansValeurParDefautEnMiseAJourMixin, serializers
     @transaction.atomic
     def create(self, validated_data):
         validated_data.pop('id_type_action_attendu', None)
+        validated_data['date_maj_programmation'] = timezone.now()  # #930
         validated_data.pop('types_action_complementaires_ids', None)
         complementaires = validated_data.pop('_types_complementaires', [])
         site_ids = validated_data.pop('site_ids', [])
@@ -2224,6 +2268,10 @@ class OperationCreateSerializer(SansValeurParDefautEnMiseAJourMixin, serializers
 
     @transaction.atomic
     def update(self, instance, validated_data):
+        # #930 — seule une écriture qui porte la programmation en fait la
+        # référence des nouvelles actions ; lier l'action à un indicateur non.
+        if CHAMPS_PROGRAMMATION & validated_data.keys():
+            validated_data['date_maj_programmation'] = timezone.now()
         site_ids = validated_data.pop('site_ids', None)
         metrique_ids = validated_data.pop('metrique_ids', None)
         annees_data = validated_data.pop('operation_annees', None)

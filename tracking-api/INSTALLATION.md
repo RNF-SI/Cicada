@@ -88,6 +88,11 @@ réception part au contact.
    injoignable, le code reste valable et l'administrateur réessaie plus tard. Après 5 saisies erronées, le code est
    invalidé et la demande repasse en attente : en renvoyer un.
 
+La lecture d'une demande (`GET /instances/adhesion-hub/`, par l'instance qui l'a faite) renvoie aussi les empreintes
+`empreinte_depot` et `empreinte_lecture` reçues (#923) : quand la réponse à sa demande ne lui est pas parvenue,
+l'instance vérifie ainsi que la demande enregistrée porte bien les jetons qu'elle a gardés. Ce sont ses propres
+empreintes : rien n'est révélé.
+
 Il n'y a pas d'action « Accepter » : RNF décide en envoyant le code. **Refuser** : saisir d'abord le motif dans la
 fiche (il est affiché à la structure), puis lancer l'action ; un code déjà envoyé cesse alors de valoir.
 
@@ -106,9 +111,11 @@ pourrait de toute façon pas aboutir).
 | `DEFAULT_FROM_EMAIL` | `noreply@cicada.reserves-naturelles.org` | expéditeur |
 | `EMAIL_BACKEND` | SMTP | `django.core.mail.backends.console.EmailBackend` pour tester sans serveur |
 
-Les e-mails partent pendant la requête (délai `EMAIL_TIMEOUT`, 10 s). Un échec d'envoi à la demande d'adhésion est
-journalisé sans la faire échouer ; un échec du formulaire de contact est renvoyé à l'instance (502), le message
-n'ayant pas d'autre trace.
+Les e-mails d'une demande d'adhésion partent **après** la réponse à l'instance, qui n'attend que quelques
+secondes : un serveur d'e-mails lent lui faisait abandonner une demande pourtant enregistrée. Un échec d'envoi y est
+journalisé. Les autres e-mails partent pendant la requête (délai `EMAIL_TIMEOUT`, 10 s) : un échec du formulaire de
+contact est renvoyé à l'instance (502), le message n'ayant pas d'autre trace, et l'envoi du code se fait depuis
+l'admin, qui affiche l'échec.
 
 ### 4. Base de données
 
@@ -187,6 +194,9 @@ sudo systemctl start cicada-tracking-api
     ServerName tracking.cicada.rnf.fr
 
     ProxyPreserveHost On
+    # Avant `ProxyPass /`, qui l'emporte sinon sur l'Alias : sans cette ligne,
+    # /static/ part vers l'application et l'admin s'affiche sans mise en forme.
+    ProxyPass /static !
     ProxyPass / http://127.0.0.1:8000/
     ProxyPassReverse / http://127.0.0.1:8000/
 

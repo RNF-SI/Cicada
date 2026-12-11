@@ -53,6 +53,12 @@ class VersionReferentielActions(models.Model):
     #   "code": "IP1", "libelle": "…", "hierarchy": "…", "definition": "…"}]
     lignes = models.JSONField(_("Lignes"), default=list)
     courante = models.BooleanField(_("Version courante"), default=False)
+    # #921 — tables de correspondance qui mènent à cette version, gardées au
+    # passage : seul le dossier de la dernière version est livré (#791), et
+    # une version suivante en a besoin pour enchaîner (éléments encore en
+    # attente, types d'une version plus ancienne).
+    # {"<version de départ>": {"<ancien code>": [nouveau, confiance, note, [options]]}}
+    tables = models.JSONField(_("Tables de correspondance"), default=dict, blank=True)
     date_creation = models.DateTimeField(_("Date de création"), auto_now_add=True)
 
     class Meta:
@@ -122,11 +128,17 @@ class PassageReferentielObjet(models.Model):
     # #835 — l'élément (taxon, habitat, pression…) a été retiré depuis le
     # passage : plus rien à actualiser, la ligne sort du bandeau et des listes.
     STATUT_RETIRE = 'retire'
+    # #921 — l'élément attendait encore un choix quand une version suivante
+    # est arrivée : l'attente continue dans le passage suivant (entrée qui
+    # désigne celle-ci par `precedent`). Annuler ce passage la remet
+    # « à actualiser ».
+    STATUT_REPORTE = 'reporte'
     STATUTS = [
         (STATUT_APPLIQUE, _("Changé automatiquement")),
         (STATUT_A_ACTUALISER, _("À actualiser")),
         (STATUT_ACTUALISE, _("Actualisé")),
         (STATUT_RETIRE, _("Élément retiré")),
+        (STATUT_REPORTE, _("Reporté au passage suivant")),
     ]
 
     id_passage_objet = models.AutoField(primary_key=True)
@@ -169,6 +181,11 @@ class PassageReferentielObjet(models.Model):
     actualise_le = models.DateTimeField(_("Actualisé le"), null=True, blank=True)
     type_choisi = models.ForeignKey('core.Nomenclature', on_delete=models.SET_NULL,
                                     null=True, blank=True, related_name='+')
+    # #920 — entrée d'un passage annulé dont celle-ci reprend le choix ;
+    # #921 — ou entrée « reportée » du passage précédent dont celle-ci
+    # poursuit l'attente.
+    precedent = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name='+', verbose_name=_("Entrée reprise"))
 
     class Meta:
         db_table = '"general"."t_referentiel_action_passage_objets"'

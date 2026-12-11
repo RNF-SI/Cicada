@@ -8,11 +8,13 @@ import { MatomoService } from './core/services/matomo.service';
 import { ExplorationRetourService } from './core/services/exploration-retour.service';
 import { SessionEcheanceService } from './core/services/session-echeance.service';
 import { CguGateComponent } from './shared/components/cgu-gate/cgu-gate.component';
+import { AnnonceMiseAJourComponent } from './shared/components/annonce-mise-a-jour/annonce-mise-a-jour.component';
+import { RappelDeclarationComponent } from './shared/components/rappel-declaration/rappel-declaration.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, CguGateComponent],
+  imports: [RouterOutlet, CguGateComponent, AnnonceMiseAJourComponent, RappelDeclarationComponent],
   templateUrl: './app.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './app.component.scss'

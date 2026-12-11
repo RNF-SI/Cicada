@@ -50,6 +50,57 @@
               {{ 'admin.referentiels.annuler' | translate }}
             </button>
           </div>
+          @if (p.a_actualiser) {
+            <div class="attente">
+              @if (attente(ref); as a) {
+                <div class="attente-entete">
+                  <h3>{{ 'admin.referentiels.attente.titre' | translate:{ n: a.total } }}</h3>
+                  @if (a.total) {
+                    <button mat-stroked-button type="button" class="btn-sm" (click)="relancer(ref)"
+                            data-testid="referentiel-relancer">
+                      {{ 'admin.referentiels.attente.relancer' | translate }}
+                    </button>
+                  }
+                </div>
+                <table class="table-plans" data-testid="referentiel-attente">
+                  <thead>
+                    <tr>
+                      <th>{{ 'admin.referentiels.colonnes.plan' | translate }}</th>
+                      <th>{{ 'admin.referentiels.attente.enAttente' | translate }}</th>
+                      <th>{{ 'admin.referentiels.attente.destinataires' | translate }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (pl of a.plans; track pl.id_pg) {
+                      <tr>
+                        <td>
+                          @if (pl.id_pg) {
+                            <a [routerLink]="'/actions-a-actualiser'" [queryParams]="{ plan: pl.id_pg }"
+                               class="link-default">{{ pl.nom }}</a>
+                          } @else {
+                            {{ 'admin.referentiels.horsPlan' | translate }}
+                          }
+                        </td>
+                        <td>{{ pl.en_attente }}</td>
+                        <td>
+                          @if (pl.sans_destinataire) {
+                            <span class="text-error">{{ 'admin.referentiels.attente.personne' | translate }}</span>
+                          } @else {
+                            {{ pl.destinataires.join(', ') }}
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              } @else {
+                <button mat-button type="button" class="btn-sm" (click)="voirAttente(ref)"
+                        data-testid="referentiel-voir-attente">
+                  {{ 'admin.referentiels.attente.voir' | translate }}
+                </button>
+              }
+            </div>
+          }
         }
 
         <h3>{{ 'admin.referentiels.versions' | translate }}</h3>
@@ -95,7 +146,41 @@
                   {{ 'admin.referentiels.rapport' | translate:{ sure: compte(r, 'sure'), probable: compte(r, 'probable'), choix: compte(r, 'a_arbitrer') } }}
                 </p>
                 @if (r.devient_cs?.total) {
-                  <p class="text-small">{{ 'admin.referentiels.devientCs' | translate:{ n: r.devient_cs!.total, sans: r.devient_cs!.sans_suivi } }}</p>
+                  <p class="text-small" data-testid="referentiel-devient-cs">
+                    {{ 'admin.referentiels.devientCs' | translate:{ n: r.devient_cs!.total, sans: r.devient_cs!.sans_suivi } }}
+                    @if (r.devient_cs!.automatiques) {
+                      {{ 'admin.referentiels.devientCsAuto' | translate:{ n: r.devient_cs!.automatiques } }}
+                    }
+                    @if (r.devient_cs!.sans_suivi - (r.devient_cs!.automatiques ?? 0) > 0) {
+                      {{ 'admin.referentiels.devientCsChoix' | translate:{ n: r.devient_cs!.sans_suivi - (r.devient_cs!.automatiques ?? 0) } }}
+                    }
+                  </p>
+                }
+                @if (r.choix_repris || r.choix_non_repris) {
+                  <p class="text-small" data-testid="referentiel-reprise">
+                    @if (r.choix_repris) {
+                      {{ 'admin.referentiels.choixRepris' | translate:{ n: r.choix_repris } }}
+                    }
+                    @if (r.choix_non_repris) {
+                      {{ 'admin.referentiels.choixNonRepris' | translate:{ n: r.choix_non_repris } }}
+                    }
+                  </p>
+                }
+                @if (r.attente; as at) {
+                  <div class="text-small" data-testid="referentiel-simulation-attente">
+                    <p>{{ 'admin.referentiels.enAttente.titre' | translate:{ n: at.total, vers: at.vers, date: (at.depuis | date:'dd/MM/yyyy') } }}</p>
+                    <p>
+                      {{ 'admin.referentiels.enAttente.optionsGardees' | translate:{ n: at.options_gardees } }}
+                      @if (at.suggestions_perdues) {
+                        {{ 'admin.referentiels.enAttente.suggestionsPerdues' | translate:{ n: at.suggestions_perdues } }}
+                      }
+                    </p>
+                    <ul class="list-custom">
+                      @for (pl of at.plans; track pl.plan) {
+                        <li>{{ pl.plan ?? ('admin.referentiels.horsPlan' | translate) }} : {{ pl.n }}</li>
+                      }
+                    </ul>
+                  </div>
                 }
                 @if (r.plans_sans_destinataire.length) {
                   <p class="text-small text-error">{{ 'admin.referentiels.sansDestinataire' | translate:{ plans: r.plans_sans_destinataire.join(', ') } }}</p>

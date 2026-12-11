@@ -39,7 +39,10 @@ Sans `tables`, `correspondance.csv` est la table de `depuis`. Entre deux version
 - **Une table par version de départ** (`tables`) : toutes les instances ne partent pas du même point. La version en service choisit sa table (`version_de_depart()`, `moteur._depart()`). Sans table pour elle, le passage se fait **sans table** (`sans_table`) : rien n'est converti d'office, tout code absent de la nouvelle version devient « à actualiser ». Seul un passage vers la version déjà en service est refusé.
 - **La table passe avant le code** : d'une version à l'autre, un même code peut désigner autre chose. `_correspondance()` consulte la table avant de tenir un code pour repris tel quel ; `_creer_lignes_version()` donne alors à la version sa propre ligne, l'ancienne garde son libellé, désactivée.
 - **Versions provisoires** (`versions_provisoires`) : leurs conversions automatiques ne sont pas reprises. Un objet converti d'office vers une version provisoire, non retouché, repart de son type d'origine (journal) et suit la table de cette origine ; un type choisi à la main suit la table de la version provisoire (`_Origines`). C'est le cas de la bêta Gestref d'octobre 2026 (`GESTREF_BETA`, migration `plans.0156`), dont la table depuis Eden 62 n'était qu'un essai : ne jamais s'en servir.
-- **Mots-clés** (Gestref) : le niveau 4 n'est pas fait de types. Ses libellés sont rangés dans la définition du type de niveau 3 (`definition_du_type()`) et cherchés par le sélecteur.
+- **Mots-clés** (Gestref) : le niveau 4 n'est pas fait de types. Ses libellés sont rangés dans la définition du type de niveau 3 (`definition_du_type()`, « Comprend : … ») et servent à retrouver ce type (#914) :
+  - le sélecteur de types cherche dans la définition ;
+  - l'index de l'exploration porte les précisions du type principal et des types complémentaires (`precisions_du_type()`, `_documents_actions()`) ; le hub reçoit ce texte tel quel ;
+  - l'import d'un classeur accepte une précision à la place du type, si un seul type actif la porte (`ResolveurTypesImport._par_precision()`).
 - Les nomenclatures créées par un passage prennent leur identifiant à partir de `REFERENTIEL_ID_BASE`, pour ne jamais croiser les identifiants explicites de `import_nomenclatures` (qui les ignore en `--prune`). `import_nomenclatures --force` réapplique la version en service (`reappliquer_version_courante()`).
 
 ## Le passage
@@ -51,7 +54,15 @@ Sans `tables`, `correspondance.csv` est la table de `depuis`. Entre deux version
    - plans validés **et archivés** compris ;
    - anciens codes **désactivés**, jamais supprimés : l'historique et l'annulation en ont besoin ;
    - une notification `referentiel_actions` par référent et par passage (à défaut l'admin de l'organisme), jamais une par action. Quand un autre référent actualise, notification de suivi regroupée (`referentiel_actions_suivi`).
-3. **Annulation** : revient à la version de départ du dernier passage, à partir du journal. Refusée si un passage suivant a eu lieu : l'annuler d'abord.
+3. **Annulation** : revient à la version de départ du dernier passage, à partir du journal. Refusée si un passage suivant a eu lieu : l'annuler d'abord. Les choix des référents (lignes « actualisé ») sont défaits avec le reste ; les suivis créés lors d'un choix restent. À l'écran, une case « J'ai compris » est exigée dès qu'un choix serait défait (`acknowledgeText` de `ConfirmDialogComponent`).
+   - **Notifications (#920)** : seules celles **du passage** sont retirées, reconnues à `Notification.reference` (`reference_passage()`, `retirer_notifications()`) ; celles d'avant #920, sans référence, à leur date et au début de leur titre. Chaque destinataire reçoit `referentiel_annule` (dans l'application, sans e-mail, `notifier_annulation()`) : choix conservés, ou plus rien à actualiser.
+4. **Réapplication vers la même version (#920)** : les choix du dernier passage annulé vers cette version sont repris (`_Reprises`, moteur compris) si l'objet porte encore le type d'avant ce choix (personne n'y a touché depuis l'annulation) et si le type choisi est un type de la version. Une action que le choix avait fait passer en CS garde son suivi ; supprimé depuis, le choix n'est pas repris. Repris : ligne « actualisé » avec auteur et date d'origine, `precedent` vers la ligne annulée, note « Repris du passage annulé du … » ; sinon l'objet suit la table et la note dit pourquoi. La simulation compte `choix_repris` / `choix_non_repris`, la notification du passage compte les choix repris, la page « à actualiser » les marque (`repris`). Types complémentaires : un choix fait dans le formulaire de l'action n'est pas défait par l'annulation (seules les conversions automatiques le sont), il se retrouve donc tel quel. Vers une **autre** version (#921) : un passage annulé parti de la version en service, vers une version dont la nouvelle a une table (`tables`), voit ses choix convertis par cette table et repris s'ils y ont un équivalent unique (`enchainement.reprendre()`, `_Reprises.conversion`) ; note « Repris du passage annulé vers … ».
+5. **Version suivante avant la fin des choix (#921)** — `apps/plans/referentiels/enchainement.py`, utilisé par les deux moteurs :
+   - **tables gardées en base** : chaque passage écrit dans `VersionReferentielActions.tables` les tables de sa version (`tables_en_json()`), puisque seul le dernier dossier est livré ; la migration `plans.0165` relève celles des versions déjà appliquées dont le dossier est encore livré (`relever_tables_livrees()`) ;
+   - **élément encore « à actualiser »** dans le passage en service (`_Enchainement.attente()`, `moteur._Attentes`) : une table livrée depuis la version de son code passe avant ; sinon `traduire_aides()` convertit ses options (ordre gardé, sans doublon), garde la suggestion si son équivalent est unique, retire une option sans équivalent (note si c'était la suggestion), met les notes bout à bout (« A → B : … · B → C : … »). Il reste à arbitrer. Nouvelle ligne avec `precedent` vers l'ancienne, qui passe `reporte` (hors listes, bandeau, vue de suivi) ; `en_attente_depuis()` donne la date du premier passage de la suite (page des référents) ;
+   - **objet sans ligne au journal** dont le type vient d'une version plus ancienne (types d'action : `_Enchainement.ancienne()`, version retrouvée par l'identifiant de la nomenclature dans `lignes`) : `Graphe.etapes()` trouve le chemin de tables gardées jusqu'à la nouvelle version, `enchainer()` le suit — posé d'office si chaque étape est sûre ou probable et mène à un seul code ;
+   - **notifications** : celles du passage précédent sont retirées à l'application (une seule par référent), la nouvelle compte les éléments reportés ; **simulation** : `attente` (total, version et date du passage en attente, options gardées, suggestions perdues, par plan) ;
+   - **annulation** : `reprendre_attentes()` remet `a_actualiser` les lignes reportées par ce passage ; `notifier_annulation()` le dit.
 
 Journal commun : `PassageReferentielObjet` (cible, objet, ancien et nouveau code, qui a actualisé). Les versions de tous les référentiels vivent dans `VersionReferentielActions`, distinguées par `referentiel` : toute requête sur les types d'action filtre `referentiel='TYPE_ACTION'`.
 
@@ -66,10 +77,10 @@ Journal commun : `PassageReferentielObjet` (cible, objet, ancien et nouveau code
 ## Objets à actualiser
 
 - **Bandeau non refermable** sur toutes les pages tant qu'un objet attend (`GET …/referentiel-actions/a-actualiser/compte/`, qui compte aussi les autres référentiels).
-- **Page `/actions-a-actualiser`** : un onglet par référentiel. Choisir un code, ou « Accepter toutes les propositions » : seules les actions à équivalent unique, et qui ne deviendraient pas CS sans suivi.
+- **Page `/actions-a-actualiser`** : un onglet par référentiel. Choisir un code, ou accepter les propositions (« … de ce plan » dans chaque bloc, « … de tous les plans » en tête quand plusieurs plans sont concernés ; `plan` passé à `accepter-propositions/`) : seules les actions à équivalent unique, et qui ne deviendraient pas CS sans suivi. Chaque bloc renvoie au plan.
 - Le choix est **permis hors brouillon**, type seul : c'est la seule modification d'un plan validé ou archivé (#248).
 - **Concurrence** : `actualiser-type` répond 409 `type_deja_modifie` (et l'actualisation générique 409 `code_deja_modifie`) si le type a changé entre-temps ; le `PATCH` du formulaire accepte `id_type_action_attendu` (400 si périmé).
-- Une action qui **devient CS** sans suivi en reçoit un, existant ou nouveau (400 `suivi_requis` sinon). Un complémentaire CS suffit à garder le suivi (`devient_cs()`, `actualiser_type()`).
+- Une action qui **devient CS** sans suivi en reçoit un, existant ou nouveau (400 `suivi_requis` sinon). Un complémentaire CS suffit à garder le suivi (`devient_cs()`, `actualiser_type()`). Au passage, une correspondance sûre ou probable vers CS est appliquée d'office, sans suivi : la simulation les compte à part (`devient_cs.automatiques`).
 
 ## Référentiels génériques (#779)
 
@@ -77,7 +88,7 @@ PressRef, TaxRef et HabRef suivent le même moteur : `apps/plans/referentiels/mo
 
 | Référentiel | Ce qui est remappé | Version de départ (relevée en base au premier passage) |
 |---|---|---|
-| PressRef | type de pression des pressions (nomenclature `TYPE_PRESSION`) | `PRESSREF_CARET_V1` |
+| PressRef | type de pression des pressions (nomenclature `TYPE_PRESSION`) et leurs codes complémentaires (`CorPressionTypePression`, cible `pression_complementaire`, #929 : un complémentaire devenu identique au principal ou à un autre complémentaire est retiré) | `PRESSREF_CARET_V1` |
 | TaxRef | taxons des enjeux (`CorEnjeuTaxon`) et des responsabilités de site (`CorResponsabiliteTaxon`) | `TAXREF_V<version importée>` |
 | HabRef | habitats des enjeux, des responsabilités de site et des suivis (`SuiviInventaire.habitats`) | `HABREF_V<version importée>` |
 
@@ -91,6 +102,7 @@ TaxRef / HabRef : **importer d'abord** la nouvelle version (`import_taxref --tax
 ## Consultation, administration, hub
 
 - **Administration › Référentiels** (`/administration/referentiels`, #777, super admin) : version en service, versions livrées, simulation → application → progression → annulation (`views_referentiels_admin.py`, qui délègue aux types d'action ou au moteur).
+  - **Vue de suivi (#921)** : `GET …/referentiels/admin/<ref>/attente/` liste, par plan, les lignes « à actualiser » du passage en service et leurs destinataires (`attente_par_plan()`), plans sans destinataire signalés ; `POST …/relancer/` (`{plan?}`) envoie une notification `referentiel_actions` **avec e-mail** par destinataire, tous plans confondus (`relancer_referents()`, référence du passage : retirée avec lui à l'annulation).
 - **Référentiels de données** (`/referentiels`, #778, tout connecté) : version en service et téléchargement CSV (`;`, UTF-8 BOM, en flux) (`views_referentiels_donnees.py`).
 - **Hub** (#780) : chaque document d'index porte `codes_referentiel` (`TYPE_ACTION:…`, `PRESSREF:…`, `TAXREF:…`, `HABREF:…`). Le hub garde **toutes** les versions et correspondances : une recherche par type d'action retrouve les actions d'une instance restée sur une version antérieure. `equivalences.py` existe en **deux exemplaires** (CICADA lit les fichiers, le hub sa base) : même calcul des deux côtés. Limite : les équivalences sont par code, sans version ; une instance encore en bêta rapproche trop largement les séries renumérotées.
 - **Import d'un classeur d'actions écrit avec une ancienne version** : voir [19. Exports et imports](19-exports-imports.md#2-actions-786).

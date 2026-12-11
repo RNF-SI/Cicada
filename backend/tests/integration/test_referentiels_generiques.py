@@ -103,6 +103,17 @@ class TestMoteur:
         assert Nomenclature.objects.get(id_type__mnemonique='TYPE_PRESSION', cd_nomenclature='1.4').actif
         assert moteur.version_en_service(moteur.referentiel('PRESSREF'))[0] == 'PRESSREF_V2'
 
+    def test_pressref_codes_complementaires(self, donnees):
+        """#929 — Les codes complémentaires suivent le passage comme le
+        principal."""
+        p11, p21 = donnees['pressions']['1.1'], donnees['pressions']['2.1']
+        t = {n.cd_nomenclature: n for n in Nomenclature.objects.filter(id_type__mnemonique='TYPE_PRESSION')}
+        p11.types_pression_complementaires.add(t['1.2'])
+        p21.types_pression_complementaires.add(t['1.1'])
+        _appliquer('PRESSREF', 'v2')
+        assert list(p11.types_pression_complementaires.values_list('cd_nomenclature', flat=True)) == ['1.3']
+        assert list(p21.types_pression_complementaires.values_list('cd_nomenclature', flat=True)) == ['1.1']
+
     def test_taxref_fusion_scission(self, donnees):
         _appliquer('TAXREF', 'v19')
         cds = sorted(CorEnjeuTaxon.objects.filter(id_enjeu=donnees['enjeu']).values_list('cd_nom', flat=True))
@@ -257,3 +268,44 @@ class TestPlusieursVersionsDeDepart:
         ref = moteur.referentiel('TAXREF')
         with pytest.raises(moteur.ReferentielErreur, match='introuvable'):
             moteur.charger(ref, 'v19')
+
+
+@pytest.mark.django_db
+class TestRepriseApresAnnulation:
+    """#920 — même règle que les types d'action : un choix fait avant
+    l'annulation est repris à la réapplication vers la même version."""
+
+    def _choisir_puis_annuler(self, donnees):
+        _appliquer('TAXREF', 'v19')
+        ref = moteur.referentiel('TAXREF')
+        obj = PassageReferentielObjet.objects.get(cible='enjeu_taxon', ancien_code='101',
+                                                  passage__statut='applique')
+        moteur.actualiser(ref, obj, '202', donnees['bob'], attendu='101')
+        moteur.annuler(ref, moteur.charger(ref, 'v19'))
+        return ref, obj
+
+    def test_le_choix_est_repris(self, donnees):
+        ref, choix = self._choisir_puis_annuler(donnees)
+        assert CorEnjeuTaxon.objects.filter(id_enjeu=donnees['enjeu'], cd_nom=101).exists()
+        assert moteur.simuler(ref, moteur.charger(ref, 'v19'))['choix_repris'] == 1
+        _appliquer('TAXREF', 'v19')
+        assert CorEnjeuTaxon.objects.filter(id_enjeu=donnees['enjeu'], cd_nom=202).exists()
+        entree = PassageReferentielObjet.objects.filter(
+            cible='enjeu_taxon', ancien_code='101').order_by('-pk').first()
+        assert entree.statut == 'actualise' and entree.precedent_id == choix.pk
+        assert entree.actualise_par == donnees['bob'] and entree.nouveau_code == '202'
+        assert entree.note.startswith('Repris du passage annulé')
+
+    def test_un_element_modifie_depuis_n_est_pas_repris(self, donnees):
+        ref, _choix = self._choisir_puis_annuler(donnees)
+        CorEnjeuTaxon.objects.filter(id_enjeu=donnees['enjeu'], cd_nom=101).update(cd_nom=102)
+        rapport = moteur.simuler(ref, moteur.charger(ref, 'v19'))
+        assert rapport['choix_repris'] == 0 and rapport['choix_non_repris'] == 1
+
+    def test_les_referents_sont_prevenus_de_l_annulation(self, donnees):
+        self._choisir_puis_annuler(donnees)
+        notifs = Notification.objects.filter(notification_type='referentiel_annule')
+        assert set(notifs.values_list('recipient', flat=True)) == {donnees['alice'].pk,
+                                                                   donnees['bob'].pk}
+        assert 'Taxons (TaxRef)' in notifs.first().message
+        assert not Notification.objects.filter(notification_type='referentiel_actions').exists()

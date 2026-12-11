@@ -38,6 +38,8 @@ class Notification(models.Model):
         # #751 — passage de référentiel des types d'action
         ('referentiel_actions', _("Types d'action à actualiser")),
         ('referentiel_actions_suivi', _("Types d'action actualisés par d'autres")),
+        # #920 — un passage de référentiel annulé : les référents en sont prévenus.
+        ('referentiel_annule', _("Passage de référentiel annulé")),
         ('system_alert', _('Alerte système')),
         ('info', _('Information')),
     ]
@@ -122,6 +124,12 @@ class Notification(models.Model):
         blank=True,
         help_text=_("URL vers laquelle rediriger l'utilisateur")
     )
+
+    # #920 — événement à l'origine de la notification (« passage-referentiel:12 ») :
+    # retrouver celles d'un même événement pour les retirer, sans toucher aux
+    # autres du même type.
+    reference = models.CharField(_("Référence"), max_length=100, blank=True, default='',
+                                 db_index=True)
 
     # Statut de lecture
     read = models.BooleanField(_('Lu'), default=False)

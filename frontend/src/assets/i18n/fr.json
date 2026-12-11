@@ -1214,6 +1214,7 @@
             "aideProcessus": "Comment se déroule l'adhésion :\n1. Vous envoyez la demande depuis cette page, avec la personne à contacter.\n2. RNF reçoit la demande et prend contact avec vous.\n3. RNF vous envoie un code de confirmation par e-mail (valable 7 jours).\n4. Vous saisissez ce code ici : l'adhésion est acceptée.\n5. Le partage ayant été activé par la demande, vos plans validés sont publiés chaque nuit et l'exploration nationale s'ouvre.",
             "aideEtape": "Vous en êtes à l'étape {{etape}}.",
             "statut": {
+              "envoi_incertain": "Réponse de RNF non reçue",
               "en_attente": "En attente de validation",
               "code_envoye": "Code de confirmation envoyé",
               "acceptee": "Adhésion acceptée",
@@ -1230,6 +1231,10 @@
             "motifAbsent": "aucun motif indiqué.",
             "erreurSuivi": "Le service de suivi RNF n'a pas pu être interrogé : le statut affiché est peut-être périmé.",
             "envoyee": "Demande d'adhésion envoyée. RNF va prendre contact avec vous.",
+            "reponseNonRecue": "La réponse de RNF n'est pas arrivée. La demande a peut-être été reçue : cette page le vérifiera d'elle-même.",
+            "envoiIncertainTexte": "La réponse de RNF n'est pas arrivée. La demande a peut-être été reçue : cette page le vérifiera d'elle-même. Ne la refaites pas tout de suite.",
+            "demandeNonRecue": "La demande n'est pas arrivée chez RNF : refaites-la avec le bouton ci-dessous.",
+            "codeAilleurs": "Le code de confirmation reçu par e-mail ne va pas ici : il se saisit dans « Code de confirmation », dans le bloc « Adhésion à l'exploration nationale » ci-dessus.",
             "enAttenteTexte": "RNF va prendre contact avec vous ({{email}}), puis vous enverra un code de confirmation par e-mail à saisir sur cette page.",
             "codeEnvoyeTexte": "La demande a été faite avec l'adresse {{email}}. RNF vous a envoyé un code de confirmation par e-mail : saisissez-le ci-dessous pour finaliser l'adhésion.",
             "codeExpireLe": "Code valable jusqu'au {{date}}.",
@@ -1381,6 +1386,8 @@
             "code_expire": "Ce code a expiré. Demandez un nouveau code à RNF (bouton « Contacter RNF »).",
             "trop_d_essais": "Trop d'essais incorrects : le code a été invalidé. RNF doit vous en envoyer un nouveau.",
             "pas_de_code": "Aucun code de confirmation n'est attendu pour cette demande.",
+            "reponse_non_recue": "La réponse n'est pas arrivée : le code a peut-être été accepté. La page relit l'état ; ne ressaisissez pas le code tout de suite.",
+            "code_au_mauvais_endroit": "Ceci ressemble au code de confirmation reçu par e-mail : il se saisit dans « Code de confirmation », pas à la place d'un jeton.",
             "erreur_inconnue": "Une erreur inattendue est survenue. Réessayez ou contactez un administrateur système.",
             "jetons_saisis": "Des jetons du hub ont été saisis manuellement : effacez-les avant de demander l'adhésion.",
             "valeur_environnement": "Cette valeur est fournie par le fichier de configuration du serveur : elle ne peut pas être modifiée ici.",
@@ -1581,6 +1588,19 @@
           "refuser": "Refusée (compte CICADA requis)",
           "creer": "Compte créé"
         },
+        "organisme": {
+          "jamais": "Jamais repris du fournisseur",
+          "repris": "Repris du fournisseur, s'il existe dans CICADA",
+          "reprisEtCree": "Repris du fournisseur, créé s'il manque"
+        },
+        "sites": {
+          "jamais": "Jamais repris du fournisseur",
+          "repris": "Repris du fournisseur, une seule fois par compte"
+        },
+        "champSite": {
+          "id_local": "L'identifiant local du site",
+          "id_inpn": "L'identifiant INPN du site"
+        },
         "motDePasse": "Proposer la connexion par identifiant et mot de passe",
         "motDePasseAide": "Décochée, la page de connexion ne montre plus que les boutons des fournisseurs, et le mot de passe oublié comme l'inscription dans CICADA sont fermés. Il faut un fournisseur actif, et vous devez vous y être connecté au moins une fois. Secours sur le serveur : python manage.py connexion_locale.",
         "champs": {
@@ -1593,6 +1613,15 @@
           "scopes": "Portées demandées",
           "creer": "Créer le compte d'une personne inconnue de CICADA",
           "nouveaux": "Personne sans compte CICADA",
+          "reprendreOrganisme": "Reprendre l'organisme transmis par le fournisseur",
+          "creerOrganismes": "Créer l'organisme inconnu de CICADA",
+          "organisme": "Organisme d'un compte sans organisme",
+          "reprendreSites": "Reprendre les sites transmis par le fournisseur",
+          "sites": "Sites d'un compte",
+          "revendicationSites": "Revendication qui liste les sites",
+          "champSite": "Le code transmis désigne",
+          "modeleSite": "Valeur qui rattache à un site",
+          "modeleSiteReferent": "Valeur qui nomme référent du site",
           "deconnexion": "Se déconnecter aussi du fournisseur",
           "actif": "Actif",
           "adresseRetour": "Adresse de retour",
@@ -1608,7 +1637,14 @@
           "secretDefini": "Déjà enregistré : laissez vide pour le garder.",
           "roleRequis": "Vide : toute personne connue du fournisseur. Sinon, seules celles qui ont ce rôle (du royaume ou du client) ou ce groupe entrent ; revérifié à chaque connexion.",
           "scopes": "« openid » est obligatoire.",
-          "creer": "Décochée, seules les personnes qui ont déjà un compte CICADA (même adresse email) entrent. Cochée, les autres reçoivent un compte de simple utilisateur, sans organisme ni droit.",
+          "creer": "Décochée, seules les personnes qui ont déjà un compte CICADA (même adresse email) entrent. Cochée, les autres reçoivent un compte de simple utilisateur, sans droit, et sans organisme si le fournisseur n'en transmet pas.",
+          "reprendreOrganisme": "Un compte sans organisme reçoit, une seule fois, l'organisme que le fournisseur transmet (uuid_organisme, nom_organisme, id_organisme) : celui de même identifiant, à défaut de même nom. Un organisme déjà assigné dans CICADA n'est jamais modifié.",
+          "creerOrganismes": "Décochée, un organisme que CICADA ne connaît pas laisse le compte sans organisme, et vous en êtes prévenu. Cochée, il est créé avec le nom et l'identifiant transmis.",
+          "reprendreSites": "Le compte est rattaché, une seule fois, aux sites que le fournisseur transmet, en référent s'il le dit. Ensuite, les rattachements se gèrent dans CICADA : rien n'est jamais retiré ni repris une seconde fois.",
+          "revendicationSites": "Keycloak : groups, avec un mappeur « Group Membership » en chemin complet.",
+          "champSite": "Comparé sans tenir compte des majuscules. Un code inconnu de CICADA vous est signalé.",
+          "modeleSite": "{code} tient la place du code du site. Exemple : /reserves/{code}",
+          "modeleSiteReferent": "Exemple : /reserves/{code}/referent. Vide : le fournisseur ne nomme aucun référent.",
           "deconnexion": "En quittant CICADA, la personne est aussi déconnectée du fournisseur.",
           "actif": "Le bouton apparaît sur la page de connexion."
         },
@@ -1621,7 +1657,8 @@
           "titreCreer": "Ajouter un fournisseur d'identité",
           "titreModifier": "Modifier le fournisseur d'identité",
           "intro": "Créez d'abord, chez le fournisseur, un client pour CICADA (client confidentiel, « authorization code »), puis recopiez ici son adresse, son identifiant et son secret.",
-          "chezLeFournisseur": "À déclarer dans le client, chez le fournisseur"
+          "chezLeFournisseur": "À déclarer dans le client, chez le fournisseur",
+          "sites": "Où lire les sites dans le jeton du fournisseur"
         },
         "suppression": {
           "titre": "Supprimer ce fournisseur ?",
@@ -1652,6 +1689,68 @@
       "confirmUpdate": "Mettre à jour vers la version {{version}} ? L'application sera indisponible quelques minutes. Une sauvegarde est faite avant ; en cas d'échec, la version actuelle est rétablie automatiquement.",
       "scheduled": "La mise à jour a été planifiée",
       "error": "Erreur lors de la mise à jour",
+      "confirmSansAnnonce": "Attention : aucune mise à jour n'a été annoncée, et {{n}} personne(s) ont utilisé CICADA ces 15 dernières minutes. Un bandeau les préviendra dès le lancement, mais leurs enregistrements échoueront pendant la mise à jour.",
+      "annonce": {
+        "titre": "Annoncer la mise à jour",
+        "intro": "Un bandeau prévient chaque utilisateur, sur toutes les pages : avant la mise à jour, pendant, puis une fois la nouvelle version en service. Lancer la mise à jour sans annonce affiche aussi le bandeau, mais seulement au dernier moment.",
+        "actifs": "{{n}} autre(s) personne(s) ont utilisé CICADA ces 15 dernières minutes.",
+        "enVigueur": "Mise à jour annoncée pour le {{quand}}, pour environ {{duree}} minutes.",
+        "enCours": "Mise à jour en cours depuis le {{quand}} (durée prévue : {{duree}} minutes).",
+        "a": "à",
+        "notifiee": "Chaque compte actif a reçu une notification.",
+        "nonNotifiee": "Annonce affichée par le bandeau seulement, sans notification.",
+        "champs": {
+          "date": "Date",
+          "heure": "Heure",
+          "duree": "Durée prévue (minutes)",
+          "dureeAide": "De 1 à 240 minutes. Le bandeau disparaît après ce délai, ou dès que la nouvelle version est en service.",
+          "message": "Message (facultatif)",
+          "messageAide": "Ajouté au bandeau et à la notification, par exemple ce qui change dans la nouvelle version.",
+          "notifier": "Envoyer une notification à chaque compte actif",
+          "notifierAide": "Elle apparaît dans la cloche de notifications.",
+          "email": "Envoyer aussi la notification par e-mail"
+        },
+        "publier": "Publier l'annonce",
+        "remplacer": "Remplacer l'annonce",
+        "retirer": "Retirer l'annonce",
+        "confirmerRetrait": "Retirer l'annonce ? Si elle avait été notifiée, chacun reçoit une notification d'annulation.",
+        "publiee": "Annonce publiée : le bandeau est affiché sur toutes les pages.",
+        "publieeNotifiee": "Annonce publiée : {{n}} personne(s) prévenue(s).",
+        "retiree": "Annonce retirée.",
+        "dateRequise": "Indiquez la date et l'heure de la mise à jour.",
+        "erreur": "L'annonce n'a pas pu être enregistrée."
+      },
+      "declaration": {
+        "titre": "Faire connaître votre structure à RNF",
+        "intro": "RNF, qui maintient CICADA, suit les instances installées : leur version, leur état technique et le nom de l'organisme qui les exploite, pour savoir qui utilise l'outil. Vous pouvez aussi lui indiquer une personne à prévenir.",
+        "declaree": "RNF connaît cette instance sous le nom « {{structure}} ».",
+        "contact": "Personne à prévenir : {{nom}} ({{email}}).",
+        "contactSansNom": "Adresse à prévenir : {{email}}.",
+        "sansContact": "Aucune personne à prévenir : RNF ne pourra pas vous écrire en cas de mise à jour de sécurité ou d'incident.",
+        "nonDeclaree": "RNF ne sait pas quel organisme utilise cette instance.",
+        "sansJeton": "Cette instance n'a pas été installée par le paquet CICADA : elle n'est pas suivie par RNF, il n'y a rien à déclarer.",
+        "indisponible": "Le service de suivi RNF ne répond pas pour le moment. L'application fonctionne normalement ; réessayez plus tard.",
+        "reessayer": "Réessayer",
+        "champs": {
+          "structure": "Nom de votre organisme",
+          "structureAide": "L'organisme gestionnaire, en toutes lettres plutôt qu'en sigle. N'indiquez pas le nom d'une personne.",
+          "contactNom": "Personne à prévenir",
+          "contactNomAide": "Celle qui administre cette instance.",
+          "contactEmail": "Adresse e-mail",
+          "contactEmailAide": "RNF vous y écrira en cas de mise à jour de sécurité ou d'incident. Une adresse de service convient, si elle est relevée."
+        },
+        "contactAutorise": "J'autorise RNF à conserver le nom et l'adresse e-mail d'une personne à prévenir",
+        "contactAutoriseMention": "RNF ne s'en sert que pour vous joindre au sujet de cette instance, par exemple pour vous prévenir d'une mise à jour de sécurité ou d'un incident.",
+        "enregistrer": "Enregistrer",
+        "confirmerRetrait": "Retirer la personne à prévenir ? RNF ne pourra plus vous écrire en cas de mise à jour de sécurité ou d'incident. Le nom de votre organisme est conservé.",
+        "mention": "Ces informations ne sont transmises qu'à RNF. Pour retirer la personne à prévenir, décochez la case puis enregistrez.",
+        "enregistree": "Enregistré : RNF connaît votre organisme.",
+        "contactRetire": "Personne à prévenir retirée. RNF garde le nom de votre organisme.",
+        "organismeRequis": "Indiquez le nom de votre organisme.",
+        "emailRequis": "Indiquez l'adresse e-mail de la personne à prévenir, ou décochez la case.",
+        "erreur": "La déclaration n'a pas pu être enregistrée.",
+        "erreurChargement": "L'état de la déclaration n'a pas pu être lu."
+      },
       "check": {
         "action": "Vérifier les mises à jour",
         "checking": "Vérification en cours…",
@@ -1683,6 +1782,7 @@
       "backup": {
         "title": "Dernière sauvegarde :",
         "last": "{{date}} ({{taille}}) — {{nombre}} conservée(s) sur le serveur",
+        "place": "({{total}} sur le disque au total : un document inchangé n'est stocké qu'une fois)",
         "none": "aucune pour l'instant",
         "hint": "La base, les fichiers déposés et la configuration sont sauvegardés et vérifiés chaque nuit et avant chaque mise à jour. Copiez-les régulièrement hors du serveur.",
         "alerteEchec": "La dernière sauvegarde a échoué le {{date}} : {{erreur}}",
@@ -1819,8 +1919,28 @@
       "appliquer": "Appliquer le passage",
       "annuler": "Annuler le passage",
       "rapport": "Simulation : {{sure}} changement(s) sûr(s) et {{probable}} probable(s), posés automatiquement ; {{choix}} élément(s) à arbitrer, qui gardent leur ancienne valeur en attendant le choix des référents.",
-      "devientCs": "{{n}} action(s) deviendraient des suivis (CS), dont {{sans}} sans suivi : leurs référents répondront aux questions du suivi en choisissant le type.",
+      "devientCs": "{{n}} action(s) deviendraient des suivis (CS), dont {{sans}} sans suivi.",
+      "devientCsAuto": "{{n}} y passeront automatiquement, sans suivi rattaché.",
+      "devientCsChoix": "Pour {{n}} autre(s), le référent répondra aux questions du suivi en choisissant le type.",
       "sansDestinataire": "Plans sans référent ni administrateur à prévenir : {{plans}}.",
+      "attente": {
+        "voir": "Voir les plans en attente",
+        "titre": "Plans en attente d'un choix ({{n}} élément(s))",
+        "enAttente": "En attente",
+        "destinataires": "Personnes prévenues",
+        "personne": "Personne : ni référent ni administrateur d'organisme",
+        "relancer": "Relancer les référents",
+        "confirmerTitre": "Relancer les référents ?",
+        "confirmerMessage": "Chaque référent dont un plan attend encore un choix ({{referentiel}}) recevra une notification et un e-mail de rappel.",
+        "relances": "{{n}} personne(s) relancée(s)."
+      },
+      "enAttente": {
+        "titre": "{{n}} action(s) ou élément(s) attendent encore un choix du passage vers {{vers}} depuis le {{date}}. Ils resteront à actualiser : leurs équivalents seront convertis vers la nouvelle version.",
+        "optionsGardees": "{{n}} gardent au moins un équivalent proposé.",
+        "suggestionsPerdues": "{{n}} perdent leur suggestion, sans équivalent dans la nouvelle version (la note de l'élément le dira)."
+      },
+      "choixRepris": "{{n}} choix d'un passage annulé vers cette version seront repris.",
+      "choixNonRepris": "{{n}} ne peuvent plus l'être (élément modifié depuis, type disparu ou suivi supprimé) : ils seront de nouveau à actualiser.",
       "horsPlan": "Hors plan",
       "colonnes": {
         "plan": "Plan",
@@ -1839,7 +1959,11 @@
       },
       "confirmerAnnuler": {
         "titre": "Annuler le passage ?",
-        "message": "Retour de « {{vers}} » à « {{depuis}} ». Les {{actualises}} choix déjà faits par les référents seront aussi défaits."
+        "message": "Retour de « {{vers}} » à « {{depuis}} » : chaque élément reprend sa valeur d'avant le passage.",
+        "rienAPerdre": "Aucun référent n'a encore choisi ni corrigé de valeur : rien ne sera perdu.",
+        "perte": "Les {{n}} choix et corrections des référents seront défaits. Ils seront repris si le passage est appliqué de nouveau, sauf pour les éléments modifiés entre-temps. Les référents sont prévenus de l'annulation.",
+        "perteSuivis": "Les suivis créés lors de ces choix restent en place.",
+        "compris": "J'ai compris que ces choix seront défaits jusqu'à une nouvelle application du passage"
       },
       "appliquerFait": "Passage appliqué. Les référents concernés ont été prévenus.",
       "annulerFait": "Passage annulé.",
@@ -1902,9 +2026,34 @@
   "modals": {
     "suppressionRefusee": {
       "title": "Suppression impossible : du suivi est saisi",
+      "titreConfirmation": "Supprimer aussi le suivi saisi ?",
       "aEffacer": "À effacer d'abord :",
       "portentDuSuivi": "Éléments qui portent du suivi :",
+      "seraEfface": "Suivi qui sera effacé :",
+      "compris": "Je comprends que ce suivi sera définitivement effacé",
+      "confirmer": "Supprimer et effacer le suivi",
       "ou": "Où :"
+    },
+    "planDates": {
+      "titre": "Changer les dates du plan",
+      "titreConfirmation": "Êtes-vous sûr ?",
+      "intro": "Le plan passe de {{avant}} à {{apres}}. Ses actions ont déjà une programmation.",
+      "choixTitre": "Que faire de la programmation des actions ?",
+      "decalerAvance": "Décaler la programmation de {{n}} an(s) vers l'avant",
+      "decalerRecule": "Décaler la programmation de {{n}} an(s) vers l'arrière",
+      "decalerAide": "Périodicité, temps de travail, budget… suivent la première année du plan. Si la durée change aussi, les années ajoutées en fin restent vides.",
+      "conserver": "Ne pas décaler la programmation",
+      "conserverAide": "Chaque action garde sa programmation sur les mêmes années. Les années qui sortent du plan sont effacées.",
+      "programmationEffacee": "Programmation saisie qui sera effacée :",
+      "annees": "Années : {{annees}}",
+      "aucuneProgrammation": "Aucune programmation saisie n'est effacée.",
+      "suiviEfface": "Du suivi est déjà saisi : il sera définitivement effacé",
+      "suiviMasque": "Ces dates effaceraient du suivi saisi sur le plan. Seuls ses référents et gestionnaires peuvent les changer.",
+      "compris": "Je comprends que ce suivi sera définitivement effacé",
+      "continuer": "Continuer",
+      "valider": "Changer les dates",
+      "confirmation": "Le suivi listé sera définitivement effacé : il ne pourra pas être récupéré. Voulez-vous vraiment changer les dates du plan ?",
+      "confirmer": "Oui, changer les dates et effacer le suivi"
     },
     "deactivateUser": {
       "title": "Désactiver l'utilisateur",
@@ -3312,10 +3461,11 @@
         "enjeu": "Enjeu",
         "priorite": "Priorité",
         "exportTable": "Exporter le tableau",
-        "restantTooltip": "Montant restant (réalisé inférieur au prévisionnel)",
+        "restantTooltip": "Reste à réaliser : le réalisé est inférieur au prévu",
+        "egalTooltip": "Le réalisé est égal au prévu",
         "prevuLabel": "prévu",
         "prevuGlobalTooltip": "Action programmée globalement sur sa période : pas de prévu par année (voir la colonne Total Plan de gestion).",
-        "depasseTooltip": "Montant dépassé (réalisé supérieur au prévisionnel)",
+        "depasseTooltip": "Dépassement : le réalisé est supérieur au prévu",
         "global": "Global",
         "annuel": "Annuel",
         "legendLabel": "Légende :",
@@ -3400,6 +3550,7 @@
           "indicateursAutres": "Autres indicateurs liés (état / pression)",
           "cadreIndicateurEtat": "Indicateurs d'état",
           "cadreIndicateurPression": "Indicateurs de pression",
+          "cadreIndicateurEtatPression": "Indicateurs d'état / de pression",
           "cadreMetriques": "Métriques",
           "programmation": "Programmation",
           "annee": "Année",
@@ -3839,9 +3990,9 @@
         "oo": "Objectif opérationnel",
         "resultat_attendu": "Résultat attendu",
         "indicateur": "Indicateur d'état",
-        "indicateur_reponse": "Indicateur de réponse",
+        "indicateur_pression": "Indicateur de pression",
         "metrique": "Métrique",
-        "metrique_reponse": "Métrique",
+        "metrique_pression": "Métrique",
         "mesure": "Mesure",
         "operation": "Action",
         "operation_annee": "Programmation annuelle",
@@ -4085,6 +4236,8 @@
       "colFinanceur": "Financeur",
       "colCategorie": "Catégorie",
       "colPrevu": "Prévu (sur l'action)",
+      "colPrevuAjuste": "Prévu ajusté {{annee}}",
+      "suiviHintAjuste": "Le prévu ajusté est celui de l'ajustement de la planification de {{annee}}.",
       "colRealise": "Réalisé (total)",
       "colEcart": "Écart",
       "total": "Total",
@@ -4749,8 +4902,8 @@
       },
       "indicateur": {
         "etat": "Indicateur d'état",
-        "pression": "Indicateur pression",
-        "reponse": "Indicateur réponse"
+        "pression": "Indicateur de pression",
+        "reponse": "Indicateur de réponse"
       },
       "statut": {
         "title": "Statut plan de gestion",
@@ -4945,8 +5098,25 @@
       "connexionPerdue": "Connexion perdue : la demande n'a pas abouti. Vérifiez votre connexion, puis réessayez.",
       "serveur": "Le serveur n'a pas pu enregistrer. Réessayez dans un instant ; si le problème persiste, prévenez votre administrateur.",
       "tropVolumineux": "Envoi trop volumineux pour le serveur : réduisez la taille du fichier.",
-      "tropDeRequetes": "Trop de demandes en peu de temps : patientez un instant, puis réessayez."
+      "tropDeRequetes": "Trop de demandes en peu de temps : patientez un instant, puis réessayez.",
+      "miseAJour": "CICADA est en cours de mise à jour : la demande n'a pas abouti. Votre saisie est toujours à l'écran : enregistrez-la de nouveau dans quelques minutes."
     }
+  },
+  "annonceMiseAJour": {
+    "prevue": "Mise à jour de CICADA prévue le {{quand}}, pour environ {{duree}} minutes.",
+    "imminente": "Mise à jour de CICADA dans {{minutes}} min.",
+    "enregistrerAvant": "CICADA sera indisponible pendant ce temps : enregistrez vos saisies avant.",
+    "enCours": "Mise à jour de CICADA en cours.",
+    "saisieConservee": "Ne rechargez pas la page : une saisie non enregistrée est toujours à l'écran. Enregistrez-la dès que CICADA répond de nouveau.",
+    "faite": "CICADA a été mis à jour (version {{version}}).",
+    "rechargerApres": "Enregistrez votre saisie en cours, puis rechargez la page pour utiliser la nouvelle version.",
+    "recharger": "Recharger la page"
+  },
+  "rappelDeclaration": {
+    "message": "RNF ne sait pas quel organisme utilise cette instance de CICADA.",
+    "detail": "Indiquez-le : RNF saura qui utilise l'outil et pourra, si vous le souhaitez, vous prévenir d'une mise à jour de sécurité.",
+    "indiquer": "Indiquer mon organisme",
+    "plusTard": "Plus tard"
   },
   "enjeux": {
     "taxons": {
@@ -5422,6 +5592,8 @@
       "totalLabel": "TOTAL",
       "duplicateFirstCol": "Dupliquer valeurs de la 1ère colonne",
       "modeVentilationLabel": "Mode de ventilation",
+      "parametrageRepris": "Paramétrage repris de la dernière action enregistrée : « {{libelle}} ». Vous pouvez le changer pour cette action.",
+      "parametrageReprisParent": "Paramétrage repris de la version précédente du plan (action « {{libelle}} »). Vous pouvez le changer pour cette action.",
       "modeNone": "Pas de ventilation",
       "modeByOrg": "Par organisme",
       "modeByType": "Par type de budget",
@@ -5533,6 +5705,8 @@
       "sansMetriqueBadge": "Aucune métrique associée",
       "sansMetriqueTooltip": "Action rattachée directement à l'indicateur, sans métrique associée",
       "metriqueLinkedTooltip": "Métrique associée à cette action",
+      "metriqueVoirTooltip": "Afficher cette métrique",
+      "metriqueVoirAilleursTooltip": "Afficher cette métrique, dans « {{enjeu}} »",
       "metriquesSameIndicateur": "même indicateur",
       "metriquesOtherIndicateur": "autre indicateur du plan",
       "scopeIndicateur": "Cet indicateur",
@@ -5625,7 +5799,9 @@
         "libelleHint": "Obligatoire pour une action qui a plusieurs types d'action.",
         "libelleObligatoire": "Le libellé est obligatoire pour une action qui a plusieurs types d'action.",
         "tagTitle": "Type d'action complémentaire"
-      }
+      },
+      "enregistrementRefuse": "L'action n'a pas été enregistrée et le serveur n'a pas donné de motif. Réessayez ; si l'erreur revient, signalez-la au support avec l'heure de l'essai.",
+      "enregistrementRefuseReference": "L'action n'a pas été enregistrée et le serveur n'a pas donné de motif. Réessayez ; si l'erreur revient, signalez-la au support avec la référence {{reference}}."
     },
     "share": {
       "linkOption": "Lier",
@@ -5733,6 +5909,22 @@
         "unlinkConfirmTitle": "Retirer cet indicateur ?",
         "unlinkConfirmMessage": "« {{label}} » restera rattaché à ses autres emplacements. Ses métriques et ses actions ne sont pas supprimées.",
         "unlinkPorteur": "Cet indicateur a été créé ici : il ne peut pas en être retiré. Supprimez-le, déplacez-le, ou retirez-le d'un emplacement avec lequel il est partagé."
+      },
+      "pression": {
+        "title": "Lier ou copier cette pression",
+        "subtitle": "« {{label}} » — choisissez de la lier à un autre facteur d'influence (élément unique partagé) ou d'en créer une copie indépendante.",
+        "linkDescription": "La pression reste UN SEUL élément, affichée sous plusieurs facteurs d'influence. Toute modification (intitulé, objectifs, actions…) se répercute partout.",
+        "copyDescription": "Crée un duplicata indépendant de la pression et de ses objectifs opérationnels, rattaché au facteur choisi. Modifiable séparément, sans impacter l'original.",
+        "targetLabel": "Facteur d'influence de destination",
+        "noTarget": "Aucun autre facteur d'influence disponible dans ce plan.",
+        "linkAction": "Lier à un autre facteur d'influence",
+        "copyAction": "Copier vers un autre facteur d'influence",
+        "linkSuccess": "Pression liée au facteur d'influence (élément partagé).",
+        "linkError": "Erreur lors de la liaison de la pression.",
+        "copySuccess": "Pression copiée vers le facteur d'influence (copie indépendante).",
+        "copyError": "Erreur lors de la copie de la pression.",
+        "sharedBadge": "Élément lié",
+        "sharedBanner": "Cette pression est liée à {{count}} facteurs d'influence. Toute modification s'applique partout."
       }
     },
     "facteurInfluence": {
@@ -5784,8 +5976,23 @@
       "pressrefLabel": "Type de pression (PressRef)",
       "pressrefPlaceholder": "Rechercher un type de pression...",
       "pressrefHint": "Optionnel - Référentiel PressRef CARET V1",
+      "pressrefComplementairesLabel": "Codes PressRef complémentaires",
+      "pressrefComplementairesPlaceholder": "Ajouter un code complémentaire",
+      "pressrefComplementairesHint": "Optionnel - Le type de pression ci-dessus reste le code principal, utilisé pour les regroupements (Bilan, exports, exploration)",
+      "pressrefComplementairesShort": "Codes complémentaires :",
       "pressrefDefinition": "DÉFINITION PRESSREF",
-      "pressrefExamples": "EXEMPLES EN AIRES PROTÉGÉES"
+      "pressrefExamples": "EXEMPLES EN AIRES PROTÉGÉES",
+      "unlinkSuccess": "Pression retirée de ce facteur d'influence",
+      "deleteDialog": {
+        "title": "Supprimer la pression",
+        "subtitle": "La pression « {{libelle}} » est liée à {{count}} facteurs d'influence. Que souhaitez-vous faire ?",
+        "unlinkLabel": "La retirer du facteur « {{enjeu}} » seulement",
+        "unlinkDescription": "La pression et ses objectifs opérationnels restent sous les autres facteurs d'influence.",
+        "deleteLabel": "La supprimer de tous les facteurs ({{count}})",
+        "deleteDescription": "La pression est supprimée définitivement, avec ses objectifs opérationnels, sous chacun des facteurs.",
+        "confirmUnlink": "Retirer de ce facteur",
+        "confirmDelete": "Supprimer partout"
+      }
     },
     "indicateurs": {
       "label": "Indicateur d'état",
@@ -6168,6 +6375,7 @@
     "ancienType": "Ancien type",
     "suggestion": "Proposition",
     "choisir": "Choisir le type",
+    "enAttenteDepuis": "En attente depuis le passage du {{date}}",
     "enregistre": "Type d'action enregistré",
     "par": "par {{qui}} le {{date}}",
     "automatiquesAide": "Ces actions ont reçu le type le plus proche de l'ancien. Si l'appariement ne convient pas, « Modifier » permet d'en choisir un autre.",
@@ -6222,7 +6430,9 @@
     "typeActuel": "Type actuel (ancien référentiel)",
     "note": "Note",
     "modifier": "Modifier",
-    "accepterTout": "Accepter toutes les propositions",
+    "accepterTout": "Accepter les propositions de tous les plans",
+    "accepterPlan": "Accepter les propositions de ce plan",
+    "ouvrirPlan": "Ouvrir le plan de gestion",
     "accepterToutAide": "Pose la proposition des actions qui n'ont qu'un seul équivalent. Celles qui en ont plusieurs, ou qui deviendraient des suivis (CS), attendent votre choix.",
     "accepterToutBilan": "{{acceptees}} action(s) actualisée(s). Restent à choisir : {{plusieurs}} à plusieurs équivalents, {{suivi}} qui deviendraient des suivis.",
     "proposition": "Proposition",

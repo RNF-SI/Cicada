@@ -44,7 +44,7 @@ Chaque règle a déjà son fichier. La réécrire dans une vue crée une seconde
 | Créer un plan | `apps/plans/permissions.py` | `CanCreatePlan` |
 | Rôles globaux | `apps/users/permissions.py`, `decorators.py`, `models.py` | `IsSuperAdmin`, `IsAdminOrganisme`, `IsReferent`, `@require_super_admin`, `@require_admin_organisme`, méthodes de `Role` (`is_redacteur_principal()`, `peut_administrer_compte()`…) ; un droit **sur un plan** ne se teste jamais par le rôle seul (`apps/plans/access.py`) |
 | Verrou hors brouillon | `apps/plans/permissions.py` | `CanModifyOnlyDraftPlan` (`EDITABLE_STATUSES`, `EXEMPT_ACTIONS`), `get_plan_for_payload()` des ViewSets racines (`views_enjeux.py`, `views_indicateurs.py`, `views_operations.py`, `views_suivis.py`), filet `DraftPlanRequiredMixin` |
-| Suppression qui emporterait du suivi | `apps/plans/suivi_porte.py` | `SuppressionSansPerteDeSuiviMixin`, `refuser_si_suivi()`, `suivi_emporte()` (409 `porte_du_suivi`) |
+| Suppression qui emporterait du suivi | `apps/plans/suivi_porte.py` | `SuppressionSansPerteDeSuiviMixin`, `refuser_si_suivi()`, `suivi_emporte()` (409 `porte_du_suivi`, confirmé par `?effacer_suivi=1`, #919) |
 | Budget et temps de travail | `apps/plans/services_export_finance.py` | `build_action_finance()`, `build_plan_finance()`, `temps_par_poste()`, `has_type_budget()`, `regles_salaire_prevu()`, `reglages_annee()` ; temps total unique : `rh_total.py` |
 | Financeurs | `apps/plans/financeurs.py` | `bilan_financeurs()`, `budget_prevu()` |
 | Filtres et totaux du Bilan | `apps/plans/bilan_filtres.py` | `operations_retenues()`, `budget_rh()`, `rh_par_annee()` |

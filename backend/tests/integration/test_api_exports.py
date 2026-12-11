@@ -13,6 +13,7 @@ import io
 
 import pytest
 from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
 from rest_framework.test import APIClient
 
 from apps.core.models import Nomenclature, TypeNomenclature
@@ -628,6 +629,191 @@ class TestExportArborescencePresentation:
         h2 = _find_row(ws, "Code", col=8)
         codes = [ws.cell(r, 8).value for r in range(h2 + 1, h2 + 4)]
         assert 'CS1' in codes, codes
+
+    # ---- doublons et alignement de la grille ------------------------------
+
+    def _lignes_bloc_haut(self, ws):
+        """Lignes de données du bloc haut (jusqu'à la ligne vide avant le bloc bas)."""
+        debut = _find_row(ws, "Métriques", col=7) + 1
+        fin = _find_row(ws, "Influences sur l'enjeu") - 1
+        return range(debut, fin)
+
+    def test_action_liee_a_la_metrique_et_a_l_indicateur_sort_une_fois(self, plan_arbo):
+        """Le formulaire rattache toute action à son indicateur, même quand elle
+        passe par une métrique (#367/#398) : l'export la sortait deux fois, la
+        seconde sans métrique, ce qui décalait la grille de lecture."""
+        met = plan_arbo['met']
+        Operation.objects.filter(pk=plan_arbo['op'].pk).update(
+            id_indicateur=met.id_indicateur)
+
+        ws = self._sheet(plan_arbo['plan'])
+        lignes = self._lignes_bloc_haut(ws)
+        codes = [ws.cell(r, 8).value for r in lignes]
+        assert codes.count('CS1') == 1, codes
+        assert [ws.cell(r, 7).value for r in lignes] == ['Recouvrement']
+
+    def test_action_rattachee_a_l_indicateur_seul_garde_sa_ligne(self, plan_arbo):
+        """Une action rattachée à l'indicateur sans métrique sort toujours,
+        sur une ligne sans métrique et sans grille en face."""
+        from apps.plans.services_export_arbo import GR_MET
+        met = plan_arbo['met']
+        OperationFactory(
+            id_indicateur=met.id_indicateur, libelle='Action sans métrique',
+            id_categorie_action_reserve=plan_arbo['op'].id_categorie_action_reserve,
+        )
+        ws = self._sheet(plan_arbo['plan'])
+        r = _find_row(ws, 'Action sans métrique', col=9)
+        assert r is not None
+        assert ws.cell(r, 7).value in (None, '')
+        assert ws.cell(r, GR_MET).value in (None, '')
+
+    def test_grille_alignee_sur_les_metriques(self, plan_arbo):
+        """Chaque ligne de la grille est en face de sa métrique, même quand une
+        métrique porte plusieurs actions (une ligne par action à gauche)."""
+        from apps.plans.services_export_arbo import GR_MET
+        met = plan_arbo['met']
+        ind = met.id_indicateur
+        cs = plan_arbo['op'].id_categorie_action_reserve
+        hauteur = MetriqueFactory(id_indicateur=ind, nom_metrique='Hauteur')
+        densite = MetriqueFactory(id_indicateur=ind, nom_metrique='Densité')
+        OperationFactory(metriques=[hauteur], id_categorie_action_reserve=cs,
+                         id_indicateur=ind)
+        OperationFactory(metriques=[hauteur], id_categorie_action_reserve=cs,
+                         id_indicateur=ind)
+        OperationFactory(metriques=[densite], id_categorie_action_reserve=cs,
+                         id_indicateur=ind)
+
+        ws = self._sheet(plan_arbo['plan'])
+        lignes = list(self._lignes_bloc_haut(ws))
+        gauche = [ws.cell(r, 7).value for r in lignes]
+        droite = [ws.cell(r, GR_MET).value for r in lignes]
+        # « Hauteur » occupe deux lignes (deux actions) : la grille aussi
+        assert gauche == ['Recouvrement', 'Hauteur', None, 'Densité'], gauche
+        assert droite == gauche, droite
+        r_hauteur = lignes[1]
+        fusions = [str(m) for m in ws.merged_cells.ranges]
+        col = get_column_letter(GR_MET)
+        assert f'{col}{r_hauteur}:{col}{r_hauteur + 1}' in fusions, fusions
+
+    # ---- #937 : indicateurs de réponse en face de leur action -------------
+
+    def _reponse(self, action, nom, parent):
+        """Indicateur de réponse de `action`, rangé sous le même niveau
+        d'exigence que `parent` (comme `create-indicator`)."""
+        from apps.plans.models_operations import CorOperationMetrique
+        t_rep = _nomenclature('TYPE_INDICATEUR', 'REPONSE', 'Réponse')
+        ind = IndicateurFactory(
+            id_ne=parent.id_ne, type_indicateur=t_rep, nom_indicateur=nom)
+        met = MetriqueFactory(id_indicateur=ind, nom_metrique='')
+        CorOperationMetrique.objects.create(id_operation=action, id_metrique=met)
+        return ind
+
+    def test_indicateur_de_reponse_en_face_de_son_action(self, plan_arbo):
+        """#937 — sous un même niveau d'exigence, chaque indicateur de réponse
+        sort en face de SON action. La colonne réunissait tous ceux du niveau
+        d'exigence dans une seule case fusionnée sur toutes ses lignes."""
+        met = plan_arbo['met']
+        ind = met.id_indicateur
+        cs = plan_arbo['op'].id_categorie_action_reserve
+        autre = MetriqueFactory(id_indicateur=ind, nom_metrique='Hauteur')
+        MetriqueFactory(id_indicateur=ind, nom_metrique='Sans action')
+        op2 = OperationFactory(metriques=[autre], id_categorie_action_reserve=cs,
+                               libelle='Seconde action')
+        self._reponse(plan_arbo['op'], 'Liste des espèces', ind)
+        self._reponse(op2, 'Fait / pas fait', ind)
+
+        ws = self._sheet(plan_arbo['plan'])
+        lignes = list(self._lignes_bloc_haut(ws))
+        assert [ws.cell(r, 7).value for r in lignes] == [
+            'Recouvrement', 'Hauteur', 'Sans action']
+        assert [ws.cell(r, 10).value or '' for r in lignes] == [
+            'Liste des espèces', 'Fait / pas fait', '']
+        # plus de fusion dans la colonne des indicateurs de réponse
+        fusions_j = [str(m) for m in ws.merged_cells.ranges
+                     if m.min_col <= 10 <= m.max_col
+                     and lignes[0] <= m.min_row <= lignes[-1]]
+        assert fusions_j == [], fusions_j
+
+    def test_plusieurs_indicateurs_de_reponse_d_une_action(self, plan_arbo):
+        """#937 — une action à deux indicateurs de réponse les porte tous les
+        deux, dans sa case ; ils ne sortent pas en face d'une autre action."""
+        met = plan_arbo['met']
+        ind = met.id_indicateur
+        cs = plan_arbo['op'].id_categorie_action_reserve
+        autre = MetriqueFactory(id_indicateur=ind, nom_metrique='Hauteur')
+        OperationFactory(metriques=[autre], id_categorie_action_reserve=cs)
+        self._reponse(plan_arbo['op'], 'Liste des espèces', ind)
+        self._reponse(plan_arbo['op'], 'Nombre de stations', ind)
+
+        ws = self._sheet(plan_arbo['plan'])
+        lignes = list(self._lignes_bloc_haut(ws))
+        assert [ws.cell(r, 10).value or '' for r in lignes] == [
+            'Liste des espèces ; Nombre de stations', '']
+
+    def test_indicateur_de_reponse_dans_la_strategie_d_action(self, plan_arbo):
+        """#937 — même règle dans le bloc « Stratégie d'action » : sous un
+        résultat attendu, chaque indicateur de réponse est en face de son action."""
+        from apps.plans.models_operations import CorOperationMetrique
+        met_p = plan_arbo['met_pression']
+        ind_p = met_p.id_indicateur
+        cs = plan_arbo['op'].id_categorie_action_reserve
+        autre = MetriqueFactory(id_indicateur=ind_p, nom_metrique='Largeur')
+        OperationFactory(metriques=[met_p], id_categorie_action_reserve=cs,
+                         libelle='Canaliser')
+        op_b = OperationFactory(metriques=[autre], id_categorie_action_reserve=cs,
+                                libelle='Fermer')
+        t_rep = _nomenclature('TYPE_INDICATEUR', 'REPONSE', 'Réponse')
+        rep = IndicateurFactory(id_resultat_attendu=ind_p.id_resultat_attendu,
+                                id_ne=None, type_indicateur=t_rep,
+                                nom_indicateur='Linéaire fermé')
+        # l'indicateur répond à la SECONDE action : l'ancienne case fusionnée
+        # l'affichait en face de la première
+        CorOperationMetrique.objects.create(
+            id_operation=op_b, id_metrique=MetriqueFactory(id_indicateur=rep))
+
+        ws = self._sheet(plan_arbo['plan'])
+        r_a = _find_row(ws, 'Canaliser', col=9)
+        r_b = _find_row(ws, 'Fermer', col=9)
+        assert ws.cell(r_a, 10).value in (None, '')
+        assert ws.cell(r_b, 10).value == 'Linéaire fermé'
+
+    def test_indicateur_de_reponse_sans_action_affichee_reste_visible(self, plan_arbo):
+        """#937 — un indicateur de réponse dont l'action n'est plus rattachée
+        à ce niveau d'exigence garde une ligne à lui : il ne disparaît pas de
+        l'export, et ne se pose pas en face d'une action qui n'est pas la sienne."""
+        from apps.plans.models_operations import CorOperationMetrique
+        met = plan_arbo['met']
+        ind = met.id_indicateur
+        orphelin = self._reponse(plan_arbo['op'], 'Indicateur orphelin', ind)
+        CorOperationMetrique.objects.filter(
+            id_metrique__id_indicateur=orphelin).delete()
+
+        ws = self._sheet(plan_arbo['plan'])
+        lignes = list(self._lignes_bloc_haut(ws))
+        assert [ws.cell(r, 10).value or '' for r in lignes] == [
+            '', 'Indicateur orphelin']
+        assert [ws.cell(r, 9).value or '' for r in lignes][1] == ''
+
+    def test_action_sous_plusieurs_metriques_reponse_sur_chaque_ligne(self, plan_arbo):
+        """#937 (retour du 04/12) — une action rattachée à des métriques de deux
+        niveaux d'exigence sort sur deux lignes : son indicateur de réponse,
+        rangé sous un seul des deux niveaux, est sur les deux lignes."""
+        from tests.factories.enjeux import NiveauExigenceFactory
+        met = plan_arbo['met']
+        ind = met.id_indicateur
+        ne2 = NiveauExigenceFactory(id_olt=ind.id_ne.id_olt, libelle='Second niveau')
+        # Type posé : la fabrique tire parfois REPONSE, qui écarterait la ligne.
+        ind2 = IndicateurFactory(id_ne=ne2, nom_indicateur='Autre indicateur',
+                                 type_indicateur=None)
+        met2 = MetriqueFactory(id_indicateur=ind2, nom_metrique='Surface en bon état')
+        plan_arbo['op'].metriques.add(met2)
+        self._reponse(plan_arbo['op'], 'Étude réalisée', ind)
+
+        ws = self._sheet(plan_arbo['plan'])
+        lignes = list(self._lignes_bloc_haut(ws))
+        valeurs = {ws.cell(r, 7).value: ws.cell(r, 10).value or '' for r in lignes}
+        assert valeurs == {'Recouvrement': 'Étude réalisée',
+                           'Surface en bon état': 'Étude réalisée'}, valeurs
 
 
 

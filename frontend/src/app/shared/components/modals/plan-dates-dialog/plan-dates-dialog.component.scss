@@ -1,0 +1,154 @@
+@import 'variables';
+
+:host {
+  display: block;
+}
+
+h2 {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  margin: 0;
+  font-family: $font-family;
+  font-size: $font-size-h4;
+  font-weight: $font-weight-bold;
+  color: $primary-color;
+
+  .title-icon {
+    color: $primary-color;
+  }
+}
+
+mat-dialog-content {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  padding: $spacing-md 0;
+}
+
+.message {
+  margin: 0;
+  font-family: $font-family;
+  font-size: $font-size-base;
+  color: $black;
+  line-height: 1.5;
+}
+
+.liste-titre {
+  margin: 0;
+  font-family: $font-family;
+  font-size: $font-size-base;
+  font-weight: $font-weight-bold;
+  color: $black;
+}
+
+.elements {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.element {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-sm;
+  padding: $spacing-sm $spacing-md;
+  background-color: $beige;
+  border-left: 3px solid $primary-color;
+  border-radius: $border-radius-md;
+
+  > .fi {
+    margin-top: 2px;
+    color: $primary-color;
+  }
+}
+
+.element-texte {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: $font-family;
+}
+
+.element-libelle {
+  font-size: $font-size-base;
+  font-weight: $font-weight-bold;
+  color: $black;
+}
+
+.element-suivi {
+  font-size: $font-size-base;
+  color: $black;
+}
+
+.element-ou {
+  font-size: $font-size-small;
+  color: $gray-dark;
+}
+
+// #954 — choix décaler / ne pas décaler : libellé puis explication.
+.choix {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.choix-libelle {
+  display: block;
+  font-family: $font-family;
+  font-weight: $font-weight-bold;
+  color: $black;
+}
+
+.choix-aide {
+  display: block;
+  font-family: $font-family;
+  font-size: $font-size-small;
+  color: $gray-dark;
+}
+
+// Suivi effacé : encadré saumon, texte noir (combinaison AA du design system).
+.alerte-suivi {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  padding: $spacing-md;
+  background-color: $secondary-orange-salmon;
+  border-radius: $border-radius-md;
+}
+
+.alerte-titre {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  margin: 0;
+  font-family: $font-family;
+  font-weight: $font-weight-bold;
+  color: $black;
+}
+
+// Une longue liste (un plan entier décalé) défile : la case à cocher reste à portée.
+.elements-suivi {
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: $spacing-xs;
+}
+
+.element-suivi-efface {
+  background-color: $white;
+  border-left-color: $error-color;
+}
+
+.compris {
+  display: block;
+}
+
+// Bouton destructif : rouge erreur, texte blanc (combinaison AA du design
+// system), par les jetons de Material.
+.confirmer-effacement {
+  --mat-button-filled-container-color: #{$error-color};
+  --mat-button-filled-label-text-color: #{$white};
+}

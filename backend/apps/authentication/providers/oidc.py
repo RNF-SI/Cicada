@@ -53,6 +53,8 @@ SEL_TICKET = 'cicada.oidc.ticket'
 COOKIE_ETAT = 'cicada_oidc'
 COOKIE_TICKET = 'cicada_oidc_ticket'
 CHEMIN_COOKIES = '/api/auth/'
+#: Raison d'un refus, rendue par le fournisseur à la page de connexion (#952).
+PREFIXE_ETAT_REFUS = 'sso_erreur.'
 ALGORITHMES = ('RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'ES512')
 
 
@@ -206,6 +208,12 @@ class Identite:
     nom: str = ''
     identifiant: str = ''
     roles: set = field(default_factory=set)
+    #: Ce que le fournisseur dit de l'organisme de la personne
+    #: (`oidc_organismes.organisme_de()`) : {'uuid': […], 'nom': […], 'id': […]}.
+    organisme: dict = field(default_factory=dict)
+    #: Ce que le fournisseur dit des sites de la personne
+    #: (`oidc_sites.sites_de()`) : {CODE: 'membre' | 'referent'}.
+    sites: dict = field(default_factory=dict)
     id_token: str = ''
     #: Jeton de rafraîchissement du fournisseur : gardé chiffré côté serveur
     #: (`SessionFournisseur`), jamais dans l'adresse ni le navigateur.
@@ -295,7 +303,11 @@ def _identite_de_jetons(fournisseur, meta, jetons, nonce=None):
     claims = {}
     if jetons.get('id_token'):
         claims = _valider_jeton(jetons['id_token'], meta, fournisseur, nonce=nonce)
+    from . import oidc_organismes, oidc_sites
+
     roles = roles_de(claims, fournisseur.client_id)
+    organisme = oidc_organismes.organisme_de(claims)
+    sites = oidc_sites.sites_de(claims, fournisseur)
     # Keycloak range ses rôles dans le jeton d'accès, pas dans l'id_token. On
     # ne le lit que s'il est un JWT signé par ce même fournisseur.
     acces = jetons.get('access_token') or ''
@@ -303,6 +315,8 @@ def _identite_de_jetons(fournisseur, meta, jetons, nonce=None):
         try:
             claims_acces = _valider_jeton(acces, meta, fournisseur, audience=False)
             roles |= roles_de(claims_acces, fournisseur.client_id)
+            organisme = {**oidc_organismes.organisme_de(claims_acces), **organisme}
+            sites = oidc_sites.fusionner(sites, oidc_sites.sites_de(claims_acces, fournisseur))
             if not claims.get('sub') and claims_acces.get('sub'):
                 claims = {**claims, 'sub': claims_acces['sub']}
         except ErreurOidc:
@@ -316,6 +330,8 @@ def _identite_de_jetons(fournisseur, meta, jetons, nonce=None):
                                             or str(info.json().get('sub')) == str(claims['sub'])):
                 claims = {**info.json(), **claims}
                 roles |= roles_de(info.json(), fournisseur.client_id)
+                organisme = {**oidc_organismes.organisme_de(info.json()), **organisme}
+                sites = oidc_sites.fusionner(sites, oidc_sites.sites_de(info.json(), fournisseur))
         except (requests.RequestException, ValueError):
             pass
     if not claims.get('sub'):
@@ -333,6 +349,8 @@ def _identite_de_jetons(fournisseur, meta, jetons, nonce=None):
         nom=(claims.get('family_name') or '').strip(),
         identifiant=(claims.get('preferred_username') or '').strip(),
         roles=roles,
+        organisme=organisme,
+        sites=sites,
         id_token=jetons.get('id_token') or '',
         refresh_token=jetons.get('refresh_token') or '',
     )
@@ -352,14 +370,24 @@ def compte_pour(fournisseur, identite):
     3. Sinon, compte CICADA de **même email**, seulement si le fournisseur ne
        dit pas cet email non vérifié : sans cela, se déclarer l'email d'un
        administrateur suffirait à prendre son compte.
-    4. Sinon, compte **créé** si le fournisseur l'autorise (simple utilisateur,
-       sans organisme), refus sinon.
+    4. Sinon, compte **créé** si le fournisseur l'autorise (simple utilisateur),
+       refus sinon.
 
-    Les droits (rôle CICADA, organisme, sites, plans) ne sont jamais touchés.
+    Les droits (rôle CICADA, plans) ne sont jamais touchés, à deux exceptions
+    près, chacune réglée sur le fournisseur :
+
+    - un compte **sans organisme** reçoit, une seule fois, celui que transmet
+      le fournisseur (``oidc_organismes``) ;
+    - le compte est **rattaché aux sites** que transmet le fournisseur, une
+      seule fois ; rien n'est jamais retiré (``oidc_sites``).
     """
     from apps.users.models import Role
 
     from ..models import CompteFournisseur, FournisseurIdentite
+    from . import oidc_organismes, oidc_sites
+
+    constat = None
+    constats_sites = []
 
     if fournisseur.role_requis and fournisseur.role_requis not in identite.roles:
         raise ErreurOidc('acces_refuse', f"Votre compte {fournisseur.libelle} ne donne pas accès à CICADA. "
@@ -392,17 +420,23 @@ def compte_pour(fournisseur, identite):
                 raise ErreurOidc('compte_inconnu', f"Aucun compte CICADA ne correspond à votre compte "
                                  f"{fournisseur.libelle}. Demandez-en un à votre administrateur.", 'compte-inconnu')
             else:
+                if fournisseur.reprendre_organisme:
+                    constat = oidc_organismes.organisme_pour(fournisseur, identite)
                 compte = Role(
                     email=email, nom_role=identite.nom[:50] or None, prenom_role=identite.prenom[:50] or None,
                     identifiant=identite.identifiant[:100] or None, role_level='utilisateur',
                     active=True, pending_validation=False,
+                    id_organisme=constat.organisme if constat else None,
                 )
                 # Connexion par le fournisseur seulement, jusqu'à ce que la
                 # personne choisisse un mot de passe CICADA.
                 compte.set_unusable_password()
                 compte.save()
                 logger.info("OIDC %s : compte %s créé", fournisseur.code, compte.pk)
-            lien = CompteFournisseur.objects.create(compte=compte, fournisseur=fournisseur, sujet=identite.sujet)
+            lien = CompteFournisseur.objects.create(
+                compte=compte, fournisseur=fournisseur, sujet=identite.sujet,
+                organisme_pose_le=timezone.now() if constat and constat.organisme else None,
+            )
 
         if compte.is_anonymized or not compte.active or not compte.is_active:
             raise ErreurOidc('compte_desactive', "Ce compte CICADA est désactivé.", 'compte-desactive')
@@ -419,10 +453,28 @@ def compte_pour(fournisseur, identite):
         if identite.email and identite.email_verifie is not False and compte.email.lower() != identite.email.lower() \
                 and not Role.objects.filter(email__iexact=identite.email).exclude(pk=compte.pk).exists():
             compte.email = Role.objects.normalize_email(identite.email); modifie.append('email')
+        # Organisme transmis par le fournisseur : compte sans organisme
+        # seulement, et une seule fois — retiré ensuite dans CICADA, il ne
+        # revient pas.
+        champs_lien = ['derniere_connexion']
+        if (constat is None and fournisseur.reprendre_organisme and compte.id_organisme_id is None
+                and lien.organisme_pose_le is None):
+            constat = oidc_organismes.organisme_pour(fournisseur, identite)
+            if constat.organisme is not None:
+                compte.id_organisme = constat.organisme; modifie.append('id_organisme')
+                lien.organisme_pose_le = timezone.now(); champs_lien.append('organisme_pose_le')
+                logger.info("OIDC %s : compte %s rattaché à l'organisme %s transmis par le fournisseur",
+                            fournisseur.code, compte.pk, constat.organisme.pk)
         if modifie:
             compte.save(update_fields=modifie)
+        # Sites transmis par le fournisseur : une seule fois par compte.
+        constats_sites, sites_repris = oidc_sites.rattacher(fournisseur, identite, compte, lien)
+        if sites_repris:
+            lien.sites_poses_le = timezone.now(); champs_lien.append('sites_poses_le')
         lien.derniere_connexion = timezone.now()
-        lien.save(update_fields=['derniere_connexion'])
+        lien.save(update_fields=champs_lien)
+    oidc_organismes.signaler(compte, fournisseur, constat)
+    oidc_sites.signaler(compte, fournisseur, constats_sites)
     return compte
 
 
@@ -466,8 +518,13 @@ def lire_ticket(ticket, lien_navigateur):
     return compte, fournisseur, donnees.get('i', ''), donnees.get('s', '')
 
 
-def deconnexion(fournisseur, id_token, racine):
-    """Adresse de fin de session chez le fournisseur, ou '' (rien à faire)."""
+def deconnexion(fournisseur, id_token, racine, etat=None):
+    """
+    Adresse de fin de session chez le fournisseur, ou '' (rien à faire).
+
+    `etat` : valeur que le fournisseur rend telle quelle à la page de
+    connexion (paramètre `state` de la déconnexion OpenID Connect).
+    """
     if not fournisseur.deconnexion_fournisseur:
         return ''
     try:
@@ -479,7 +536,25 @@ def deconnexion(fournisseur, id_token, racine):
     params = {'client_id': fournisseur.client_id, 'post_logout_redirect_uri': adresse_apres_deconnexion(racine)}
     if id_token:
         params['id_token_hint'] = id_token
+    if etat:
+        params['state'] = etat
     return fin + ('&' if '?' in fin else '?') + urlencode(params)
+
+
+def sortie_apres_refus(fournisseur, identite, racine, code):
+    """
+    Refus prononcé par CICADA **après** l'identification (#952) : adresse qui
+    ferme la session de la personne chez le fournisseur, ou '' (rien à fermer).
+
+    Sans cela, le fournisseur réutilise sa session à l'essai suivant et rend
+    la même identité, donc le même refus, sans laisser choisir un autre
+    compte. La raison du refus voyage dans l'état de la déconnexion : la page
+    de connexion l'affiche comme un `sso_erreur`. Il faut le jeton de la
+    personne : sans lui, le fournisseur demanderait une confirmation.
+    """
+    if not identite.id_token:
+        return ''
+    return deconnexion(fournisseur, identite.id_token, racine, etat=PREFIXE_ETAT_REFUS + code)
 
 
 # --------------------------------------------------------------------------- #

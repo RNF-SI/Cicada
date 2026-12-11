@@ -27,7 +27,7 @@ Les exports suivent le **paramétrage de ventilation** des actions ([§ 4.8.1](a
 
 - **Montants par financeur** :
     - fiches action (Excel et Word) : montant prévu par financeur, avec l'alerte d'écart avec le budget prévu ;
-    - fiches de suivi : prévu sur l'action et réalisé de l'année ;
+    - fiches de suivi : prévu sur l'action et réalisé de l'année, plus le prévu ajusté de l'année quand l'ajustement de la planification en porte ;
     - budgets prévisionnel et suivi : onglet « **Par financeur** », avec une synthèse par financeur puis le détail par action. Au suivi, il donne le réalisé de chaque année. L'onglet n'apparaît que si une action porte des montants.
 
 - **Actions (format réimportable)** : toutes les actions du plan dans le classeur du modèle d'import des actions. Il contient la programmation complète de chaque action :

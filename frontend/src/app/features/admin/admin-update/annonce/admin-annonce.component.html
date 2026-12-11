@@ -1,0 +1,74 @@
+<div class="annonce-admin" data-testid="admin-annonce">
+  <h2 class="section-title">
+    <i class="fi fi-rr-bell"></i>
+    {{ 'admin.update.annonce.titre' | translate }}
+  </h2>
+  <p class="annonce-admin__intro">{{ 'admin.update.annonce.intro' | translate }}</p>
+
+  @if (etat(); as e) {
+    <p class="annonce-admin__actifs" data-testid="admin-annonce-actifs">
+      {{ 'admin.update.annonce.actifs' | translate:{ n: e.utilisateurs_actifs } }}
+    </p>
+    @if (e.annonce; as a) {
+      <div class="info-block" role="status" data-testid="admin-annonce-en-vigueur">
+        <i class="fi fi-rr-info"></i>
+        <div>
+          <p>
+            <strong>{{ (a.commencee ? 'admin.update.annonce.enCours' : 'admin.update.annonce.enVigueur') | translate:{
+              quand: quand(a.debut), duree: a.duree_minutes } }}</strong>
+          </p>
+          @if (a.message) {
+            <p class="annonce-admin__message">{{ a.message }}</p>
+          }
+          <p class="text-small">
+            {{ (e.notifiee ? 'admin.update.annonce.notifiee' : 'admin.update.annonce.nonNotifiee') | translate }}
+          </p>
+          <button mat-stroked-button class="btn-sm" (click)="retirer()" [disabled]="enCours()"
+                  data-testid="admin-annonce-retirer">
+            <i class="fi fi-rr-cross-circle"></i>
+            {{ 'admin.update.annonce.retirer' | translate }}
+          </button>
+        </div>
+      </div>
+    }
+  }
+
+  <div class="annonce-admin__champs">
+    <app-form-field [label]="'admin.update.annonce.champs.date' | translate" [required]="true">
+      <input type="date" [ngModel]="date()" (ngModelChange)="date.set($event)" data-testid="admin-annonce-date" />
+    </app-form-field>
+    <app-form-field [label]="'admin.update.annonce.champs.heure' | translate" [required]="true">
+      <input type="time" [ngModel]="heure()" (ngModelChange)="heure.set($event)" data-testid="admin-annonce-heure" />
+    </app-form-field>
+    <app-form-field [label]="'admin.update.annonce.champs.duree' | translate" [required]="true"
+                    [helpText]="'admin.update.annonce.champs.dureeAide' | translate">
+      <input type="number" min="1" max="240" [ngModel]="duree()" (ngModelChange)="duree.set($event)"
+             data-testid="admin-annonce-duree" />
+    </app-form-field>
+  </div>
+  <app-form-field [label]="'admin.update.annonce.champs.message' | translate"
+                  [helpText]="'admin.update.annonce.champs.messageAide' | translate">
+    <textarea rows="2" maxlength="1000" [ngModel]="message()" (ngModelChange)="message.set($event)"
+              data-testid="admin-annonce-message"></textarea>
+  </app-form-field>
+  <app-checkbox [ngModel]="notifier()" (ngModelChange)="notifier.set($event)"
+                [label]="'admin.update.annonce.champs.notifier' | translate"
+                [mention]="'admin.update.annonce.champs.notifierAide' | translate"></app-checkbox>
+  <app-checkbox [ngModel]="email()" (ngModelChange)="email.set($event)" [disabled]="!notifier()"
+                [label]="'admin.update.annonce.champs.email' | translate"></app-checkbox>
+
+  @if (erreur()) {
+    <div class="info-block info-block-error" role="alert" data-testid="admin-annonce-erreur">
+      <i class="fi fi-rr-exclamation"></i>
+      <p>{{ erreur() }}</p>
+    </div>
+  }
+
+  <div class="annonce-admin__actions">
+    <button mat-flat-button color="primary" (click)="publier()" [disabled]="enCours()"
+            data-testid="admin-annonce-publier">
+      <i class="fi fi-rr-check"></i>
+      {{ (etat()?.annonce ? 'admin.update.annonce.remplacer' : 'admin.update.annonce.publier') | translate }}
+    </button>
+  </div>
+</div>

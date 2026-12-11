@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("core", "0022_retire_enable_docgestion_fcen"),
+        ("core", "0023_annonce_mise_a_jour"),
     ]
 
     operations = [
