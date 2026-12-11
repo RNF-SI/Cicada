@@ -1417,6 +1417,86 @@ class TestOperationAddRemoveMetrique:
         op.refresh_from_db()
         assert list(op.metriques.values_list('id_metrique', flat=True)) == [met2_id]
 
+    # #964 — une action créée depuis une métrique est aussi rattachée à son
+    # indicateur (`id_indicateur`, #398). Retirer le lien vers cette métrique ne
+    # doit pas la laisser affichée sous cet indicateur.
+
+    def _ids_sous_indicateur(self, api_client, indicateur):
+        response = api_client.get(
+            f'/api/plans/operations/by-indicateur/{indicateur.id_indicateur}/')
+        assert response.status_code == status.HTTP_200_OK
+        return {o['id_operation'] for o in response.data['operations']}
+
+    def _action_sur_deux_indicateurs(self, data):
+        op = data['op1']
+        op.id_indicateur = data['indicateur1']
+        op.save(update_fields=['id_indicateur'])
+        CorOperationMetrique.objects.create(id_operation=op, id_metrique=data['metrique2'])
+        return op
+
+    def test_retirer_la_metrique_de_l_indicateur_direct_l_en_retire(
+            self, api_client, operation_test_data):
+        data = operation_test_data
+        api_client.force_authenticate(user=data['super_admin'])
+        op = self._action_sur_deux_indicateurs(data)
+
+        response = api_client.post(
+            f'/api/plans/operations/{op.id_operation}/remove-metrique/',
+            {'metrique_id': data['metrique1'].id_metrique}, format='json')
+        assert response.status_code == status.HTTP_200_OK
+
+        op.refresh_from_db()
+        assert op.id_indicateur_id == data['indicateur2'].id_indicateur
+        assert op.id_operation not in self._ids_sous_indicateur(api_client, data['indicateur1'])
+        assert op.id_operation in self._ids_sous_indicateur(api_client, data['indicateur2'])
+
+    def test_fiche_action_qui_retire_la_metrique_l_en_retire(
+            self, api_client, operation_test_data):
+        """Le formulaire renvoie l'ancien `id_indicateur` avec les métriques."""
+        data = operation_test_data
+        api_client.force_authenticate(user=data['super_admin'])
+        op = self._action_sur_deux_indicateurs(data)
+
+        response = api_client.patch(
+            f'/api/plans/operations/{op.id_operation}/',
+            {'metrique_ids': [data['metrique2'].id_metrique],
+             'id_indicateur': data['indicateur1'].id_indicateur},
+            format='json')
+        assert response.status_code == status.HTTP_200_OK
+
+        op.refresh_from_db()
+        assert op.id_indicateur_id == data['indicateur2'].id_indicateur
+        assert op.id_operation not in self._ids_sous_indicateur(api_client, data['indicateur1'])
+
+    def test_retirer_la_derniere_metrique_garde_l_indicateur_direct(
+            self, api_client, operation_test_data):
+        """Sans métrique, l'action reste sous son indicateur (#367)."""
+        data = operation_test_data
+        api_client.force_authenticate(user=data['super_admin'])
+        op = data['op1']
+        op.id_indicateur = data['indicateur1']
+        op.save(update_fields=['id_indicateur'])
+
+        api_client.post(
+            f'/api/plans/operations/{op.id_operation}/remove-metrique/',
+            {'metrique_id': data['metrique1'].id_metrique}, format='json')
+
+        op.refresh_from_db()
+        assert op.id_indicateur_id == data['indicateur1'].id_indicateur
+
+    def test_retirer_une_autre_metrique_garde_l_indicateur_direct(
+            self, api_client, operation_test_data):
+        data = operation_test_data
+        api_client.force_authenticate(user=data['super_admin'])
+        op = self._action_sur_deux_indicateurs(data)
+
+        api_client.post(
+            f'/api/plans/operations/{op.id_operation}/remove-metrique/',
+            {'metrique_id': data['metrique2'].id_metrique}, format='json')
+
+        op.refresh_from_db()
+        assert op.id_indicateur_id == data['indicateur1'].id_indicateur
+
 
 # =============================================================================
 # TestOperationVentilationDefaults (#641)
