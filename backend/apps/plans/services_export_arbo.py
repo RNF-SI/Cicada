@@ -422,7 +422,7 @@ def _collect_top(enjeu, codes, reponses=None):
     """Bloc haut (vision long terme / état). Retourne les lignes."""
     rows = []
     for olt in enjeu.objectifs_long_terme.all():
-        for ne in olt.niveaux_exigence.all():
+        for ne in olt.niveaux_exigence_partages.all():  # #963 — NE partagés compris
             inds = list(ne.indicateurs.all())
             non_rep, rep = _split_indicateurs(inds)
             prefix = (("o", olt.id_olt), ("n", ne.id_ne))
@@ -819,11 +819,11 @@ def _prefetched_enjeux(plan):
         Enjeu.objects.filter(id_pg=plan)
         .select_related("id_categorie", "id_categorie_fcr", "id_importance")
         .prefetch_related(
-            "objectifs_long_terme__niveaux_exigence__indicateurs__type_indicateur",
-            "objectifs_long_terme__niveaux_exigence__indicateurs__metriques__operations",
+            "objectifs_long_terme__niveaux_exigence_partages__indicateurs__type_indicateur",
+            "objectifs_long_terme__niveaux_exigence_partages__indicateurs__metriques__operations",
             # #619 — blocs de scoring complémentaires (grille multi-blocs)
-            "objectifs_long_terme__niveaux_exigence__indicateurs__metriques__score_blocks",
-            "objectifs_long_terme__niveaux_exigence__indicateurs__operations",
+            "objectifs_long_terme__niveaux_exigence_partages__indicateurs__metriques__score_blocks",
+            "objectifs_long_terme__niveaux_exigence_partages__indicateurs__operations",
             "facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__type_indicateur",
             "facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__metriques__operations",
             "facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__metriques__score_blocks",

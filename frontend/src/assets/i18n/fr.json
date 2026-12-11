@@ -5701,6 +5701,27 @@
         "copyError": "Erreur lors de la copie de l'objectif.",
         "sharedBadge": "Lié à plusieurs enjeux"
       },
+      "ne": {
+        "title": "Lier ou copier ce niveau d'exigence",
+        "subtitle": "« {{label}} » — choisissez de le lier à un autre objectif à long terme (élément unique partagé) ou d'en créer une copie indépendante.",
+        "linkDescription": "Le niveau d'exigence reste UN SEUL élément, affiché sous plusieurs objectifs à long terme. Ses indicateurs suivent, et toute modification se répercute partout.",
+        "copyDescription": "Crée un duplicata indépendant du niveau d'exigence et de ses indicateurs, rattaché à l'objectif choisi. Modifiable séparément, sans impacter l'original.",
+        "targetLabel": "Objectif à long terme de destination",
+        "noTarget": "Aucun autre objectif à long terme disponible dans ce plan.",
+        "linkAction": "Lier à un autre objectif à long terme",
+        "copyAction": "Copier vers un autre objectif à long terme",
+        "linkSuccess": "Niveau d'exigence lié à l'objectif à long terme (élément partagé).",
+        "linkError": "Erreur lors de la liaison du niveau d'exigence.",
+        "copySuccess": "Niveau d'exigence copié vers l'objectif à long terme (copie indépendante).",
+        "copyError": "Erreur lors de la copie du niveau d'exigence.",
+        "sharedBadge": "Lié à plusieurs OLT",
+        "sharedBanner": "Ce niveau d'exigence est lié à {{count}} objectifs à long terme. Toute modification s'applique partout.",
+        "unlinkAction": "Retirer de cet objectif à long terme",
+        "unlinkConfirmTitle": "Retirer ce niveau d'exigence de l'objectif à long terme ?",
+        "unlinkConfirmMessage": "« {{label}} » restera rattaché à ses autres objectifs à long terme. Ses indicateurs et ses actions ne sont pas supprimés.",
+        "unlinkSuccess": "Niveau d'exigence retiré de cet objectif à long terme.",
+        "unlinkError": "Erreur lors du retrait du niveau d'exigence."
+      },
       "ra": {
         "title": "Partager ou copier ce résultat attendu",
         "subtitle": "« {{label}} » — choisissez de le lier à un autre objectif opérationnel (élément unique partagé) ou d'en créer une copie indépendante.",

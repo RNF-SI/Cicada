@@ -282,7 +282,13 @@ export interface ObjectifLongTerme {
  */
 export interface NiveauExigence {
   id_ne: number;
+  /** Objectif à long terme PORTEUR (celui sous lequel le NE a été créé). */
   id_olt: number;
+  /**
+   * #963 — Objectifs à long terme sous lesquels ce niveau d'exigence apparaît,
+   * porteur inclus. Plus d'un = partagé (badge « Lié à plusieurs OLT »).
+   */
+  olt_ids?: number[];
   libelle: string;
   description?: string;
   indicateurs?: Indicateur[];

@@ -277,7 +277,8 @@ def _render_enjeu(doc, enjeu, table_counter, *, is_fcr=False, hab_codes=None,
         olt_prefix = f"OLT {olt_rank} : " if olt_rank else "OLT : "
         _sub_title(doc, f"{olt_prefix}{_txt(olt.libelle)}")
         _body(doc, olt.description)
-        niveaux = list(olt.niveaux_exigence.all())
+        # #963 — niveaux d'exigence partagés avec cet OLT compris
+        niveaux = list(olt.niveaux_exigence_partages.all())
         if niveaux:
             # #628 — intertitre explicite, comme pour « Facteurs d'influence »
             _sub_title(doc, "Niveaux d'exigence", color=_TERRA)
@@ -320,7 +321,7 @@ def _prefetched_enjeux(plan):
         .select_related("id_categorie", "id_categorie_fcr", "id_importance")
         .prefetch_related(
             "taxons", "habitats", "geologies", "objets_geologiques__id_objet_geologique",
-            "objectifs_long_terme__niveaux_exigence",
+            "objectifs_long_terme__niveaux_exigence_partages",
             "facteurs_influence__pressions",
         )
         .order_by("ordre", "id_enjeu")

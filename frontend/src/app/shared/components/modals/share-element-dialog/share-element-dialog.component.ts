@@ -70,7 +70,7 @@ export interface ShareElementDialogData {
    * (#585) désignent les deux branches du partage d'indicateur : par niveau
    * d'exigence, ou par résultat attendu.
    */
-  elementType: 'facteur' | 'pression' | 'oo' | 'ra' | 'operation' | 'indicateurEtat' | 'indicateurPression';
+  elementType: 'facteur' | 'pression' | 'oo' | 'ra' | 'ne' | 'operation' | 'indicateurEtat' | 'indicateurPression';
   /** Libellé de l'élément source (affiché dans l'entête). */
   elementLabel: string;
   /** Mode présélectionné selon le bouton cliqué. */
@@ -154,11 +154,14 @@ export class ShareElementDialogComponent {
 
   /** #932 — Pression : on choisit un facteur d'influence sous chaque enjeu. */
   readonly isPression = this.data.elementType === 'pression';
+  /** #963 — Niveau d'exigence : on choisit un objectif à long terme sous chaque enjeu. */
+  readonly isNe = this.data.elementType === 'ne';
   /**
    * Cible choisie parmi les `parents` de chaque enjeu : niveau d'exigence ou
-   * résultat attendu (indicateur, #585), facteur d'influence (pression, #932).
+   * résultat attendu (indicateur, #585), facteur d'influence (pression, #932),
+   * objectif à long terme (niveau d'exigence, #963).
    */
-  readonly usesParents = this.isIndicateur || this.isPression;
+  readonly usesParents = this.isIndicateur || this.isPression || this.isNe;
 
   /** i18n racine des libellés selon le type d'élément. */
   readonly typeKey = this.data.elementType;

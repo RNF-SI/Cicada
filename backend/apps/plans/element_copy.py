@@ -248,6 +248,24 @@ class ElementCopyService:
 
     @staticmethod
     @transaction.atomic
+    def copy_ne(old_ne, user, *, target_olt):
+        """
+        Copie un niveau d'exigence + ses indicateurs sous ``target_olt`` (#963).
+        Duplicata INDÉPENDANT, à la différence de ``link``.
+        """
+        from .models_indicateurs import Indicateur
+
+        new_ne = PlanDuplicationService._dup(old_ne, user, id_olt=target_olt)
+        new_ne.save()   # pose aussi le lien de liaison porteur (invariant #963)
+
+        for old_ind in Indicateur.objects.filter(id_ne=old_ne):
+            ElementCopyService._copy_indicateur(
+                old_ind, user, id_ne=new_ne, id_resultat_attendu=None,
+            )
+        return new_ne
+
+    @staticmethod
+    @transaction.atomic
     def copy_operation(old_op, user, *, target_metrique=None, target_indicateur=None):
         """Copie une action + sa programmation, rattachée à une métrique ou un
         indicateur cible (existants). Exactement une cible attendue."""

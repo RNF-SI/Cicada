@@ -14,7 +14,7 @@ from apps.plans.models_enjeux import (
     ObjectifLongTerme, NiveauExigence,
     ObjectifOperationnel, ResultatAttendu,
     CorEnjeuTaxon, CorEnjeuHabitat, CorEnjeuGeologie, CorEnjeuObjetGeologique,
-    CorEnjeuFichier, CorFacteurEnjeu, CorRaOo,
+    CorEnjeuFichier, CorFacteurEnjeu, CorNeOlt, CorRaOo,
     CorResponsabiliteTaxon, CorResponsabiliteHabitat, CorResponsabiliteGeologie,
     CorResponsabiliteEnjeu
 )
@@ -6614,6 +6614,7 @@ class EnjeuxSeeder(BaseSeeder):
         # recette n'a aucun exemple d'élément partagé sous la main pour ces
         # branches — seul le facteur d'influence (#552) en avait un.
         self._seed_shared_ra_demo(plans)
+        self._seed_shared_ne_demo(plans)
         self._seed_shared_indicateur_demo(plans)
 
         # #763 — suivis conformes à la règle #715 (action CS, même type), sur
@@ -6709,6 +6710,36 @@ class EnjeuxSeeder(BaseSeeder):
             self.log_item(
                 'créé',
                 f'Résultat attendu « {ra.libelle} » partagé entre 2 objectifs (#585)',
+            )
+            return
+
+    def _seed_shared_ne_demo(self, plans) -> None:
+        """#963 — Partage un niveau d'exigence entre deux objectifs à long
+        terme de deux enjeux différents d'un même plan brouillon.
+
+        Le bouton « Retirer de cet objectif à long terme » n'apparaît que sous
+        l'OLT d'accueil (jamais sous le porteur).
+        """
+        for plan in self._draft_plans(plans):
+            ne = (NiveauExigence.objects.filter(id_olt__id_enjeu__id_pg=plan)
+                  .order_by('id_olt__id_enjeu_id', 'id_olt_id', 'pk').first())
+            if ne is None:
+                continue
+            cible = (ObjectifLongTerme.objects.filter(id_enjeu__id_pg=plan)
+                     .exclude(id_enjeu_id=ne.id_olt.id_enjeu_id).order_by('pk').first())
+            if cible is None:
+                continue
+            if CorNeOlt.objects.filter(id_ne=ne, id_olt=cible).exists():
+                self.log_item('déjà', f'Niveau d\'exigence partagé « {ne.libelle} » (#963)')
+                return
+            max_ordre = CorNeOlt.objects.filter(id_olt=cible).aggregate(m=Max('ordre'))['m']
+            CorNeOlt.objects.create(
+                id_ne=ne, id_olt=cible,
+                ordre=(max_ordre + 1) if max_ordre is not None else 0,
+            )
+            self.log_item(
+                'créé',
+                f'Niveau d\'exigence « {ne.libelle} » partagé entre 2 objectifs à long terme (#963)',
             )
             return
 

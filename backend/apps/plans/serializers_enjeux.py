@@ -220,12 +220,13 @@ class NiveauExigenceSerializer(serializers.ModelSerializer):
         many=True, read_only=True, source='indicateurs_partages',
     )
     nb_indicateurs = serializers.SerializerMethodField()
+    olt_ids = serializers.SerializerMethodField()
     createur_nom = serializers.CharField(source='id_utilisateur_ajout.get_full_name', read_only=True)
 
     class Meta:
         model = NiveauExigence
         fields = [
-            'id_ne', 'id_olt',
+            'id_ne', 'id_olt', 'olt_ids',
             'libelle', 'description', 'ordre',
             'indicateurs', 'nb_indicateurs',
             'date_ajout', 'date_maj', 'createur_nom'
@@ -235,6 +236,14 @@ class NiveauExigenceSerializer(serializers.ModelSerializer):
     @extend_schema_field(OpenApiTypes.INT)
     def get_nb_indicateurs(self, obj):
         return _prefetched_count(obj, 'indicateurs_partages')
+
+    @extend_schema_field(serializers.ListField(child=serializers.IntegerField()))
+    def get_olt_ids(self, obj):
+        """#963 — objectifs à long terme sous lesquels ce NE apparaît (porteur
+        inclus). Plus d'un identifiant = niveau d'exigence partagé (badge)."""
+        ids = {olt.pk for olt in obj.objectifs_long_terme.all()}
+        ids.add(obj.id_olt_id)
+        return sorted(ids)
 
 
 class NiveauExigenceCreateSerializer(serializers.ModelSerializer):
@@ -627,7 +636,12 @@ class ObjectifOperationnelCreateSerializer(serializers.ModelSerializer):
 
 class ObjectifLongTermeSerializer(serializers.ModelSerializer):
     """Serializer détaillé pour un Objectif à Long Terme avec niveaux d'exigence imbriqués."""
-    niveaux_exigence = NiveauExigenceSerializer(many=True, read_only=True)
+    # #963 — les niveaux d'exigence PARTAGÉS avec cet objectif s'affichent sous
+    # lui au même titre que ceux qu'il porte : source = la liaison (qui contient
+    # toujours le porteur), pas la clé étrangère.
+    niveaux_exigence = NiveauExigenceSerializer(
+        many=True, read_only=True, source='niveaux_exigence_partages',
+    )
     nb_niveaux_exigence = serializers.SerializerMethodField()
     createur_nom = serializers.CharField(source='id_utilisateur_ajout.get_full_name', read_only=True)
 
@@ -643,7 +657,7 @@ class ObjectifLongTermeSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(OpenApiTypes.INT)
     def get_nb_niveaux_exigence(self, obj):
-        return _prefetched_count(obj, 'niveaux_exigence')
+        return _prefetched_count(obj, 'niveaux_exigence_partages')
 
 
 class ObjectifLongTermeListSerializer(serializers.ModelSerializer):
@@ -663,7 +677,7 @@ class ObjectifLongTermeListSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(OpenApiTypes.INT)
     def get_nb_niveaux_exigence(self, obj):
-        return _prefetched_count(obj, 'niveaux_exigence')
+        return _prefetched_count(obj, 'niveaux_exigence_partages')
 
 
 class ObjectifLongTermeCreateSerializer(serializers.ModelSerializer):

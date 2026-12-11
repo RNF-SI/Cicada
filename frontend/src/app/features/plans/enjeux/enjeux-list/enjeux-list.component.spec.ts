@@ -304,6 +304,9 @@ describe('EnjeuxListComponent', () => {
       unlinkFacteurFromEnjeu: jest.fn().mockReturnValue(of(void 0)),
       unlinkPressionFromFacteur: jest.fn().mockReturnValue(of(void 0)),
       linkPressionToFacteur: jest.fn().mockReturnValue(of({})),
+      linkNeToOlt: jest.fn().mockReturnValue(of({})),
+      copyNeToOlt: jest.fn().mockReturnValue(of({})),
+      unlinkNeFromOlt: jest.fn().mockReturnValue(of({})),
       copyPressionToFacteur: jest.fn().mockReturnValue(of({})),
       // Pressions
       createPression: jest.fn().mockReturnValue(of({ id_pression: 888, id_facteur_influence: 101, libelle: 'Nouvelle', date_ajout: '', date_maj: '' })),
@@ -2000,6 +2003,69 @@ describe('EnjeuxListComponent', () => {
     const mockNe: NiveauExigence = {
       id_ne: 701, id_olt: 501, libelle: 'NE Test', date_ajout: '', date_maj: '',
     };
+
+    describe('niveau d\'exigence lié à plusieurs OLT (#963)', () => {
+      const autreOlt: ObjectifLongTerme = {
+        id_olt: 502, id_enjeu: 2, libelle: 'OLT accueil', date_ajout: '', date_maj: '',
+      };
+      const lie: NiveauExigence = { ...mockNe, olt_ids: [501, 502] };
+
+      function ouvrir(resultat: unknown): MatDialogRef<any> {
+        const ref = { afterClosed: () => of(resultat) } as MatDialogRef<any>;
+        mockDialogOpen = jest.spyOn(MatDialog.prototype, 'open').mockReturnValue(ref);
+        jest.spyOn(component as any, 'canEditPlan').mockReturnValue(true);
+        return ref;
+      }
+
+      it('signale le NE lié, et ne propose le retrait que sous l\'OLT d\'accueil', () => {
+        expect(component.isNeShared(lie)).toBe(true);
+        expect(component.isNeShared(mockNe)).toBe(false);
+        expect(component.isNeSharedHere(lie, autreOlt)).toBe(true);
+        expect(component.isNeSharedHere(lie, mockOlt)).toBe(false);
+      });
+
+      it('lier : propose les OLT de tous les enjeux, sauf ceux où il est déjà', () => {
+        jest.spyOn(component as any, 'allEnjeuxAndFcr').mockReturnValue([
+          { id_enjeu: 1, libelle: 'Tourbières', objectifs_long_terme: [mockOlt] },
+          { id_enjeu: 2, libelle: 'Cours d’eau', objectifs_long_terme: [
+            { id_olt: 503, libelle: 'OLT libre' },
+          ] },
+        ]);
+        ouvrir({ mode: 'link', targetParentId: 503 });
+        component.openShareNe(mockNe, 'link');
+
+        const data = mockDialogOpen.mock.calls[0][1].data;
+        expect(data.elementType).toBe('ne');
+        expect(data.enjeux).toEqual([
+          { id_enjeu: 2, libelle: 'Cours d’eau', parents: [{ id: 503, libelle: 'OLT libre' }] },
+        ]);
+        expect(mockEnjeuService['linkNeToOlt']).toHaveBeenCalledWith(701, 503);
+      });
+
+      it('copier : appelle la copie, pas le lien', () => {
+        jest.spyOn(component as any, 'allEnjeuxAndFcr').mockReturnValue([
+          { id_enjeu: 1, libelle: 'Tourbières', objectifs_long_terme: [mockOlt] },
+        ]);
+        ouvrir({ mode: 'copy', targetParentId: 501 });
+        component.openShareNe(mockNe, 'copy');
+
+        expect(mockEnjeuService['copyNeToOlt']).toHaveBeenCalledWith(701, 501);
+        expect(mockEnjeuService['linkNeToOlt']).not.toHaveBeenCalled();
+      });
+
+      it('retirer de l\'OLT d\'accueil après confirmation', () => {
+        ouvrir(true);
+        component.unlinkNe(lie, autreOlt);
+        expect(mockEnjeuService['unlinkNeFromOlt']).toHaveBeenCalledWith(701, 502);
+      });
+
+      it('ne retire jamais de l\'OLT porteur', () => {
+        ouvrir(true);
+        component.unlinkNe(lie, mockOlt);
+        expect(mockDialogOpen).not.toHaveBeenCalled();
+        expect(mockEnjeuService['unlinkNeFromOlt']).not.toHaveBeenCalled();
+      });
+    });
 
     it('should start adding NE', () => {
       component.startAddNe(501);

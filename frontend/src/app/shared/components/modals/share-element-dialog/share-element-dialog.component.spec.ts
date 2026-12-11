@@ -321,3 +321,25 @@ describe('ShareElementDialogComponent — pression (#932)', () => {
     expect(component.filteredEnjeux()[0].parents).toEqual([{ id: 103, libelle: 'Abandon pastoral' }]);
   });
 });
+
+describe('ShareElementDialogComponent — niveau d\'exigence (#963)', () => {
+  const data: ShareElementDialogData = {
+    elementType: 'ne',
+    elementLabel: 'Bon état hydrique',
+    mode: 'link',
+    enjeux: [
+      { id_enjeu: 10, libelle: 'Cours d’eau', parents: [{ id: 502, libelle: 'Maintenir le Desman' }] },
+    ],
+  };
+
+  it('propose les OLT de chaque enjeu et rend celui choisi', () => {
+    const { component, fixture, dialogRef } = setup(data);
+    expect(component.showModeChoice).toBe(true);
+    const libelles = Array.from(fixture.nativeElement.querySelectorAll('.target-item-label'))
+      .map((el: any) => el.textContent.trim());
+    expect(libelles).toEqual(['Maintenir le Desman']);
+    component.selectParent(502);
+    component.confirm();
+    expect(dialogRef.close).toHaveBeenCalledWith({ mode: 'link', targetParentId: 502 } as ShareElementDialogResult);
+  });
+});

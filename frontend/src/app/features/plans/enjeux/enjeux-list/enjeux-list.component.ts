@@ -2132,6 +2132,77 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** #963 — Objectifs à long terme sous lesquels un NE est présent (porteur inclus). */
+  neOltIds(ne: NiveauExigence): number[] {
+    return ne.olt_ids?.length ? ne.olt_ids : [ne.id_olt];
+  }
+
+  /** #963 — Vrai si le niveau d'exigence est partagé entre plusieurs OLT. */
+  isNeShared(ne: NiveauExigence): boolean {
+    return this.neOltIds(ne).length > 1;
+  }
+
+  /** #963 — Vrai si le NE n'est sous cet OLT que par partage (seul cas où il s'en retire). */
+  isNeSharedHere(ne: NiveauExigence, olt: ObjectifLongTerme): boolean {
+    return this.isNeShared(ne) && ne.id_olt !== olt.id_olt;
+  }
+
+  /**
+   * #963 — Dialogue « Lier / Copier » d'un niveau d'exigence vers un autre
+   * objectif à long terme du plan, quel que soit son enjeu.
+   */
+  openShareNe(ne: NiveauExigence, mode: 'link' | 'copy'): void {
+    if (!this.canEditPlan()) return;
+    const presents = new Set(this.neOltIds(ne));
+    const targets: ShareEnjeuTarget[] = [];
+    for (const e of this.allEnjeuxAndFcr()) {
+      const parents = (e.objectifs_long_terme || [])
+        .filter((olt) => !(mode === 'link' && presents.has(olt.id_olt)))
+        .map((olt) => ({ id: olt.id_olt, libelle: olt.libelle }));
+      if (parents.length) {
+        targets.push({ id_enjeu: e.id_enjeu, libelle: e.libelle, parents });
+      }
+    }
+
+    this.dialog.open(ShareElementDialogComponent, {
+      width: '640px', maxWidth: '95vw', maxHeight: '90vh',
+      data: { elementType: 'ne', elementLabel: ne.libelle, mode, enjeux: targets } as ShareElementDialogData,
+    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((result: ShareElementDialogResult | null) => {
+        if (!result || result.targetParentId == null) return;
+        const isCopy = result.mode === 'copy';
+        const call$ = isCopy
+          ? this.enjeuService.copyNeToOlt(ne.id_ne, result.targetParentId)
+          : this.enjeuService.linkNeToOlt(ne.id_ne, result.targetParentId);
+        this.runShareCall(call$, isCopy ? 'enjeux.share.ne.copySuccess' : 'enjeux.share.ne.linkSuccess',
+          isCopy ? 'enjeux.share.ne.copyError' : 'enjeux.share.ne.linkError');
+      });
+  }
+
+  /**
+   * #963 — Retire le niveau d'exigence de l'OLT affiché. Le NE et ses
+   * indicateurs restent sous leurs autres OLT.
+   */
+  unlinkNe(ne: NiveauExigence, olt: ObjectifLongTerme): void {
+    if (!this.canEditPlan() || !this.isNeSharedHere(ne, olt)) return;
+    this.dialog.open(ConfirmDialogComponent, {
+      width: '520px', maxWidth: '95vw',
+      data: {
+        title: this.translate.instant('enjeux.share.ne.unlinkConfirmTitle'),
+        message: this.translate.instant('enjeux.share.ne.unlinkConfirmMessage', { label: ne.libelle }),
+        confirmText: this.translate.instant('enjeux.share.ne.unlinkAction'),
+        cancelText: this.translate.instant('common.actions.cancel'),
+      },
+    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((confirmed: boolean) => {
+        if (!confirmed) return;
+        this.runShareCall(
+          this.enjeuService.unlinkNeFromOlt(ne.id_ne, olt.id_olt),
+          'enjeux.share.ne.unlinkSuccess', 'enjeux.share.ne.unlinkError',
+        );
+      });
+  }
+
   /** #585 — Objectifs opérationnels sous lesquels un RA est déjà présent. */
   raOoIds(ra: ResultatAttendu): number[] {
     return ra.oo_ids?.length ? ra.oo_ids : [ra.id_oo];

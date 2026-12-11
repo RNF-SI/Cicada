@@ -19,7 +19,7 @@ from .models_enjeux import (
     ObjectifLongTerme, NiveauExigence,
     ObjectifOperationnel, ResultatAttendu,
     CorEnjeuTaxon, CorEnjeuHabitat, CorEnjeuGeologie, CorEnjeuFichier,
-    CorFacteurEnjeu, CorOoEnjeu, CorPressionFacteur, CorRaOo, pressions_du_facteur,
+    CorFacteurEnjeu, CorNeOlt, CorOoEnjeu, CorPressionFacteur, CorRaOo, pressions_du_facteur,
     CorResponsabiliteTaxon, CorResponsabiliteHabitat, CorResponsabiliteGeologie
 )
 from .models import PlanGestion
@@ -251,6 +251,7 @@ class EnjeuViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin, vi
         # est porteur.
         ne_qs = NiveauExigence.objects.select_related('id_utilisateur_ajout').prefetch_related(
             Prefetch('indicateurs_partages', queryset=indicateur_qs),
+            'objectifs_long_terme',  # #963 — `olt_ids` (badge « lié à plusieurs OLT »)
         )
 
         ra_qs = ResultatAttendu.objects.select_related('id_utilisateur_ajout').prefetch_related(
@@ -300,7 +301,9 @@ class EnjeuViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin, vi
         ).order_by('ordre', 'id')
 
         olt_qs = ObjectifLongTerme.objects.select_related('id_utilisateur_ajout').prefetch_related(
-            Prefetch('niveaux_exigence', queryset=ne_qs),
+            # #963 — via la liaison partagée : un NE lié à cet OLT doit
+            # apparaître sous lui, pas seulement ceux dont il est porteur.
+            Prefetch('niveaux_exigence_partages', queryset=ne_qs),
         )
 
         return [
@@ -1259,7 +1262,9 @@ class ObjectifLongTermeViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorat
     queryset = ObjectifLongTerme.objects.select_related(
         'id_enjeu', 'id_utilisateur_ajout', 'id_utilisateur_maj'
     ).prefetch_related(
-        'niveaux_exigence', 'niveaux_exigence__id_utilisateur_ajout'
+        # #963 — l'OLT affiche aussi les niveaux d'exigence partagés avec lui.
+        'niveaux_exigence_partages', 'niveaux_exigence_partages__id_utilisateur_ajout',
+        'niveaux_exigence_partages__objectifs_long_terme',
     )
 
     permission_classes = [permissions.IsAuthenticated, IsReferentOrReadOnly, CanModifyOnlyDraftPlan]
@@ -1387,16 +1392,116 @@ class NiveauExigenceViewSet(SuppressionSansPerteDeSuiviMixin, LectureExploration
         """
         return do_reorder(self, request, parent_filter='id_olt')
 
+    def _olt_du_meme_plan(self, request, ne, verbe):
+        """#963 — OLT cible de `link` / `copy` : même plan, plan en brouillon.
+        Rend ``(olt, None)`` ou ``(None, réponse d'erreur)``."""
+        olt_id = request.data.get('olt_id')
+        if not olt_id:
+            return None, Response({'detail': "olt_id requis."}, status=status.HTTP_400_BAD_REQUEST)
+        olt = get_object_or_404(ObjectifLongTerme, pk=olt_id)
+        plan = ne.get_plan_de_gestion()
+        if plan is None or olt.get_plan_de_gestion() != plan:
+            return None, Response(
+                {'detail': f"Un niveau d'exigence ne peut être {verbe} qu'à un objectif "
+                           "à long terme du même plan de gestion."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        blocked = ResultatAttenduViewSet._assert_draft_or_403(plan)
+        if blocked:
+            return None, blocked
+        return olt, None
+
+    @action(detail=True, methods=['post'], url_path='link')
+    def link(self, request, pk=None):
+        """
+        #963 — Partage ce niveau d'exigence avec un objectif à long terme de plus.
+
+        POST /api/plans/niveaux-exigence/{id}/link/  body: { "olt_id": <int> }
+
+        C'est le MÊME niveau d'exigence, avec ses indicateurs, qui apparaît
+        alors sous les deux objectifs. Contraintes : même plan, brouillon.
+        """
+        ne = self.get_object()
+        olt, erreur = self._olt_du_meme_plan(request, ne, 'lié')
+        if erreur:
+            return erreur
+        max_ordre = CorNeOlt.objects.filter(id_olt=olt).aggregate(m=Max('ordre'))['m']
+        CorNeOlt.objects.get_or_create(
+            id_ne=ne, id_olt=olt,
+            defaults={'ordre': (max_ordre + 1) if max_ordre is not None else 0},
+        )
+        ne.id_utilisateur_maj = request.user
+        ne.save(update_fields=['id_utilisateur_maj', 'date_maj'])
+        return Response(
+            NiveauExigenceSerializer(ne, context=self.get_serializer_context()).data,
+            status=status.HTTP_200_OK,
+        )
+
+    @action(detail=True, methods=['post'], url_path='copy')
+    def copy(self, request, pk=None):
+        """
+        #963 — Copie ce niveau d'exigence (et ses indicateurs) vers un objectif.
+        Duplicata INDÉPENDANT, à la différence de ``link``.
+
+        POST /api/plans/niveaux-exigence/{id}/copy/  body: { "olt_id": <int> }
+        """
+        from .element_copy import ElementCopyService
+
+        ne = self.get_object()
+        olt, erreur = self._olt_du_meme_plan(request, ne, 'copié')
+        if erreur:
+            return erreur
+        nouveau = ElementCopyService.copy_ne(ne, request.user, target_olt=olt)
+        return Response(
+            NiveauExigenceSerializer(nouveau, context=self.get_serializer_context()).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    @action(detail=True, methods=['post'], url_path='unlink')
+    def unlink(self, request, pk=None):
+        """
+        #963 — Retire ce niveau d'exigence d'un objectif à long terme partagé.
+
+        POST /api/plans/niveaux-exigence/{id}/unlink/  body: { "olt_id": <int> }
+
+        L'objectif **porteur** ne peut pas être détaché (le NE n'aurait plus de
+        parent de référence) : pour l'enlever de là, on le supprime.
+        """
+        ne = self.get_object()
+        olt_id = request.data.get('olt_id')
+        if not olt_id:
+            return Response({'detail': "olt_id requis."}, status=status.HTTP_400_BAD_REQUEST)
+        blocked = ResultatAttenduViewSet._assert_draft_or_403(ne.get_plan_de_gestion())
+        if blocked:
+            return blocked
+        if int(olt_id) == ne.id_olt_id:
+            return Response(
+                {'detail': "L'objectif à long terme porteur ne peut pas être détaché. "
+                           "Supprimez le niveau d'exigence, ou détachez-le d'un "
+                           "objectif avec lequel il est partagé."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        CorNeOlt.objects.filter(id_ne=ne, id_olt_id=olt_id).delete()
+        ne.id_utilisateur_maj = request.user
+        ne.save(update_fields=['id_utilisateur_maj', 'date_maj'])
+        return Response(
+            NiveauExigenceSerializer(ne, context=self.get_serializer_context()).data,
+            status=status.HTTP_200_OK,
+        )
+
     @action(detail=False, methods=['get'], url_path=r'by-olt/(?P<olt_id>\d+)')
     def by_olt(self, request, olt_id=None):
         """
         Récupérer les niveaux d'exigence d'un objectif à long terme.
 
         GET /api/plans/niveaux-exigence/by-olt/{olt_id}/
+
+        Inclut les niveaux d'exigence **partagés** avec cet objectif (#963),
+        pas seulement ceux dont il est porteur.
         """
         olt = get_object_or_404(ObjectifLongTerme, id_olt=olt_id)
         self.ancrer(olt)
-        niveaux = self.get_queryset().filter(id_olt=olt)
+        niveaux = self.get_queryset().filter(objectifs_long_terme=olt).distinct()
         return Response({
             'olt_id': int(olt_id),
             'olt_libelle': olt.libelle,

@@ -674,6 +674,27 @@ export class EnjeuService {
     return this.http.post<ResultatAttendu>(`${this.apiUrl}/resultats-attendus/${id}/copy/`, { oo_id: ooId });
   }
 
+  /**
+   * #963 — Partage ce niveau d'exigence avec un objectif à long terme de plus.
+   * C'est la MÊME entité, avec ses indicateurs, qui apparaît sous les deux.
+   */
+  linkNeToOlt(id: number, oltId: number): Observable<NiveauExigence> {
+    return this.http.post<NiveauExigence>(`${this.apiUrl}/niveaux-exigence/${id}/link/`, { olt_id: oltId });
+  }
+
+  /**
+   * #963 — Retire le partage de ce niveau d'exigence pour un OLT. L'OLT PORTEUR
+   * (celui sous lequel il a été créé) est refusé par le serveur.
+   */
+  unlinkNeFromOlt(id: number, oltId: number): Observable<NiveauExigence> {
+    return this.http.post<NiveauExigence>(`${this.apiUrl}/niveaux-exigence/${id}/unlink/`, { olt_id: oltId });
+  }
+
+  /** #963 — Copie ce niveau d'exigence (et ses indicateurs) vers un OLT : duplicata indépendant. */
+  copyNeToOlt(id: number, oltId: number): Observable<NiveauExigence> {
+    return this.http.post<NiveauExigence>(`${this.apiUrl}/niveaux-exigence/${id}/copy/`, { olt_id: oltId });
+  }
+
   // ==========================================================================
   // Indicateurs CRUD
   // ==========================================================================

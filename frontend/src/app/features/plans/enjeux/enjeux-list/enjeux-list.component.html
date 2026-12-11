@@ -945,10 +945,29 @@
                                              [matTooltip]="'enjeux.niveauExigence.tooltip' | translate"
                                              matTooltipPosition="right"
                                              (click)="$event.stopPropagation()"></i>
+                                          @if (isNeShared(ne)) {
+                                            <span class="shared-badge" data-testid="ne-shared-badge"
+                                                  [matTooltip]="'enjeux.share.ne.sharedBanner' | translate:{ count: neOltIds(ne).length }"
+                                                  (click)="$event.stopPropagation()">
+                                              <i class="fi fi-rr-link-alt"></i>
+                                              {{ 'enjeux.share.ne.sharedBadge' | translate }}
+                                            </span>
+                                          }
                                         </h3>
                                       </div>
                                       <div class="ne-card-actions">
                                         @if (canEditPlan()) {
+                                          <button class="icon-btn-flat" data-testid="ne-link" (click)="openShareNe(ne, 'link'); $event.stopPropagation()" [title]="'enjeux.share.ne.linkAction' | translate">
+                                            <i class="fi fi-rr-link-alt"></i>
+                                          </button>
+                                          <button class="icon-btn-flat" data-testid="ne-copy" (click)="openShareNe(ne, 'copy'); $event.stopPropagation()" [title]="'enjeux.share.ne.copyAction' | translate">
+                                            <i class="fi fi-rr-copy-alt"></i>
+                                          </button>
+                                          @if (isNeSharedHere(ne, olt)) {
+                                            <button class="icon-btn-flat" data-testid="ne-unlink" (click)="unlinkNe(ne, olt); $event.stopPropagation()" [title]="'enjeux.share.ne.unlinkAction' | translate">
+                                              <i class="fi fi-rr-link-slash"></i>
+                                            </button>
+                                          }
                                           <button class="icon-btn-flat" (click)="startEditNe(ne); $event.stopPropagation()" [title]="'common.actions.edit' | translate">
                                             <i class="fi fi-rr-pencil"></i>
                                           </button>

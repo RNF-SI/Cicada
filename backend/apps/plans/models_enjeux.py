@@ -804,12 +804,28 @@ class NiveauExigence(models.Model):
     """
 
     id_ne = models.AutoField(primary_key=True)
+    # #963 — Un niveau d'exigence peut être PARTAGÉ entre plusieurs objectifs à
+    # long terme du plan, comme un résultat attendu entre objectifs
+    # opérationnels (#585) : c'est le même NE, avec ses indicateurs, qui
+    # apparaît sous chaque OLT lié. `id_olt` reste l'OLT **porteur** (celui sous
+    # lequel le NE a été créé) : remontée au plan, droits, numérotation, Bilan,
+    # index de recherche. Les autres liens vivent dans `CorNeOlt`.
     id_olt = models.ForeignKey(
         ObjectifLongTerme,
         on_delete=models.CASCADE,
         related_name='niveaux_exigence',
         db_column='id_olt',
-        verbose_name=_("Objectif à long terme")
+        verbose_name=_("Objectif à long terme porteur")
+    )
+    objectifs_long_terme = models.ManyToManyField(
+        ObjectifLongTerme,
+        through='CorNeOlt',
+        related_name='niveaux_exigence_partages',
+        verbose_name=_("Objectifs à long terme"),
+        help_text=_(
+            "Objectifs à long terme sous lesquels ce niveau d'exigence apparaît "
+            "(partagé, #963). Contient toujours l'objectif porteur `id_olt`."
+        ),
     )
     libelle = models.CharField(
         _("Intitulé"),
@@ -865,6 +881,63 @@ class NiveauExigence(models.Model):
     def get_plan_de_gestion(self):
         """Implémente l'interface utilisée par CanModifyOnlyDraftPlan (#248)."""
         return self.id_olt.id_enjeu.id_pg
+
+    def save(self, *args, **kwargs):
+        """Maintient l'invariant #963 : l'objectif porteur a toujours son lien.
+
+        Sans ça, un NE créé par un chemin qui ignore le partage (import, seed,
+        duplication) n'apparaîtrait pas sous son OLT, l'arborescence lisant la
+        liaison `CorNeOlt`.
+        """
+        super().save(*args, **kwargs)
+        if self.id_olt_id:
+            CorNeOlt.objects.get_or_create(
+                id_ne=self, id_olt_id=self.id_olt_id,
+                defaults={'ordre': self.ordre},
+            )
+
+
+class CorNeOlt(models.Model):
+    """
+    Table de liaison M2M entre NiveauExigence et ObjectifLongTerme (#963).
+
+    Un niveau d'exigence peut être PARTAGÉ entre plusieurs objectifs à long
+    terme d'un même plan. Même invariant que `CorRaOo` (#585) : l'objectif
+    **porteur** (``NiveauExigence.id_olt``) a toujours sa ligne ici.
+    """
+
+    id = models.AutoField(primary_key=True)
+    id_ne = models.ForeignKey(
+        NiveauExigence,
+        on_delete=models.CASCADE,
+        db_column='id_ne',
+        related_name='cor_objectifs_long_terme',
+        verbose_name=_("Niveau d'exigence")
+    )
+    id_olt = models.ForeignKey(
+        ObjectifLongTerme,
+        on_delete=models.CASCADE,
+        db_column='id_olt',
+        related_name='cor_niveaux_exigence',
+        verbose_name=_("Objectif à long terme")
+    )
+    ordre = models.PositiveIntegerField(
+        _("Ordre"),
+        default=0,
+        db_index=True,
+        help_text=_("Ordre d'affichage du NE parmi ceux de cet objectif (0 = haut)")
+    )
+
+    class Meta:
+        db_table = '"general"."cor_ne_olt"'
+        db_table_comment = "Liaison partagée niveaux d'exigence ↔ objectifs à long terme (#963)"
+        unique_together = [('id_ne', 'id_olt')]
+        ordering = ['ordre', 'id']
+        verbose_name = _("Lien Niveau d'exigence-OLT")
+        verbose_name_plural = _("Liens Niveau d'exigence-OLT")
+
+    def __str__(self):
+        return f"NE {self.id_ne_id} ↔ OLT {self.id_olt_id}"
 
 
 class ObjectifOperationnel(models.Model):

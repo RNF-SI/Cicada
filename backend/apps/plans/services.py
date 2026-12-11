@@ -429,7 +429,7 @@ class PlanDuplicationService:
             Indicateur, Metrique, MetriqueScoreBlock,
             CorIndicateurGeologie, CorIndicateurNe, CorIndicateurRa,
         )
-        from .models_enjeux import CorRaOo
+        from .models_enjeux import CorNeOlt, CorRaOo
 
         dup = PlanDuplicationService._dup
         indicateur_map = {}
@@ -452,6 +452,7 @@ class PlanDuplicationService:
         # #585 (un RA sous plusieurs OO, un indicateur sous plusieurs NE / RA).
         ra_map = {}
         ne_map = {}
+        olt_map = {}  # #963 — pour reposer les NE partagés entre OLT
 
         def _copy_indicateur(old_ind, **parent_override):
             # #803 — `origine` relie la copie à l'original : le suivi (mesures,
@@ -554,6 +555,7 @@ class PlanDuplicationService:
             for old_olt in ObjectifLongTerme.objects.filter(id_enjeu=old_enjeu):
                 new_olt = dup(old_olt, user, id_enjeu=new_enjeu)
                 new_olt.save()
+                olt_map[old_olt.pk] = new_olt
                 for old_ne in NiveauExigence.objects.filter(id_olt=old_olt):
                     new_ne = dup(old_ne, user, id_olt=new_olt)
                     new_ne.save()
@@ -603,6 +605,7 @@ class PlanDuplicationService:
         # parent, sont reposés entre les copies.
         for modele, enfant, parent, enfants, parents in (
             (CorRaOo, 'id_ra', 'id_oo', ra_map, oo_map),
+            (CorNeOlt, 'id_ne', 'id_olt', ne_map, olt_map),
             (CorIndicateurNe, 'id_indicateur', 'id_ne', indicateur_map, ne_map),
             (CorIndicateurRa, 'id_indicateur', 'id_resultat_attendu', indicateur_map, ra_map),
         ):

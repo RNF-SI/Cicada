@@ -1374,9 +1374,9 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 .select_related('id_categorie')
                 .prefetch_related(
                     'facteurs_influence__pressions',
-                    'objectifs_long_terme__niveaux_exigence__indicateurs__metriques__mesures',
-                    'objectifs_long_terme__niveaux_exigence__indicateurs__metriques__operations',
-                    'objectifs_long_terme__niveaux_exigence__indicateurs__operations',
+                    'objectifs_long_terme__niveaux_exigence_partages__indicateurs__metriques__mesures',
+                    'objectifs_long_terme__niveaux_exigence_partages__indicateurs__metriques__operations',
+                    'objectifs_long_terme__niveaux_exigence_partages__indicateurs__operations',
                     'facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__metriques__mesures',
                     'facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__metriques__operations',
                     'facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__operations',
@@ -1586,7 +1586,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                     }
 
                     # Niveaux d'exigence -> Indicateurs -> Metriques/Mesures + Operations
-                    for ne in olt.niveaux_exigence.all():
+                    for ne in olt.niveaux_exigence_partages.all():  # #963 — NE partagés compris
                         ne_node = {
                             'name': ne.libelle,
                             'entityType': 'niveau_exigence',
