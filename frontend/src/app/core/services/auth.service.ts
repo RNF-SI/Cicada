@@ -316,7 +316,12 @@ export class AuthService {
 
   getLoginMode(): Observable<LoginMode> {
     this.loginMode$ ??= this.http.get<LoginMode>(`${this.apiUrl}/mode/`).pipe(
-      catchError(() => of<LoginMode>({ mode: 'local' })),
+      catchError(() => {
+        // Un échec ne se garde pas : le repli « local » masquerait le bouton du
+        // fournisseur (Keycloak…) jusqu'au rechargement complet de la page.
+        this.loginMode$ = undefined;
+        return of<LoginMode>({ mode: 'local' });
+      }),
       shareReplay(1)
     );
     return this.loginMode$;

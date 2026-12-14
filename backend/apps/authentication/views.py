@@ -132,8 +132,12 @@ class ModeConnexionView(APIView):
 
     GET /api/auth/mode/  →  {"mode": "local"}  ou  {"mode": "geonature", "libelle": "RNF"}
     Public : la page de connexion l'appelle avant toute authentification.
+    Aucun authentificateur : un jeton expiré resté dans le navigateur ferait
+    répondre 401 (DRF authentifie avant `AllowAny`), et la page de connexion
+    retomberait sur le formulaire local sans le bouton du fournisseur.
     """
     permission_classes = [AllowAny]
+    authentication_classes = []
 
     @extend_schema(
         tags=['auth'],
