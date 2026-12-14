@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("core", "0023_annonce_mise_a_jour"),
+        ("core", "0024_siteconfiguration_version_maj_annoncee"),
     ]
 
     operations = [

@@ -32,7 +32,7 @@ def restore_legacy_zonages(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0024_module_docker_fields'),
+        ('core', '0025_module_docker_fields'),
     ]
 
     operations = [

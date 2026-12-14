@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("notifications", "0015_referentiel_reprise_annulation"),
+        ("notifications", "0017_mise_a_jour_disponible"),
     ]
 
     operations = [
