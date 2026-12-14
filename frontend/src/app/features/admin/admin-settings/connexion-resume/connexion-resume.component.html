@@ -1,0 +1,14 @@
+<!-- #951 — comment on se connecte à cette instance aujourd'hui -->
+<div class="info-block connexion-resume" [class.info-block-warning]="resume()?.alerte"
+     data-testid="connexion-resume" role="status">
+  <div class="info-block-icon"></div>
+  <div class="info-block-content">
+    <p class="info-block-content-title">{{ 'admin.settings.connexion.resume.titre' | translate }}</p>
+    @if (resume(); as r) {
+      <p class="info-block-content-text" data-testid="connexion-resume-phrase">{{ r.phrase }}</p>
+      @if (r.geonature) {
+        <p class="info-block-content-text">{{ 'admin.settings.connexion.resume.reverification' | translate }}</p>
+      }
+    }
+  </div>
+</div>

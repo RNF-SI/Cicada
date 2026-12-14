@@ -1,9 +1,10 @@
 <h2 mat-dialog-title>{{ 'plans.detail.documents.upload.title' | translate }}</h2>
 
-<mat-dialog-content>
+<!-- #962 — toute la fenêtre accepte un fichier glissé-déposé -->
+<mat-dialog-content (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event)">
   <!-- File Selection -->
   @if (!selectedFile()) {
-    <div class="file-select-zone">
+    <div class="file-select-zone" [class.survol]="survol()" data-testid="upload-zone-depot">
       <i class="fi fi-rr-cloud-upload"></i>
       <button mat-stroked-button (click)="fileInput.click()">
         {{ 'plans.detail.documents.upload.selectFile' | translate }}
@@ -13,7 +14,7 @@
       <input #fileInput type="file" hidden (change)="onFileSelected($event)">
     </div>
   } @else {
-    <div class="file-info">
+    <div class="file-info" [class.survol]="survol()">
       <i class="fi fi-rr-document"></i>
       <div class="file-details">
         <span class="file-name">{{ selectedFile()!.name }}</span>

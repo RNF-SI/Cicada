@@ -7,6 +7,8 @@ from . import api_views
 
 urlpatterns = [
     path('version/', api_views.SystemVersionView.as_view(), name='api_system_version'),
+    path('mise-a-jour-disponible/', api_views.SystemMiseAJourDisponibleView.as_view(),
+         name='api_system_mise_a_jour_disponible'),
     path('app-version/', api_views.SystemAppVersionView.as_view(), name='api_system_app_version'),
     path('check-update/', api_views.SystemCheckUpdateView.as_view(), name='api_system_check_update'),
     # #938 — annonce d'une mise à jour

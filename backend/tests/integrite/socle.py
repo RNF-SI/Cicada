@@ -30,7 +30,8 @@ from apps.plans.models_planification import (
 )
 from tests.factories.enjeux import (
     EnjeuFactory, FacteurInfluenceFactory, IndicateurFactory, MesureFactory, MetriqueFactory,
-    NiveauExigenceFactory, NomenclatureNiveauRealisationFactory, ObjectifLongTermeFactory,
+    NiveauExigenceFactory, NomenclatureNiveauRealisationFactory, NomenclatureTypeIndicateurFactory,
+    ObjectifLongTermeFactory,
     ObjectifOperationnelFactory, OperationFactory, PressionFactory, ProtocoleFactory,
     ResultatAttenduFactory, SuiviInventaireFactory,
 )
@@ -119,7 +120,10 @@ def ecarts(avant, apres):
 def _metrique(plan):
     enjeu = EnjeuFactory(id_pg=plan)
     ne = NiveauExigenceFactory(id_olt=ObjectifLongTermeFactory(id_enjeu=enjeu))
-    return MetriqueFactory(id_indicateur=IndicateurFactory(id_ne=ne))
+    # Type fixé : la fabrique fait tourner ETAT / PRESSION / REPONSE selon
+    # l'ordre des tests, et un indicateur de réponse sort des filtres du Bilan.
+    etat = NomenclatureTypeIndicateurFactory(cd_nomenclature='ETAT', mnemonique='ETAT', label='État')
+    return MetriqueFactory(id_indicateur=IndicateurFactory(id_ne=ne, type_indicateur=etat))
 
 
 def _arbre(metrique, site):

@@ -907,6 +907,21 @@ body.leaflet-map-fullscreen-active {
   }
 }
 
+// #958 — « Tout sélectionner » de la période de suivi (inventaire-form) : une
+// commande en tête de liste, pas un mois — sans case à cocher, séparée des mois.
+.periode-suivi-panel .option-tous-mois {
+  font-weight: 700;
+  border-bottom: 1px solid $gray-light;
+
+  .mdc-list-item__primary-text {
+    color: $primary-color;
+  }
+
+  .mat-pseudo-checkbox {
+    display: none;
+  }
+}
+
 .type-action-autocomplete {
   max-height: 400px;
 

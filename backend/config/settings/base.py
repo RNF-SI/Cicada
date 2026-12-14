@@ -479,6 +479,13 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'system.battement',
         'schedule': 300.0,
     },
+    # #957 — nouvelle version de CICADA publiée (lue dans le fichier du
+    # heartbeat, quotidien ou demandé par « Vérifier ») : notification aux
+    # super admins, une fois par version.
+    'annoncer-mise-a-jour': {
+        'task': 'system.annoncer_mise_a_jour',
+        'schedule': crontab(minute=10),
+    },
     'purger-jetons-expires': {
         'task': 'authentication.purger_jetons_expires',
         'schedule': crontab(hour=3, minute=40),

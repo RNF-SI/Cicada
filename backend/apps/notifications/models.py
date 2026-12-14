@@ -40,6 +40,10 @@ class Notification(models.Model):
         ('referentiel_actions_suivi', _("Types d'action actualisés par d'autres")),
         # #920 — un passage de référentiel annulé : les référents en sont prévenus.
         ('referentiel_annule', _("Passage de référentiel annulé")),
+        # #956 — une version de référentiel livrée attend la décision du super admin.
+        ('referentiel_disponible', _("Nouvelle version de référentiel disponible")),
+        # #957 — une version plus récente de CICADA est publiée.
+        ('mise_a_jour_disponible', _("Nouvelle version de CICADA disponible")),
         ('system_alert', _('Alerte système')),
         ('info', _('Information')),
     ]

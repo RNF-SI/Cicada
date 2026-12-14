@@ -8,12 +8,13 @@ distincts de la mise à jour de l'application.
 - `POST /api/plans/referentiels/admin/<ref>/simuler|appliquer|annuler/` :
   `{version, sans_email?}`. Rien ne se fait au démarrage : seul ce geste (ou la
   commande `passage_referentiel`) change les données d'une instance ;
+- `GET  /api/plans/referentiels/admin/a-decider/` (#956) : versions livrées
+  qui ne sont pas en service (pastille du menu d'administration) ;
 - `GET  /api/plans/referentiels/admin/<ref>/attente/` (#921) : par plan, ce
   qui attend encore le choix d'un référent, et qui en est prévenu ;
 - `POST /api/plans/referentiels/admin/<ref>/relancer/` (#921) : `{plan?}`, une
   notification avec e-mail par destinataire.
 """
-import json
 
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status
@@ -27,39 +28,9 @@ from . import referentiel_actions as ra
 from .models_referentiel import (
     REFERENTIEL_TYPES_ACTION, PassageReferentielActions, PassageReferentielObjet,
 )
-from .referentiels import moteur
+from .referentiels import livraison, moteur
 
-TYPES_ACTION = 'TYPE_ACTION'
-
-
-def _resume_version(meta: dict) -> dict:
-    """Ce que la page affiche d'une version livrée. `tables` : les versions de
-    départ pour lesquelles une table de correspondance existe (une version se
-    rejoint depuis plusieurs — Gestref V1 depuis Eden 62 ou depuis la bêta) ;
-    `depuis` les nomme toutes."""
-    tables = list(meta.get('tables') or {}) or [meta.get('depuis')]
-    return {'code': meta.get('code'), 'libelle': meta.get('libelle'),
-            'depuis': ', '.join(t for t in tables if t), 'tables': tables}
-
-
-def _versions_types_action() -> list[dict]:
-    out = []
-    dossier = ra.DOSSIER_REFERENTIELS
-    for p in sorted(dossier.iterdir()) if dossier.is_dir() else []:
-        f = p / 'version.json'
-        if f.exists():
-            meta = json.loads(f.read_text(encoding='utf-8'))
-            out.append({'nom': p.name, **_resume_version(meta)})
-    return out
-
-
-def _versions_generiques(ref) -> list[dict]:
-    out = []
-    for nom in moteur.versions_disponibles(ref):
-        meta = json.loads((moteur.DOSSIER_VERSIONS / ref.dossier / nom / 'version.json')
-                          .read_text(encoding='utf-8'))
-        out.append({'nom': nom, **_resume_version(meta)})
-    return out
+TYPES_ACTION = livraison.TYPES_ACTION
 
 
 def _progression(passage) -> dict | None:
@@ -108,23 +79,15 @@ def _charge(code) -> bool:
 
 def etat() -> list[dict]:
     lignes = []
-    courante = ra.version_courante()
-    code_ta = courante.code if courante else ra.VERSION_INITIALE
-    libelle_ta = courante.libelle if courante else ra.LIBELLE_INITIAL
-    lignes.append({
-        'code': TYPES_ACTION, 'libelle': "Types d'action (Gestref)",
-        'en_service': {'code': code_ta, 'libelle': libelle_ta},
-        'versions': [_etat_version(v, code_ta) for v in _versions_types_action()],
-        'passage': _progression(_passage_courant(TYPES_ACTION)),
-    })
-    for ref in moteur.REFERENTIELS.values():
-        code, libelle = moteur.version_en_service(ref)
+    for code, libelle, (code_vs, libelle_vs), versions in livraison.referentiels():
+        ligne = {'code': code, 'libelle': libelle}
+        if code != TYPES_ACTION:
+            ligne['charge'] = _charge(code)
         lignes.append({
-            'code': ref.code, 'libelle': ref.libelle,
-            'charge': _charge(ref.code),
-            'en_service': {'code': code, 'libelle': libelle},
-            'versions': [_etat_version(v, code) for v in _versions_generiques(ref)],
-            'passage': _progression(_passage_courant(ref.code)),
+            **ligne,
+            'en_service': {'code': code_vs, 'libelle': libelle_vs},
+            'versions': [_etat_version(v, code_vs) for v in versions],
+            'passage': _progression(_passage_courant(code)),
         })
     return lignes
 
@@ -136,6 +99,21 @@ class EtatReferentielsView(APIView):
                    responses={200: OpenApiResponse(description="Liste des référentiels")})
     def get(self, request):
         return Response({'referentiels': etat()})
+
+
+class VersionsADeciderView(APIView):
+    """#956 — versions livrées qui ne sont pas en service : pastille du menu
+    d'administration. Léger (aucun comptage de passage), appelé à l'ouverture
+    de l'administration."""
+    permission_classes = [IsAuthenticated, IsSuperAdmin]
+
+    @extend_schema(tags=['administration'],
+                   summary="Référentiels : versions livrées en attente de décision (#956)",
+                   responses={200: OpenApiResponse(description="`total` et `versions` (référentiel, "
+                                                               "code, libellé)")})
+    def get(self, request):
+        versions = livraison.versions_a_decider()
+        return Response({'total': len(versions), 'versions': versions})
 
 
 class PassageDemandeSerializer(serializers.Serializer):

@@ -63,3 +63,53 @@ describe('UploadDocumentModalComponent — taille maximale (#745)', () => {
     expect(component.tailleMaxMo()).toBe(20);
   });
 });
+
+describe('UploadDocumentModalComponent — glisser-déposer (#962)', () => {
+  let component: UploadDocumentModalComponent;
+  const config = signal<{ taille_max_document_mo: number } | null>({ taille_max_document_mo: 2 });
+
+  /** Événement de glisser-déposer factice, qui note si le navigateur a été empêché d'ouvrir le fichier. */
+  function evenement(fichiers: File[]): DragEvent & { empeche: boolean } {
+    const e = {
+      empeche: false,
+      dataTransfer: { files: fichiers, dropEffect: 'none' },
+      preventDefault() { e.empeche = true; },
+      stopPropagation() {},
+    };
+    return e as unknown as DragEvent & { empeche: boolean };
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [UploadDocumentModalComponent, TranslateModule.forRoot(), NoopAnimationsModule],
+      providers: [
+        { provide: MatDialogRef, useValue: { close: jest.fn() } },
+        { provide: MAT_DIALOG_DATA, useValue: { planId: 1 } },
+        { provide: AdminService, useValue: { uploadFichier: jest.fn() } },
+        { provide: SettingsService, useValue: { config } },
+      ],
+    });
+    component = TestBed.createComponent(UploadDocumentModalComponent).componentInstance;
+  });
+
+  it('accepte le survol, pour que le navigateur n\'ouvre pas le fichier', () => {
+    const survol = evenement([]);
+    component.onDragOver(survol);
+    expect(survol.empeche).toBe(true);
+    expect(component.survol()).toBe(true);
+  });
+
+  it('retient le fichier déposé', () => {
+    const depot = evenement([fichier(MO)]);
+    component.onDrop(depot);
+    expect(depot.empeche).toBe(true);
+    expect(component.selectedFile()?.name).toBe('plan.pdf');
+    expect(component.survol()).toBe(false);
+  });
+
+  it('refuse un fichier déposé trop lourd, comme au bouton', () => {
+    component.onDrop(evenement([fichier(2 * MO + 1)]));
+    expect(component.selectedFile()).toBeNull();
+    expect(component.errorMessage()).toBeTruthy();
+  });
+});

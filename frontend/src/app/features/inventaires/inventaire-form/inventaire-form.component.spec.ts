@@ -305,3 +305,44 @@ describe('InventaireFormComponent — chargement en échec (#858)', () => {
     expect((comp as any).existingSuivi()).toEqual({ id_suivi: 7 });
   });
 });
+
+describe('InventaireFormComponent — « Tout sélectionner » de la période de suivi (#958)', () => {
+  let comp: InventaireFormComponent;
+  const MOIS = ['JANVIER', 'FEVRIER', 'MARS', 'AVRIL', 'MAI', 'JUIN', 'JUILLET',
+    'AOUT', 'SEPTEMBRE', 'OCTOBRE', 'NOVEMBRE', 'DECEMBRE'];
+
+  /** Ce que la liste renvoie après un clic : les mois cochés, plus l'option « tout » si on l'a cliquée. */
+  function choisir(index: number, valeurs: string[]): void {
+    comp.protocoleGroup(index).get('periode_suivi')!.setValue(valeurs);
+    comp.onPeriodeSuiviChange(index, valeurs);
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({});
+    comp = createComponentInstance();
+    (comp as any).periodeSuiviOptions = signal(MOIS.map((m, i) => ({ id_nomenclature: i, mnemonique: m, label: m })));
+  });
+
+  it('coche les douze mois, sans enregistrer l\'option « tout »', () => {
+    choisir(0, ['AVRIL', comp.TOUS_LES_MOIS]);
+
+    expect(comp.protocoleGroup(0).get('periode_suivi')!.value).toEqual(MOIS);
+    expect(comp.tousMoisCoches(0)).toBe(true);
+  });
+
+  it('décoche tout quand les douze mois étaient déjà cochés', () => {
+    choisir(0, [...MOIS, comp.TOUS_LES_MOIS]);
+
+    expect(comp.protocoleGroup(0).get('periode_suivi')!.value).toEqual([]);
+    expect(comp.tousMoisCoches(0)).toBe(false);
+  });
+
+  it('laisse un choix de mois ordinaire tel quel, et ne touche pas aux autres protocoles', () => {
+    comp.addProtocole();
+    choisir(1, ['MAI']);
+    choisir(0, [comp.TOUS_LES_MOIS]);
+
+    expect(comp.protocoleGroup(1).get('periode_suivi')!.value).toEqual(['MAI']);
+    expect(comp.tousMoisCoches(1)).toBe(false);
+  });
+});

@@ -1,6 +1,6 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, catchError, map, of } from 'rxjs';
+import { Observable, catchError, map, of, tap } from 'rxjs';
 
 import { EtatAnnonceMiseAJour } from './annonce-mise-a-jour.service';
 
@@ -177,8 +177,27 @@ export class SystemUpdateService {
     return Date.now() < this.updateUntil;
   }
 
+  /**
+   * #957 — Version plus récente publiée (pastille « Mise à jour » du menu),
+   * ou null : application à jour, heartbeat absent, appel en échec.
+   */
+  readonly miseAJourDisponible = signal<string | null>(null);
+
+  rafraichirMiseAJourDisponible(): void {
+    this.http.get<Pick<SystemVersionInfo, 'update_available' | 'latest_version'>>(
+      `${this.apiUrl}/mise-a-jour-disponible/`).subscribe({
+      next: r => this.noterMiseAJour(r),
+      error: () => this.miseAJourDisponible.set(null),
+    });
+  }
+
+  private noterMiseAJour(info: Pick<SystemVersionInfo, 'update_available' | 'latest_version'>): void {
+    this.miseAJourDisponible.set(info.update_available ? info.latest_version : null);
+  }
+
   getVersion(): Observable<SystemVersionInfo> {
     return this.http.get<SystemVersionInfo>(`${this.apiUrl}/version/`).pipe(
+      tap(info => this.noterMiseAJour(info)),
       catchError(() => of({
         current_version: '?',
         update_available: false,

@@ -34,7 +34,7 @@ L'image PostGIS de développement crée aussi `tiger` et `topology`, dont CICADA
 | Actions et programmation | `t_operations`, `t_operation_annees`, `t_operation_annee_organismes`, `t_operation_annee_rh`, `t_finances_operations`, `t_financeurs`, `t_postes`, `t_fonctions`, `cor_poste_fonction`, `cor_operation_site`, `cor_operation_metrique`, `cor_operation_type_action` |
 | Suivi | `t_realisation_operation_annees`, `t_realisation_operation_annee_organismes`, `t_realisation_operation_annee_rh`, `t_realisations_financeurs`, `t_operation_realisation_globale`, `t_mesures`, `t_indicateur_mesures`, `t_indicateur_realisation_globale`, `t_suivi_inventaires`, `t_protocoles`, `cor_suivi_protocole` |
 | Planification annuelle | `t_ajustements_annuels`, `t_ajustement_annuel_organismes`, `t_ajustement_annuel_rh`, `t_ajustement_annuel_financeurs` |
-| Référentiels versionnés | `t_referentiel_action_versions`, `t_referentiel_action_passages`, `t_referentiel_action_passage_objets` (journal de tous les référentiels, pas seulement des types d'action), `t_appariements_types_action` |
+| Référentiels versionnés | `t_referentiel_action_versions`, `t_referentiel_action_passages`, `t_referentiel_action_passage_objets` (journal de tous les référentiels, pas seulement des types d'action), `t_appariements_types_action`, `t_referentiel_annonces` (versions livrées déjà annoncées aux super admins, #956) |
 
 Le sens de ces tables est dans les fiches : [plans](../fonctionnalites/14-plans.md), [arborescence](../fonctionnalites/16-arborescence.md), [actions](../fonctionnalites/17-actions.md), [suivi](../fonctionnalites/18-suivi.md), [référentiels](../fonctionnalites/20-referentiels.md).
 

@@ -215,6 +215,8 @@ scripts/notes-de-version.py vX.Y.Z --a-savoir a-savoir.md > release.md
 gh release create vX.Y.Z cicada_X.Y.Z_amd64.deb --title vX.Y.Z --notes-file release.md
 ```
 
+Une version de référentiel (Gestref, PressRef, TaxRef, HabRef) livrée depuis la release précédente a sa propre section, « Nouvelle version de référentiel », qui rappelle qu'elle attend la décision du super admin.
+
 Relire avant de publier : un sujet de commit est écrit pour les développeurs. Une version taguée mais jamais publiée (0.1.70, 0.1.71) n'a pas de release : ses changements sont annoncés avec la suivante.
 
 ## 6. Variables utiles pour le build du .deb

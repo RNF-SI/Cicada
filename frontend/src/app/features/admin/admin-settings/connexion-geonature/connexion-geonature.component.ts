@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, output, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -21,6 +21,7 @@ import {
 } from '../../../../core/services/connexion-geonature.service';
 import { FormFieldComponent } from '../../../../shared/components/form-field/form-field.component';
 import { TagComponent } from '../../../../shared/components/tag/tag.component';
+import { AuthService } from '../../../../core/services/auth.service';
 import {
   ConfirmDialogComponent,
   ConfirmDialogData,
@@ -52,6 +53,10 @@ export class ConnexionGeoNatureComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly translate = inject(TranslateService);
+  private readonly authService = inject(AuthService);
+
+  /** #951 — le mode GeoNature a été activé ou désactivé (le résumé de l'onglet se relit). */
+  readonly connexionChangee = output<void>();
 
   readonly etat = signal<EtatConnexionGeoNature | null>(null);
   readonly chargement = signal(true);
@@ -102,6 +107,24 @@ export class ConnexionGeoNatureComponent implements OnInit {
 
   actif(): boolean {
     return this.etat()?.mode === 'geonature';
+  }
+
+  /** #935 — l'administrateur a ouvert la section pour la configurer. */
+  readonly ouverte = signal(false);
+
+  /** #935 — une base UsersHub est-elle déjà renseignée (à l'écran ou par le `.env`) ? */
+  renseignee(): boolean {
+    const e = this.etat();
+    return !!e && (e.configuree || !!String(e.valeurs.db_host ?? '').trim());
+  }
+
+  /**
+   * #935 — La plupart des instances n'ont pas de GeoNature : la section reste
+   * repliée (titre, état, « Configurer ») tant que ce mode n'est ni actif ni
+   * renseigné.
+   */
+  depliee(): boolean {
+    return this.actif() || this.renseignee() || this.ouverte();
   }
 
   surCeServeur(): boolean {
@@ -167,6 +190,7 @@ export class ConnexionGeoNatureComponent implements OnInit {
       this.test.set(resultat);
       this.annoncer('admin.settings.connexion.active');
       this.charger();
+      this.connexionChangee.emit();
     }, err => {
       const refus = erreurConnexion(err);
       if (refus?.test) {
@@ -184,11 +208,29 @@ export class ConnexionGeoNatureComponent implements OnInit {
     });
   }
 
+  /**
+   * #934 — Désactiver la connexion GeoNature. La confirmation dépend de ce qui
+   * reste ouvert : avec le formulaire de mot de passe, on revient aux mots de
+   * passe CICADA ; formulaire masqué et fournisseur actif, on n'entre plus que
+   * par le fournisseur, et UsersHub n'est plus consulté.
+   */
   desactiver(): void {
-    this.confirmer('admin.settings.connexion.confirmerDesactivation', {}, () =>
+    this.authService.getLoginModeFrais().subscribe(mode => {
+      const fournisseurs = mode.fournisseurs ?? [];
+      const parFournisseur = mode.mot_de_passe === false && fournisseurs.length > 0;
+      this.confirmerDesactivation(parFournisseur
+        ? ['admin.settings.connexion.confirmerDesactivationFournisseur',
+           { fournisseurs: fournisseurs.map(f => f.libelle).join(', ') }]
+        : ['admin.settings.connexion.confirmerDesactivation', {}]);
+    });
+  }
+
+  private confirmerDesactivation([cle, params]: [string, object]): void {
+    this.confirmer(cle, params, () =>
       this.lancer(this.service.desactiver(true), etat => {
         this.appliquer(etat);
         this.annoncer('admin.settings.connexion.desactive');
+        this.connexionChangee.emit();
       }),
     );
   }

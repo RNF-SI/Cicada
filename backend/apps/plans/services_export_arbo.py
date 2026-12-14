@@ -471,11 +471,27 @@ def _collect_bottom(enjeu, codes, reponses=None):
     # avec la mention « élément lié ».
     from .models_enjeux import pressions_du_facteur
 
-    for facteur in enjeu.facteurs_influence.all():
-        for pression in pressions_du_facteur(facteur):
-            pression_lbl = pression.libelle
-            if len(pression.facteur_ids()) > 1:
-                pression_lbl = f"{pression_lbl} ({ELEMENT_LIE})"
+    def libelle_pression(pression):
+        if len(pression.facteur_ids()) > 1:
+            return f"{pression.libelle} ({ELEMENT_LIE})"
+        return pression.libelle
+
+    # #960 — même règle qu'à l'écran (#948, vue `mindmap`) : un OO rattaché à
+    # plusieurs couples facteur / pression de l'enjeu n'est pas répété, avec
+    # tout son sous-arbre, sous chacun. Il forme un bloc à part, écrit une
+    # fois, dont les couples se répètent à gauche, une ligne par couple.
+    couples = [(f, list(pressions_du_facteur(f))) for f in enjeu.facteurs_influence.all()]
+    liens_par_oo, oos_par_id = {}, {}
+    for facteur, pressions in couples:
+        for pression in pressions:
+            for oo in pression.objectifs_operationnels.all():
+                oos_par_id.setdefault(oo.id_oo, oo)
+                liens_par_oo.setdefault(oo.id_oo, []).append((facteur, pression))
+    partages = {i for i, liens in liens_par_oo.items() if len(liens) > 1}
+
+    for facteur, pressions in couples:
+        for pression in pressions:
+            pression_lbl = libelle_pression(pression)
             oos = list(pression.objectifs_operationnels.all())
             if not oos:
                 rows.append({
@@ -485,10 +501,37 @@ def _collect_bottom(enjeu, codes, reponses=None):
                     "action": "", "priorite": "", "reponse": "",
                 })
                 continue
+            # Une pression dont tous les OO sont partagés figure dans leurs
+            # blocs, pas une fois de plus ici.
             for oo in oos:
                 seen_oo.add(oo.id_oo)
+                if oo.id_oo in partages:
+                    continue
                 emit_oo(oo, facteur.libelle, pression_lbl,
                         (("f", facteur.id_facteur_influence), ("p", pression.id_pression)))
+
+    for id_oo, liens in liens_par_oo.items():  # ordre de première apparition
+        if id_oo not in partages:
+            continue
+        debut = len(rows)
+        emit_oo(oos_par_id[id_oo], "", "", (("lien", id_oo), ("lien", id_oo)))
+        bloc = rows[debut:]
+        # Moins de lignes que de couples : le bloc s'allonge (lignes vides à
+        # droite, fusionnées avec la dernière).
+        while len(bloc) < len(liens):
+            ligne = {**bloc[-1], "code": "", "action": "", "priorite": "", "reponse": ""}
+            rows.append(ligne)
+            bloc.append(ligne)
+        # Les couples se partagent les lignes du bloc, dans l'ordre.
+        for k, r in enumerate(bloc):
+            c = k * len(liens) // len(bloc)
+            facteur, pression = liens[c]
+            r["facteur"] = facteur.libelle
+            r["pression"] = libelle_pression(pression)
+            # Clés de fusion : un facteur sur des couples consécutifs ne
+            # s'écrit qu'une fois ; chaque couple a sa case de pression.
+            r["key_f"] = ("lien", id_oo, "f", facteur.id_facteur_influence)
+            r["key_p"] = ("lien", id_oo, "p", c)
 
     # OO rattachés directement à l'enjeu (cas FCR notamment)
     direct = ObjectifOperationnel.objects.filter(id_enjeu=enjeu).exclude(
@@ -730,8 +773,10 @@ def _render_enjeu_sheet(ws, enjeu, *, is_fcr, codes, reponses=None):
         def keyslice(r, depth):
             p = r["path"]
             return p[:depth] if len(p) >= depth else p
-        keys_f = [keyslice(r, 1) for r in bottom_rows]
-        keys_p = [keyslice(r, 2) for r in bottom_rows]
+        # #960 — les lignes d'un OO partagé portent leurs propres clés de
+        # facteur / pression (un couple par ligne, voir `_collect_bottom`).
+        keys_f = [r.get("key_f") or keyslice(r, 1) for r in bottom_rows]
+        keys_p = [r.get("key_p") or keyslice(r, 2) for r in bottom_rows]
         keys_oo = [keyslice(r, 3) for r in bottom_rows]
         keys_ra = [keyslice(r, 4) for r in bottom_rows]
         # Facteurs / pressions relèvent du bloc bleu « Influences sur l'enjeu »

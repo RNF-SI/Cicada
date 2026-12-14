@@ -267,3 +267,12 @@ def test_l_installateur_n_ecrit_plus_de_lignes_mortes():
     source = (RACINE / 'packaging/debian/usr/share/cicada/install/install_service.py').read_text()
     for morte in ('REDIS_HOST=', 'REDIS_PORT=', 'DJANGO_PORT='):
         assert morte not in source, morte
+
+
+def test_le_worker_lit_l_annonce_de_mise_a_jour_sans_pouvoir_l_ecrire():
+    """#957 — la tâche qui annonce une nouvelle version aux super admins tourne
+    dans le worker : il lit update_available.json (écrit par cicada-heartbeat),
+    en lecture seule — seul `web` dépose les déclencheurs."""
+    services = _services()
+    assert '/var/lib/cicada/updates:/var/lib/cicada:ro' in services['celery-worker']['volumes']
+    assert '/var/lib/cicada/updates:/var/lib/cicada' in services['web']['volumes']

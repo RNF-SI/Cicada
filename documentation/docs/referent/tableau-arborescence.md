@@ -25,7 +25,7 @@ En haut du tableau, deux boutons changent le sens de lecture :
 - le chevron d'une case la replie ou la déplie (« Replier », « Déplier ») ;
 - « **Tout déplier** » affiche tous les niveaux ; « **Tout replier** » ne garde visibles que les éléments de premier niveau.
 
-Pour imprimer ou partager l'arborescence, « **Exporter l'arborescence (présentation)** » produit un classeur Excel lisible, un onglet par enjeu et par FCR. Il est proposé par le bouton « **Générer** » de la page du plan et de la page « Détails et saisie », réservé aux référents et aux gestionnaires du plan ([§ 4.12](exports.md)).
+Pour imprimer ou partager l'arborescence, « **Exporter l'arborescence (présentation)** » produit un classeur Excel lisible, un onglet par enjeu et par FCR. Il est proposé par le bouton « **Générer** » de la page du plan et de la page « Détails et saisie », réservé aux référents et aux gestionnaires du plan ([§ 4.12](exports.md)). Le classeur présente l'arborescence comme le tableau : un objectif opérationnel rattaché à plusieurs pressions n'y est écrit qu'une fois, ses couples facteur d'influence / pression répétés à sa gauche.
 
 <figure markdown="span">
 ![Tableau d'arborescence](../assets/figures/fig54.webp){ loading=lazy }

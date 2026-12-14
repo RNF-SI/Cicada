@@ -12,7 +12,7 @@ Ouvrez « **RGPD** » dans le menu de l'espace d'administration. La page liste l
 
 Dans la page « Utilisateurs », ces comptes portent la mention « Suppression en cours » ([§ 6.2](utilisateurs.md)).
 
-Si votre instance est en connexion « Comptes GeoNature / UsersHub », un bandeau « **Les comptes de cette instance viennent de GeoNature / UsersHub** » le rappelle en tête de page : désactiver ou anonymiser un compte n'agit que sur sa copie dans CICADA. Pour fermer tout accès à la personne, retirez-lui aussi son profil sur l'application CICADA dans UsersHub.
+Si la connexion GeoNature / UsersHub de votre instance est active ([§ 6.7.5](parametres.md)), un bandeau « **Les comptes de cette instance viennent de GeoNature / UsersHub** » le rappelle en tête de page : désactiver ou anonymiser un compte n'agit que sur sa copie dans CICADA. Pour fermer tout accès à la personne, retirez-lui aussi son profil sur l'application CICADA dans UsersHub.
 
 ## 6.6.2. Les trois réponses possibles
 
