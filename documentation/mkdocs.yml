@@ -178,4 +178,5 @@ nav:
           - Exploration et fédération: api/exploration.md
           - Administration de l'instance: api/administration.md
           - API publique des métadonnées: api/api-publique-plans.md
+          - Couches SIG (extension QGIS): api/sig.md
       - Référence complète: api/reference.md
