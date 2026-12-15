@@ -17,6 +17,7 @@ import logging
 import os
 import re
 import secrets
+import tempfile
 from time import monotonic as _monotonic, sleep as _sleep
 from urllib.parse import quote, unquote, urlparse
 
@@ -51,7 +52,7 @@ from .docker_modules import (
     statut_conteneur,
     statuts_conteneurs,
 )
-from .models import Module, Nomenclature
+from .models import Module, Nomenclature, SiteConfiguration
 
 logger = logging.getLogger('apps')
 
@@ -69,8 +70,9 @@ HEADER_BRIDGE_TOKEN = 'X-Cicada-Bridge-Token'
 HEADER_BRIDGE_VERSION = 'X-Cicada-Bridge-Version'
 HEADER_INTERNAL_SECRET = 'X-Cicada-Internal-Secret'
 HEADER_HOST_ORIGIN = 'X-Cicada-Host-Origin'
+HEADER_MAX_UPLOAD_MB = 'X-Cicada-Max-Upload-MB'
 PROXY_STREAM_CHUNK_SIZE = 65536
-DEFAULT_MAX_PROXY_UPLOAD_MB = 25
+PROXY_UPLOAD_SPOOL_THRESHOLD = 2 * 1024 * 1024
 DEFAULT_MAX_PROXY_CONCURRENT_PER_MODULE = 8
 DEFAULT_PROXY_SLOT_WAIT_S = 1.5
 DEFAULT_MAX_PROXY_STREAM_S = 60
@@ -554,10 +556,62 @@ def _creer_session_proxy() -> requests.Session:
 _PROXY_SESSION = _creer_session_proxy()
 
 
-def _taille_max_upload_proxy() -> int:
+def _taille_max_upload_proxy_mo() -> int:
+    """
+    Taille maximale (en Mo) d'un corps de requête relayé vers un module Docker.
+
+    Suit le paramètre d'instance `SiteConfiguration.taille_max_document_mo`
+    (Administration > Paramètres, 20 Mo par défaut, entre 1 et 1024 Mo) afin que
+    les modules partagent la même limite que l'instance CICADA. Une surcharge
+    explicite via `CICADA_MODULE_MAX_UPLOAD_MB` reste prise en compte si définie.
+    """
     brut = os.environ.get('CICADA_MODULE_MAX_UPLOAD_MB', '').strip()
-    mb = int(brut) if brut.isdigit() and int(brut) >= 1 else DEFAULT_MAX_PROXY_UPLOAD_MB
-    return mb * 1024 * 1024
+    if brut.isdigit() and int(brut) >= 1:
+        return min(int(brut), SiteConfiguration.TAILLE_MAX_DOCUMENT_PLAFOND_MO)
+    return SiteConfiguration.get_instance().taille_max_document_mo
+
+
+def _taille_max_upload_proxy() -> int:
+    return _taille_max_upload_proxy_mo() * 1024 * 1024
+
+
+def _lire_corps_requete_borne(request, limite: int):
+    """
+    Lit le corps de la requête entrante en flux borné à `limite` octets sans
+    passer par `request.body` (ce qui évite à la fois la limite Django par défaut
+    `DATA_UPLOAD_MAX_MEMORY_SIZE` de 2,5 Mo et le chargement intégral en RAM des
+    fichiers volumineux jusqu'à 1 Go).
+
+    Retourne `None` si la taille dépasse `limite`, `bytes` jusqu'à 2 Mo, ou un
+    `SpooledTemporaryFile` positionné au début au-delà.
+    """
+    raw_request = getattr(request, '_request', request)
+    if hasattr(raw_request, '_body'):
+        brut = raw_request._body
+        return None if len(brut) > limite else brut
+
+    spooled = tempfile.SpooledTemporaryFile(max_size=PROXY_UPLOAD_SPOOL_THRESHOLD)
+    total = 0
+    try:
+        while True:
+            morceau = raw_request.read(PROXY_STREAM_CHUNK_SIZE)
+            if not morceau:
+                break
+            total += len(morceau)
+            if total > limite:
+                spooled.close()
+                return None
+            spooled.write(morceau)
+    except Exception:
+        spooled.close()
+        raise
+
+    spooled.seek(0)
+    if not spooled._rolled:
+        contenu = spooled.read()
+        spooled.close()
+        return contenu
+    return spooled
 
 
 def _max_concurrence_proxy_module() -> int:
@@ -1169,6 +1223,7 @@ class ModuleProxyView(APIView):
         query_string = request.META.get('QUERY_STRING', '')
         cible = _construire_url_cible(base_url, subpath_propre, query_string)
 
+        limite_mo = _taille_max_upload_proxy_mo()
         entetes_sortants = {
             'X-Cicada-Module-Code': module.code,
             'X-Cicada-Base-Path': f'/api/modules/proxy/{module.code}/',
@@ -1182,6 +1237,7 @@ class ModuleProxyView(APIView):
                 module_code=module.code,
                 session_host_origin=session_host_origin,
             ),
+            HEADER_MAX_UPLOAD_MB: str(limite_mo),
         }
         for meta_key, header_name in (
             ('CONTENT_TYPE', 'Content-Type'),
@@ -1197,25 +1253,41 @@ class ModuleProxyView(APIView):
 
         corps = None
         if request.method in ('POST', 'PUT', 'PATCH'):
-            limite = _taille_max_upload_proxy()
+            limite = limite_mo * 1024 * 1024
             try:
                 content_length = int(request.META.get('CONTENT_LENGTH') or 0)
             except ValueError:
                 content_length = 0
             if content_length > limite:
                 return Response(
-                    {'detail': _("Corps de requête trop volumineux pour le proxy de module.")},
+                    {
+                        'detail': _(
+                            "Corps de requête trop volumineux pour le proxy de module (maximum %(limite)s Mo)."
+                        ) % {'limite': limite_mo}
+                    },
                     status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
                 )
-            corps = request.body
-            if len(corps) > limite:
+            corps = _lire_corps_requete_borne(request, limite)
+            if corps is None:
                 return Response(
-                    {'detail': _("Corps de requête trop volumineux pour le proxy de module.")},
+                    {
+                        'detail': _(
+                            "Corps de requête trop volumineux pour le proxy de module (maximum %(limite)s Mo)."
+                        ) % {'limite': limite_mo}
+                    },
                     status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
                 )
 
+        def _fermer_corps():
+            if corps is not None and hasattr(corps, 'close'):
+                try:
+                    corps.close()
+                except Exception:
+                    pass
+
         slot = _acquerir_slot_proxy(code)
         if slot is None:
+            _fermer_corps()
             resp_busy = Response(
                 {'detail': _("Ce module est temporairement saturé. Réessayez dans quelques instants.")},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -1234,59 +1306,64 @@ class ModuleProxyView(APIView):
         delai_lecture = max(3, int(getattr(settings, 'CICADA_MODULE_PROXY_TIMEOUT_S', 15)))
         deadline_flux = _monotonic() + _duree_max_flux_proxy_s()
         try:
-            upstream = _PROXY_SESSION.request(
-                method=request.method,
-                url=cible,
-                headers=entetes_sortants,
-                data=corps,
-                timeout=(3, delai_lecture),
-                allow_redirects=False,
-                stream=True,
-            )
-        except requests.ConnectionError as exc:
-            # Si l'adresse en cache est périmée (conteneur redémarré sur une nouvelle IP),
-            # on invalide le cache et on retente une fois avec l'adresse fraîche.
-            invalider_cache_conteneur(module.container_name)
             try:
-                nouvelle_base = adresse_conteneur(
-                    module.container_name,
-                    module.container_port,
-                    bypass_cache=True,
+                upstream = _PROXY_SESSION.request(
+                    method=request.method,
+                    url=cible,
+                    headers=entetes_sortants,
+                    data=corps,
+                    timeout=(3, delai_lecture),
+                    allow_redirects=False,
+                    stream=True,
                 )
-            except DockerModuleError:
-                nouvelle_base = base_url
-            if nouvelle_base != base_url:
+            except requests.ConnectionError as exc:
+                # Si l'adresse en cache est périmée (conteneur redémarré sur une nouvelle IP),
+                # on invalide le cache et on retente une fois avec l'adresse fraîche.
+                invalider_cache_conteneur(module.container_name)
                 try:
-                    upstream = _PROXY_SESSION.request(
-                        method=request.method,
-                        url=_construire_url_cible(nouvelle_base, subpath_propre, query_string),
-                        headers=entetes_sortants,
-                        data=corps,
-                        timeout=(3, delai_lecture),
-                        allow_redirects=False,
-                        stream=True,
+                    nouvelle_base = adresse_conteneur(
+                        module.container_name,
+                        module.container_port,
+                        bypass_cache=True,
                     )
-                except requests.RequestException as retry_exc:
+                except DockerModuleError:
+                    nouvelle_base = base_url
+                if nouvelle_base != base_url:
+                    if corps is not None and hasattr(corps, 'seek'):
+                        corps.seek(0)
+                    try:
+                        upstream = _PROXY_SESSION.request(
+                            method=request.method,
+                            url=_construire_url_cible(nouvelle_base, subpath_propre, query_string),
+                            headers=entetes_sortants,
+                            data=corps,
+                            timeout=(3, delai_lecture),
+                            allow_redirects=False,
+                            stream=True,
+                        )
+                    except requests.RequestException as retry_exc:
+                        _relacher_slot()
+                        logger.warning("Proxy module %s injoignable après rafraîchissement : %s", code, retry_exc)
+                        return Response(
+                            {'detail': _("Le service du module ne répond pas encore. Vérifiez qu'il est démarré.")},
+                            status=status.HTTP_502_BAD_GATEWAY,
+                        )
+                else:
                     _relacher_slot()
-                    logger.warning("Proxy module %s injoignable après rafraîchissement : %s", code, retry_exc)
+                    logger.warning("Proxy module %s injoignable (%s) : %s", code, cible, exc)
                     return Response(
                         {'detail': _("Le service du module ne répond pas encore. Vérifiez qu'il est démarré.")},
                         status=status.HTTP_502_BAD_GATEWAY,
                     )
-            else:
+            except requests.RequestException as exc:
                 _relacher_slot()
                 logger.warning("Proxy module %s injoignable (%s) : %s", code, cible, exc)
                 return Response(
                     {'detail': _("Le service du module ne répond pas encore. Vérifiez qu'il est démarré.")},
                     status=status.HTTP_502_BAD_GATEWAY,
                 )
-        except requests.RequestException as exc:
-            _relacher_slot()
-            logger.warning("Proxy module %s injoignable (%s) : %s", code, cible, exc)
-            return Response(
-                {'detail': _("Le service du module ne répond pas encore. Vérifiez qu'il est démarré.")},
-                status=status.HTTP_502_BAD_GATEWAY,
-            )
+        finally:
+            _fermer_corps()
 
         reponse = StreamingHttpResponse(
             streaming_content=_generateur_flux_upstream(
@@ -1432,6 +1509,7 @@ class ModuleCoreBridgeView(APIView):
                 'read_only': True,
                 'bridge_version': BRIDGE_API_VERSION,
                 'module_code': module.code,
+                'max_upload_mb': _taille_max_upload_proxy_mo(),
                 'user': {
                     'id_role': user.pk,
                     'full_name': user.get_full_name() or user.email,

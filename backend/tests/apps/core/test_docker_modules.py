@@ -1778,3 +1778,112 @@ def test_script_verifier_module_controles_statiques():
         '<script src="https://cdn.evil.example/a.js"></script>'
         '<link href="https://fonts.googleapis.com/css2?family=Nunito" rel="stylesheet">'
     ) == ['https://cdn.evil.example/a.js']
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+def test_proxy_upload_aligne_sur_taille_max_instance(monkeypatch):
+    from apps.core.models import SiteConfiguration
+    from apps.core.views_modules_docker import (
+        COOKIE_SESSION_MODULE,
+        HEADER_BRIDGE_TOKEN,
+        HEADER_MAX_UPLOAD_MB,
+        _taille_max_upload_proxy_mo,
+        signer_jeton_bridge_ro,
+        signer_session_module,
+    )
+
+    monkeypatch.delenv('CICADA_MODULE_MAX_UPLOAD_MB', raising=False)
+    config = SiteConfiguration.get_instance()
+    config.taille_max_document_mo = 20
+    config.save()
+    assert _taille_max_upload_proxy_mo() == 20
+
+    user = RoleFactory()
+    module = Module.objects.create(
+        code='demo_upload',
+        name='Module upload',
+        route='/modules/demo_upload',
+        requires_access=False,
+        is_active=True,
+        module_type=Module.MODULE_TYPE_DOCKER,
+        image_source=Module.IMAGE_SOURCE_LOCAL,
+        image_ref='cicada-module-upload:0.1.0',
+        container_name='cicada_mod_demo_upload',
+        container_port=8080,
+        container_status=Module.CONTAINER_STATUS_RUNNING,
+    )
+
+    client = APIClient()
+    client.cookies[COOKIE_SESSION_MODULE] = signer_session_module(user.pk, 'demo_upload')
+
+    entetes_recus = []
+    tailles_recues = []
+
+    def _faux_request(method, url, headers=None, data=None, timeout=None, allow_redirects=False, stream=True):
+        entetes_recus.append(dict(headers or {}))
+        if data is None:
+            tailles_recues.append(0)
+        elif isinstance(data, (bytes, bytearray)):
+            tailles_recues.append(len(data))
+        else:
+            tailles_recues.append(len(data.read()))
+        fake = MagicMock()
+        fake.status_code = 200
+        fake.headers = {'Content-Type': 'application/json'}
+        fake.iter_content.return_value = [b'{"ok":true}']
+        fake.close = MagicMock()
+        return fake
+
+    mo = 1024 * 1024
+    with patch('apps.core.views_modules_docker.adresse_conteneur', return_value='http://172.18.0.51:8080'), \
+         patch('apps.core.views_modules_docker._PROXY_SESSION.request', side_effect=_faux_request):
+        # 1. Limite d'instance abaissée à 1 Mo : 1 Mo + 1 refusé en 413, 1 Mo accepté
+        config.taille_max_document_mo = 1
+        config.save()
+
+        r_trop_gros = client.post(
+            '/api/modules/proxy/demo_upload/api/upload',
+            data=b'x' * (mo + 1),
+            content_type='application/octet-stream',
+            HTTP_ORIGIN='http://testserver',
+        )
+        assert r_trop_gros.status_code == 413
+        assert '1 Mo' in str(r_trop_gros.data['detail'])
+
+        r_ok_1mo = client.post(
+            '/api/modules/proxy/demo_upload/api/upload',
+            data=b'x' * mo,
+            content_type='application/octet-stream',
+            HTTP_ORIGIN='http://testserver',
+        )
+        assert r_ok_1mo.status_code == 200
+        _ = b''.join(r_ok_1mo.streaming_content)
+        assert entetes_recus[-1][HEADER_MAX_UPLOAD_MB] == '1'
+        assert tailles_recues[-1] == mo
+
+        # 2. Limite d'instance relevée à 5 Mo : 3 Mo passe sans heurter
+        #    DATA_UPLOAD_MAX_MEMORY_SIZE (2,5 Mo par défaut dans Django)
+        config.taille_max_document_mo = 5
+        config.save()
+
+        r_ok_3mo = client.post(
+            '/api/modules/proxy/demo_upload/api/upload',
+            data=b'y' * (3 * mo),
+            content_type='application/octet-stream',
+            HTTP_ORIGIN='http://testserver',
+        )
+        assert r_ok_3mo.status_code == 200
+        _ = b''.join(r_ok_3mo.streaming_content)
+        assert entetes_recus[-1][HEADER_MAX_UPLOAD_MB] == '5'
+        assert tailles_recues[-1] == 3 * mo
+
+    # 3. Le pont lecture seule expose la limite active sur /api/modules/bridge/me/
+    token = signer_jeton_bridge_ro(user.pk, 'demo_upload')
+    r_me = client.get('/api/modules/bridge/me/', **{f'HTTP_{HEADER_BRIDGE_TOKEN.upper().replace("-", "_")}': token})
+    assert r_me.status_code == 200
+    assert r_me.data['max_upload_mb'] == 5
+
+    # 4. Surcharge explicite par variable d'environnement toujours honorée
+    monkeypatch.setenv('CICADA_MODULE_MAX_UPLOAD_MB', '2')
+    assert _taille_max_upload_proxy_mo() == 2

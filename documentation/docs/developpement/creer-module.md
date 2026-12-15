@@ -133,7 +133,7 @@ Au démarrage de votre module, CICADA (ou `cicada-module-agent`) applique automa
 - **Utilisateur non-root obligatoire** : créez un utilisateur dédié dans le `Dockerfile` (`USER moduleuser`) et donnez-lui les droits sur son répertoire de travail (`/module`, `/module/data`). `cicada-module-agent` refuse toute image tournant en `root` (`uid=0`).
 - **Durcissement noyau** : `Privileged: False`, `ReadonlyRootfs: True` (racine en lecture seule, `/tmp` en `tmpfs` `64m` `noexec,nosuid,nodev`), `CapDrop: ['ALL']`, `SecurityOpt: ['no-new-privileges:true']`, `PidsLimit: 256`, `RestartPolicy: unless-stopped`, rotation des journaux Docker bornée (`10 Mo × 5 fichiers`), aucun montage de répertoire hôte (`Binds`).
 - **Ressources plafonnées** : par défaut `512 Mo` RAM et `1,0 vCPU`. Un module gourmand (traitements SIG, exports PDF/Excel) peut demander davantage via `org.cicada.module.memory` et `org.cicada.module.cpus`, toujours plafonné par les limites de l'administrateur d'instance (`CICADA_MODULE_MAX_MEMORY_MB` et `CICADA_MODULE_MAX_CPUS`).
-- **Taille maximale des requêtes** : le proxy CICADA borne les corps `POST` / `PUT` / `PATCH` à `CICADA_MODULE_MAX_UPLOAD_MB` (**25 Mo** par défaut, erreur `413` au-delà).
+- **Taille maximale des requêtes** : le proxy CICADA borne les corps `POST` / `PUT` / `PATCH` à la **limite d'upload de l'instance** (`SiteConfiguration.taille_max_document_mo`, **20 Mo** par défaut, réglable entre 1 et 1024 Mo dans *Administration > Paramètres*, surchargeable via `CICADA_MODULE_MAX_UPLOAD_MB`, erreur `413` au-delà). La limite active est transmise au conteneur via l'en-tête `X-Cicada-Max-Upload-MB` et exposée dans `GET .../me/` (`max_upload_mb`).
 - **Sonde de santé (`HEALTHCHECK`)** : exposez une route `GET /health` renvoyant `200 OK` (ex. `{"status": "ok"}`) et déclarez un `HEALTHCHECK` dans le `Dockerfile`.
 
 ### Exemple de `Dockerfile` conforme
@@ -262,7 +262,7 @@ Pour lire les données métier de CICADA **en respectant automatiquement le pér
 
 | Endpoint (`GET` uniquement) | Paramètres optionnels | Données retournées | Filtrage appliqué par CICADA |
 |-----------------------------|-----------------------|--------------------|------------------------------|
-| `GET .../me/` | — | Identité, niveau de rôle (`role_level`) et organisme de l'utilisateur courant. | Compte actif. |
+| `GET .../me/` | — | Identité, niveau de rôle (`role_level`), organisme de l'utilisateur courant et limite d'upload active (`max_upload_mb`). | Compte actif. |
 | `GET .../access/` | — | État en direct de `requires_access`, `access_mode` (`module` / `resource`), `is_super_admin`, `has_module_wide_access`, et liste `items` des demandes `module_access` de l'utilisateur pour ce module (`resource_id`, `resource_label`, `status`, `justification`, `comment`, `created_at`, `validated_at`). | Compte actif, limité au module courant. |
 | `GET .../sites/` | `?geom=0`, `?id_site=1,2`, `?search=…`, `?limit=&offset=` | Sites actifs (`id_site`, `slug`, `nom_site`, `type_site`, `id_inpn`, `id_local`, `surf_off`, `marin`, `outre_mer`, `organismes`, `geom` et `geom_pt` en GeoJSON EPSG:4326). | Sites accessibles à l'utilisateur (`accessible_site_ids()`). |
 | `GET .../plans/` | `?id_pg=1,2`, `?id_site=1`, `?statut=…`, `?search=…`, `?limit=&offset=` | Plans de gestion (`id_pg`, `uuid_plan`, `nom`, `slug`, `statut`, `annee_debut`, `annee_fin`, `rang`, `site_ids`) — sans budgets ni données sensibles. | Plans accessibles à l'utilisateur (`scope_by_plan()`). |
@@ -457,7 +457,7 @@ L'exploitant de l'instance peut ajuster les limites et la politique des modules 
 | `CICADA_ALLOW_LOCAL_MODULE_IMAGES` | `false` en prod (`true` en dev) | Autorise ou non l'utilisation d'images construites localement hors registre. |
 | `CICADA_MODULE_MAX_MEMORY_MB` | `2048` | Plafond maximal de RAM (Mo) qu'un module peut obtenir via son label `memory`. |
 | `CICADA_MODULE_MAX_CPUS` | `2.0` | Plafond maximal de vCPU qu'un module peut obtenir via son label `cpus`. |
-| `CICADA_MODULE_MAX_UPLOAD_MB` | `25` | Taille maximale (Mo) d'une requête `POST`/`PUT`/`PATCH` relayée par le proxy. |
+| `CICADA_MODULE_MAX_UPLOAD_MB` | *(héritée de `taille_max_document_mo`, 20 Mo par défaut)* | Surcharge optionnelle de la taille maximale (Mo) d'une requête `POST`/`PUT`/`PATCH` relayée par le proxy (sinon alignée sur le paramètre *Taille maximale d'un document* de l'instance, 1–1024 Mo). |
 | `CICADA_MODULE_PROXY_TIMEOUT_S` | `15` | Délai maximal (en secondes) entre deux morceaux d'une requête relayée vers le conteneur du module. |
 | `CICADA_MODULE_PROXY_MAX_STREAM_S` | `60` | Durée murale maximale (en secondes) d'une réponse en streaming proxy (empêche un module lent de bloquer un worker). |
 | `CICADA_MODULE_MAX_CONCURRENT_REQUESTS` | `8` | Plafond de requêtes proxy simultanées par module (avec attente de grâce avant `503 Retry-After` si le conteneur reste bloqué). |
