@@ -16,6 +16,15 @@ Flux « authorization code » avec PKCE (S256), état (`state`) et `nonce` :
    aussi au navigateur par un cookie : aucun jeton CICADA ne passe dans une
    adresse.
 
+Application installée (extension QGIS…) : elle ne peut pas lire le cookie du
+navigateur qui a fait la connexion. Elle démarre donc la connexion dans le
+navigateur du poste avec ``application=<port>&defi=<S256(vérificateur)>`` ; le
+retour du fournisseur arrive toujours sur CICADA (aucune adresse nouvelle à
+déclarer chez lui), puis CICADA remet le ticket à l'application sur
+``http://127.0.0.1:<port>/`` (RFC 8252). Le ticket n'est alors plus lié à un
+cookie mais au vérificateur, que seule l'application détient : intercepté sur
+la boucle locale, il ne sert à rien.
+
 Écarts voulus avec pypnusershub (GeoNature) : identifiant ``sub`` retenu et
 prioritaire sur l'email, email non vérifié jamais utilisé pour rapprocher un
 compte existant, compte désactivé ou anonymisé refusé, erreurs du fournisseur
@@ -50,6 +59,7 @@ DUREE_TICKET = 60           # secondes pour échanger le ticket
 DUREE_METADONNEES = 3600
 SEL_ETAT = 'cicada.oidc.etat'
 SEL_TICKET = 'cicada.oidc.ticket'
+ADRESSE_APPLICATION = 'http://127.0.0.1:{port}/'
 COOKIE_ETAT = 'cicada_oidc'
 COOKIE_TICKET = 'cicada_oidc_ticket'
 CHEMIN_COOKIES = '/api/auth/'
@@ -175,8 +185,28 @@ def _defi_pkce(verificateur):
     return base64.urlsafe_b64encode(hashlib.sha256(verificateur.encode('ascii')).digest()).rstrip(b'=').decode()
 
 
-def debut(fournisseur, racine, suite):
-    """(adresse d'autorisation, valeur signée du cookie d'état)."""
+def application_sure(port, defi):
+    """`{'p': port, 'd': defi}` d'une application installée, ou ErreurOidc."""
+    try:
+        port = int(port)
+    except (TypeError, ValueError):
+        port = 0
+    if not 1024 <= port <= 65535 or not isinstance(defi, str) or len(defi) != 43 \
+            or not all(c.isalnum() or c in '-_' for c in defi):
+        raise ErreurOidc('application_invalide', "La demande de connexion de l'application est invalide.",
+                         'application-invalide')
+    return {'p': port, 'd': defi}
+
+
+def adresse_application(application, **params):
+    """Retour vers l'application installée, sur la boucle locale."""
+    return ADRESSE_APPLICATION.format(port=application['p']) + '?' + urlencode(params)
+
+
+def debut(fournisseur, racine, suite, application=None):
+    """(adresse d'autorisation, valeur signée du cookie d'état).
+
+    `application` : retour vers une application installée (`application_sure()`)."""
     meta = metadonnees(fournisseur)
     etat, nonce, verificateur = (secrets.token_urlsafe(32) for _ in range(3))
     params = {
@@ -190,7 +220,7 @@ def debut(fournisseur, racine, suite):
         'code_challenge_method': 'S256',
     }
     cookie = signing.dumps({'f': fournisseur.code, 's': etat, 'n': nonce, 'v': verificateur,
-                            'r': racine, 'suite': suite_sure(suite)}, salt=SEL_ETAT)
+                            'r': racine, 'suite': suite_sure(suite), 'app': application}, salt=SEL_ETAT)
     separateur = '&' if '?' in meta['authorization_endpoint'] else '?'
     return meta['authorization_endpoint'] + separateur + urlencode(params), cookie
 
@@ -482,19 +512,25 @@ def compte_pour(fournisseur, identite):
 # 3. Ticket : la session CICADA remise au frontend
 # --------------------------------------------------------------------------- #
 
-def emettre_ticket(compte, fournisseur, id_token, session_id=''):
-    """(ticket à mettre dans l'adresse, valeur du cookie qui le lie au navigateur)."""
+def emettre_ticket(compte, fournisseur, id_token, session_id='', defi=None):
+    """(ticket à mettre dans l'adresse, valeur du cookie qui le lie au navigateur).
+
+    Avec `defi` (application installée), le ticket est lié au vérificateur PKCE
+    de l'application et non à un cookie : la valeur de cookie rendue ne sert pas."""
     lien_navigateur = secrets.token_urlsafe(24)
     ticket = signing.dumps({
         'c': compte.pk, 'f': fournisseur.code, 'i': id_token if fournisseur.deconnexion_fournisseur else '',
         'h': hashlib.sha256(lien_navigateur.encode()).hexdigest(), 'j': secrets.token_hex(8),
-        's': str(session_id or ''),
+        's': str(session_id or ''), **({'d': defi} if defi else {}),
     }, salt=SEL_TICKET, compress=True)
     return ticket, lien_navigateur
 
 
-def lire_ticket(ticket, lien_navigateur):
-    """(compte, fournisseur, id_token, session) du ticket, une seule fois, ou ErreurOidc."""
+def lire_ticket(ticket, lien_navigateur, verificateur=None):
+    """(compte, fournisseur, id_token, session) du ticket, une seule fois, ou ErreurOidc.
+
+    Un ticket d'application installée se présente avec son `verificateur`, pas
+    avec le cookie du navigateur."""
     from apps.users.models import Role
 
     from ..models import FournisseurIdentite
@@ -503,9 +539,13 @@ def lire_ticket(ticket, lien_navigateur):
         donnees = signing.loads(ticket or '', salt=SEL_TICKET, max_age=DUREE_TICKET)
     except signing.BadSignature:
         raise ErreurOidc('session_expiree', "La connexion a expiré. Recommencez.", 'ticket-invalide')
-    attendu = donnees.get('h', '')
-    recu = hashlib.sha256((lien_navigateur or '').encode()).hexdigest()
-    if not lien_navigateur or not secrets.compare_digest(attendu, recu):
+    if donnees.get('d'):
+        if not isinstance(verificateur, str) or not secrets.compare_digest(
+                donnees['d'], _defi_pkce(verificateur) if verificateur.isascii() else ''):
+            raise ErreurOidc('session_expiree', "La connexion a été ouverte par une autre application. "
+                             "Recommencez.", 'ticket-autre-application')
+    elif not lien_navigateur or not secrets.compare_digest(
+            donnees.get('h', ''), hashlib.sha256(lien_navigateur.encode()).hexdigest()):
         raise ErreurOidc('session_expiree', "La connexion a été ouverte dans un autre navigateur. Recommencez.",
                          'ticket-autre-navigateur')
     # Usage unique (au mieux : le cache est partagé en production).
