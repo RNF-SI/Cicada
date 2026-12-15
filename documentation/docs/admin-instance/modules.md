@@ -5,7 +5,7 @@
 Un module est une partie de l'application qui s'ouvre par une tuile de la page d'accueil (« Mes plans de gestion », « Mes sites », modules externes installés…).
 
 - En mode **Ouvert à tous**, les données du module sont directement accessibles à tous les utilisateurs connectés sans demande préalable.
-- En mode **Accès sur demande**, pour tout **module externe Docker**, la tuile reste visible sur la page d'accueil de tous les utilisateurs mais les données internes au module sont protégées par ressource (par exemple, par texte réglementaire dans *Zonages réglementaires*) : l'utilisateur ouvre le module et demande l'accès aux ressources dont il a besoin, sur le même principe que pour les plans de gestion.
+- En mode **Accès sur demande**, pour tout **module externe Docker**, la tuile reste visible sur la page d'accueil de tous les utilisateurs mais les droits internes au module sont contrôlés par ressource ou par rôle (par exemple, dans *Zonages réglementaires*, la consultation reste ouverte à tous tandis que l'édition est contrôlée par rôle réglementaire par site ou organisme gestionnaire) : l'utilisateur ouvre le module et demande l'accès aux ressources ou rôles dont il a besoin, sur le même principe que pour les plans de gestion.
 
 La page « **Gestion des accès aux modules** » (entrée « Accès modules » du menu de l'espace d'administration) sert à installer/piloter les modules externes, basculer entre **Ouvert à tous** et **Accès sur demande**, et gérer les accès. Elle est réservée au super administrateur.
 
@@ -39,7 +39,14 @@ La section « **Modules externes** » permet d'installer un module autonome empa
 1. Vérifiez que le badge « **Docker actif** » s'affiche en haut de la section.
 2. Dans « **Images CICADA détectées localement** », cliquez sur « **Sélectionner** » sur une image reconnue, ou saisissez une « **Référence de l'image Docker** » puis cliquez sur « **Inspecter l'image** » pour préremplir les champs.
 3. Ajustez si besoin le nom, la couleur de tuile ou l'option « **Accès sur demande** », puis cliquez sur « **Installer le module** ».
-4. Le module apparaît dans « **Modules installés** » et sa tuile s'affiche sur la page d'accueil. Depuis le tableau, cliquez sur « **Ouvrir** », « **Démarrer** », « **Arrêter** », « **Journaux** » ou « **Désinstaller** ».
+4. Le module apparaît dans « **Modules installés** » et sa tuile s'affiche sur la page d'accueil. Depuis le tableau, cliquez sur « **Ouvrir** », « **Démarrer** », « **Arrêter** », « **Mettre à jour** », « **Journaux** » ou « **Désinstaller** ».
+
+!!! info "Prérequis d'exploitation en production et effet de « Désinstaller »"
+    - **Production** : l'instance doit disposer d'une origine dédiée même-site pour les modules (`CICADA_MODULES_ORIGIN`, ex. `https://modules.<domaine>`), du service d'isolation `cicada-module-agent` et d'images publiées sur un registre autorisé (`CICADA_ALLOWED_MODULE_REGISTRIES`) exécutées sous un utilisateur **non-root**.
+    - **Désinstaller** supprime le conteneur et le réseau isolé du module puis verrouille son rôle PostgreSQL (`NOLOGIN`), tout en **préservant** le schéma de base de données (`mod_<code>`) et le volume persistant (`cicada_mod_data_<code>`) afin d'éviter toute perte de données accidentelle.
+
+!!! note "Vous souhaitez développer votre propre module externe ?"
+    La procédure complète de création d'un module Docker (labels OCI, base PostgreSQL cloisonnée, pont lecture seule, contrôle d'accès par ressource, contraintes d'iframe et mise en production) est détaillée dans la partie Développement : [Créer un module externe (Docker)](../developpement/creer-module.md).
 
 !!! tip "Pourquoi les sources GHCR et URL sont-elles marquées « Bientôt » ?"
     Dans cette version, seule l'installation à partir d'une « **Image locale Docker** » est activée. Les sources distantes (GHCR et registre privé / URL) seront activées dans une prochaine version.

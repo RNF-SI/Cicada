@@ -50,8 +50,8 @@ services:
       - traefik_letsencrypt:/letsencrypt
     labels:
       - "traefik.enable=true"
-      # Redirect HTTP -> HTTPS
-      - "traefik.http.routers.cicada-redirect.rule=Host(`${CICADA_DOMAIN}`)"
+      # Redirect HTTP -> HTTPS (domaine principal et sous-domaine dédié aux modules)
+      - "traefik.http.routers.cicada-redirect.rule=Host(`${CICADA_DOMAIN}`) || Host(`${CICADA_MODULES_DOMAIN:-modules.${CICADA_DOMAIN}}`)"
       - "traefik.http.routers.cicada-redirect.entrypoints=web"
       - "traefik.http.routers.cicada-redirect.middlewares=redirect-to-https"
       - "traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https"
@@ -79,6 +79,13 @@ services:
       - "traefik.http.routers.cicada-api.tls=true"
       - "traefik.http.routers.cicada-api.tls.certresolver=letsencrypt"
       - "traefik.http.routers.cicada-api.middlewares=cicada-hsts@docker"
+      # Sous-domaine isolé dédié au proxy des modules externes Docker (Same-Origin Policy)
+      - "traefik.http.routers.cicada-modules-proxy.rule=Host(`${CICADA_MODULES_DOMAIN:-modules.${CICADA_DOMAIN}}`) && PathPrefix(`/api/modules/proxy`)"
+      - "traefik.http.routers.cicada-modules-proxy.priority=110"
+      - "traefik.http.routers.cicada-modules-proxy.entrypoints=websecure"
+      - "traefik.http.routers.cicada-modules-proxy.tls=true"
+      - "traefik.http.routers.cicada-modules-proxy.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.cicada-modules-proxy.middlewares=cicada-hsts@docker"
       - "traefik.http.services.cicada-api.loadbalancer.server.port=8000"
 
 volumes:

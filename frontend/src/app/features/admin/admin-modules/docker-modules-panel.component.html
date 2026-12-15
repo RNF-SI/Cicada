@@ -233,6 +233,17 @@
             [mention]="'admin.modules.docker.requiresAccessMention' | translate">
           </app-checkbox>
 
+          @if (requiresAccess) {
+            <app-form-field
+              [label]="'admin.modules.docker.accessModeLabel' | translate"
+              [helpText]="'admin.modules.docker.accessModeHelp' | translate">
+              <select name="accessMode" [(ngModel)]="accessMode">
+                <option value="module">{{ 'admin.modules.docker.accessModes.module' | translate }}</option>
+                <option value="resource">{{ 'admin.modules.docker.accessModes.resource' | translate }}</option>
+              </select>
+            </app-form-field>
+          }
+
           <app-checkbox
             [(checked)]="autoStart"
             [label]="'admin.modules.docker.autoStartLabel' | translate">

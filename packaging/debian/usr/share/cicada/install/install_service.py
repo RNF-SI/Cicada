@@ -57,6 +57,26 @@ def public_urls(data):
     return f"{'http' if access == 'http' else 'https'}://{domain}", direct
 
 
+def default_modules_origin(data, site_url):
+    """Origine dédiée proposée par défaut pour l'encadrement isolé des modules Docker.
+
+    Exige un vrai nom de domaine DNS (ex. `cicada.exemple.org` -> `https://modules.cicada.exemple.org`).
+    Pour une adresse IP brute ou `localhost`, laisse vide afin que l'administrateur
+    renseigne explicitement un hôte distinct lorsqu'il active des modules externes.
+    """
+    explicit = str(data.get('modules_origin') or '').strip().rstrip('/')
+    if explicit:
+        return explicit
+    domain = str(data.get('domain') or '').strip().lower()
+    if not domain or '.' not in domain or re.fullmatch(r'[\d.]+', domain) or ':' in domain:
+        return ''
+    from urllib.parse import urlparse
+    parsed = urlparse(site_url)
+    scheme = parsed.scheme or 'https'
+    port_suffix = f':{parsed.port}' if parsed.port else ''
+    return f'{scheme}://modules.{domain}{port_suffix}'
+
+
 def get_hub_url():
     """URL du hub d'exploration fédérée proposée par défaut dans le formulaire :
     variable d'environnement HUB_URL (surcharge : tests, dev), sinon
@@ -328,6 +348,7 @@ class InstallService:
             'secret_key': secrets.token_urlsafe(50),
             'db_password': data.get('db_password') or secrets.token_urlsafe(32),
             'redis_password': data.get('redis_password') or secrets.token_urlsafe(32),
+            'module_agent_token': secrets.token_urlsafe(32),
         }
 
     def create_env_file(self, data, secrets_data):
@@ -351,6 +372,7 @@ class InstallService:
         use_traefik = data.get('use_traefik') in (True, 'true', '1')
 
         site_url, direct_url = public_urls(data)
+        modules_origin = default_modules_origin(data, site_url)
         # L'accès direct par le port reste autorisé : c'est par lui que l'on
         # vérifie l'application avant d'avoir configuré le virtual host.
         cors_origins = ','.join(dict.fromkeys([site_url, direct_url]))
@@ -392,6 +414,9 @@ class InstallService:
             "",
             f"INSTANCE_TOKEN={token}",
             f"TRACKING_API_URL={tracking_api_url}",
+            "",
+            f"CICADA_MODULE_AGENT_TOKEN={secrets_data['module_agent_token']}",
+            f"CICADA_MODULES_ORIGIN={modules_origin}",
         ]
         # --- Exploration fédérée (#636) ---
         # Toujours écrites, vides si la fédération n'est pas configurée : une

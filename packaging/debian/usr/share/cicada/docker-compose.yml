@@ -117,6 +117,17 @@ services:
       # d'adhésion à l'exploration nationale serait impossible. L'URL est
       # écrite dans /var/lib/cicada/.env par l'installeur.
       - TRACKING_API_URL=${TRACKING_API_URL:-}
+      # --- Modules externes Docker cloisonnés ---
+      - CICADA_MODULE_AGENT_URL=http://module-agent:9090
+      - CICADA_MODULE_AGENT_TOKEN=${CICADA_MODULE_AGENT_TOKEN:-}
+      - CICADA_MODULES_ORIGIN=${CICADA_MODULES_ORIGIN:-}
+      - CICADA_ALLOWED_MODULE_REGISTRIES=${CICADA_ALLOWED_MODULE_REGISTRIES:-ghcr.io/rnf-si/}
+      - CICADA_MODULE_MAX_MEMORY_MB=${CICADA_MODULE_MAX_MEMORY_MB:-2048}
+      - CICADA_MODULE_MAX_CPUS=${CICADA_MODULE_MAX_CPUS:-2.0}
+      - CICADA_MODULE_MAX_CONCURRENT_REQUESTS=${CICADA_MODULE_MAX_CONCURRENT_REQUESTS:-8}
+      - CICADA_MODULE_PROXY_MAX_STREAM_S=${CICADA_MODULE_PROXY_MAX_STREAM_S:-60}
+      - CICADA_MODULE_STORAGE_WARN_MB=${CICADA_MODULE_STORAGE_WARN_MB:-512}
+      - CICADA_MODULE_MAX_STORAGE_MB=${CICADA_MODULE_MAX_STORAGE_MB:-0}
     volumes:
       # #696 — jeton de l'instance auprès de l'API de suivi (créé par le
       # postinst avant le premier démarrage), en lecture seule : il authentifie
@@ -140,14 +151,46 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+      module-agent:
+        condition: service_healthy
     networks:
       - cicada_network
+      - module_agent_net
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/')"]
       interval: 10s
       timeout: 10s
       retries: 30
       start_period: 180s
+    restart: unless-stopped
+
+  # Agent Docker cloisonné pour les modules externes (seul à monter docker.sock)
+  module-agent:
+    image: ghcr.io/rnf-si/cicada-module-agent:${CICADA_VERSION:-latest}
+    container_name: cicada_prod_module_agent
+    logging: *journaux
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - PORT=9090
+      - CICADA_MODULE_AGENT_TOKEN=${CICADA_MODULE_AGENT_TOKEN:?CICADA_MODULE_AGENT_TOKEN is required}
+      - ALLOW_LOCAL_IMAGES=false
+      - ALLOWED_REGISTRIES=${CICADA_ALLOWED_MODULE_REGISTRIES:-ghcr.io/rnf-si/}
+      - MAX_MEMORY_MB=${CICADA_MODULE_MAX_MEMORY_MB:-2048}
+      - MAX_CPUS=${CICADA_MODULE_MAX_CPUS:-2.0}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - module_agent_net
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9090/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     restart: unless-stopped
 
   # Frontend Angular (image pré-buildée GHCR)
@@ -232,6 +275,17 @@ services:
       # d'adhésion à l'exploration nationale serait impossible. L'URL est
       # écrite dans /var/lib/cicada/.env par l'installeur.
       - TRACKING_API_URL=${TRACKING_API_URL:-}
+      # --- Modules externes Docker cloisonnés ---
+      - CICADA_MODULE_AGENT_URL=http://module-agent:9090
+      - CICADA_MODULE_AGENT_TOKEN=${CICADA_MODULE_AGENT_TOKEN:-}
+      - CICADA_MODULES_ORIGIN=${CICADA_MODULES_ORIGIN:-}
+      - CICADA_ALLOWED_MODULE_REGISTRIES=${CICADA_ALLOWED_MODULE_REGISTRIES:-ghcr.io/rnf-si/}
+      - CICADA_MODULE_MAX_MEMORY_MB=${CICADA_MODULE_MAX_MEMORY_MB:-2048}
+      - CICADA_MODULE_MAX_CPUS=${CICADA_MODULE_MAX_CPUS:-2.0}
+      - CICADA_MODULE_MAX_CONCURRENT_REQUESTS=${CICADA_MODULE_MAX_CONCURRENT_REQUESTS:-8}
+      - CICADA_MODULE_PROXY_MAX_STREAM_S=${CICADA_MODULE_PROXY_MAX_STREAM_S:-60}
+      - CICADA_MODULE_STORAGE_WARN_MB=${CICADA_MODULE_STORAGE_WARN_MB:-512}
+      - CICADA_MODULE_MAX_STORAGE_MB=${CICADA_MODULE_MAX_STORAGE_MB:-0}
     volumes:
       # #696 — jeton de l'instance auprès de l'API de suivi (créé par le
       # postinst avant le premier démarrage), en lecture seule : il authentifie
@@ -253,6 +307,7 @@ services:
         condition: service_healthy
     networks:
       - cicada_network
+      - module_agent_net
     # #846 — worker borné : 2 processus par défaut (et non un par cœur du
     # serveur), recyclés après 100 tâches ou 1 Go de mémoire (en Ko).
     command: ["celery", "-A", "config", "worker", "-l", "info",
@@ -307,6 +362,17 @@ services:
       # d'adhésion à l'exploration nationale serait impossible. L'URL est
       # écrite dans /var/lib/cicada/.env par l'installeur.
       - TRACKING_API_URL=${TRACKING_API_URL:-}
+      # --- Modules externes Docker cloisonnés ---
+      - CICADA_MODULE_AGENT_URL=http://module-agent:9090
+      - CICADA_MODULE_AGENT_TOKEN=${CICADA_MODULE_AGENT_TOKEN:-}
+      - CICADA_MODULES_ORIGIN=${CICADA_MODULES_ORIGIN:-}
+      - CICADA_ALLOWED_MODULE_REGISTRIES=${CICADA_ALLOWED_MODULE_REGISTRIES:-ghcr.io/rnf-si/}
+      - CICADA_MODULE_MAX_MEMORY_MB=${CICADA_MODULE_MAX_MEMORY_MB:-2048}
+      - CICADA_MODULE_MAX_CPUS=${CICADA_MODULE_MAX_CPUS:-2.0}
+      - CICADA_MODULE_MAX_CONCURRENT_REQUESTS=${CICADA_MODULE_MAX_CONCURRENT_REQUESTS:-8}
+      - CICADA_MODULE_PROXY_MAX_STREAM_S=${CICADA_MODULE_PROXY_MAX_STREAM_S:-60}
+      - CICADA_MODULE_STORAGE_WARN_MB=${CICADA_MODULE_STORAGE_WARN_MB:-512}
+      - CICADA_MODULE_MAX_STORAGE_MB=${CICADA_MODULE_MAX_STORAGE_MB:-0}
     volumes:
       # #696 — jeton de l'instance auprès de l'API de suivi (créé par le
       # postinst avant le premier démarrage), en lecture seule : il authentifie
@@ -352,3 +418,6 @@ networks:
   cicada_network:
     name: cicada_network
     driver: bridge
+  module_agent_net:
+    driver: bridge
+    internal: true

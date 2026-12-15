@@ -1,7 +1,7 @@
 # Documentation CICADA — site statique MkDocs (Material).
 # Construit par `mkdocs build` ; servi sous /aide/ par l'image frontend (voir frontend/Dockerfile).
 site_name: Documentation CICADA
-site_description: Notice d'utilisation, guide d'administration et référence de l'API de CICADA
+site_description: Notice d'utilisation, guide d'administration, développement et référence de l'API de CICADA
 site_author: RNF / FCEN
 repo_url: https://github.com/RNF-SI/Cicada
 repo_name: RNF-SI/Cicada
@@ -162,6 +162,9 @@ nav:
       - Rejoindre l'exploration nationale: administration/rejoindre-exploration-nationale.md
       - Exploiter le hub d'exploration fédérée: administration/hub.md
       - Publier une version: administration/releases.md
+  - Développement:
+      - developpement/index.md
+      - Créer un module externe (Docker): developpement/creer-module.md
   - API:
       - api/index.md
       - Prise en main: api/prise-en-main.md

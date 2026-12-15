@@ -14,7 +14,31 @@ SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-change-me')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'False').lower() == 'true'
 
-ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', 'localhost').split(',')
+from urllib.parse import urlparse as _urlparse
+
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get('ALLOWED_HOSTS', 'localhost').split(',') if h.strip()]
+
+# Origine publique dédiée au proxy des modules externes Docker :
+# - sous-domaine mutualisé : https://modules.cicada.exemple.fr
+# - ou sous-domaine wildcard par module : https://{code}.modules.cicada.exemple.fr
+# Obligatoire en production (DEBUG=False) pour isoler l'iframe du localStorage (JWT) de CICADA.
+CICADA_MODULES_ORIGIN = os.environ.get('CICADA_MODULES_ORIGIN', '').strip().rstrip('/')
+if CICADA_MODULES_ORIGIN:
+    _probe_origin = CICADA_MODULES_ORIGIN.replace('{code}', 'wildcard')
+    _mod_host = (_urlparse(_probe_origin).hostname or '').strip()
+    if _mod_host and '*' not in ALLOWED_HOSTS:
+        if '{code}' in CICADA_MODULES_ORIGIN and _mod_host.startswith('wildcard.'):
+            _wildcard_suffix = _mod_host[len('wildcard'):]  # ex: .modules.cicada.exemple.fr
+            if _wildcard_suffix and _wildcard_suffix not in ALLOWED_HOSTS:
+                ALLOWED_HOSTS.append(_wildcard_suffix)
+        elif _mod_host not in ALLOWED_HOSTS:
+            ALLOWED_HOSTS.append(_mod_host)
+
+# Délai maximal de lecture du proxy synchrone des modules (protège les workers Gunicorn).
+CICADA_MODULE_PROXY_TIMEOUT_S = max(
+    3,
+    int(os.environ.get('CICADA_MODULE_PROXY_TIMEOUT_S', '15') or '15'),
+)
 
 # Mode de connexion de l'instance — UN SEUL à la fois, jamais en parallèle (#689) :
 # - 'local' (défaut) : comptes CICADA (email + mot de passe, inscription, mot de
@@ -507,6 +531,11 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'core.cleanup_old_error_logs',
         'schedule': crontab(hour=3, minute=0),
         'kwargs': {'days': 90, 'acknowledged_days': 30},
+    },
+    # Surveillance de l'empreinte disque (PostgreSQL + volumes) des modules Docker
+    'surveiller-stockage-modules': {
+        'task': 'core.surveiller_stockage_modules',
+        'schedule': crontab(minute=25),
     },
     # #328 - L'audit hebdomadaire des organismes sans admin (recap email du lundi)
     # a ete supprime : etat persistant detecte en temps reel par les signaux

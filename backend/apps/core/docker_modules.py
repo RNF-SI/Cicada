@@ -38,7 +38,7 @@ import time
 from urllib.parse import quote, urlparse
 
 from django.conf import settings
-from django.db import connection
+from django.db import connection, transaction
 from django.utils.translation import gettext as _
 
 logger = logging.getLogger('apps')
@@ -88,17 +88,63 @@ RE_PG_IDENT = re.compile(r'^[a-z][a-z0-9_]{1,45}$')
 RE_MEMORY_LABEL = re.compile(r'^(\d+(?:\.\d+)?)\s*([mMgG])?[bBoO]?$')
 
 # Schémas CICADA consultables en LECTURE SEULE (SELECT uniquement) par les modules.
-# Jamais `utilisateurs` complet (t_roles, jetons, secrets), ni `ccd_notifications`, ni écriture.
+# Jamais `general` (plans privés, opérations, budgets), ni `utilisateurs` complet
+# (t_roles, jetons, secrets), ni `ccd_notifications` / `fichiers` / `ccd_search`.
 SCHEMAS_LECTURE_SEULE_MODULES = (
-    'referentiels',
     'ref_nomenclatures',
     'ref_geo',
-    'general',
     'taxonomie',
     'ref_habitats',
     'ref_inpg',
     'ref_campanule',
 )
+
+# Dans `referentiels`, seules les tables publiques des sites et du lien site-organisme
+# sont exposées en lecture seule (jamais `cor_redacteur_site`).
+TABLES_REFERENTIELS_LECTURE_SEULE_MODULES = (
+    't_espace_protege',
+    'cor_ep_og',
+)
+
+# Schémas métier/internes explicitement révoqués (y compris pour les rôles déjà créés).
+SCHEMAS_INTERDITS_MODULES = (
+    'general',
+    'fichiers',
+    'ccd_commons',
+    'ccd_notifications',
+    'ccd_search',
+)
+
+MODULE_PG_CONNECTION_LIMIT = 10
+MODULE_PG_STATEMENT_TIMEOUT = '20s'
+MODULE_PG_LOCK_TIMEOUT = '5s'
+MODULE_PG_IDLE_IN_TX_TIMEOUT = '30s'
+MODULE_PG_TEMP_FILE_LIMIT = '64MB'
+MODULE_PG_WORK_MEM = '8MB'
+RE_PG_SIZE_LIMIT = re.compile(r'^\d+(?:kB|MB|GB)$', re.IGNORECASE)
+DEFAULT_MODULE_STORAGE_WARN_MB = 512
+DEFAULT_MODULE_MAX_STORAGE_MB = 0
+
+
+def _pg_size_setting(env_name: str, default: str) -> str:
+    raw = os.environ.get(env_name, '').strip()
+    if raw and RE_PG_SIZE_LIMIT.match(raw):
+        return raw
+    return default
+
+
+def module_storage_warn_mb() -> int:
+    brut = os.environ.get('CICADA_MODULE_STORAGE_WARN_MB', '').strip()
+    if brut.isdigit() and int(brut) >= 0:
+        return int(brut)
+    return DEFAULT_MODULE_STORAGE_WARN_MB
+
+
+def module_storage_quota_mb() -> int:
+    brut = os.environ.get('CICADA_MODULE_MAX_STORAGE_MB', '').strip()
+    if brut.isdigit() and int(brut) >= 0:
+        return int(brut)
+    return DEFAULT_MODULE_MAX_STORAGE_MB
 
 
 class DockerModuleError(Exception):
@@ -340,6 +386,29 @@ def _normaliser_code(valeur: str) -> str:
     return code[:50]
 
 
+def utilisateur_image_est_non_root(user_spec: str | None) -> bool:
+    """Vérifie que la directive `USER` OCI d'une image est définie et non-root."""
+    raw = str(user_spec or '').strip()
+    if not raw:
+        return False
+    uid_part = raw.split(':', 1)[0].strip().lower()
+    return uid_part not in ('', '0', 'root')
+
+
+def signer_secret_interne_module(code: str) -> str:
+    """
+    Dérive un secret HMAC 256 bits dédié au canal interne `cicada_web -> cicada_mod_<code>`
+    (`CICADA_INTERNAL_SECRET` / en-tête `X-Cicada-Internal-Secret`).
+    """
+    norm = _normaliser_code(code)
+    secret = str(getattr(settings, 'SECRET_KEY', 'cicada')).encode('utf-8')
+    return hmac.new(
+        secret,
+        f'cicada-module-internal-secret-v1:{norm}'.encode('utf-8'),
+        hashlib.sha256,
+    ).hexdigest()
+
+
 def _plafond_memoire_mb() -> int:
     brut = os.environ.get('CICADA_MODULE_MAX_MEMORY_MB', '').strip()
     if brut.isdigit() and int(brut) >= MIN_MEMORY_MB:
@@ -425,6 +494,9 @@ def _extraire_metadonnees_labels(image_ref: str, labels: dict | None, exposed_po
                 break
 
     requires_access = _lbl('requires_access', 'false').lower() in ('1', 'true', 'yes', 'oui')
+    access_mode = _lbl('access_mode', 'module').lower()
+    if access_mode not in ('module', 'resource'):
+        access_mode = 'module'
     database = _lbl('database', '').lower()
     if database not in ('', 'postgres'):
         database = ''
@@ -445,6 +517,7 @@ def _extraire_metadonnees_labels(image_ref: str, labels: dict | None, exposed_po
         'color': couleur,
         'port': port,
         'requires_access': requires_access,
+        'access_mode': access_mode,
         'database': database,
         'storage': storage,
         'memory_mb': memory_mb,
@@ -507,6 +580,8 @@ def inspecter_image_locale(image_ref: str) -> dict:
         meta = _extraire_metadonnees_labels(ref, data.get('labels'), data.get('exposed_ports'))
         meta['image_id'] = data.get('image_id', '')
         meta['size_mb'] = data.get('size_mb', 0)
+        if 'user' in data:
+            meta['user'] = str(data.get('user') or '').strip()
         return meta
 
     encoded = quote(ref, safe='')
@@ -527,6 +602,7 @@ def inspecter_image_locale(image_ref: str) -> dict:
     meta = _extraire_metadonnees_labels(ref, config.get('Labels'), config.get('ExposedPorts'))
     meta['image_id'] = (data.get('Id') or '')[:19]
     meta['size_mb'] = round((data.get('Size') or 0) / (1024 * 1024), 1)
+    meta['user'] = str(config.get('User') or '').strip()
     return meta
 
 
@@ -557,6 +633,8 @@ def telecharger_image(image_ref: str) -> dict:
         meta = _extraire_metadonnees_labels(ref, data.get('labels'), data.get('exposed_ports'))
         meta['image_id'] = data.get('image_id', '')
         meta['size_mb'] = data.get('size_mb', 0)
+        if 'user' in data:
+            meta['user'] = str(data.get('user') or '').strip()
         return meta
 
     repo, tag = _separer_repo_tag(ref)
@@ -731,6 +809,23 @@ def adresse_conteneur(container_name: str, port: int, *, bypass_cache: bool = Fa
     return url
 
 
+def _executer_sql_optionnel(sql: str) -> None:
+    """
+    Exécute du SQL accessoire : un échec (privilège, objet absent) n'annule pas
+    le provisionnement.
+
+    Le bloc `atomic` est indispensable. En autocommit (requête HTTP), PostgreSQL
+    refuse un SAVEPOINT hors transaction (« SAVEPOINT can only be used in
+    transaction blocks »).
+    """
+    try:
+        with transaction.atomic():
+            with connection.cursor() as cur:
+                cur.execute(sql)
+    except Exception as exc:
+        logger.debug("Instruction PostgreSQL optionnelle ignorée : %s", exc)
+
+
 def _identifiant_pg_module(code: str) -> str:
     safe = re.sub(r'[^a-z0-9_]+', '_', _normaliser_code(code)).strip('_')[:38]
     if not safe or not safe[0].isalpha():
@@ -749,10 +844,13 @@ def _mot_de_passe_pg_module(safe_code: str) -> str:
 def provisionner_schema_module_pg(code: str) -> dict[str, str]:
     """
     Provisionne dans la base PostgreSQL/PostGIS de CICADA :
-    - un rôle dédié `cicada_mod_<code>` (sans privilège superuser/createdb/createrole) ;
+    - un rôle dédié `cicada_mod_<code>` (sans privilège superuser/createdb/createrole,
+      borné en nombre de connexions et en délais `statement_timeout` / `lock_timeout`) ;
     - un schéma propre `mod_<code>` détenu par ce rôle (lecture + écriture complètes) ;
-    - un accès strictement LECTURE SEULE (`SELECT`) sur les schémas de référence du noyau
-      CICADA et `utilisateurs.bib_organismes` — sans aucun accès à `utilisateurs.t_roles`.
+    - un accès strictement LECTURE SEULE (`SELECT`) sur les référentiels publics du noyau
+      CICADA, `referentiels.{t_espace_protege,cor_ep_og}` et `utilisateurs.bib_organismes` ;
+    - révocation explicite de `general` (plans, opérations, budgets), de
+      `referentiels.cor_redacteur_site` et d'`utilisateurs.t_roles`.
     """
     safe = _identifiant_pg_module(code)
     role_name = f'cicada_mod_{safe}'
@@ -762,7 +860,7 @@ def provisionner_schema_module_pg(code: str) -> dict[str, str]:
     db_cfg = settings.DATABASES.get('default') or {}
     db_name = str(db_cfg.get('NAME') or os.environ.get('POSTGRES_DB', 'cicada'))
     db_host = str(os.environ.get('CICADA_MODULE_DB_HOST') or db_cfg.get('HOST') or 'db')
-    db_port = str(db_cfg.get('PORT') or '5432')
+    db_port = str(os.environ.get('CICADA_MODULE_DB_PORT') or db_cfg.get('PORT') or '5432')
 
     q_role = connection.ops.quote_name(role_name)
     q_schema = connection.ops.quote_name(schema_name)
@@ -774,23 +872,56 @@ def provisionner_schema_module_pg(code: str) -> dict[str, str]:
             if cur.fetchone():
                 cur.execute(
                     f"ALTER ROLE {q_role} WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE "
-                    f"NOINHERIT NOREPLICATION PASSWORD '{password}'"
+                    f"NOINHERIT NOREPLICATION CONNECTION LIMIT {int(MODULE_PG_CONNECTION_LIMIT)} "
+                    f"PASSWORD '{password}'"
                 )
             else:
                 cur.execute(
                     f"CREATE ROLE {q_role} WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE "
-                    f"NOINHERIT NOREPLICATION PASSWORD '{password}'"
+                    f"NOINHERIT NOREPLICATION CONNECTION LIMIT {int(MODULE_PG_CONNECTION_LIMIT)} "
+                    f"PASSWORD '{password}'"
                 )
+
+            # Rattachement éventuel au rôle de groupe `cicada_modules` (utilisé uniquement
+            # par pg_hba.conf `+cicada_modules` sur les bases externes ; NOINHERIT empêche
+            # tout héritage de privilèges SQL entre modules).
+            cur.execute("SELECT 1 FROM pg_roles WHERE rolname = 'cicada_modules'")
+            if cur.fetchone():
+                _executer_sql_optionnel(f'GRANT cicada_modules TO {q_role}')
 
             cur.execute(f'CREATE SCHEMA IF NOT EXISTS {q_schema} AUTHORIZATION {q_role}')
             cur.execute(f'ALTER SCHEMA {q_schema} OWNER TO {q_role}')
             cur.execute(f'GRANT ALL PRIVILEGES ON SCHEMA {q_schema} TO {q_role}')
             cur.execute(f'GRANT CONNECT ON DATABASE {q_db} TO {q_role}')
 
-            cur.execute(f'REVOKE CREATE ON SCHEMA public FROM {q_role}')
-            cur.execute(f'GRANT USAGE ON SCHEMA public TO {q_role}')
-            cur.execute(f'GRANT SELECT ON TABLE public.spatial_ref_sys TO {q_role}')
+            # Verrouillage du pseudo-rôle PUBLIC sur `public` (PostgreSQL < 15 / bases externes)
+            _executer_sql_optionnel('REVOKE CREATE ON SCHEMA public FROM PUBLIC')
 
+            cur.execute(f'REVOKE CREATE ON SCHEMA public FROM {q_role}')
+            cur.execute(f'REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {q_role}')
+            cur.execute(f'REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM {q_role}')
+            cur.execute(f'GRANT USAGE ON SCHEMA public TO {q_role}')
+            cur.execute(
+                "SELECT 1 FROM information_schema.tables "
+                "WHERE table_schema = 'public' AND table_name = 'spatial_ref_sys'"
+            )
+            if cur.fetchone():
+                cur.execute(f'GRANT SELECT ON TABLE public.spatial_ref_sys TO {q_role}')
+
+            # Révocation explicite des schémas métier/internes (dont `general` : plans, budgets…)
+            cur.execute(
+                'SELECT schema_name FROM information_schema.schemata WHERE schema_name = ANY(%s)',
+                [list(SCHEMAS_INTERDITS_MODULES)],
+            )
+            forbidden_schemas = [row[0] for row in cur.fetchall()]
+            for sch in forbidden_schemas:
+                q_sch = connection.ops.quote_name(sch)
+                cur.execute(f'REVOKE ALL ON SCHEMA {q_sch} FROM {q_role}')
+                cur.execute(f'REVOKE ALL ON ALL TABLES IN SCHEMA {q_sch} FROM {q_role}')
+                cur.execute(f'REVOKE ALL ON ALL SEQUENCES IN SCHEMA {q_sch} FROM {q_role}')
+                cur.execute(f'ALTER DEFAULT PRIVILEGES IN SCHEMA {q_sch} REVOKE ALL ON TABLES FROM {q_role}')
+
+            # Référentiels publics en lecture seule stricte
             cur.execute(
                 'SELECT schema_name FROM information_schema.schemata WHERE schema_name = ANY(%s)',
                 [list(SCHEMAS_LECTURE_SEULE_MODULES)],
@@ -807,6 +938,28 @@ def provisionner_schema_module_pg(code: str) -> dict[str, str]:
                 cur.execute(f'GRANT SELECT ON ALL TABLES IN SCHEMA {q_sch} TO {q_role}')
                 cur.execute(f'ALTER DEFAULT PRIVILEGES IN SCHEMA {q_sch} GRANT SELECT ON TABLES TO {q_role}')
 
+            # Schéma `referentiels` : révoqué globalement (pas d'accès à `cor_redacteur_site`),
+            # seules les tables publiques `t_espace_protege` et `cor_ep_og` reçoivent `SELECT`.
+            cur.execute(
+                "SELECT 1 FROM information_schema.schemata WHERE schema_name = 'referentiels'"
+            )
+            if cur.fetchone():
+                cur.execute(f'REVOKE ALL ON SCHEMA referentiels FROM {q_role}')
+                cur.execute(f'REVOKE ALL ON ALL TABLES IN SCHEMA referentiels FROM {q_role}')
+                cur.execute(f'REVOKE ALL ON ALL SEQUENCES IN SCHEMA referentiels FROM {q_role}')
+                cur.execute(f'ALTER DEFAULT PRIVILEGES IN SCHEMA referentiels REVOKE ALL ON TABLES FROM {q_role}')
+                cur.execute(
+                    "SELECT table_name FROM information_schema.tables "
+                    "WHERE table_schema = 'referentiels' AND table_name = ANY(%s)",
+                    [list(TABLES_REFERENTIELS_LECTURE_SEULE_MODULES)],
+                )
+                ref_tables = [row[0] for row in cur.fetchall()]
+                if ref_tables:
+                    cur.execute(f'GRANT USAGE ON SCHEMA referentiels TO {q_role}')
+                    for tbl in ref_tables:
+                        q_tbl = connection.ops.quote_name(tbl)
+                        cur.execute(f'GRANT SELECT ON TABLE referentiels.{q_tbl} TO {q_role}')
+
             cur.execute(
                 "SELECT 1 FROM information_schema.tables "
                 "WHERE table_schema = 'utilisateurs' AND table_name = 'bib_organismes'"
@@ -818,6 +971,15 @@ def provisionner_schema_module_pg(code: str) -> dict[str, str]:
                 cur.execute(f'GRANT SELECT ON TABLE utilisateurs.bib_organismes TO {q_role}')
 
             cur.execute(f'ALTER ROLE {q_role} SET search_path TO {q_schema}, public')
+            cur.execute(f"ALTER ROLE {q_role} SET statement_timeout TO '{MODULE_PG_STATEMENT_TIMEOUT}'")
+            cur.execute(f"ALTER ROLE {q_role} SET lock_timeout TO '{MODULE_PG_LOCK_TIMEOUT}'")
+            cur.execute(
+                f"ALTER ROLE {q_role} SET idle_in_transaction_session_timeout TO '{MODULE_PG_IDLE_IN_TX_TIMEOUT}'"
+            )
+            pg_temp_limit = _pg_size_setting('CICADA_MODULE_PG_TEMP_FILE_LIMIT', MODULE_PG_TEMP_FILE_LIMIT)
+            pg_work_mem = _pg_size_setting('CICADA_MODULE_PG_WORK_MEM', MODULE_PG_WORK_MEM)
+            cur.execute(f"ALTER ROLE {q_role} SET temp_file_limit TO '{pg_temp_limit}'")
+            cur.execute(f"ALTER ROLE {q_role} SET work_mem TO '{pg_work_mem}'")
     except Exception as exc:
         logger.warning("Provisionnement PostgreSQL impossible pour le module %s : %s", code, exc)
         raise DockerModuleError(
@@ -836,24 +998,66 @@ def provisionner_schema_module_pg(code: str) -> dict[str, str]:
     }
 
 
+def desactiver_role_module_pg(code: str) -> None:
+    """
+    Verrouille le rôle PostgreSQL `cicada_mod_<code>` (`NOLOGIN`, connexions coupées)
+    lors de la désinstallation d'un module, tout en conservant le schéma `mod_<code>`.
+    """
+    try:
+        safe = _identifiant_pg_module(code)
+    except DockerModuleError:
+        return
+    role_name = f'cicada_mod_{safe}'
+    q_role = connection.ops.quote_name(role_name)
+    try:
+        with connection.cursor() as cur:
+            cur.execute('SELECT 1 FROM pg_roles WHERE rolname = %s', [role_name])
+            if not cur.fetchone():
+                return
+            cur.execute(f'ALTER ROLE {q_role} WITH NOLOGIN CONNECTION LIMIT 0')
+            cur.execute(
+                'SELECT pg_terminate_backend(pid) FROM pg_stat_activity '
+                'WHERE usename = %s AND pid <> pg_backend_pid()',
+                [role_name],
+            )
+    except Exception as exc:
+        logger.warning("Impossible de verrouiller le rôle PostgreSQL %s à la désinstallation : %s", role_name, exc)
+
+
 def demarrer_conteneur(
     code: str,
     image_ref: str,
     port: int = 8080,
 ) -> tuple[str, str]:
-    """Crée (si besoin) et démarre le conteneur du module sur le réseau interne CICADA."""
-    container_name = nom_conteneur_pour(code)
+    """Crée (si besoin) et démarre le conteneur du module sur un réseau interne isolé."""
+    norm_code = _normaliser_code(code)
+    container_name = nom_conteneur_pour(norm_code)
     meta = inspecter_image_locale(image_ref)
 
+    if not meta.get('has_cicada_labels') or meta.get('code') != norm_code:
+        raise DockerModuleError(
+            _("Image refusée : le label OCI « org.cicada.module.code » doit correspondre à « %(code)s ».")
+            % {'code': norm_code},
+            status_code=403,
+        )
+    if 'user' in meta and not utilisateur_image_est_non_root(meta.get('user')):
+        raise DockerModuleError(
+            _("Image refusée : le conteneur du module doit s'exécuter sous un utilisateur non-root (USER)."),
+            status_code=403,
+        )
+
+    needs_db = meta.get('database') == 'postgres'
     db_env: dict[str, str] = {}
-    if meta.get('database') == 'postgres':
-        db_env = provisionner_schema_module_pg(code)
+    if needs_db:
+        db_env = provisionner_schema_module_pg(norm_code)
 
     core_api_url = os.environ.get('CICADA_INTERNAL_API_URL', 'http://web:8000/api/modules/bridge/').rstrip('/') + '/'
+    internal_secret = signer_secret_interne_module(norm_code)
     env_list = [
-        f'CICADA_MODULE_CODE={code}',
-        f'CICADA_BASE_PATH=/api/modules/proxy/{code}/',
+        f'CICADA_MODULE_CODE={norm_code}',
+        f'CICADA_BASE_PATH=/api/modules/proxy/{norm_code}/',
         f'CICADA_CORE_API_URL={core_api_url}',
+        f'CICADA_INTERNAL_SECRET={internal_secret}',
         f'PORT={port}',
     ]
     for cle, val in db_env.items():
@@ -864,11 +1068,12 @@ def demarrer_conteneur(
             'POST',
             '/v1/containers/start',
             body={
-                'code': code,
+                'code': norm_code,
                 'image_ref': image_ref,
                 'env': env_list,
                 'memory_mb': meta.get('memory_mb', DEFAULT_MEMORY_MB),
                 'cpus': meta.get('cpus', DEFAULT_CPUS),
+                'needs_db': needs_db,
             },
             timeout=25,
         )
@@ -897,19 +1102,26 @@ def demarrer_conteneur(
     reseau = _detecter_reseau_docker()
     memory_bytes = int(meta.get('memory_mb', DEFAULT_MEMORY_MB)) * 1024 * 1024
     nano_cpus = int(round(float(meta.get('cpus', DEFAULT_CPUS)) * 1_000_000_000))
+    tmpfs_mounts = {
+        '/tmp': 'rw,noexec,nosuid,nodev,size=64m',
+    }
+    if meta.get('storage') != 'volume':
+        tmpfs_mounts[MODULE_DATA_TARGET] = 'rw,noexec,nosuid,nodev,size=16m'
 
     payload: dict = {
         'Image': image_ref,
         'Env': env_list,
         'Labels': {
             'org.cicada.managed': 'true',
-            'org.cicada.module.code': code,
+            'org.cicada.module.code': norm_code,
         },
         'HostConfig': {
             'Memory': memory_bytes,
             'NanoCpus': nano_cpus,
             'PidsLimit': 256,
             'Privileged': False,
+            'ReadonlyRootfs': True,
+            'Tmpfs': tmpfs_mounts,
             'CapDrop': ['ALL'],
             'SecurityOpt': ['no-new-privileges:true'],
             'RestartPolicy': {'Name': 'unless-stopped'},
@@ -919,7 +1131,7 @@ def demarrer_conteneur(
     if meta.get('storage') == 'volume':
         payload['HostConfig']['Mounts'] = [{
             'Type': 'volume',
-            'Source': f'{VOLUME_PREFIX}{code}',
+            'Source': f'{VOLUME_PREFIX}{norm_code}',
             'Target': MODULE_DATA_TARGET,
             'ReadOnly': False,
         }]
@@ -1030,6 +1242,85 @@ def _decoder_flux_logs_docker(raw: bytes) -> str:
             pos += taille
         return ''.join(morceaux)
     return raw.decode('utf-8', errors='replace')
+
+
+def taille_schema_module_pg(code: str) -> int:
+    """Retourne la taille totale (tables + TOAST + index) en octets du schéma `mod_<code>`."""
+    try:
+        safe = _identifiant_pg_module(code)
+    except DockerModuleError:
+        return 0
+    schema_name = f'mod_{safe}'
+    try:
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT COALESCE(SUM(pg_total_relation_size(c.oid)), 0) "
+                "FROM pg_class c "
+                "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE n.nspname = %s AND c.relkind IN ('r', 'm')",
+                [schema_name],
+            )
+            row = cur.fetchone()
+            return int(row[0] or 0) if row else 0
+    except Exception as exc:
+        logger.debug("Mesure de taille PostgreSQL indisponible pour %s : %s", schema_name, exc)
+        return 0
+
+
+def taille_volume_module(code: str) -> int | None:
+    """Retourne la taille en octets du volume Docker `cicada_mod_data_<code>` (ou None si absent/indisponible)."""
+    norm = _normaliser_code(code)
+    if not norm or not RE_CODE_MODULE.match(norm):
+        return None
+    volume_name = f'{VOLUME_PREFIX}{norm}'
+    try:
+        if _utilise_agent():
+            st, data = _agent_request('GET', f'/v1/volumes/{quote(volume_name, safe="")}/usage', timeout=10)
+            if st == 200 and isinstance(data, dict):
+                size = data.get('size_bytes')
+                return int(size) if isinstance(size, (int, float)) and size >= 0 else None
+            return None
+        st, data = _docker_json('GET', '/system/df?type=volume', timeout=10)
+        if st == 200 and isinstance(data, dict):
+            for vol in data.get('Volumes') or []:
+                if isinstance(vol, dict) and vol.get('Name') == volume_name:
+                    usage = vol.get('UsageData') or {}
+                    size = usage.get('Size')
+                    if isinstance(size, (int, float)) and size >= 0:
+                        return int(size)
+                    return None
+    except DockerModuleError:
+        return None
+    return None
+
+
+def mesurer_stockage_module(code: str) -> dict:
+    """
+    Mesure l'empreinte disque d'un module Docker (schéma PostgreSQL `mod_<code>`
+    + volume nommé `cicada_mod_data_<code>`) et compare aux seuils configurés.
+    """
+    norm = _normaliser_code(code)
+    db_bytes = taille_schema_module_pg(norm)
+    vol_bytes = taille_volume_module(norm)
+    total_bytes = db_bytes + (vol_bytes or 0)
+    db_mb = round(db_bytes / (1024 * 1024), 2)
+    vol_mb = round(vol_bytes / (1024 * 1024), 2) if vol_bytes is not None else None
+    total_mb = round(total_bytes / (1024 * 1024), 2)
+    warn_mb = module_storage_warn_mb()
+    quota_mb = module_storage_quota_mb()
+    return {
+        'code': norm,
+        'db_size_bytes': db_bytes,
+        'db_size_mb': db_mb,
+        'volume_size_bytes': vol_bytes,
+        'volume_size_mb': vol_mb,
+        'total_size_bytes': total_bytes,
+        'total_size_mb': total_mb,
+        'warn_mb': warn_mb,
+        'quota_mb': quota_mb,
+        'warn_exceeded': bool(warn_mb > 0 and total_mb >= warn_mb),
+        'quota_exceeded': bool(quota_mb > 0 and total_mb >= quota_mb),
+    }
 
 
 def lire_journaux_conteneur(container_name: str, lignes: int = 80) -> str:

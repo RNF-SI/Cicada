@@ -19,7 +19,7 @@ Développé par **Réserves Naturelles de France (RNF)** et la **Fédération de
 
 À ce jour, l'outil permet la saisie, le suivi et l'exploration des plans de gestion. Le module « Zonages réglementaires » sera développé en 2027. D'autres modules pourront aussi voir le jour ultérieurement, au gré des besoins et moyens disponibles.
 
-Cette documentation rassemble trois ensembles. La **barre de recherche** en haut de page permet de retrouver directement une fonctionnalité, quel que soit l'ensemble où elle est décrite.
+Cette documentation rassemble quatre ensembles. La **barre de recherche** en haut de page permet de retrouver directement une fonctionnalité, quel que soit l'ensemble où elle est décrite.
 
 <div class="tiles">
 
@@ -31,6 +31,11 @@ La notice d'utilisation de CICADA : connexion, sites, plans de gestion, saisie, 
 <a href="administration/" class="tile--yellow">
 <strong>Administration technique</strong>
 Installer, mettre à jour et exploiter une instance CICADA : paquet Debian (l'application tourne dans des conteneurs Docker), serveur Apache, hub d'exploration fédérée.
+</a>
+
+<a href="developpement/" class="tile--terra">
+<strong>Développement</strong>
+Créer un module externe Docker, comprendre l'architecture et contribuer au développement de CICADA.
 </a>
 
 <a href="api/" class="tile--salmon">
@@ -66,9 +71,11 @@ Authentification, permissions, API publique des métadonnées des plans et réf�
 | mettre à jour l'application depuis l'administration | [Mettre à jour l'application](admin-instance/mise-a-jour.md) |
 | passer à une nouvelle version de Gestref ou d'un autre référentiel | [Changer de version d'un référentiel](admin-instance/referentiels.md) |
 | ajouter au plan un champ propre à ma structure | [Champs additionnels](admin-instance/champs-additionnels.md) |
+| gérer ou installer un module externe (Docker) | [Gérer les modules](admin-instance/modules.md) |
+| créer un module externe (Docker) | [Créer un module externe (Docker)](developpement/creer-module.md) |
 | installer CICADA sur un serveur, sauvegarder, revenir en arrière | [Installation](administration/installation.md), [Mettre à jour](administration/installation.md#6-mettre-à-jour), [Sauvegarder et restaurer](administration/installation.md#7-sauvegarder-et-restaurer) |
 | brancher une application sur CICADA | [API : prise en main](api/prise-en-main.md), [API publique des métadonnées](api/api-publique-plans.md) |
-| développer sur CICADA | le dépôt GitHub : `README.md`, puis `CONTRIBUTING.md` |
+| développer sur CICADA | [Développement](developpement/index.md), et le dépôt GitHub (`README.md`, `CONTRIBUTING.md`) |
 
 ## Les différents rôles et profils
 
@@ -88,4 +95,4 @@ Le guide utilisateur rassemble quatre notices. Chacune s'adresse à un profil d'
 
 **Les fonctions de base** (se connecter, gérer son profil, recevoir des notifications, consulter sites et plans, demander un accès) **ne sont décrites qu'une seule fois, dans la [Notice Utilisateur](utilisateur/notice/index.md)**. Les notices suivantes y renvoient et ne détaillent que ce qui est propre à chaque rôle d'administration.
 
-Les développeurs et les intégrateurs (application documentaire tierce, connexion GeoNature, scripts) trouveront leur compte dans la partie [API](api/index.md) ; l'installation et l'exploitation d'une instance sont décrites dans l'[Administration technique](administration/index.md).
+Les développeurs et les intégrateurs (modules externes Docker, contributions à CICADA, application documentaire tierce, connexion GeoNature, scripts) trouveront leur compte dans les parties [Développement](developpement/index.md) et [API](api/index.md) ; l'installation et l'exploitation d'une instance sont décrites dans l'[Administration technique](administration/index.md).

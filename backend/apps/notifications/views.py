@@ -1137,13 +1137,13 @@ class ValidationRequestViewSet(viewsets.ModelViewSet):
 
         module = Module.objects.get(code=module_code, is_active=True)
 
-        if module.module_type == Module.MODULE_TYPE_DOCKER:
+        if module.module_type == Module.MODULE_TYPE_DOCKER and module.access_mode == Module.ACCESS_MODE_RESOURCE:
             if not resource_id:
                 return Response(
                     {
                         'error': (
-                            "Pour un module externe, vous devez demander l'accès à une ressource "
-                            "précise depuis l'interface du module."
+                            "Pour un module externe en mode granulaire, vous devez demander l'accès "
+                            "à une ressource précise depuis l'interface du module."
                         )
                     },
                     status=status.HTTP_400_BAD_REQUEST,
@@ -1173,6 +1173,16 @@ class ValidationRequestViewSet(viewsets.ModelViewSet):
 
             resource_id = certified['resource_id']
             resource_label = certified['label']
+        elif resource_id is not None:
+            return Response(
+                {
+                    'error': (
+                        "Ce module fonctionne en contrôle d'accès global : demandez l'accès au module "
+                        "sans identifiant de ressource."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         # Verifier qu'une demande n'existe pas deja pour ce module / cette ressource
         existing = ValidationRequest.objects.filter(
@@ -1355,6 +1365,10 @@ class ValidationRequestViewSet(viewsets.ModelViewSet):
             validation_comment='Acces revoque par administrateur',
             validated_at=timezone.now()
         )
+
+        # Invalider le micro-cache /api/modules/bridge/access/ (.update() ne déclenche pas post_save)
+        from apps.core.views_modules_docker import invalider_cache_bridge_access
+        invalider_cache_bridge_access(target_user.pk, module_code)
 
         # Notifier l'utilisateur
         NotificationService.create_notification(

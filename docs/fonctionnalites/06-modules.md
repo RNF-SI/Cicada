@@ -26,11 +26,17 @@
 
 ### Modules externes Docker
 
-- Un module externe est empaqueté dans une image Docker qui déclare ses métadonnées par labels OCI (`org.cicada.module.code`, `name`, `description`, `version`, `icon`, `color`, `port`, `requires_access`). Le guide de développement d'un module est disponible dans `modules/GUIDE_CREATION_MODULE.md`.
-- Dans cette version, seule la source **`local`** (image déjà présente sur l'hôte Docker) est activée ; les sources `ghcr` et `url` sont réservées pour la suite.
-- Le backend pilote le démon Docker via l'agent cloisonné `cicada-module-agent` (ou via la socket Unix `/var/run/docker.sock` en repli dev, client sans dépendance dans `apps/core/docker_modules.py`) : détection des images locales (`local-images`), inspection (`inspect-image`), installation (`install-docker`), démarrage/arrêt (`start`, `stop`), mise à jour (`update-docker`), journaux (`logs`) et désinstallation (`uninstall`, refusée pour les modules `builtin`).
-- Le conteneur tourne sur le réseau interne Docker de CICADA, sans port publié sur l'hôte, avec limites de mémoire/CPU et `no-new-privileges`.
-- L'affichage dans `/modules/:code` (`ModuleViewerComponent`) n'expose **jamais de JWT dans l'URL** : `launch-session` pose un cookie `HttpOnly` signé (`cicada_mod_session`, borné à `/api/modules/proxy/{code}/`), contrôlé à chaque requête par `ModuleProxyView`. `SecurityHeadersMiddleware` autorise `X-Frame-Options: SAMEORIGIN` uniquement sous `/api/modules/proxy/` (`DENY` partout ailleurs).
+- Un module externe est empaqueté dans une image Docker qui déclare ses métadonnées par labels OCI (`org.cicada.module.code`, `name`, `description`, `version`, `icon`, `color`, `port`, `requires_access`, `database`, `storage`, `memory`, `cpus`). Le guide de développement d'un module est disponible dans `modules/GUIDE_CREATION_MODULE.md` et dans la partie Développement (`documentation/docs/developpement/creer-module.md`).
+- Dans cette version, seule la source **`local`** (image déjà présente sur l'hôte Docker) est activée dans l'interface ; en production (`DEBUG=False`), les images doivent provenir d'un registre autorisé (`CICADA_ALLOWED_MODULE_REGISTRIES`).
+- Le backend pilote le démon Docker via l'agent cloisonné `cicada-module-agent` (client sans dépendance dans `apps/core/docker_modules.py`, avec repli socket Unix `/var/run/docker.sock` uniquement en développement) : détection des images locales (`local-images`), inspection (`inspect-image`), installation (`install-docker`), démarrage/arrêt (`start`, `stop`), mise à jour (`update-docker`), journaux (`logs`) et désinstallation (`uninstall`, refusée pour les modules `builtin`).
+- **Durcissement conteneur & PostgreSQL** :
+  - Chaque module s'exécute sur son **propre réseau Docker interne isolé** `cicada_mod_net_<code>` (`Internal: true`, zéro Internet sortant, aucun port publié sur l'hôte, raccordé uniquement à `web` et optionnellement à `db`), avec utilisateur **non-root** obligatoire, `ReadonlyRootfs: True` (`tmpfs` `/tmp` 64 Mo `noexec,nosuid,nodev`), `CapDrop: ['ALL']`, `no-new-privileges`, `PidsLimit: 256`, et un volume nommé `cicada_mod_data_<code>` sur `/module/data` si `storage="volume"` (sinon `tmpfs` éphémère 16 Mo).
+  - Si `database="postgres"`, un rôle dédié `cicada_mod_<code>` (`CONNECTION LIMIT 10`, `statement_timeout=20s`, `lock_timeout=5s`) détient uniquement son schéma `mod_<code>` et a un accès `SELECT` strictement borné aux référentiels publics + `referentiels.{t_espace_protege,cor_ep_og}` + `utilisateurs.bib_organismes` (aucun accès à `general`, `utilisateurs.t_roles` ni `referentiels.cor_redacteur_site`). À la désinstallation, le rôle est verrouillé (`NOLOGIN`) tout en préservant le schéma `mod_<code>`.
+- **Isolation iframe & proxy inverse** :
+  - L'affichage dans `/modules/:code` (`ModuleViewerComponent`) n'expose **jamais de JWT dans l'URL** et isole l'iframe sur une **origine dédiée** (`CICADA_MODULES_ORIGIN`, ex. `https://modules.<domaine>` ou wildcard `https://{code}.modules.<domaine>`, sous-domaine même-site).
+  - `POST /api/modules/{id}/launch-session/` émet un ticket signé à usage unique (30 s) échangé en CORS sur `POST /api/modules/proxy/<code>/_cicada_bootstrap/` pour poser un cookie `HttpOnly` host-only (`cicada_mod_session`, borné à `/api/modules/proxy/<code>/`, `SameSite=Lax`), vérifié et renouvelé automatiquement par `ModuleProxyView`.
+  - Le proxy applique une protection anti-CSRF (`Origin` / `Sec-Fetch-Site`), une `Content-Security-Policy` stricte (`frame-ancestors` restreint à l'origine CICADA, `img-src`/`connect-src` limités à IGN `data.geopf.fr` et CARTO `*.basemaps.cartocdn.com`), injecte le secret partagé `X-Cicada-Internal-Secret` et l'origine parente certifiée `X-Cicada-Host-Origin` (utilisée par les échanges `postMessage` inter-origines), et supprime tous les en-têtes sensibles en sortie.
+  - `SecurityHeadersMiddleware` retire `X-Frame-Options` sous `/api/modules/proxy/` lorsque la CSP `frame-ancestors` gouverne le framing cross-origin (`CICADA_MODULES_ORIGIN` ou `DEBUG=True` hors `testserver`), conserve `SAMEORIGIN` en test même-hôte (`testserver`), et impose `DENY` partout ailleurs.
 
 ### À savoir
 
@@ -42,8 +48,9 @@ Le mode d'accès (`requires_access` : ouvert à tous ou sur demande) d'un module
 |---|---|
 | `backend/apps/core/models.py` (`Module`) | définition des modules intégrés et Docker |
 | `backend/apps/core/migrations/0003_seed_modules.py` | les quatre modules livrés |
-| `backend/apps/core/docker_modules.py` | client Docker Unix socket (inspection, cycle de vie, journaux) |
-| `backend/apps/core/views_modules_docker.py` | contrôle d'accès serveur et proxy inverse authentifié `ModuleProxyView` |
+| `backend/apps/core/docker_modules.py` | client Docker/agent cloisonné (inspection, cycle de vie, provisionnement PG, journaux) |
+| `docker/module-agent/cicada_module_agent.py` | agent Docker cloisonné (non-root, `ReadonlyRootfs`, réseau isolé par module) |
+| `backend/apps/core/views_modules_docker.py` | contrôle d'accès serveur, bootstrap cross-origin et proxy inverse authentifié `ModuleProxyView` |
 | `backend/apps/core/views.py` (`ModuleViewSet`) | `/api/modules/` : accès, installation et pilotage Docker |
 | `backend/apps/notifications/views.py` (`ValidationRequestViewSet`) | `request_module_access`, `grant_module_access`, `revoke_module_access`, `my_module_access` |
 | `modules/GUIDE_CREATION_MODULE.md` | guide de création et d'intégration d'un module Docker |
@@ -57,9 +64,10 @@ Le mode d'accès (`requires_access` : ouvert à tous ou sur demande) d'un module
 - `backend/tests/integration/test_api_validations_full.py` (`TestModuleAccessRequest`, `TestGrantModuleAccess`, `TestRevokeModuleAccess`)
 - `backend/tests/apps/core/test_docker_modules.py` (labels OCI, droits super admin, cycle Docker, proxy authentifié)
 
-## Page d'aide liée
+## Pages d'aide liées
 
-[Gérer les modules (notice administrateur d'instance § 6.4)](../../documentation/docs/admin-instance/modules.md)
+- [Gérer les modules (notice administrateur d'instance § 6.4)](../../documentation/docs/admin-instance/modules.md)
+- [Créer un module externe Docker (Développement)](../../documentation/docs/developpement/creer-module.md)
 
 ---
 

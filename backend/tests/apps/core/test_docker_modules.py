@@ -148,6 +148,7 @@ def test_installation_refuse_source_url_et_registre_non_autorise():
     assert 'image_source' in resp_ghcr.data
 
 
+@override_settings(DEBUG=True)
 @patch('apps.core.views.mettre_a_jour_conteneur')
 @patch('apps.core.views.supprimer_conteneur')
 @patch('apps.core.views.arreter_conteneur', return_value='stopped')
@@ -296,6 +297,7 @@ def test_pont_lecture_seule_strict_et_authentifie():
     assert client.delete('/api/modules/bridge/sites/', **hdrs).status_code == 405
 
 
+@override_settings(DEBUG=True)
 @patch('apps.core.views_modules_docker.statut_conteneur', return_value='running')
 def test_module_docker_sur_demande_verifie_acces_serveur(_mock_statut):
     module = Module.objects.create(
@@ -303,6 +305,7 @@ def test_module_docker_sur_demande_verifie_acces_serveur(_mock_statut):
         name='Module privé',
         route='/modules/demo_prive',
         requires_access=True,
+        access_mode=Module.ACCESS_MODE_RESOURCE,
         is_active=True,
         module_type=Module.MODULE_TYPE_DOCKER,
         image_source=Module.IMAGE_SOURCE_LOCAL,
@@ -531,6 +534,7 @@ def test_reecriture_location_proxy():
     assert _reecrire_location_proxy('//evil.example/path', 'zonages') == '//evil.example/path'
 
 
+@override_settings(DEBUG=True)
 @patch('apps.core.views_modules_docker._PROXY_SESSION.request')
 @patch('apps.core.views_modules_docker.adresse_conteneur')
 def test_proxy_relaie_cache_location_et_retente_sur_adresse_perimee(mock_addr, mock_http):
@@ -579,6 +583,7 @@ def test_proxy_relaie_cache_location_et_retente_sur_adresse_perimee(mock_addr, m
     assert mock_http.call_args.kwargs['url'].startswith('http://172.30.0.11:8080/')
 
 
+@override_settings(DEBUG=True)
 @patch('apps.core.views_modules_docker._PROXY_SESSION.request')
 @patch('apps.core.views_modules_docker.adresse_conteneur', return_value='http://172.30.0.99:8080')
 def test_proxy_renouvellement_glissant_session(_mock_addr, mock_http):
@@ -705,3 +710,1071 @@ def test_pont_lecture_seule_pagination_filtres_et_nomenclatures():
     assert r_nom.data['total'] == 2
     assert r_nom.data['count'] == 1
     assert r_nom.data['items'][0]['type_mnemonique'] == 'TEST_MOD_TYPE'
+
+
+@patch('apps.core.views_modules_docker.statut_conteneur', return_value='running')
+def test_isolation_origine_dediee_obligatoire_en_prod_et_bootstrap_anti_rejeu(_mock_statut):
+    module = Module.objects.create(
+        code='demo_iso',
+        name='Module isolé',
+        route='/modules/demo_iso',
+        requires_access=False,
+        is_active=True,
+        module_type=Module.MODULE_TYPE_DOCKER,
+        image_source=Module.IMAGE_SOURCE_LOCAL,
+        image_ref='ghcr.io/rnf-si/cicada-module-demo:0.2.0',
+        container_name='cicada_mod_demo_iso',
+        container_port=8080,
+        container_status=Module.CONTAINER_STATUS_RUNNING,
+    )
+    user = RoleFactory()
+    client = APIClient()
+    client.force_authenticate(user)
+
+    # 1. En production sans CICADA_MODULES_ORIGIN -> 503 refusé
+    with override_settings(DEBUG=False, CICADA_MODULES_ORIGIN='', SITE_URL='https://cicada.example.org'):
+        r_missing = client.post(f'/api/modules/{module.id}/launch-session/')
+        assert r_missing.status_code == 503
+        assert 'CICADA_MODULES_ORIGIN' in r_missing.data['detail']
+        assert 'cicada_mod_session' not in r_missing.cookies
+
+    # 2. En production avec CICADA_MODULES_ORIGIN identique à SITE_URL -> 503 refusé
+    with override_settings(
+        DEBUG=False,
+        CICADA_MODULES_ORIGIN='https://cicada.example.org',
+        SITE_URL='https://cicada.example.org',
+    ):
+        r_same = client.post(f'/api/modules/{module.id}/launch-session/')
+        assert r_same.status_code == 503
+
+    # 3. En production avec origine dédiée valide -> ticket à usage unique émis (pas de cookie sur hôte principal)
+    with override_settings(
+        DEBUG=False,
+        CICADA_MODULES_ORIGIN='https://modules.cicada.example.org',
+        SITE_URL='https://cicada.example.org',
+        ALLOWED_HOSTS=['cicada.example.org', 'modules.cicada.example.org', 'testserver'],
+        SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO', 'https'),
+    ):
+        r_ok = client.post(
+            f'/api/modules/{module.id}/launch-session/',
+            HTTP_HOST='cicada.example.org',
+            HTTP_X_FORWARDED_PROTO='https',
+            HTTP_ORIGIN='https://cicada.example.org',
+        )
+        assert r_ok.status_code == 200
+        assert r_ok.data['module_origin'] == 'https://modules.cicada.example.org'
+        assert r_ok.data['proxy_url'] == 'https://modules.cicada.example.org/api/modules/proxy/demo_iso/'
+        ticket = r_ok.data['bootstrap_ticket']
+        assert ticket
+        assert 'cicada_mod_session' not in r_ok.cookies
+
+        # Accès au proxy depuis le Host principal -> bloqué (421 Misdirected Request)
+        anonyme = APIClient()
+        r_wrong_host = anonyme.get(
+            '/api/modules/proxy/demo_iso/',
+            HTTP_HOST='cicada.example.org',
+            HTTP_X_FORWARDED_PROTO='https',
+        )
+        assert r_wrong_host.status_code == 421
+
+        # Bootstrap depuis une origine tierce malveillante -> 403
+        r_bad_origin = anonyme.post(
+            '/api/modules/proxy/demo_iso/_cicada_bootstrap/',
+            {'ticket': ticket},
+            format='json',
+            HTTP_HOST='modules.cicada.example.org',
+            HTTP_X_FORWARDED_PROTO='https',
+            HTTP_ORIGIN='https://evil.example.net',
+        )
+        assert r_bad_origin.status_code == 403
+
+        # Bootstrap légitime depuis https://cicada.example.org -> 204 + cookie HttpOnly host-only
+        r_boot = anonyme.post(
+            '/api/modules/proxy/demo_iso/_cicada_bootstrap/',
+            {'ticket': ticket},
+            format='json',
+            HTTP_HOST='modules.cicada.example.org',
+            HTTP_X_FORWARDED_PROTO='https',
+            HTTP_ORIGIN='https://cicada.example.org',
+        )
+        assert r_boot.status_code == 204
+        assert r_boot['Access-Control-Allow-Origin'] == 'https://cicada.example.org'
+        assert r_boot['Access-Control-Allow-Credentials'] == 'true'
+        assert COOKIE_SESSION_MODULE in r_boot.cookies
+        assert r_boot.cookies[COOKIE_SESSION_MODULE]['httponly'] is True
+
+        # Anti-rejeu : le même ticket réutilisé échoue immédiatement (401)
+        r_replay = APIClient().post(
+            '/api/modules/proxy/demo_iso/_cicada_bootstrap/',
+            {'ticket': ticket},
+            format='json',
+            HTTP_HOST='modules.cicada.example.org',
+            HTTP_X_FORWARDED_PROTO='https',
+            HTTP_ORIGIN='https://cicada.example.org',
+        )
+        assert r_replay.status_code == 401
+
+
+@patch('apps.core.views_modules_docker._PROXY_SESSION.request')
+@patch('apps.core.views_modules_docker.adresse_conteneur', return_value='http://10.247.0.2:8080')
+def test_proxy_csrf_csp_et_secret_interne(_mock_addr, mock_http):
+    from apps.core.docker_modules import signer_secret_interne_module
+
+    module = Module.objects.create(
+        code='demo_sec',
+        name='Module sec',
+        route='/modules/demo_sec',
+        requires_access=False,
+        is_active=True,
+        module_type=Module.MODULE_TYPE_DOCKER,
+        image_source=Module.IMAGE_SOURCE_LOCAL,
+        image_ref='ghcr.io/rnf-si/cicada-module-sec:0.1.0',
+        container_name='cicada_mod_demo_sec',
+        container_port=8080,
+        container_status=Module.CONTAINER_STATUS_RUNNING,
+    )
+    user = RoleFactory()
+    fake_resp = MagicMock()
+    fake_resp.status_code = 200
+    fake_resp.iter_content.return_value = [b'{"ok":true}']
+    fake_resp.headers = {
+        'Content-Type': 'application/json',
+        'X-Cicada-Internal-Secret': 'ne-doit-jamais-sortir',
+        'Content-Security-Policy': "default-src * 'unsafe-eval'",
+    }
+    mock_http.return_value = fake_resp
+
+    with override_settings(
+        DEBUG=False,
+        CICADA_MODULES_ORIGIN='https://modules.cicada.example.org',
+        SITE_URL='https://cicada.example.org',
+        ALLOWED_HOSTS=['cicada.example.org', 'modules.cicada.example.org'],
+        SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO', 'https'),
+    ):
+        client = APIClient()
+        client.cookies[COOKIE_SESSION_MODULE] = signer_session_module(user.pk, module.code)
+
+        # 1. Attaque CSRF cross-site ou depuis un autre sous-domaine (same-site) -> 403
+        for bad_site in ('cross-site', 'same-site'):
+            r_csrf = client.post(
+                '/api/modules/proxy/demo_sec/api/items',
+                {'nom': 'x'},
+                format='json',
+                HTTP_HOST='modules.cicada.example.org',
+                HTTP_X_FORWARDED_PROTO='https',
+                HTTP_SEC_FETCH_SITE=bad_site,
+                HTTP_ORIGIN='https://autre.cicada.example.org',
+            )
+            assert r_csrf.status_code == 403
+
+        # 2. Écriture sans Origin ni Referer en production -> 403
+        r_no_origin = client.post(
+            '/api/modules/proxy/demo_sec/api/items',
+            {'nom': 'x'},
+            format='json',
+            HTTP_HOST='modules.cicada.example.org',
+            HTTP_X_FORWARDED_PROTO='https',
+        )
+        assert r_no_origin.status_code == 403
+
+        # 3. Écriture légitime même-origine depuis l'iframe du module -> 200 + CSP + secret interne injecté
+        r_valid = client.post(
+            '/api/modules/proxy/demo_sec/api/items',
+            {'nom': 'valide'},
+            format='json',
+            HTTP_HOST='modules.cicada.example.org',
+            HTTP_X_FORWARDED_PROTO='https',
+            HTTP_ORIGIN='https://modules.cicada.example.org',
+            HTTP_SEC_FETCH_SITE='same-origin',
+            HTTP_X_CICADA_USER_ID='999999',  # tentative de spoofing client ignorée
+        )
+        assert r_valid.status_code == 200
+        _ = b''.join(r_valid.streaming_content)
+        sent_headers = mock_http.call_args.kwargs['headers']
+        assert sent_headers['X-Cicada-User-Id'] == str(user.pk)
+        assert sent_headers['X-Cicada-Internal-Secret'] == signer_secret_interne_module('demo_sec')
+        assert sent_headers['X-Cicada-Host-Origin'] == 'https://cicada.example.org'
+        assert 'X-Cicada-Internal-Secret' not in r_valid
+        assert 'X-Frame-Options' not in r_valid  # gouverné par CSP frame-ancestors en cross-origin
+        csp = r_valid['Content-Security-Policy']
+        assert "script-src 'self' 'wasm-unsafe-eval'" in csp
+        script_directive = csp.split('script-src', 1)[1].split(';', 1)[0]
+        assert "'unsafe-inline'" not in script_directive
+        assert "'unsafe-eval'" not in script_directive
+        assert 'frame-ancestors https://cicada.example.org' in csp
+        assert "default-src *" not in csp
+
+
+@patch('apps.core.views_modules_docker._PROXY_SESSION.request')
+@patch('apps.core.views_modules_docker.adresse_conteneur', return_value='http://10.247.0.3:8080')
+def test_proxy_dev_cross_origin_localhost_framing_et_host_origin(_mock_addr, mock_http):
+    """
+    En dev local (DEBUG=True, front http://localhost:4200 -> proxy http://localhost:8000),
+    une navigation GET d'iframe n'envoie pas d'en-tête Origin : le proxy doit autoriser
+    http://localhost:4200 dans CSP frame-ancestors, retirer X-Frame-Options et transmettre
+    X-Cicada-Host-Origin=http://localhost:4200 au conteneur.
+    """
+    module = Module.objects.create(
+        code='demo_dev_cors',
+        name='Module dev',
+        route='/modules/demo_dev_cors',
+        requires_access=False,
+        is_active=True,
+        module_type=Module.MODULE_TYPE_DOCKER,
+        image_source=Module.IMAGE_SOURCE_LOCAL,
+        image_ref='cicada-module-demo:latest',
+        container_name='cicada_mod_demo_dev_cors',
+        container_port=8080,
+        container_status=Module.CONTAINER_STATUS_RUNNING,
+    )
+    user = RoleFactory()
+    fake_resp = MagicMock()
+    fake_resp.status_code = 200
+    fake_resp.iter_content.return_value = [b'<html><body>ok</body></html>']
+    fake_resp.headers = {'Content-Type': 'text/html; charset=utf-8'}
+    mock_http.return_value = fake_resp
+
+    with override_settings(
+        DEBUG=True,
+        CICADA_MODULES_ORIGIN='',
+        SITE_URL='',
+        CORS_ALLOWED_ORIGINS=[],
+        ALLOWED_HOSTS=['localhost', '127.0.0.1', 'testserver'],
+    ):
+        client = APIClient()
+        client.cookies[COOKIE_SESSION_MODULE] = signer_session_module(user.pk, module.code)
+
+        # 1. GET iframe avec Referer provenant d'Angular :4200
+        resp = client.get(
+            '/api/modules/proxy/demo_dev_cors/',
+            HTTP_HOST='localhost:8000',
+            HTTP_REFERER='http://localhost:4200/modules/demo_dev_cors',
+        )
+        assert resp.status_code == 200
+        _ = b''.join(resp.streaming_content)
+        assert 'X-Frame-Options' not in resp
+        assert 'frame-ancestors http://localhost:4200' in resp['Content-Security-Policy']
+        assert mock_http.call_args.kwargs['headers']['X-Cicada-Host-Origin'] == 'http://localhost:4200'
+
+        # 2. Même sans Referer (ex. fetch /api/context depuis l'iframe), repli vers http://localhost:4200
+        resp2 = client.get(
+            '/api/modules/proxy/demo_dev_cors/api/context',
+            HTTP_HOST='localhost:8000',
+        )
+        assert resp2.status_code == 200
+        _ = b''.join(resp2.streaming_content)
+        assert 'X-Frame-Options' not in resp2
+        assert 'frame-ancestors http://localhost:4200' in resp2['Content-Security-Policy']
+        assert mock_http.call_args.kwargs['headers']['X-Cicada-Host-Origin'] == 'http://localhost:4200'
+
+
+@patch('apps.core.views_modules_docker.statut_conteneur', return_value='running')
+@patch('apps.core.views_modules_docker._PROXY_SESSION.request')
+@patch('apps.core.views_modules_docker.adresse_conteneur', return_value='http://10.247.0.3:8080')
+def test_proxy_conserve_origine_hote_port_80_dans_cookie_session(
+    _mock_addr, mock_http, _mock_statut
+):
+    """
+    Lorsque CICADA tourne sur http://localhost (port 80) avec le proxy module sur
+    http://localhost:8000, les appels XHR/fetch internes à l'iframe (/api/context)
+    ont un Referer http://localhost:8000/... : le cookie signé doit conserver
+    l'origine parente certifiée lors du _cicada_bootstrap (http://localhost)
+    et ne pas retomber sur http://localhost:4200 (ce qui casserait postMessage).
+    """
+    module = Module.objects.create(
+        code='demo_dev_port80',
+        name='Module port 80',
+        route='/modules/demo_dev_port80',
+        requires_access=False,
+        is_active=True,
+        module_type=Module.MODULE_TYPE_DOCKER,
+        image_source=Module.IMAGE_SOURCE_LOCAL,
+        image_ref='cicada-module-demo:latest',
+        container_name='cicada_mod_demo_dev_port80',
+        container_port=8080,
+        container_status=Module.CONTAINER_STATUS_RUNNING,
+    )
+    user = RoleFactory()
+    fake_resp = MagicMock()
+    fake_resp.status_code = 200
+    fake_resp.iter_content.return_value = [b'{"host_origin":"http://localhost"}']
+    fake_resp.headers = {'Content-Type': 'application/json'}
+    mock_http.return_value = fake_resp
+
+    with override_settings(
+        DEBUG=True,
+        CICADA_MODULES_ORIGIN='',
+        SITE_URL='',
+        CORS_ALLOWED_ORIGINS=[],
+        ALLOWED_HOSTS=['localhost', '127.0.0.1', 'testserver'],
+    ):
+        client = APIClient()
+        client.force_authenticate(user)
+
+        r_launch = client.post(
+            f'/api/modules/{module.id}/launch-session/',
+            HTTP_HOST='localhost',
+            HTTP_ORIGIN='http://localhost',
+        )
+        assert r_launch.status_code == 200
+        assert r_launch.data['module_origin'] == 'http://localhost:8000'
+        ticket = r_launch.data['bootstrap_ticket']
+        assert ticket
+
+        mod_client = APIClient()
+        r_boot = mod_client.post(
+            '/api/modules/proxy/demo_dev_port80/_cicada_bootstrap/',
+            {'ticket': ticket},
+            format='json',
+            HTTP_HOST='localhost:8000',
+            HTTP_ORIGIN='http://localhost',
+        )
+        assert r_boot.status_code == 204
+        assert COOKIE_SESSION_MODULE in r_boot.cookies
+
+        # Appel same-origin depuis l'iframe (/api/context) : Referer pointe vers :8000
+        r_ctx = mod_client.get(
+            '/api/modules/proxy/demo_dev_port80/api/context',
+            HTTP_HOST='localhost:8000',
+            HTTP_REFERER='http://localhost:8000/api/modules/proxy/demo_dev_port80/?_r=1',
+        )
+        assert r_ctx.status_code == 200
+        _ = b''.join(r_ctx.streaming_content)
+        assert mock_http.call_args.kwargs['headers']['X-Cicada-Host-Origin'] == 'http://localhost'
+        assert 'frame-ancestors http://localhost' in r_ctx['Content-Security-Policy']
+        assert 'localhost:4200' not in r_ctx['Content-Security-Policy']
+
+
+def test_provisionnement_pg_interdit_general_cor_redacteur_et_desactive_au_uninstall():
+    from django.db import connection
+    from apps.core.docker_modules import desactiver_role_module_pg, provisionner_schema_module_pg
+
+    env_db = provisionner_schema_module_pg('test_sec_pg')
+    role = env_db['MODULE_DB_USER']
+    assert role == 'cicada_mod_test_sec_pg'
+
+    with connection.cursor() as cur:
+        cur.execute(
+            'SELECT rolcanlogin, rolconnlimit, rolconfig FROM pg_roles WHERE rolname = %s',
+            [role],
+        )
+        can_login, conn_limit, rol_cfg = cur.fetchone()
+        assert can_login is True
+        assert conn_limit == 10
+        cfg_joined = ' '.join(rol_cfg or [])
+        assert 'statement_timeout=20s' in cfg_joined
+        assert 'lock_timeout=5s' in cfg_joined
+
+        # Aucun accès à general.t_plan_gestion ni à referentiels.cor_redacteur_site ni à utilisateurs.t_roles
+        cur.execute("SELECT has_table_privilege(%s, 'general.t_plan_gestion', 'SELECT')", [role])
+        assert cur.fetchone()[0] is False
+        cur.execute("SELECT has_table_privilege(%s, 'referentiels.cor_redacteur_site', 'SELECT')", [role])
+        assert cur.fetchone()[0] is False
+        cur.execute("SELECT has_table_privilege(%s, 'utilisateurs.t_roles', 'SELECT')", [role])
+        assert cur.fetchone()[0] is False
+
+        # Accès lecture seule conservé sur referentiels.t_espace_protege et utilisateurs.bib_organismes
+        cur.execute("SELECT has_table_privilege(%s, 'referentiels.t_espace_protege', 'SELECT')", [role])
+        assert cur.fetchone()[0] is True
+        cur.execute("SELECT has_table_privilege(%s, 'referentiels.t_espace_protege', 'INSERT')", [role])
+        assert cur.fetchone()[0] is False
+
+    # Désinstallation -> rôle verrouillé NOLOGIN mais schéma mod_test_sec_pg préservé
+    desactiver_role_module_pg('test_sec_pg')
+    with connection.cursor() as cur:
+        cur.execute('SELECT rolcanlogin, rolconnlimit FROM pg_roles WHERE rolname = %s', [role])
+        can_login_after, conn_limit_after = cur.fetchone()
+        assert can_login_after is False
+        assert conn_limit_after == 0
+        cur.execute(
+            "SELECT 1 FROM information_schema.schemata WHERE schema_name = 'mod_test_sec_pg'"
+        )
+        assert cur.fetchone() is not None
+
+
+@pytest.mark.django_db(transaction=True)
+def test_provisionnement_pg_en_autocommit_sans_savepoint_brut():
+    """
+    Une requête HTTP réelle est en autocommit : un SAVEPOINT brut lève
+    « SAVEPOINT can only be used in transaction blocks » et bloque l'installation.
+    """
+    from django.db import connection
+    from apps.core.docker_modules import (
+        _executer_sql_optionnel,
+        desactiver_role_module_pg,
+        provisionner_schema_module_pg,
+    )
+
+    assert connection.get_autocommit() is True
+    with connection.cursor() as cur:
+        _executer_sql_optionnel('SELECT 1/0')
+        cur.execute('SELECT 1')
+        assert cur.fetchone()[0] == 1
+
+    code = 'test_ac_pg'
+    role = 'cicada_mod_test_ac_pg'
+    schema = 'mod_test_ac_pg'
+    try:
+        env_db = provisionner_schema_module_pg(code)
+        assert env_db['MODULE_DB_USER'] == role
+        assert env_db['MODULE_DB_SCHEMA'] == schema
+        with connection.cursor() as cur:
+            cur.execute(
+                'SELECT 1 FROM information_schema.schemata WHERE schema_name = %s',
+                [schema],
+            )
+            assert cur.fetchone() is not None
+            cur.execute('SELECT rolcanlogin FROM pg_roles WHERE rolname = %s', [role])
+            assert cur.fetchone()[0] is True
+    finally:
+        desactiver_role_module_pg(code)
+        with connection.cursor() as cur:
+            cur.execute('SELECT 1 FROM pg_roles WHERE rolname = %s', [role])
+            if cur.fetchone():
+                q_role = connection.ops.quote_name(role)
+                q_schema = connection.ops.quote_name(schema)
+                cur.execute(f'DROP SCHEMA IF EXISTS {q_schema} CASCADE')
+                cur.execute(f'DROP OWNED BY {q_role}')
+                cur.execute(f'DROP ROLE {q_role}')
+
+
+def test_agent_docker_impose_non_root_code_exact_readonly_rootfs_et_reseau_isole():
+    import importlib.util
+    from pathlib import Path
+
+    agent_path = Path(__file__).resolve().parents[4] / 'docker' / 'module-agent' / 'cicada_module_agent.py'
+    spec = importlib.util.spec_from_file_location('cicada_module_agent_test', agent_path)
+    agent = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(agent)
+    agent.ALLOW_LOCAL_IMAGES = True
+
+    # 1. Image sans USER non-root (vide, root ou 0) -> 403
+    for bad_user in ('', 'root', '0', '0:0', 'root:root'):
+        with patch.object(agent, 'docker_json', return_value=(200, {
+            'Id': 'sha256:1234567890abcdef',
+            'Size': 10 * 1024 * 1024,
+            'Config': {
+                'User': bad_user,
+                'Labels': {'org.cicada.module.code': 'demo_mod'},
+            },
+        })):
+            with pytest.raises(agent.AgentError) as exc_root:
+                agent.handle_start_container({'code': 'demo_mod', 'image_ref': 'demo:1.0'})
+            assert exc_root.value.status_code == 403
+            assert 'non-root' in exc_root.value.message
+
+    # 2. Image dont org.cicada.module.code != code demandé -> 403
+    with patch.object(agent, 'docker_json', return_value=(200, {
+        'Id': 'sha256:1234567890abcdef',
+        'Size': 10 * 1024 * 1024,
+        'Config': {
+            'User': 'moduleuser',
+            'Labels': {'org.cicada.module.code': 'autre_code'},
+        },
+    })):
+        with pytest.raises(agent.AgentError) as exc_code:
+            agent.handle_start_container({'code': 'demo_mod', 'image_ref': 'demo:1.0'})
+        assert exc_code.value.status_code == 403
+
+    # 3. Image conforme -> crée cicada_mod_net_demo_mod (Internal: True), ReadonlyRootfs: True, Tmpfs /tmp
+    appels = []
+
+    def faux_docker_json(method, path, body=None, timeout=10):
+        appels.append((method, path, body))
+        if method == 'GET' and path.startswith('/images/'):
+            return 200, {
+                'Id': 'sha256:abcdef1234567890',
+                'Size': 20 * 1024 * 1024,
+                'Config': {
+                    'User': '10001:10001',
+                    'Labels': {
+                        'org.cicada.module.code': 'demo_mod',
+                        'org.cicada.module.database': 'postgres',
+                        'org.cicada.module.storage': 'volume',
+                    },
+                },
+            }
+        if method == 'GET' and path in ('/containers/cicada_prod_web/json', '/containers/cicada_prod_db/json'):
+            return 200, {'Id': path.split('/')[2], 'State': {'Running': True}}
+        if method == 'GET' and path == '/networks/cicada_mod_net_demo_mod':
+            return 404, {}
+        if method == 'GET' and path == '/networks':
+            return 200, []
+        if method == 'POST' and path == '/networks/create':
+            return 201, {'Id': 'net123'}
+        if method == 'POST' and path.endswith('/connect'):
+            return 200, {}
+        if method == 'GET' and path == '/containers/cicada_mod_demo_mod/json':
+            return 404, {}
+        if method == 'POST' and path.startswith('/containers/create'):
+            return 201, {'Id': 'cont123'}
+        if method == 'POST' and path.endswith('/start'):
+            return 204, {}
+        return 404, {}
+
+    with patch.object(agent, 'docker_json', side_effect=faux_docker_json):
+        res = agent.handle_start_container({
+            'code': 'demo_mod',
+            'image_ref': 'ghcr.io/rnf-si/demo:1.0',
+            'env': ['CICADA_MODULE_CODE=demo_mod', 'CICADA_INTERNAL_SECRET=sec123', 'EVIL_VAR=nope'],
+            'needs_db': True,
+        })
+    assert res == {'container_name': 'cicada_mod_demo_mod', 'status': 'running'}
+
+    net_create = next(b for m, p, b in appels if m == 'POST' and p == '/networks/create')
+    assert net_create['Name'] == 'cicada_mod_net_demo_mod'
+    assert net_create['Internal'] is True
+
+    connects = [(p, b) for m, p, b in appels if m == 'POST' and p.endswith('/connect')]
+    aliases = {tuple(b['EndpointConfig']['Aliases']) for _, b in connects}
+    assert aliases == {('web',), ('db',)}
+
+    cont_create = next(b for m, p, b in appels if m == 'POST' and p.startswith('/containers/create'))
+    hc = cont_create['HostConfig']
+    assert hc['ReadonlyRootfs'] is True
+    assert hc['Privileged'] is False
+    assert hc['CapDrop'] == ['ALL']
+    assert hc['NetworkMode'] == 'cicada_mod_net_demo_mod'
+    assert '/tmp' in hc['Tmpfs'] and 'noexec' in hc['Tmpfs']['/tmp']
+    assert 'CICADA_INTERNAL_SECRET=sec123' in cont_create['Env']
+    assert all(not e.startswith('EVIL_VAR=') for e in cont_create['Env'])
+
+
+@override_settings(
+    DEBUG=False,
+    CICADA_MODULES_ORIGIN='https://{code}.modules.cicada.example.org',
+    SITE_URL='https://cicada.example.org',
+    ALLOWED_HOSTS=['cicada.example.org', '.modules.cicada.example.org'],
+    SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO', 'https'),
+)
+@patch('apps.core.views_modules_docker._PROXY_SESSION.request')
+@patch('apps.core.views_modules_docker.adresse_conteneur', return_value='http://10.247.0.9:8080')
+def test_proxy_wildcard_origin_par_module_et_header_host_origin(_mock_addr, mock_http):
+    from apps.core.views_modules_docker import (
+        HEADER_HOST_ORIGIN,
+        emettre_ticket_bootstrap_module,
+        origine_modules_configuree,
+    )
+
+    module = Module.objects.create(
+        code='demo_wild',
+        name='Module wildcard',
+        route='/modules/demo_wild',
+        requires_access=False,
+        is_active=True,
+        module_type=Module.MODULE_TYPE_DOCKER,
+        image_source=Module.IMAGE_SOURCE_LOCAL,
+        image_ref='ghcr.io/rnf-si/cicada-module-demo:1.0',
+        container_name='cicada_mod_demo_wild',
+        container_port=8080,
+        container_status=Module.CONTAINER_STATUS_RUNNING,
+    )
+    user = RoleFactory()
+    assert origine_modules_configuree('demo_wild') == 'https://demo-wild.modules.cicada.example.org'
+
+    client = APIClient()
+    # Un sous-domaine appartenant à un autre module est refusé (421)
+    r_wrong = client.get(
+        '/api/modules/proxy/demo_wild/',
+        HTTP_HOST='autre-mod.modules.cicada.example.org',
+        HTTP_X_FORWARDED_PROTO='https',
+    )
+    assert r_wrong.status_code == 421
+
+    # Bootstrap + requête sur le sous-domaine exact -> X-Cicada-Host-Origin certifié (non spoofable)
+    ticket = emettre_ticket_bootstrap_module(user.pk, module.code, host_origin='https://cicada.example.org')
+    r_boot = client.post(
+        '/api/modules/proxy/demo_wild/_cicada_bootstrap/',
+        {'ticket': ticket},
+        format='json',
+        HTTP_HOST='demo-wild.modules.cicada.example.org',
+        HTTP_X_FORWARDED_PROTO='https',
+        HTTP_ORIGIN='https://cicada.example.org',
+    )
+    assert r_boot.status_code == 204
+
+    fake_up = MagicMock()
+    fake_up.status_code = 200
+    fake_up.iter_content.return_value = [b'<html></html>']
+    fake_up.headers = {'Content-Type': 'text/html; charset=utf-8'}
+    mock_http.return_value = fake_up
+
+    r_ok = client.get(
+        '/api/modules/proxy/demo_wild/',
+        HTTP_HOST='demo-wild.modules.cicada.example.org',
+        HTTP_X_FORWARDED_PROTO='https',
+        HTTP_X_CICADA_HOST_ORIGIN='https://evil.example',
+    )
+    assert r_ok.status_code == 200
+    _ = b''.join(r_ok.streaming_content)
+    sent_hdrs = mock_http.call_args.kwargs['headers']
+    assert sent_hdrs[HEADER_HOST_ORIGIN] == 'https://cicada.example.org'
+
+
+def test_bridge_access_micro_cache_et_invalidation_instantanee():
+    from django.core.cache import cache
+    from apps.core.views_modules_docker import HEADER_BRIDGE_TOKEN, signer_jeton_bridge_ro
+    from apps.notifications.models import ValidationRequest
+
+    cache.clear()
+    module = Module.objects.create(
+        code='demo_mcache',
+        name='Module micro-cache',
+        route='/modules/demo_mcache',
+        requires_access=True,
+        access_mode=Module.ACCESS_MODE_RESOURCE,
+        is_active=True,
+        module_type=Module.MODULE_TYPE_DOCKER,
+        image_source=Module.IMAGE_SOURCE_LOCAL,
+        image_ref='cicada-module-demo:latest',
+        container_name='cicada_mod_demo_mcache',
+        container_port=8080,
+        container_status=Module.CONTAINER_STATUS_RUNNING,
+    )
+    user = RoleFactory()
+    token = signer_jeton_bridge_ro(user.pk, module.code)
+    client = APIClient()
+
+    # 1er appel -> 0 demande, mis en micro-cache 5 s
+    r1 = client.get('/api/modules/bridge/access/', HTTP_X_CICADA_BRIDGE_TOKEN=token)
+    assert r1.status_code == 200
+    assert r1.data['count'] == 0
+    assert r1.data['has_module_wide_access'] is False
+
+    # Création d'une ValidationRequest approuvée -> signal post_save invalide immédiatement le micro-cache
+    ValidationRequest.objects.create(
+        requester=user,
+        request_type='module_access',
+        target_module=module.code,
+        target_resource='note:7',
+        status='approved',
+    )
+    r2 = client.get('/api/modules/bridge/access/', HTTP_X_CICADA_BRIDGE_TOKEN=token)
+    assert r2.status_code == 200
+    assert r2.data['count'] == 1
+    assert r2.data['items'][0]['resource_id'] == 'note:7'
+    assert r2.data['items'][0]['status'] == 'approved'
+    cache.clear()
+
+
+@patch('apps.core.views_modules_docker._PROXY_SESSION.request')
+@patch('apps.core.views_modules_docker.adresse_conteneur', return_value='http://10.247.0.9:8080')
+def test_proxy_bloque_traversee_chemin_et_journalise_audit(_mock_addr, mock_http):
+    module = Module.objects.create(
+        code='demo_trav',
+        name='Module traversée',
+        route='/modules/demo_trav',
+        requires_access=False,
+        is_active=True,
+        module_type=Module.MODULE_TYPE_DOCKER,
+        image_source=Module.IMAGE_SOURCE_LOCAL,
+        image_ref='ghcr.io/rnf-si/cicada-module-trav:0.1.0',
+        container_name='cicada_mod_demo_trav',
+        container_port=8080,
+        container_status=Module.CONTAINER_STATUS_RUNNING,
+    )
+    user = RoleFactory()
+    fake_resp = MagicMock()
+    fake_resp.status_code = 200
+    fake_resp.iter_content.return_value = [b'{"ok":true}']
+    fake_resp.headers = {'Content-Type': 'application/json'}
+    mock_http.return_value = fake_resp
+
+    with override_settings(
+        DEBUG=False,
+        CICADA_MODULES_ORIGIN='https://modules.cicada.example.org',
+        SITE_URL='https://cicada.example.org',
+        ALLOWED_HOSTS=['cicada.example.org', 'modules.cicada.example.org'],
+        SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO', 'https'),
+    ):
+        client = APIClient()
+        client.cookies[COOKIE_SESSION_MODULE] = signer_session_module(user.pk, module.code)
+
+        # 1. Tentatives de contournement de `/_cicada/` par traversée ou encodage -> 400 ou 403, jamais relayées
+        for chemin_malveillant in (
+            '/api/modules/proxy/demo_trav/_cicada/resources/1',
+            '/api/modules/proxy/demo_trav/./_cicada/resources/1',
+            '/api/modules/proxy/demo_trav/a/../_cicada/resources/1',
+            '/api/modules/proxy/demo_trav/%2e/_cicada/resources/1',
+            '/api/modules/proxy/demo_trav/a/%2e%2e/_cicada/resources/1',
+            '/api/modules/proxy/demo_trav/a/%252e%252e/_cicada/resources/1',
+            '/api/modules/proxy/demo_trav/%5fcicada/resources/1',
+            '/api/modules/proxy/demo_trav/a\\b',
+        ):
+            resp = client.get(
+                chemin_malveillant,
+                HTTP_HOST='modules.cicada.example.org',
+                HTTP_X_FORWARDED_PROTO='https',
+            )
+            assert resp.status_code in (400, 403), f'{chemin_malveillant} -> {resp.status_code}'
+        assert mock_http.call_count == 0
+
+        # 2. Une écriture légitime par le proxy est bien journalisée par AuditMiddleware avec l'utilisateur réel
+        with patch('apps.users.middleware.audit_logger.log') as mock_audit:
+            r_post = client.post(
+                '/api/modules/proxy/demo_trav/api/notes',
+                {'titre': 'Audit'},
+                format='json',
+                HTTP_HOST='modules.cicada.example.org',
+                HTTP_X_FORWARDED_PROTO='https',
+                HTTP_ORIGIN='https://modules.cicada.example.org',
+                HTTP_SEC_FETCH_SITE='same-origin',
+            )
+            assert r_post.status_code == 200
+            _ = b''.join(r_post.streaming_content)
+            assert mock_audit.called
+            extra = mock_audit.call_args.kwargs['extra']
+            assert extra['user_id'] == user.pk
+            assert extra['user_email'] == user.email
+            assert extra['action'] == 'POST'
+
+
+@patch('apps.core.views.desactiver_role_module_pg')
+@patch('apps.core.views.supprimer_conteneur')
+def test_delete_direct_module_docker_nettoie_conteneur_et_role(mock_rm, mock_lock_pg):
+    super_admin = SuperAdminFactory()
+    module = Module.objects.create(
+        code='demo_del',
+        name='Module delete direct',
+        route='/modules/demo_del',
+        requires_access=False,
+        is_active=True,
+        module_type=Module.MODULE_TYPE_DOCKER,
+        image_source=Module.IMAGE_SOURCE_LOCAL,
+        image_ref='ghcr.io/rnf-si/cicada-module-del:0.1.0',
+        container_name='cicada_mod_demo_del',
+        container_port=8080,
+        container_status=Module.CONTAINER_STATUS_RUNNING,
+    )
+    client = APIClient()
+    client.force_authenticate(user=super_admin)
+
+    resp = client.delete(f'/api/modules/{module.id}/')
+    assert resp.status_code == 204
+    mock_rm.assert_called_once_with('cicada_mod_demo_del')
+    mock_lock_pg.assert_called_once_with('demo_del')
+    assert not Module.objects.filter(pk=module.id).exists()
+
+
+@override_settings(DEBUG=True)
+@patch('apps.core.views_modules_docker.statut_conteneur', return_value='running')
+def test_module_docker_mode_global_bloque_par_proxy(_mock_statut):
+    """
+    Par défaut (`access_mode='module'`), un module Docker avec `requires_access=True`
+    est strictement bloqué par le proxy CICADA tant que l'accès global n'est pas approuvé.
+    """
+    module = Module.objects.create(
+        code='demo_gate',
+        name='Module fermé par défaut',
+        route='/modules/demo_gate',
+        requires_access=True,
+        is_active=True,
+        module_type=Module.MODULE_TYPE_DOCKER,
+        image_source=Module.IMAGE_SOURCE_LOCAL,
+        image_ref='cicada-module-gate:0.1.0',
+        container_name='cicada_mod_demo_gate',
+        container_port=8080,
+        container_status=Module.CONTAINER_STATUS_RUNNING,
+    )
+    assert module.access_mode == Module.ACCESS_MODE_MODULE
+
+    user = RoleFactory()
+    client = APIClient()
+    client.force_authenticate(user)
+
+    # 1. Avant validation : masqué sur l'accueil, has_access=False, launch-session=403
+    accueil_codes = [m['code'] for m in client.get('/api/modules/my_accessible/').data]
+    assert 'demo_gate' not in accueil_codes
+    by_code = client.get('/api/modules/by-code/demo_gate/')
+    assert by_code.status_code == 200
+    assert by_code.data['has_access'] is False
+    assert client.post(f'/api/modules/{module.id}/launch-session/').status_code == 403
+
+    # 2. Même avec un cookie forgé/valide pour un autre instant, le proxy renvoie 403
+    from apps.core.views_modules_docker import COOKIE_SESSION_MODULE, signer_session_module
+    client.cookies[COOKIE_SESSION_MODULE] = signer_session_module(user.pk, module.code)
+    assert client.get('/api/modules/proxy/demo_gate/').status_code == 403
+
+    # 3. Une demande d'accès globale (sans resource_id) est acceptée ; un resource_id arbitraire est refusé
+    r_bad_res = client.post('/api/validations/request_module_access/', {
+        'module_code': 'demo_gate',
+        'resource_id': 'fake:1',
+    }, format='json')
+    assert r_bad_res.status_code == 400
+
+    r_ok = client.post('/api/validations/request_module_access/', {
+        'module_code': 'demo_gate',
+        'justification': 'Besoin métier',
+    }, format='json')
+    assert r_ok.status_code == 201
+
+    # 4. Après approbation : visible sur l'accueil, has_access=True et launch-session=200
+    req = ValidationRequest.objects.get(pk=r_ok.data['id'])
+    req.status = 'approved'
+    req.save(update_fields=['status'])
+
+    accueil_apres = [m['code'] for m in client.get('/api/modules/my_accessible/').data]
+    assert 'demo_gate' in accueil_apres
+    assert client.get('/api/modules/by-code/demo_gate/').data['has_access'] is True
+    assert client.post(f'/api/modules/{module.id}/launch-session/').status_code == 200
+
+
+def test_provisionnement_pg_applique_temp_file_limit_et_work_mem():
+    from apps.core.docker_modules import provisionner_schema_module_pg
+    from django.db import connection
+
+    code = 'demo_pg_lim'
+    role = f'cicada_mod_{code}'
+    schema = f'mod_{code}'
+    try:
+        provisionner_schema_module_pg(code)
+        with connection.cursor() as cur:
+            cur.execute("SELECT rolconfig FROM pg_roles WHERE rolname = %s", [role])
+            row = cur.fetchone()
+            assert row is not None
+            cfg = set(row[0] or [])
+            assert any(item.startswith('temp_file_limit=') for item in cfg)
+            assert any(item.startswith('work_mem=') for item in cfg)
+            assert any(item.startswith('statement_timeout=') for item in cfg)
+    finally:
+        with connection.cursor() as cur:
+            q_role = connection.ops.quote_name(role)
+            q_schema = connection.ops.quote_name(schema)
+            cur.execute(f'DROP SCHEMA IF EXISTS {q_schema} CASCADE')
+            cur.execute(f'DROP OWNED BY {q_role}')
+            cur.execute(f'DROP ROLE IF EXISTS {q_role}')
+
+
+@override_settings(DEBUG=True)
+@patch('apps.core.views_modules_docker._PROXY_SESSION.request')
+@patch('apps.core.views_modules_docker.adresse_conteneur', return_value='http://10.247.0.3:8080')
+def test_proxy_concurrence_max_duree_flux_et_quota_stockage(mock_addr, mock_http, monkeypatch):
+    from django.core.cache import cache
+    from apps.core.tasks import surveiller_stockage_modules
+    from apps.core.views_modules_docker import COOKIE_SESSION_MODULE, signer_session_module
+
+    module = Module.objects.create(
+        code='demo_limits',
+        name='Module limites',
+        route='/modules/demo_limits',
+        requires_access=False,
+        is_active=True,
+        module_type=Module.MODULE_TYPE_DOCKER,
+        image_source=Module.IMAGE_SOURCE_LOCAL,
+        image_ref='cicada-module-limits:0.1.0',
+        container_name='cicada_mod_demo_limits',
+        container_port=8080,
+        container_status=Module.CONTAINER_STATUS_RUNNING,
+    )
+    user = RoleFactory()
+    super_admin = SuperAdminFactory()
+    client = APIClient()
+    client.force_authenticate(user)
+    client.cookies[COOKIE_SESSION_MODULE] = signer_session_module(user.pk, module.code)
+
+    # 1. Plafond de concurrence : avec 1 slot max et sans attente, une 2e requête pendant un flux ouvert renvoie 503 + Retry-After
+    monkeypatch.setenv('CICADA_MODULE_MAX_CONCURRENT_REQUESTS', '1')
+    monkeypatch.setenv('CICADA_MODULE_PROXY_SLOT_WAIT_S', '0')
+    cache.clear()
+
+    def _faux_upstream(*args, **kwargs):
+        up = MagicMock()
+        up.status_code = 200
+        up.headers = {'Content-Type': 'text/plain'}
+        up.iter_content.return_value = iter([b'chunk1', b'chunk2'])
+        return up
+
+    mock_http.side_effect = _faux_upstream
+
+    r1 = client.get('/api/modules/proxy/demo_limits/ping')
+    assert r1.status_code == 200
+    # Avant consommation de r1, le slot unique est occupé -> 503
+    r2 = client.get('/api/modules/proxy/demo_limits/ping')
+    assert r2.status_code == 503
+    assert r2['Retry-After'] == '2'
+
+    # Consommation complète de r1 : le slot est immédiatement libéré
+    assert b''.join(r1.streaming_content) == b'chunk1chunk2'
+    r3 = client.get('/api/modules/proxy/demo_limits/ping')
+    assert r3.status_code == 200
+    assert b''.join(r3.streaming_content) == b'chunk1chunk2'
+
+    # Fermeture anticipée de l'itérateur sans itérer : libère aussi le slot et ferme upstream
+    from apps.core.views_modules_docker import _FluxProxyUpstream
+    libere = []
+    up_early = MagicMock()
+    up_early.iter_content.return_value = [b'x']
+    flux = _FluxProxyUpstream(up_early, on_close=lambda: libere.append(True))
+    flux.close()
+    flux.close()  # idempotent
+    assert libere == [True]
+    up_early.close.assert_called_once()
+
+    # 2. Durée maximale de flux dépassée : interruption propre + libération du slot
+    def _flux_lent(*args, **kwargs):
+        up = MagicMock()
+        up.status_code = 200
+        up.headers = {'Content-Type': 'text/plain'}
+        up.iter_content.return_value = iter([b'a', b'b', b'c'])
+        return up
+
+    mock_http.side_effect = _flux_lent
+    temps = iter([100.0, 100.5, 200.0])  # deadline=160 -> 1er morceau OK, 2e coupe
+    with patch('apps.core.views_modules_docker._monotonic', side_effect=temps):
+        r_slow = client.get('/api/modules/proxy/demo_limits/slow')
+        assert r_slow.status_code == 200
+        assert b''.join(r_slow.streaming_content) == b'a'
+    # Le slot a bien été libéré après coupure
+    r_after = client.get('/api/modules/proxy/demo_limits/ping')
+    assert r_after.status_code == 200
+    _ = b''.join(r_after.streaming_content)
+
+    # 3. Surveillance du stockage (endpoint super_admin + tâche Celery + blocage écritures 507)
+    monkeypatch.setenv('CICADA_MODULE_MAX_STORAGE_MB', '100')
+    monkeypatch.setenv('CICADA_MODULE_STORAGE_WARN_MB', '50')
+    assert client.get(f'/api/modules/{module.id}/storage/').status_code == 403
+
+    admin_client = APIClient()
+    admin_client.force_authenticate(super_admin)
+    with patch('apps.core.docker_modules.taille_schema_module_pg', return_value=60 * 1024 * 1024), \
+         patch('apps.core.docker_modules.taille_volume_module', return_value=50 * 1024 * 1024):
+        st_resp = admin_client.get(f'/api/modules/{module.id}/storage/')
+        assert st_resp.status_code == 200
+        assert st_resp.data['total_size_mb'] == 110.0
+        assert st_resp.data['quota_exceeded'] is True
+
+        rapport = surveiller_stockage_modules()
+        assert rapport['quota_exceeded'] >= 1
+
+    # En quota dépassé : POST bloqué en 507, mais GET et DELETE restent autorisés
+    r_post = client.post(
+        '/api/modules/proxy/demo_limits/api/items',
+        {'x': 1},
+        format='json',
+        HTTP_ORIGIN='http://testserver',
+    )
+    assert r_post.status_code == 507
+    r_del = client.delete(
+        '/api/modules/proxy/demo_limits/api/items/1',
+        HTTP_ORIGIN='http://testserver',
+    )
+    assert r_del.status_code == 200
+    _ = b''.join(r_del.streaming_content)
+
+
+def test_agent_volume_usage_et_relais_bdd_externe():
+    import importlib.util
+    from pathlib import Path
+
+    agent_path = Path(__file__).resolve().parents[4] / 'docker' / 'module-agent' / 'cicada_module_agent.py'
+    if not agent_path.exists():
+        pytest.skip('Exécuté dans le conteneur backend sans montage de docker/module-agent/')
+    spec = importlib.util.spec_from_file_location('cicada_module_agent_test_ext', agent_path)
+    agent = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(agent)
+
+    # 1. Mesure de volume limitée au préfixe cicada_mod_data_*
+    with pytest.raises(agent.AgentError) as exc:
+        agent.handle_volume_usage('postgres_data')
+    assert exc.value.status_code == 403
+
+    with patch.object(
+        agent,
+        'docker_json',
+        return_value=(200, {'Volumes': [{'Name': 'cicada_mod_data_demo', 'UsageData': {'Size': 123456}}]}),
+    ):
+        res = agent.handle_volume_usage('cicada_mod_data_demo')
+        assert res['exists'] is True
+        assert res['size_bytes'] == 123456
+
+    # 2. Avec BDD externe + conteneur `module-db-relay`, le réseau reste strictement `Internal=True`
+    appels_create = []
+    appels_connect = []
+
+    def _faux_trouver(service, candidats):
+        if service == 'web':
+            return 'cid_web'
+        if service == 'db':
+            return None
+        if service == 'module-db-relay':
+            return 'cid_relay'
+        return None
+
+    def _faux_docker_json(method, path, body=None, timeout=10):
+        if method == 'GET' and path.startswith('/networks/'):
+            return 404, {}
+        if method == 'GET' and path == '/networks':
+            return 200, []
+        if method == 'POST' and path == '/networks/create':
+            appels_create.append(body)
+            return 201, {'Id': 'net_1'}
+        if method == 'POST' and path.endswith('/connect'):
+            appels_connect.append(body)
+            return 200, {}
+        return 200, {}
+
+    with patch.object(agent, 'trouver_conteneur_noyau', side_effect=_faux_trouver), \
+         patch.object(agent, 'docker_json', side_effect=_faux_docker_json):
+        net_name, is_internal = agent.preparer_reseau_module('ext_demo', needs_db=True)
+        assert net_name == 'cicada_mod_net_ext_demo'
+        assert is_internal is True
+        assert appels_create and appels_create[0]['Internal'] is True
+        assert any(c['Container'] == 'cid_relay' and c['EndpointConfig']['Aliases'] == ['db'] for c in appels_connect)
+
+
+def test_script_verifier_module_controles_statiques():
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    script_path = Path(__file__).resolve().parents[4] / 'scripts' / 'verifier-module.py'
+    if not script_path.exists():
+        pytest.skip('Exécuté dans le conteneur backend sans montage de scripts/')
+    spec = importlib.util.spec_from_file_location('verifier_module_test', script_path)
+    verifier = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    sys.modules[spec.name] = verifier
+    spec.loader.exec_module(verifier)
+
+    # Image conforme
+    checks_ok, meta_ok = verifier.inspecter_metadonnees_statiques({
+        'Config': {
+            'User': 'moduleuser',
+            'Healthcheck': {'Test': ['CMD', 'true']},
+            'Env': ['PORT=8080'],
+            'Labels': {
+                'org.cicada.module.code': 'mon_mod',
+                'org.cicada.module.name': 'Mon module',
+                'org.cicada.module.description': 'Desc',
+                'org.cicada.module.version': '1.0.0',
+                'org.cicada.module.port': '8080',
+                'org.cicada.module.access_mode': 'module',
+            },
+        }
+    })
+    assert all(c.status == 'OK' for c in checks_ok)
+    assert meta_ok['code'] == 'mon_mod'
+    assert meta_ok['access_mode'] == 'module'
+
+    # Image root + secret en dur + access_mode invalide
+    checks_bad, _ = verifier.inspecter_metadonnees_statiques({
+        'Config': {
+            'User': '0',
+            'Env': ['MY_API_KEY=secret123'],
+            'Labels': {
+                'org.cicada.module.code': 'bad_mod',
+                'org.cicada.module.access_mode': 'invalid',
+            },
+        }
+    })
+    by_id = {c.id: c.status for c in checks_bad}
+    assert by_id['security.non_root'] == 'FAIL'
+    assert by_id['oci.access_mode'] == 'FAIL'
+    assert by_id['security.hardcoded_secrets'] == 'WARN'
+
+    # Détection CDN externe bloqué par CSP
+    assert verifier.detecter_assets_externes_non_autorises(
+        '<script src="https://cdn.evil.example/a.js"></script>'
+        '<link href="https://fonts.googleapis.com/css2?family=Nunito" rel="stylesheet">'
+    ) == ['https://cdn.evil.example/a.js']

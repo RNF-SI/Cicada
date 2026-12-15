@@ -254,6 +254,13 @@ class Module(models.Model):
         (CONTAINER_STATUS_ERROR, _('Erreur')),
     ]
 
+    ACCESS_MODE_MODULE = 'module'
+    ACCESS_MODE_RESOURCE = 'resource'
+    ACCESS_MODES = [
+        (ACCESS_MODE_MODULE, _('Accès global au module (bloqué par le proxy)')),
+        (ACCESS_MODE_RESOURCE, _('Accès granulaire par ressource (géré dans le module)')),
+    ]
+
     id = models.AutoField(primary_key=True)
 
     # Identification
@@ -301,6 +308,16 @@ class Module(models.Model):
         _('Nécessite un accès'),
         default=False,
         help_text=_('Si True, l\'utilisateur doit demander l\'acces a ce module')
+    )
+    access_mode = models.CharField(
+        _('Mode de contrôle d\'accès'),
+        max_length=20,
+        choices=ACCESS_MODES,
+        default=ACCESS_MODE_MODULE,
+        help_text=_(
+            '« module » : le proxy CICADA bloque le conteneur tant que l\'accès global n\'est pas validé ; '
+            '« resource » : le conteneur s\'ouvre et filtre par ressource via /api/modules/bridge/access/.'
+        ),
     )
     is_active = models.BooleanField(
         _('Actif'),

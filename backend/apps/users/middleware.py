@@ -20,10 +20,31 @@ class SecurityHeadersMiddleware(MiddlewareMixin):
         """
         # Protection contre les attaques XSS
         response['X-Content-Type-Options'] = 'nosniff'
-        # Les modules Docker s'affichent en iframe même origine via leur proxy
-        # authentifié (même exception contrôlée que /aide/ pour Swagger, #744).
+        # Les modules Docker s'affichent en iframe via leur proxy authentifié :
+        # - lorsque l'origine dédiée (CICADA_MODULES_ORIGIN) est active, l'encadrement
+        #   inter-origines est gouverné par `Content-Security-Policy: frame-ancestors`
+        #   posé par `ModuleProxyView` (X-Frame-Options: SAMEORIGIN bloquerait le sous-domaine) ;
+        # - en mode test même-hôte (testserver sans CICADA_MODULES_ORIGIN), on conserve SAMEORIGIN.
         if request.path.startswith('/api/modules/proxy/'):
-            response['X-Frame-Options'] = 'SAMEORIGIN'
+            from django.conf import settings as dj_settings
+            try:
+                hote_req = request.get_host().split(':', 1)[0].lower()
+            except Exception:
+                hote_req = ''
+            mode_cross_origin = bool(getattr(dj_settings, 'CICADA_MODULES_ORIGIN', '')) or (
+                bool(getattr(dj_settings, 'DEBUG', False)) and hote_req != 'testserver'
+            )
+            if mode_cross_origin:
+                if 'Content-Security-Policy' in response:
+                    if 'X-Frame-Options' in response:
+                        del response['X-Frame-Options']
+                    # Empêche XFrameOptionsMiddleware (exécuté après en sortie)
+                    # de réinjecter X-Frame-Options: DENY au-dessus de CSP frame-ancestors.
+                    response.xframe_options_exempt = True
+                else:
+                    response['X-Frame-Options'] = 'DENY'
+            else:
+                response['X-Frame-Options'] = 'SAMEORIGIN'
         else:
             response['X-Frame-Options'] = 'DENY'
         response['X-XSS-Protection'] = '1; mode=block'

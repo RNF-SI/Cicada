@@ -209,6 +209,10 @@ class ModuleSerializer(serializers.ModelSerializer):
         source='get_container_status_display',
         read_only=True
     )
+    access_mode_display = serializers.CharField(
+        source='get_access_mode_display',
+        read_only=True
+    )
 
     class Meta:
         model = Module
@@ -222,6 +226,8 @@ class ModuleSerializer(serializers.ModelSerializer):
             'color_display',
             'route',
             'requires_access',
+            'access_mode',
+            'access_mode_display',
             'is_active',
             'display_order',
             'module_type',
@@ -260,6 +266,7 @@ class ModuleListSerializer(serializers.ModelSerializer):
             'color',
             'route',
             'requires_access',
+            'access_mode',
             'display_order',
             'module_type',
             'container_status',
@@ -282,6 +289,7 @@ class ModuleCreateUpdateSerializer(serializers.ModelSerializer):
             'color',
             'route',
             'requires_access',
+            'access_mode',
             'is_active',
             'display_order',
         ]
@@ -320,6 +328,7 @@ class DockerLocalImageSerializer(serializers.Serializer):
     color = serializers.CharField()
     port = serializers.IntegerField()
     requires_access = serializers.BooleanField()
+    access_mode = serializers.CharField(required=False, default=Module.ACCESS_MODE_MODULE)
     database = serializers.CharField(required=False, allow_blank=True)
     storage = serializers.CharField(required=False, allow_blank=True)
     memory_mb = serializers.IntegerField(required=False)
@@ -367,6 +376,10 @@ class DockerInstallModuleSerializer(serializers.Serializer):
     container_port = serializers.IntegerField(min_value=1, max_value=65535, default=8080)
     module_version = serializers.CharField(max_length=50, required=False, allow_blank=True, default='')
     requires_access = serializers.BooleanField(default=False)
+    access_mode = serializers.ChoiceField(
+        choices=Module.ACCESS_MODES,
+        default=Module.ACCESS_MODE_MODULE,
+    )
     auto_start = serializers.BooleanField(default=True)
 
     def validate_image_source(self, value):
@@ -398,12 +411,31 @@ class DockerLogsResponseSerializer(serializers.Serializer):
     logs = serializers.CharField(allow_blank=True)
 
 
+class DockerStorageUsageSerializer(serializers.Serializer):
+    """Empreinte disque (PostgreSQL + volume Docker) d'un module externe."""
+
+    code = serializers.CharField()
+    db_size_bytes = serializers.IntegerField()
+    db_size_mb = serializers.FloatField()
+    volume_size_bytes = serializers.IntegerField(allow_null=True)
+    volume_size_mb = serializers.FloatField(allow_null=True)
+    total_size_bytes = serializers.IntegerField()
+    total_size_mb = serializers.FloatField()
+    warn_mb = serializers.IntegerField()
+    quota_mb = serializers.IntegerField()
+    warn_exceeded = serializers.BooleanField()
+    quota_exceeded = serializers.BooleanField()
+
+
 class ModuleLaunchSessionResponseSerializer(serializers.Serializer):
     """Session de proxy inverse ouverte pour afficher un module Docker."""
 
     proxy_url = serializers.CharField()
     module_code = serializers.CharField()
     expires_in = serializers.IntegerField()
+    module_origin = serializers.CharField(required=False, allow_blank=True, default='')
+    bootstrap_url = serializers.CharField(required=False, allow_blank=True, default='')
+    bootstrap_ticket = serializers.CharField(required=False, allow_blank=True, default='')
 
 
 # =============================================================================

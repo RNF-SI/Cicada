@@ -17,6 +17,7 @@ import {
   DockerLocalImage,
   DockerStatus,
   Module,
+  ModuleAccessMode,
   ModuleImageSource,
   TileColor,
 } from '../../../core/models/module.model';
@@ -119,6 +120,7 @@ export class DockerModulesPanelComponent {
   icon = 'fi-rr-box';
   color: TileColorOption = 'primary';
   requiresAccess = false;
+  accessMode: ModuleAccessMode = 'module';
   autoStart = true;
 
   choisirSource(source: ModuleImageSource): void {
@@ -142,6 +144,7 @@ export class DockerModulesPanelComponent {
     this.icon = img.icon || 'fi-rr-box';
     this.color = img.color || 'primary';
     this.requiresAccess = !!img.requires_access;
+    this.accessMode = img.access_mode === 'resource' ? 'resource' : 'module';
     this.formError.set(null);
   }
 
@@ -207,6 +210,7 @@ export class DockerModulesPanelComponent {
       container_port: Number(this.containerPort) || 8080,
       module_version: this.moduleVersion.trim(),
       requires_access: this.requiresAccess,
+      access_mode: this.accessMode,
       auto_start: this.autoStart,
     };
 
@@ -241,6 +245,7 @@ export class DockerModulesPanelComponent {
     this.icon = 'fi-rr-box';
     this.color = 'primary';
     this.requiresAccess = false;
+    this.accessMode = 'module';
     this.autoStart = true;
     this.formError.set(null);
   }

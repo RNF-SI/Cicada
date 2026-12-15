@@ -48,4 +48,5 @@ verifie() {
 verifie "/aide/$IFRAME" SAMEORIGIN
 verifie "/aide/" SAMEORIGIN
 verifie "/accueil" DENY
+verifie "/api/modules/proxy/demo/" ""
 exit $ECHEC

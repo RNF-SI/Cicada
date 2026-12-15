@@ -6,6 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /agent
 COPY cicada_module_agent.py /agent/cicada_module_agent.py
+RUN chmod 0555 /agent && chmod 0444 /agent/cicada_module_agent.py
 
 EXPOSE 9090
 

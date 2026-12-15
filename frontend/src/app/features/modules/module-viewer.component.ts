@@ -12,13 +12,15 @@ import {
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Observable, of } from 'rxjs';
+import { map, switchMap } from 'rxjs/operators';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
-import { Module, ModuleAccessStatus } from '../../core/models/module.model';
+import { Module, ModuleAccessStatus, ModuleLaunchSessionResponse } from '../../core/models/module.model';
 import { AuthService } from '../../core/services/auth.service';
 import { ModuleService } from '../../core/services/module.service';
 import { HeaderComponent } from '../../shared/components/header/header.component';
@@ -73,6 +75,7 @@ export class ModuleViewerComponent implements OnInit, OnDestroy {
   readonly rejectedTag = getValidationStatusTag('rejected');
 
   private currentCode = '';
+  private currentModuleOrigin = '';
   private reloadCounter = 0;
   private keepaliveTimer: ReturnType<typeof setInterval> | null = null;
   private readonly onWindowMessage = (event: MessageEvent) => this.gererMessageIframe(event);
@@ -99,6 +102,7 @@ export class ModuleViewerComponent implements OnInit, OnDestroy {
     }
 
     this.arreterKeepalive();
+    this.currentModuleOrigin = '';
     this.loading.set(true);
     this.errorKind.set(null);
     this.errorDetail.set(null);
@@ -146,10 +150,24 @@ export class ModuleViewerComponent implements OnInit, OnDestroy {
     });
   }
 
+  private ouvrirEtAmorcerSession(moduleId: number): Observable<ModuleLaunchSessionResponse> {
+    return this.moduleService.launchModuleSession(moduleId).pipe(
+      switchMap((session) => {
+        if (session.bootstrap_url && session.bootstrap_ticket) {
+          return this.moduleService
+            .bootstrapModuleCookie(session.bootstrap_url, session.bootstrap_ticket)
+            .pipe(map(() => session));
+        }
+        return of(session);
+      })
+    );
+  }
+
   private ouvrirSession(moduleId: number): void {
-    this.moduleService.launchModuleSession(moduleId).subscribe({
+    this.ouvrirEtAmorcerSession(moduleId).subscribe({
       next: (session) => {
         this.reloadCounter += 1;
+        this.currentModuleOrigin = (session.module_origin || '').trim() || window.location.origin;
         const mod = this.module();
         const params = new URLSearchParams({ _r: String(this.reloadCounter) });
         if (mod?.color) params.set('color', mod.color);
@@ -163,8 +181,11 @@ export class ModuleViewerComponent implements OnInit, OnDestroy {
       error: (err: unknown) => {
         this.loading.set(false);
         if (err instanceof HttpErrorResponse && err.status === 503) {
-          this.errorKind.set('stopped');
-          return;
+          const detail = String(err.error?.detail || '');
+          if (!detail.includes('CICADA_MODULES_ORIGIN')) {
+            this.errorKind.set('stopped');
+            return;
+          }
         }
         if (err instanceof HttpErrorResponse && err.status === 403) {
           this.errorKind.set('forbidden');
@@ -183,7 +204,7 @@ export class ModuleViewerComponent implements OnInit, OnDestroy {
     const intervalMs = Math.max(60_000, Math.floor((expiresInSec || 3600) * 0.75) * 1000);
     this.keepaliveTimer = setInterval(() => {
       if (document.visibilityState === 'hidden') return;
-      this.moduleService.launchModuleSession(moduleId).subscribe({
+      this.ouvrirEtAmorcerSession(moduleId).subscribe({
         error: () => {
           // Silencieux : l'utilisateur pourra toujours recharger si la session principale a expiré.
         },
@@ -199,21 +220,22 @@ export class ModuleViewerComponent implements OnInit, OnDestroy {
   }
 
   private gererMessageIframe(event: MessageEvent): void {
-    if (event.origin !== window.location.origin) return;
+    if (!this.currentModuleOrigin || event.origin !== this.currentModuleOrigin) return;
     const frameWindow = this.moduleIframe()?.nativeElement?.contentWindow;
     if (!frameWindow || event.source !== frameWindow) return;
     const data = event.data;
     if (!data || typeof data !== 'object' || typeof data.type !== 'string') return;
+    const targetOrigin = this.currentModuleOrigin;
 
     if (data.type === 'cicada:module:session-expired') {
       const mod = this.module();
       if (!mod) return;
-      this.moduleService.launchModuleSession(mod.id).subscribe({
+      this.ouvrirEtAmorcerSession(mod.id).subscribe({
         next: () => {
           const source = event.source as Window | null;
           source?.postMessage(
             { type: 'cicada:host:session-refreshed', moduleCode: mod.code },
-            window.location.origin
+            targetOrigin
           );
         },
         error: () => {
@@ -250,7 +272,7 @@ export class ModuleViewerComponent implements OnInit, OnDestroy {
               moduleCode: mod.code,
               resourceId,
             },
-            window.location.origin
+            targetOrigin
           );
         }
       });

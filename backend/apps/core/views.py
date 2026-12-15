@@ -32,10 +32,12 @@ from .docker_modules import (
     DockerModuleError,
     arreter_conteneur,
     demarrer_conteneur,
+    desactiver_role_module_pg,
     docker_disponible,
     inspecter_image_locale,
     lire_journaux_conteneur,
     lister_images_locales,
+    mesurer_stockage_module,
     mettre_a_jour_conteneur,
     nom_conteneur_pour,
     supprimer_conteneur,
@@ -52,6 +54,7 @@ from .serializers import (
     DockerInstallModuleSerializer,
     DockerUpdateModuleSerializer,
     DockerLogsResponseSerializer,
+    DockerStorageUsageSerializer,
     ModuleLaunchSessionResponseSerializer,
     ErrorLogListSerializer,
     ErrorLogDetailSerializer,
@@ -65,10 +68,15 @@ from .serializers import (
 )
 from .services import ActivityService
 from .views_modules_docker import (
+    BOOTSTRAP_SUBPATH,
     DUREE_SESSION_MODULE_S,
+    ModuleOriginConfigError,
+    emettre_ticket_bootstrap_module,
+    normaliser_origine,
     poser_cookie_session_module,
     rafraichir_statut_docker,
     rafraichir_statuts_docker,
+    resoudre_origine_modules,
     utilisateur_a_acces_module,
 )
 
@@ -324,7 +332,7 @@ class ModuleViewSet(viewsets.ModelViewSet):
     SUPER_ADMIN_ACTIONS = frozenset({
         'create', 'update', 'partial_update', 'destroy', 'all',
         'docker_status', 'local_images', 'inspect_image', 'install_docker',
-        'start', 'stop', 'uninstall', 'logs', 'update_docker',
+        'start', 'stop', 'uninstall', 'logs', 'storage', 'update_docker',
     })
 
     def get_serializer_class(self):
@@ -373,6 +381,35 @@ class ModuleViewSet(viewsets.ModelViewSet):
                 visibility='system',
             )
 
+    def destroy(self, request, *args, **kwargs):
+        """
+        DELETE /api/modules/{id}/ — Empêche de laisser un conteneur ou un rôle
+        PostgreSQL orphelin si la suppression est appelée directement sur un module Docker.
+        """
+        module = self.get_object()
+        if module.module_type == Module.MODULE_TYPE_DOCKER:
+            try:
+                supprimer_conteneur(module.container_name)
+            except DockerModuleError as exc:
+                return Response({'detail': exc.message}, status=exc.status_code)
+            nom = module.name
+            code = module.code
+            mod_id = module.id
+            desactiver_role_module_pg(code)
+            module.delete()
+            ActivityService.log_activity(
+                entity_type='instance',
+                entity_id=mod_id,
+                entity_name=nom,
+                action='delete',
+                actor=request.user,
+                description=f"Module Docker désinstallé : {nom} ({code})",
+                metadata={'module_code': code},
+                visibility='system',
+            )
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        return super().destroy(request, *args, **kwargs)
+
     @action(detail=False, methods=['get'])
     def all(self, request):
         """
@@ -419,6 +456,7 @@ class ModuleViewSet(viewsets.ModelViewSet):
             requester=user,
             request_type='module_access',
             target_module=module.code,
+            target_resource__isnull=True,
         ).order_by('-created_at').first()
 
         if not access_request:
@@ -471,13 +509,20 @@ class ModuleViewSet(viewsets.ModelViewSet):
         # Modules ne necessitant pas d'acces
         public_modules = self.get_queryset().filter(requires_access=False)
 
-        # Modules externes Docker : tuile visible pour tout le monde dès qu'installés et actifs
-        docker_modules = self.get_queryset().filter(module_type=Module.MODULE_TYPE_DOCKER)
+        # Modules externes Docker en mode granulaire par ressource : tuile visible
+        # pour tous afin de demander l'accès objet par objet dans le module.
+        # En mode global (`access_mode='module'`), ils suivent le même filtrage que
+        # les modules natifs (visibles seulement si ouverts ou approuvés).
+        docker_resource_modules = self.get_queryset().filter(
+            module_type=Module.MODULE_TYPE_DOCKER,
+            access_mode=Module.ACCESS_MODE_RESOURCE,
+        )
 
-        # Codes des modules avec acces approuve
+        # Codes des modules avec acces global approuve
         approved_module_codes = ValidationRequest.objects.filter(
             requester=user,
             request_type='module_access',
+            target_resource__isnull=True,
             status='approved'
         ).values_list('target_module', flat=True)
 
@@ -488,7 +533,7 @@ class ModuleViewSet(viewsets.ModelViewSet):
         )
 
         # Combiner les querysets
-        all_accessible = (public_modules | docker_modules | approved_modules).distinct().order_by('display_order', 'name')
+        all_accessible = (public_modules | docker_resource_modules | approved_modules).distinct().order_by('display_order', 'name')
 
         serializer = ModuleListSerializer(all_accessible, many=True)
         return Response(serializer.data)
@@ -587,6 +632,7 @@ class ModuleViewSet(viewsets.ModelViewSet):
                 color=donnees['color'],
                 route=f'/modules/{code}',
                 requires_access=donnees['requires_access'],
+                access_mode=donnees.get('access_mode') or meta.get('access_mode') or Module.ACCESS_MODE_MODULE,
                 is_active=True,
                 display_order=prochain_ordre,
                 module_type=Module.MODULE_TYPE_DOCKER,
@@ -785,6 +831,7 @@ class ModuleViewSet(viewsets.ModelViewSet):
         nom = module.name
         code = module.code
         mod_id = module.id
+        desactiver_role_module_pg(code)
         module.delete()
 
         ActivityService.log_activity(
@@ -826,6 +873,29 @@ class ModuleViewSet(viewsets.ModelViewSet):
             'container_name': module.container_name,
             'logs': contenu,
         }).data)
+
+    @extend_schema(
+        tags=['modules'],
+        summary='Mesurer l\'empreinte disque (PostgreSQL + volume Docker) d\'un module',
+        responses={200: DockerStorageUsageSerializer, 400: ERREUR_SERIALIZER, 403: REPONSE_403},
+    )
+    @action(detail=True, methods=['get'])
+    def storage(self, request, pk=None):
+        """GET /api/modules/{id}/storage/ — Mesure la taille du schéma PG et du volume Docker."""
+        module = self.get_object()
+        if module.module_type != Module.MODULE_TYPE_DOCKER:
+            return Response(
+                {'detail': _("Ce module ne repose pas sur un conteneur Docker.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        from django.core.cache import cache
+        stats = mesurer_stockage_module(module.code)
+        cache.set(
+            f'cicada_mod_quota_exceeded:{module.code}',
+            bool(stats['quota_exceeded']),
+            timeout=4500,
+        )
+        return Response(DockerStorageUsageSerializer(stats).data)
 
     @extend_schema(
         tags=['modules'],
@@ -882,12 +952,35 @@ class ModuleViewSet(viewsets.ModelViewSet):
                 {'detail': _("Ce module est actuellement arrêté. Demandez à un administrateur de le démarrer.")},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
+
+        try:
+            module_origin = resoudre_origine_modules(request, module_code=module.code)
+        except ModuleOriginConfigError as exc:
+            return Response({'detail': exc.message}, status=exc.status_code)
+
+        from django.conf import settings as dj_settings
+        chemin_proxy = f'/api/modules/proxy/{module.code}/'
+        proxy_url = f'{module_origin}{chemin_proxy}' if module_origin else chemin_proxy
+        bootstrap_url = f'{proxy_url}{BOOTSTRAP_SUBPATH}/' if module_origin else ''
+        caller_origin = normaliser_origine(request.headers.get('Origin')) or normaliser_origine(
+            getattr(dj_settings, 'SITE_URL', '')
+        )
+        bootstrap_ticket = (
+            emettre_ticket_bootstrap_module(request.user.pk, module.code, host_origin=caller_origin)
+            if module_origin
+            else ''
+        )
+
         reponse = Response(ModuleLaunchSessionResponseSerializer({
-            'proxy_url': f'/api/modules/proxy/{module.code}/',
+            'proxy_url': proxy_url,
             'module_code': module.code,
             'expires_in': DUREE_SESSION_MODULE_S,
+            'module_origin': module_origin,
+            'bootstrap_url': bootstrap_url,
+            'bootstrap_ticket': bootstrap_ticket,
         }).data)
-        poser_cookie_session_module(reponse, request.user, module)
+        if not module_origin:
+            poser_cookie_session_module(reponse, request.user, module, host_origin=caller_origin)
         return reponse
 
 

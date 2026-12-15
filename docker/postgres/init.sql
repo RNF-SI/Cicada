@@ -59,6 +59,9 @@ END
 $$;
 
 -- Permissions sur le schéma public (pour les tables Django internes : auth, sessions, etc.)
+-- Verrouiller d'abord le pseudo-rôle PUBLIC (parité PostgreSQL < 15 / >= 15) pour que les rôles
+-- dédiés aux modules externes (`cicada_mod_*`) n'héritent jamais du droit CREATE dans `public`.
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE, CREATE ON SCHEMA public TO CURRENT_USER;
 GRANT ALL ON ALL TABLES IN SCHEMA public TO CURRENT_USER;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO CURRENT_USER;

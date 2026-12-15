@@ -106,6 +106,12 @@ fi
 # --- Mise à jour ou première installation ---
 if [ -f "$ENV_FILE" ]; then
     # Instance déjà configurée → mise à jour
+    # Migration idempotente : génère le jeton de l'agent Docker des modules s'il manquait
+    if ! grep -q '^CICADA_MODULE_AGENT_TOKEN=' "$ENV_FILE"; then
+        AGENT_TOK="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+        printf '\nCICADA_MODULE_AGENT_TOKEN=%s\n' "$AGENT_TOK" >> "$ENV_FILE"
+        chmod 600 "$ENV_FILE"
+    fi
     touch "$LOCK_FILE"
     rc=0
     /usr/bin/cicada-update deploy --origine paquet || rc=$?

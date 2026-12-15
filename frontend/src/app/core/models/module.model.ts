@@ -8,6 +8,7 @@
 export type TileColor = 'primary' | 'salmon' | 'terra-cotta' | 'yellow' | 'pale-green';
 
 export type ModuleType = 'builtin' | 'docker';
+export type ModuleAccessMode = 'module' | 'resource';
 export type ModuleImageSource = 'local' | 'url' | 'ghcr';
 export type ModuleContainerStatus = 'none' | 'installed' | 'running' | 'stopped' | 'error';
 
@@ -23,6 +24,8 @@ export interface Module {
   color: TileColor;
   route: string;
   requires_access: boolean;
+  access_mode?: ModuleAccessMode;
+  access_mode_display?: string;
   is_active?: boolean;
   display_order: number;
   module_type?: ModuleType;
@@ -53,6 +56,7 @@ export interface ModuleCreateUpdate {
   color: TileColor;
   route: string;
   requires_access: boolean;
+  access_mode?: ModuleAccessMode;
   is_active?: boolean;
   display_order?: number;
 }
@@ -96,6 +100,7 @@ export interface DockerLocalImage {
   color: Exclude<TileColor, 'pale-green'>;
   port: number;
   requires_access: boolean;
+  access_mode?: ModuleAccessMode;
   database?: string;
   storage?: string;
   memory_mb?: number;
@@ -118,6 +123,7 @@ export interface DockerInstallModuleRequest {
   container_port: number;
   module_version?: string;
   requires_access: boolean;
+  access_mode?: ModuleAccessMode;
   auto_start: boolean;
 }
 
@@ -144,4 +150,7 @@ export interface ModuleLaunchSessionResponse {
   proxy_url: string;
   module_code: string;
   expires_in: number;
+  module_origin?: string;
+  bootstrap_url?: string;
+  bootstrap_ticket?: string;
 }

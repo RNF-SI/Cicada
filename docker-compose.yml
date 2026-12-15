@@ -102,6 +102,7 @@ services:
       # Modules externes Docker
       - CICADA_MODULE_AGENT_URL=http://module-agent:9090
       - CICADA_MODULE_AGENT_TOKEN=${CICADA_MODULE_AGENT_TOKEN:-dev-module-agent-token}
+      - CICADA_MODULES_ORIGIN=${CICADA_MODULES_ORIGIN:-}
       - CICADA_ALLOWED_MODULE_REGISTRIES=${CICADA_ALLOWED_MODULE_REGISTRIES:-ghcr.io/rnf-si/}
       - CICADA_MODULE_MAX_MEMORY_MB=${CICADA_MODULE_MAX_MEMORY_MB:-2048}
       - CICADA_MODULE_MAX_CPUS=${CICADA_MODULE_MAX_CPUS:-2.0}
@@ -298,6 +299,11 @@ services:
       context: ./docker/module-agent
       dockerfile: Dockerfile
     container_name: cicada_module_agent
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     environment:
       - PORT=9090
       - CICADA_MODULE_AGENT_TOKEN=${CICADA_MODULE_AGENT_TOKEN:-dev-module-agent-token}

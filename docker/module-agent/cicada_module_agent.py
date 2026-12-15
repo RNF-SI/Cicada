@@ -25,21 +25,30 @@ Garde-fous appliqués côté agent (impossibles à contourner même si `cicada_w
 3. Liste blanche de registres (`ALLOWED_REGISTRIES`, ex. `ghcr.io/rnf-si/`) obligatoire
    pour tout `pull`, et pour tout `inspect`/`start` dès que `ALLOW_LOCAL_IMAGES=false`.
 4. Construction du `HostConfig` 100 % côté agent : jamais de `Privileged`, jamais de
-   `Binds` hôte, jamais de `PortBindings`, `CapDrop=['ALL']`, `no-new-privileges:true`,
-   `PidsLimit=256`, rotation des logs Docker bornée (`10m × 5`), RAM et CPU bornés par
-   `MAX_MEMORY_MB` et `MAX_CPUS`. Seul un volume Docker nommé dédié (`cicada_mod_data_<code>`
-   monté sur `/module/data`) est autorisé si l'image déclare `org.cicada.module.storage="volume"`.
-5. Vérification obligatoire que l'image porte le label `org.cicada.module.code`.
+   `Binds` hôte, jamais de `PortBindings`, `ReadonlyRootfs=True` (`Tmpfs` borné),
+   `CapDrop=['ALL']`, `no-new-privileges:true`, `PidsLimit=256`, rotation des logs
+   Docker bornée (`10m × 5`), RAM et CPU bornés par `MAX_MEMORY_MB` et `MAX_CPUS`.
+   Seul un volume Docker nommé dédié (`cicada_mod_data_<code>` monté sur `/module/data`)
+   est autorisé si l'image déclare `org.cicada.module.storage="volume"`.
+5. Vérification obligatoire que l'image porte `org.cicada.module.code == <code>`
+   et déclare un utilisateur d'exécution **non-root** (`Config.User`).
+6. Isolation réseau L2/L3 : chaque module est attaché à son propre réseau interne
+   `cicada_mod_net_<code>` (`Internal=True`, sans accès Internet sortant ni visibilité
+   sur `redis`, `frontend`, `celery` ou les autres `cicada_mod_*`), où seul `cicada_web`
+   (et `cicada_db` uniquement si `database="postgres"`) est connecté.
 """
 from __future__ import annotations
 
 import hmac
 import http.client
+import ipaddress
 import json
 import os
 import re
 import socket
 import struct
+import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import parse_qs, quote, urlparse
@@ -48,6 +57,11 @@ PORT = int(os.environ.get('PORT', '9090'))
 DOCKER_SOCKET = os.environ.get('DOCKER_SOCKET', '/var/run/docker.sock')
 AGENT_TOKEN = os.environ.get('CICADA_MODULE_AGENT_TOKEN', '').strip()
 CICADA_DOCKER_NETWORK = os.environ.get('CICADA_DOCKER_NETWORK', '').strip()
+CICADA_WEB_CONTAINER = os.environ.get('CICADA_WEB_CONTAINER', '').strip()
+CICADA_DB_CONTAINER = os.environ.get('CICADA_DB_CONTAINER', '').strip()
+CICADA_DB_RELAY_CONTAINER = os.environ.get('CICADA_DB_RELAY_CONTAINER', '').strip()
+MODULES_SUBNET_POOL = os.environ.get('MODULES_SUBNET_POOL', '10.247.0.0/16').strip()
+ALLOW_MODULE_EGRESS = os.environ.get('ALLOW_MODULE_EGRESS', 'false').strip().lower() in ('1', 'true', 'yes', 'oui')
 ALLOW_LOCAL_IMAGES = os.environ.get('ALLOW_LOCAL_IMAGES', 'false').strip().lower() in ('1', 'true', 'yes', 'oui')
 ALLOWED_REGISTRIES = tuple(
     p.strip().rstrip('/') + '/'
@@ -64,6 +78,7 @@ PIDS_LIMIT = max(64, int(os.environ.get('PIDS_LIMIT', '256')))
 
 LABEL_PREFIX = 'org.cicada.module.'
 CONTAINER_PREFIX = 'cicada_mod_'
+MODULE_NET_PREFIX = 'cicada_mod_net_'
 VOLUME_PREFIX = 'cicada_mod_data_'
 MODULE_DATA_TARGET = '/module/data'
 LOG_CONFIG = {
@@ -74,12 +89,16 @@ LOG_CONFIG = {
     },
 }
 RE_CONTAINER_NAME = re.compile(r'^cicada_mod_[a-z][a-z0-9_-]{1,49}$')
+RE_VOLUME_NAME = re.compile(r'^cicada_mod_data_[a-z][a-z0-9_-]{1,49}$')
 RE_CODE_MODULE = re.compile(r'^[a-z][a-z0-9_-]{1,49}$')
 RE_IMAGE_REF = re.compile(r'^[a-zA-Z0-9][a-zA-Z0-9._/:@-]{0,250}$')
 RE_MEMORY_LABEL = re.compile(r'^(\d+(?:\.\d+)?)\s*([mMgG])?[bBoO]?$')
 ALLOWED_ENV_PREFIXES = ('CICADA_', 'MODULE_DB_', 'DATABASE_URL=', 'PORT=')
 MAX_BODY_BYTES = 64 * 1024
+VOLUME_DF_CACHE_TTL_S = 60.0
 _CACHED_NETWORK: str | None = None
+_VOLUME_DF_CACHE: tuple[dict[str, int], float] = ({}, 0.0)
+_VOLUME_DF_LOCK = threading.Lock()
 
 
 class AgentError(Exception):
@@ -152,6 +171,50 @@ def valider_nom_conteneur(name: str) -> str:
     return clean
 
 
+def valider_nom_volume(name: str) -> str:
+    clean = (name or '').strip()
+    if not RE_VOLUME_NAME.match(clean):
+        raise AgentError(
+            f"Opération refusée : seul le préfixe « {VOLUME_PREFIX} » est autorisé.",
+            status_code=403,
+        )
+    return clean
+
+
+def handle_volume_usage(name: str) -> dict[str, Any]:
+    """Retourne la taille disque (en octets) d'un volume `cicada_mod_data_*` via `/system/df` (caché 60 s)."""
+    global _VOLUME_DF_CACHE
+    clean = valider_nom_volume(name)
+    now = time.monotonic()
+    with _VOLUME_DF_LOCK:
+        cached_map, expires_at = _VOLUME_DF_CACHE
+        if now < expires_at:
+            size = cached_map.get(clean)
+            return {'volume_name': clean, 'exists': size is not None, 'size_bytes': size}
+
+    st, data = docker_json('GET', '/system/df?type=volume', timeout=15)
+    if st != 200 or not isinstance(data, dict):
+        raise AgentError('Impossible de mesurer la taille des volumes Docker.', status_code=502)
+
+    sizes: dict[str, int] = {}
+    for vol in data.get('Volumes') or []:
+        if not isinstance(vol, dict):
+            continue
+        vname = str(vol.get('Name') or '')
+        if not RE_VOLUME_NAME.match(vname):
+            continue
+        usage = vol.get('UsageData') or {}
+        raw_size = usage.get('Size')
+        if isinstance(raw_size, (int, float)) and raw_size >= 0:
+            sizes[vname] = int(raw_size)
+
+    with _VOLUME_DF_LOCK:
+        _VOLUME_DF_CACHE = (sizes, time.monotonic() + VOLUME_DF_CACHE_TTL_S)
+
+    size = sizes.get(clean)
+    return {'volume_name': clean, 'exists': size is not None, 'size_bytes': size}
+
+
 def valider_image_ref(image_ref: str, *, require_allowlist: bool = False) -> str:
     ref = (image_ref or '').strip()
     if not ref or not RE_IMAGE_REF.match(ref) or '..' in ref:
@@ -201,6 +264,178 @@ def filtrer_env(env_list: Any) -> list[str]:
         if any(s.startswith(pref) for pref in ALLOWED_ENV_PREFIXES):
             out.append(s[:1024])
     return out
+
+
+def normaliser_code_label(valeur: str) -> str:
+    code = re.sub(r'[^a-z0-9_-]+', '_', (valeur or '').lower().strip()).strip('_-')
+    return code[:50]
+
+
+def est_utilisateur_non_root(user_spec: str) -> bool:
+    """Refuse un `Config.User` vide, `0` ou `root` (avec ou sans `:gid`)."""
+    raw = str(user_spec or '').strip()
+    if not raw:
+        return False
+    uid_part = raw.split(':', 1)[0].strip().lower()
+    return uid_part not in ('', '0', 'root')
+
+
+def nom_reseau_module(code: str) -> str:
+    return f'{MODULE_NET_PREFIX}{code}'
+
+
+def trouver_conteneur_noyau(service: str, candidats: tuple[str, ...]) -> str | None:
+    """Identifie le conteneur actif d'un service noyau (`web` ou `db`) à raccorder au module."""
+    for nom in candidats:
+        clean = (nom or '').strip()
+        if not clean:
+            continue
+        st, data = docker_json('GET', f'/containers/{quote(clean, safe="")}/json', timeout=3)
+        if st == 200 and isinstance(data, dict) and (data.get('State') or {}).get('Running'):
+            return str(data.get('Id') or clean)
+
+    filtres = quote(json.dumps({'label': [f'com.docker.compose.service={service}']}), safe='')
+    st, items = docker_json('GET', f'/containers/json?filters={filtres}', timeout=3)
+    if st == 200 and isinstance(items, list):
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            noms = [str(n).lstrip('/') for n in (item.get('Names') or [])]
+            if any('hub' in n for n in noms):
+                continue
+            cid = str(item.get('Id') or '')
+            if cid:
+                return cid
+    return None
+
+
+def _allouer_sous_reseau_module() -> str | None:
+    """Choisit un sous-réseau `/28` libre dans `MODULES_SUBNET_POOL` pour éviter la limite IPAM Docker."""
+    if not MODULES_SUBNET_POOL:
+        return None
+    try:
+        pool = ipaddress.ip_network(MODULES_SUBNET_POOL, strict=False)
+    except ValueError:
+        return None
+    if pool.version != 4 or pool.prefixlen >= 28:
+        return None
+
+    utilises: list[ipaddress.IPv4Network] = []
+    st, nets = docker_json('GET', '/networks', timeout=3)
+    if st == 200 and isinstance(nets, list):
+        for net in nets:
+            if not isinstance(net, dict):
+                continue
+            configs = ((net.get('IPAM') or {}).get('Config')) or []
+            for cfg in configs:
+                if isinstance(cfg, dict) and cfg.get('Subnet'):
+                    try:
+                        parsed = ipaddress.ip_network(str(cfg['Subnet']), strict=False)
+                        if isinstance(parsed, ipaddress.IPv4Network):
+                            utilises.append(parsed)
+                    except ValueError:
+                        continue
+
+    for candidat in pool.subnets(new_prefix=28):
+        if not any(candidat.overlaps(existant) for existant in utilises):
+            return str(candidat)
+    return None
+
+
+def _connecter_au_reseau_module(net_name: str, container_id: str, alias: str) -> None:
+    encoded_net = quote(net_name, safe='')
+    st, data = docker_json(
+        'POST',
+        f'/networks/{encoded_net}/connect',
+        body={
+            'Container': container_id,
+            'EndpointConfig': {'Aliases': [alias]},
+        },
+        timeout=5,
+    )
+    if st in (200, 201, 204):
+        return
+    msg = str(data.get('message') if isinstance(data, dict) else '').lower()
+    if st in (403, 409) or 'already exists' in msg:
+        return
+    raise AgentError(f"Impossible de raccorder le service « {alias} » au réseau du module : {msg}", status_code=502)
+
+
+def preparer_reseau_module(code: str, *, needs_db: bool) -> tuple[str, bool]:
+    """
+    Crée (si absent) le réseau dédié `cicada_mod_net_<code>` et y raccorde uniquement
+    `cicada_web` (et `cicada_db` si `needs_db=True`).
+    Retourne `(nom_reseau, is_internal)`.
+    """
+    net_name = nom_reseau_module(code)
+    web_cid = trouver_conteneur_noyau('web', (CICADA_WEB_CONTAINER, 'cicada_prod_web', 'cicada_web'))
+    db_cid = trouver_conteneur_noyau('db', (CICADA_DB_CONTAINER, 'cicada_prod_db', 'cicada_db')) if needs_db else None
+    relay_cid = (
+        trouver_conteneur_noyau(
+            'module-db-relay',
+            (CICADA_DB_RELAY_CONTAINER, 'cicada_prod_module_db_relay', 'cicada_module_db_relay'),
+        )
+        if needs_db and db_cid is None
+        else None
+    )
+    db_target_cid = db_cid or relay_cid
+
+    # Internet coupé (`Internal: True`) tant que la base est joignable en interne (conteneur `db`
+    # ou relais TCP cloisonné `module-db-relay` pour les bases PostgreSQL externes).
+    is_internal = (not ALLOW_MODULE_EGRESS) and not (needs_db and db_target_cid is None)
+
+    encoded_net = quote(net_name, safe='')
+    st, net_info = docker_json('GET', f'/networks/{encoded_net}', timeout=3)
+    if st != 200 or not isinstance(net_info, dict):
+        base_body: dict[str, Any] = {
+            'Name': net_name,
+            'Driver': 'bridge',
+            'CheckDuplicate': True,
+            'Internal': is_internal,
+            'Attachable': False,
+            'Labels': {
+                'org.cicada.managed': 'true',
+                'org.cicada.module.code': code,
+            },
+        }
+        subnet = _allouer_sous_reseau_module()
+        create_body = dict(base_body)
+        if subnet:
+            create_body['IPAM'] = {'Driver': 'default', 'Config': [{'Subnet': subnet}]}
+        cst, cdata = docker_json('POST', '/networks/create', body=create_body, timeout=10)
+        if cst != 201 and subnet:
+            # Repli sur l'IPAM automatique Docker en cas de collision de plage
+            cst, cdata = docker_json('POST', '/networks/create', body=base_body, timeout=10)
+        if cst not in (201, 409):
+            msg = cdata.get('message') if isinstance(cdata, dict) else 'Création du réseau isolé impossible.'
+            raise AgentError(str(msg), status_code=502)
+
+    if web_cid:
+        _connecter_au_reseau_module(net_name, web_cid, 'web')
+    if needs_db and db_target_cid:
+        _connecter_au_reseau_module(net_name, db_target_cid, 'db')
+    return net_name, is_internal
+
+
+def supprimer_reseau_module(code: str) -> None:
+    """Déconnecte les services noyau et supprime le réseau dédié `cicada_mod_net_<code>`."""
+    if not RE_CODE_MODULE.match(code):
+        return
+    net_name = nom_reseau_module(code)
+    encoded_net = quote(net_name, safe='')
+    st, net_info = docker_json('GET', f'/networks/{encoded_net}', timeout=3)
+    if st != 200 or not isinstance(net_info, dict):
+        return
+    containers = net_info.get('Containers') or {}
+    if isinstance(containers, dict):
+        for cid in list(containers.keys()):
+            docker_json(
+                'POST',
+                f'/networks/{encoded_net}/disconnect',
+                body={'Container': cid, 'Force': True},
+                timeout=5,
+            )
+    docker_request('DELETE', f'/networks/{encoded_net}', timeout=5)
 
 
 def detecter_reseau() -> str | None:
@@ -299,6 +534,7 @@ def handle_inspect_image(image_ref: str) -> dict[str, Any]:
         'image_id': (data.get('Id') or '')[:19],
         'labels': cfg.get('Labels') or {},
         'exposed_ports': cfg.get('ExposedPorts') or {},
+        'user': str(cfg.get('User') or '').strip(),
         'size_mb': round((data.get('Size') or 0) / (1024 * 1024), 1),
     }
 
@@ -324,26 +560,56 @@ def handle_start_container(payload: dict[str, Any]) -> dict[str, Any]:
     ref = valider_image_ref(str(payload.get('image_ref') or ''), require_allowlist=False)
     meta = handle_inspect_image(ref)
     labels = meta.get('labels') or {}
-    if not labels.get(f'{LABEL_PREFIX}code'):
+    raw_label_code = str(labels.get(f'{LABEL_PREFIX}code') or '').strip()
+    if not raw_label_code:
         raise AgentError(
             "Image refusée : le label OCI « org.cicada.module.code » est obligatoire pour démarrer un module.",
             status_code=403,
         )
+    label_code = normaliser_code_label(raw_label_code)
+    if label_code != code:
+        raise AgentError(
+            f"Image refusée : le label OCI org.cicada.module.code (« {label_code} ») "
+            f"ne correspond pas au code demandé (« {code} »).",
+            status_code=403,
+        )
+    if not est_utilisateur_non_root(str(meta.get('user') or '')):
+        raise AgentError(
+            "Image refusée : le conteneur du module doit s'exécuter sous un utilisateur non-root "
+            "(directive USER dans le Dockerfile).",
+            status_code=403,
+        )
+
+    needs_db = bool(payload.get('needs_db')) or (
+        str(labels.get(f'{LABEL_PREFIX}database') or '').strip().lower() == 'postgres'
+    )
+    reseau, is_internal = preparer_reseau_module(code, needs_db=needs_db)
 
     encoded = quote(container_name, safe='')
     st, existing = docker_json('GET', f'/containers/{encoded}/json', timeout=5)
     if st == 200 and isinstance(existing, dict):
-        if (existing.get('State') or {}).get('Running'):
+        existing_nets = ((existing.get('NetworkSettings') or {}).get('Networks')) or {}
+        existing_ro = bool((existing.get('HostConfig') or {}).get('ReadonlyRootfs'))
+        if reseau in existing_nets and existing_ro:
+            if (existing.get('State') or {}).get('Running'):
+                return {'container_name': container_name, 'status': 'running'}
+            sst, sdata = docker_json('POST', f'/containers/{encoded}/start', timeout=10)
+            if sst not in (204, 304):
+                raise AgentError(str(sdata.get('message') if isinstance(sdata, dict) else 'Impossible de démarrer.'), 502)
             return {'container_name': container_name, 'status': 'running'}
-        sst, sdata = docker_json('POST', f'/containers/{encoded}/start', timeout=10)
-        if sst not in (204, 304):
-            raise AgentError(str(sdata.get('message') if isinstance(sdata, dict) else 'Impossible de démarrer.'), 502)
-        return {'container_name': container_name, 'status': 'running'}
+        # Ancien conteneur non isolé (sur `cicada_network` ou sans `ReadonlyRootfs`) :
+        # on le recrée proprement sur son réseau dédié en conservant ses volumes/données.
+        docker_json('DELETE', f'/containers/{encoded}?force=true', timeout=10)
 
     memory_mb = borner_memoire_mb(payload.get('memory_mb') or labels.get(f'{LABEL_PREFIX}memory'))
     cpus = borner_cpus(payload.get('cpus') or labels.get(f'{LABEL_PREFIX}cpus'))
     env_list = filtrer_env(payload.get('env'))
-    reseau = detecter_reseau()
+    use_volume = str(labels.get(f'{LABEL_PREFIX}storage') or '').strip().lower() == 'volume'
+    tmpfs_mounts: dict[str, str] = {
+        '/tmp': 'rw,noexec,nosuid,nodev,size=64m',
+    }
+    if not use_volume:
+        tmpfs_mounts[MODULE_DATA_TARGET] = 'rw,noexec,nosuid,nodev,size=16m'
 
     # HostConfig construit 100 % côté agent : aucune option privilégiée / bind hôte / port hôte possible
     host_config: dict[str, Any] = {
@@ -351,20 +617,23 @@ def handle_start_container(payload: dict[str, Any]) -> dict[str, Any]:
         'NanoCpus': int(round(cpus * 1_000_000_000)),
         'PidsLimit': PIDS_LIMIT,
         'Privileged': False,
+        'ReadonlyRootfs': True,
+        'Tmpfs': tmpfs_mounts,
         'CapDrop': ['ALL'],
         'SecurityOpt': ['no-new-privileges:true'],
         'RestartPolicy': {'Name': 'unless-stopped'},
         'LogConfig': LOG_CONFIG,
+        'NetworkMode': reseau,
     }
-    if str(labels.get(f'{LABEL_PREFIX}storage') or '').strip().lower() == 'volume':
+    if not is_internal:
+        host_config['ExtraHosts'] = ['host.docker.internal:host-gateway']
+    if use_volume:
         host_config['Mounts'] = [{
             'Type': 'volume',
             'Source': f'{VOLUME_PREFIX}{code}',
             'Target': MODULE_DATA_TARGET,
             'ReadOnly': False,
         }]
-    if reseau:
-        host_config['NetworkMode'] = reseau
 
     create_body = {
         'Image': ref,
@@ -440,6 +709,10 @@ def handle_container_address(name: str, port: int) -> dict[str, str]:
         raise AgentError('Le conteneur du module est actuellement arrêté.', status_code=503)
 
     networks = (data.get('NetworkSettings') or {}).get('Networks') or {}
+    code = clean[len(CONTAINER_PREFIX):]
+    reseau_dedie = nom_reseau_module(code)
+    if reseau_dedie in networks and networks[reseau_dedie].get('IPAddress'):
+        return {'url': f"http://{networks[reseau_dedie]['IPAddress']}:{port}"}
     reseau = detecter_reseau()
     if reseau and reseau in networks and networks[reseau].get('IPAddress'):
         return {'url': f"http://{networks[reseau]['IPAddress']}:{port}"}
@@ -462,6 +735,8 @@ def handle_remove_container(name: str) -> None:
     st, data = docker_json('DELETE', f'/containers/{quote(clean, safe="")}?force=true&v=true', timeout=10)
     if st not in (204, 404):
         raise AgentError(str(data.get('message') if isinstance(data, dict) else 'Suppression impossible.'), status_code=502)
+    code = clean[len(CONTAINER_PREFIX):]
+    supprimer_reseau_module(code)
 
 
 def handle_logs(name: str, lines: int) -> dict[str, str]:
@@ -548,6 +823,10 @@ class AgentHandler(BaseHTTPRequestHandler):
             if m:
                 lines = int((qs.get('lines') or ['80'])[0])
                 self._send_json(handle_logs(m.group(1), lines))
+                return
+            m = re.fullmatch(r'/v1/volumes/([^/]+)/usage', path)
+            if m:
+                self._send_json(handle_volume_usage(m.group(1)))
                 return
             self._send_json({'detail': 'Route inconnue.'}, code=404)
         except AgentError as exc:

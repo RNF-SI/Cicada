@@ -15,7 +15,18 @@ if SECRET_KEY == 'django-insecure-change-me':
 
 # Security settings
 DEBUG = False
-ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', '').split(',')
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get('ALLOWED_HOSTS', '').split(',') if h.strip()]
+if CICADA_MODULES_ORIGIN:
+    from urllib.parse import urlparse as _prod_urlparse
+    _prod_probe = CICADA_MODULES_ORIGIN.replace('{code}', 'wildcard')
+    _prod_mod_host = (_prod_urlparse(_prod_probe).hostname or '').strip()
+    if _prod_mod_host and '*' not in ALLOWED_HOSTS:
+        if '{code}' in CICADA_MODULES_ORIGIN and _prod_mod_host.startswith('wildcard.'):
+            _prod_wildcard = _prod_mod_host[len('wildcard'):]
+            if _prod_wildcard and _prod_wildcard not in ALLOWED_HOSTS:
+                ALLOWED_HOSTS.append(_prod_wildcard)
+        elif _prod_mod_host not in ALLOWED_HOSTS:
+            ALLOWED_HOSTS.append(_prod_mod_host)
 
 # Static files - using WhiteNoise or external CDN
 STATIC_ROOT = '/app/static/'

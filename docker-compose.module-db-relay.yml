@@ -1,0 +1,39 @@
+# Surcouche Compose : relais TCP cloisonné pour base PostgreSQL externe.
+#
+# Usage (déploiement avec base PostgreSQL hors conteneur Docker) :
+#   docker compose -f docker-compose.prod.yml -f docker-compose.module-db-relay.yml up -d
+#
+# Ce relais transmet uniquement TCP 5432 vers ${POSTGRES_HOST}:${POSTGRES_PORT}.
+# `cicada-module-agent` le raccorde sous l'alias `db` au réseau `cicada_mod_net_<code>`
+# de chaque module, qui reste ainsi strictement `Internal: true` (zéro accès Internet).
+
+services:
+  web:
+    environment:
+      - CICADA_MODULE_DB_HOST=db
+      - CICADA_MODULE_DB_PORT=5432
+    depends_on:
+      module-db-relay:
+        condition: service_healthy
+
+  module-db-relay:
+    image: ghcr.io/rnf-si/cicada-module-db-relay:${CICADA_VERSION:-latest}
+    build:
+      context: ./docker/module-db-relay
+      dockerfile: Dockerfile
+    container_name: cicada_prod_module_db_relay
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - TARGET_DB_HOST=${POSTGRES_HOST:?POSTGRES_HOST is required}
+      - TARGET_DB_PORT=${POSTGRES_PORT:-5432}
+      - LISTEN_PORT=5432
+      - MAX_CONNECTIONS=${CICADA_MODULE_DB_RELAY_MAX_CONN:-100}
+    networks:
+      - cicada_network
+    restart: unless-stopped

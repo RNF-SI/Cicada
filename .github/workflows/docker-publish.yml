@@ -10,6 +10,7 @@ env:
   BACKEND_IMAGE: ghcr.io/rnf-si/cicada-backend
   FRONTEND_IMAGE: ghcr.io/rnf-si/cicada-frontend
   HUB_IMAGE: ghcr.io/rnf-si/cicada-hub
+  MODULE_AGENT_IMAGE: ghcr.io/rnf-si/cicada-module-agent
 
 # Jeton du dépôt en lecture seule par défaut (un job qui doit écrire le
 # déclare lui-même).
@@ -100,5 +101,17 @@ jobs:
           tags: |
             ${{ env.HUB_IMAGE }}:${{ steps.version.outputs.version }}
             ${{ env.HUB_IMAGE }}:latest
+          # Image de release construite sans cache partagé (empoisonnement).
+          no-cache: true
+
+      - name: Build and push module-agent
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6
+        with:
+          context: ./docker/module-agent
+          file: ./docker/module-agent/Dockerfile
+          push: true
+          tags: |
+            ${{ env.MODULE_AGENT_IMAGE }}:${{ steps.version.outputs.version }}
+            ${{ env.MODULE_AGENT_IMAGE }}:latest
           # Image de release construite sans cache partagé (empoisonnement).
           no-cache: true

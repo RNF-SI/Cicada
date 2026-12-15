@@ -1,0 +1,28 @@
+# Surcouche Traefik : isolation navigateur stricte par module (sous-domaine wildcard).
+#
+# Active le routage `https://<code-module>.modules.<CICADA_DOMAIN>/api/modules/proxy/...`
+# afin que chaque module tiers dispose de sa propre origine navigateur (localStorage,
+# sessionStorage et cookies strictement étanches entre modules).
+#
+# Prérequis dans /var/lib/cicada/.env et DNS :
+#   1. Enregistrement DNS wildcard : `*.modules.<CICADA_DOMAIN> -> IP du serveur`
+#   2. Dans `.env` : `CICADA_MODULES_ORIGIN=https://{code}.modules.<CICADA_DOMAIN>`
+#   3. Certificat TLS wildcard :
+#      - soit via un certresolver DNS-01 Traefik (`CICADA_TRAEFIK_WILDCARD_RESOLVER`),
+#      - soit via un certificat wildcard fourni dans la config dynamique Traefik.
+#
+# Usage :
+#   docker compose -f docker-compose.yml -f docker-compose.traefik.yml \
+#     -f docker-compose.traefik-modules-wildcard.yml --env-file /var/lib/cicada/.env up -d
+
+services:
+  web:
+    labels:
+      - "traefik.http.routers.cicada-modules-proxy.rule=HostRegexp(`^[a-z0-9-]+\\.modules\\.${CICADA_DOMAIN}$`) && PathPrefix(`/api/modules/proxy`)"
+      - "traefik.http.routers.cicada-modules-proxy.priority=110"
+      - "traefik.http.routers.cicada-modules-proxy.entrypoints=websecure"
+      - "traefik.http.routers.cicada-modules-proxy.tls=true"
+      - "traefik.http.routers.cicada-modules-proxy.tls.certresolver=${CICADA_TRAEFIK_WILDCARD_RESOLVER:-letsencrypt}"
+      - "traefik.http.routers.cicada-modules-proxy.tls.domains[0].main=modules.${CICADA_DOMAIN}"
+      - "traefik.http.routers.cicada-modules-proxy.tls.domains[0].sans=*.modules.${CICADA_DOMAIN}"
+      - "traefik.http.routers.cicada-modules-proxy.middlewares=cicada-hsts@docker"

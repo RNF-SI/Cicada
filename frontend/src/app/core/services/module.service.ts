@@ -2,7 +2,7 @@
  * Service pour la gestion des modules applicatifs.
  */
 import { Injectable, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpBackend, HttpClient } from '@angular/common/http';
 import { Observable, tap, map, catchError, of } from 'rxjs';
 
 import {
@@ -22,6 +22,7 @@ import {
 })
 export class ModuleService {
   private readonly http = inject(HttpClient);
+  private readonly rawHttp = new HttpClient(inject(HttpBackend));
   private readonly apiUrl = '/api/modules';
 
   // Cache des modules accessibles
@@ -141,6 +142,18 @@ export class ModuleService {
    */
   launchModuleSession(moduleId: number): Observable<ModuleLaunchSessionResponse> {
     return this.http.post<ModuleLaunchSessionResponse>(`${this.apiUrl}/${moduleId}/launch-session/`, {});
+  }
+
+  /**
+   * Échange le ticket éphémère à usage unique contre un cookie HttpOnly host-only
+   * sur l'origine dédiée des modules (sans passer par l'intercepteur JWT).
+   */
+  bootstrapModuleCookie(bootstrapUrl: string, ticket: string): Observable<void> {
+    return this.rawHttp.post<void>(
+      bootstrapUrl,
+      { ticket },
+      { withCredentials: true }
+    );
   }
 
   /**

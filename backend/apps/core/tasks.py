@@ -88,3 +88,62 @@ def count_error_logs() -> dict:
         'unacknowledged': unacknowledged,
         'by_level': by_level,
     }
+
+
+@shared_task(name='core.surveiller_stockage_modules')
+def surveiller_stockage_modules() -> dict:
+    """
+    Mesure périodiquement l'empreinte disque (schéma PostgreSQL + volume Docker)
+    des modules externes actifs, met à jour le drapeau de quota en cache pour le
+    proxy et journalise un avertissement en cas de dépassement.
+    """
+    from django.core.cache import cache
+    from apps.core.docker_modules import mesurer_stockage_module
+    from apps.core.models import Module
+
+    apps_logger = logging.getLogger('apps')
+    resultats = []
+    depassements_alerte = 0
+    depassements_quota = 0
+
+    modules = Module.objects.filter(
+        module_type=Module.MODULE_TYPE_DOCKER,
+        is_active=True,
+    )
+    for module in modules:
+        stats = mesurer_stockage_module(module.code)
+        cache.set(
+            f'cicada_mod_quota_exceeded:{module.code}',
+            bool(stats['quota_exceeded']),
+            timeout=4500,
+        )
+        if stats['quota_exceeded']:
+            depassements_quota += 1
+            apps_logger.warning(
+                "Quota de stockage dépassé pour le module Docker « %s » : %.2f Mo >= %d Mo "
+                "(PostgreSQL : %.2f Mo, volume : %s Mo) — écritures proxy bloquées.",
+                module.code,
+                stats['total_size_mb'],
+                stats['quota_mb'],
+                stats['db_size_mb'],
+                stats['volume_size_mb'] if stats['volume_size_mb'] is not None else 'n/a',
+            )
+        elif stats['warn_exceeded']:
+            depassements_alerte += 1
+            apps_logger.warning(
+                "Seuil d'alerte de stockage atteint pour le module Docker « %s » : %.2f Mo >= %d Mo "
+                "(PostgreSQL : %.2f Mo, volume : %s Mo).",
+                module.code,
+                stats['total_size_mb'],
+                stats['warn_mb'],
+                stats['db_size_mb'],
+                stats['volume_size_mb'] if stats['volume_size_mb'] is not None else 'n/a',
+            )
+        resultats.append(stats)
+
+    return {
+        'modules_checked': len(resultats),
+        'warn_exceeded': depassements_alerte,
+        'quota_exceeded': depassements_quota,
+        'items': resultats,
+    }

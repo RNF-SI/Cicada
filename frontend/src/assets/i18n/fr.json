@@ -905,6 +905,12 @@
         },
         "requiresAccessLabel": "Restreindre l'accès sur demande",
         "requiresAccessMention": "Si activé, seuls les utilisateurs autorisés pourront ouvrir ce module.",
+        "accessModeLabel": "Mode de contrôle d'accès",
+        "accessModeHelp": "« Global » bloque l'ouverture du conteneur côté CICADA jusqu'à validation ; « Par ressource » délègue le filtrage fin au module via le pont.",
+        "accessModes": {
+          "module": "Global au module (bloqué par le proxy CICADA — recommandé)",
+          "resource": "Granulaire par ressource (géré dans le module)"
+        },
         "autoStartLabel": "Démarrer le conteneur automatiquement après l'installation",
         "resetBtn": "Réinitialiser",
         "installBtn": "Installer le module",

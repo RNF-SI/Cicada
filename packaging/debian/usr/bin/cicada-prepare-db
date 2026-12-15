@@ -168,8 +168,10 @@ else
         PASSWORD_GENERATED=true
     fi
     pg -v u="$DB_USER" -v p="$DB_PASSWORD" <<'SQL'
-SELECT format('CREATE ROLE %I LOGIN', :'u') WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'u') \gexec
-SELECT format('ALTER ROLE %I WITH LOGIN PASSWORD %L', :'u', :'p') \gexec
+SELECT 'CREATE ROLE cicada_modules NOLOGIN NOINHERIT' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cicada_modules') \gexec
+SELECT format('CREATE ROLE %I LOGIN CREATEROLE', :'u') WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'u') \gexec
+SELECT format('ALTER ROLE %I WITH LOGIN CREATEROLE PASSWORD %L', :'u', :'p') \gexec
+SELECT format('GRANT cicada_modules TO %I WITH ADMIN OPTION', :'u') \gexec
 SQL
     PASSWORD_APPLIED=true
     ok "Compte « $DB_USER » (mot de passe défini)"
@@ -209,7 +211,9 @@ fi
 
 # L'import TaxRef rend unaccent() IMMUTABLE pour son index sans accents : il
 # faut en être propriétaire, ce qu'une extension ne donne jamais d'elle-même.
+# Et révocation explicite de CREATE sur public pour PUBLIC (cloisonnement modules Docker).
 pg -d "$DB_NAME" -v u="$DB_USER" <<'SQL' >/dev/null
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 SELECT format('ALTER FUNCTION public.unaccent(text) OWNER TO %I', :'u') \gexec
 SQL
 ok "Fonction unaccent confiée à $DB_USER"
@@ -237,8 +241,8 @@ if [ ${#CLIENTS[@]} -gt 0 ]; then
             type=hostssl
         fi
         [[ "$client" == */* || "$client" == samehost ]] || client="$client/32"
-        line="$type    $DB_NAME    $DB_USER    $client    scram-sha-256"
-        if grep -qE "^$type[[:space:]]+$DB_NAME[[:space:]]+$DB_USER[[:space:]]+${client//./\\.}[[:space:]]" "$HBA"; then
+        line="$type    $DB_NAME    $DB_USER,+cicada_modules    $client    scram-sha-256"
+        if grep -qE "^$type[[:space:]]+$DB_NAME[[:space:]]+$DB_USER(,\+cicada_modules)?[[:space:]]+${client//./\\.}[[:space:]]" "$HBA"; then
             ok "$client déjà autorisé"
         else
             printf '# CICADA (cicada-prepare-db, %s)\n%s\n' "$(date +%F)" "$line" >> "$HBA"

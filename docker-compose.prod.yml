@@ -102,6 +102,17 @@ services:
       - USERSHUB_DB_PASSWORD=${USERSHUB_DB_PASSWORD:-}
       - USERSHUB_DB_SSLMODE=${USERSHUB_DB_SSLMODE:-prefer}
       - USERSHUB_DB_SSLROOTCERT=${USERSHUB_DB_SSLROOTCERT:-}
+      # --- Modules externes Docker cloisonnés ---
+      - CICADA_MODULE_AGENT_URL=http://module-agent:9090
+      - CICADA_MODULE_AGENT_TOKEN=${CICADA_MODULE_AGENT_TOKEN:?CICADA_MODULE_AGENT_TOKEN is required}
+      - CICADA_MODULES_ORIGIN=${CICADA_MODULES_ORIGIN:-}
+      - CICADA_ALLOWED_MODULE_REGISTRIES=${CICADA_ALLOWED_MODULE_REGISTRIES:-ghcr.io/rnf-si/}
+      - CICADA_MODULE_MAX_MEMORY_MB=${CICADA_MODULE_MAX_MEMORY_MB:-2048}
+      - CICADA_MODULE_MAX_CPUS=${CICADA_MODULE_MAX_CPUS:-2.0}
+      - CICADA_MODULE_MAX_CONCURRENT_REQUESTS=${CICADA_MODULE_MAX_CONCURRENT_REQUESTS:-8}
+      - CICADA_MODULE_PROXY_MAX_STREAM_S=${CICADA_MODULE_PROXY_MAX_STREAM_S:-60}
+      - CICADA_MODULE_STORAGE_WARN_MB=${CICADA_MODULE_STORAGE_WARN_MB:-512}
+      - CICADA_MODULE_MAX_STORAGE_MB=${CICADA_MODULE_MAX_STORAGE_MB:-0}
     volumes:
       - media_files:/app/media
       - static_files:/app/static
@@ -113,8 +124,11 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      module-agent:
+        condition: service_healthy
     networks:
       - cicada_network
+      - module_agent_net
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/')"]
       interval: 30s
@@ -179,6 +193,11 @@ services:
       - CICADA_HUB_READ_TOKEN=${CICADA_HUB_READ_TOKEN:-}
       - CICADA_EXPLORATION_SOURCE=${CICADA_EXPLORATION_SOURCE:-local}
       - CICADA_HUB_PUSH_AUTO=${CICADA_HUB_PUSH_AUTO:-true}
+      # --- Modules externes Docker (surveillance stockage) ---
+      - CICADA_MODULE_AGENT_URL=http://module-agent:9090
+      - CICADA_MODULE_AGENT_TOKEN=${CICADA_MODULE_AGENT_TOKEN:?CICADA_MODULE_AGENT_TOKEN is required}
+      - CICADA_MODULE_STORAGE_WARN_MB=${CICADA_MODULE_STORAGE_WARN_MB:-512}
+      - CICADA_MODULE_MAX_STORAGE_MB=${CICADA_MODULE_MAX_STORAGE_MB:-0}
     volumes:
       - media_files:/app/media
       # #384 — bind-mount des logs sur l'hôte (/var/log/cicada) pour consultation
@@ -193,6 +212,7 @@ services:
         condition: service_healthy
     networks:
       - cicada_network
+      - module_agent_net
     command: ["celery", "-A", "config", "worker", "-l", "info"]
     restart: unless-stopped
 
@@ -235,6 +255,37 @@ services:
     command: ["celery", "-A", "config", "beat", "-l", "info", "--schedule=/app/logs/celerybeat-schedule"]
     restart: unless-stopped
 
+  # Agent Docker cloisonné pour les modules externes (seul à monter docker.sock)
+  module-agent:
+    image: ghcr.io/rnf-si/cicada-module-agent:${CICADA_VERSION:-latest}
+    build:
+      context: ./docker/module-agent
+      dockerfile: Dockerfile
+    container_name: cicada_prod_module_agent
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - PORT=9090
+      - CICADA_MODULE_AGENT_TOKEN=${CICADA_MODULE_AGENT_TOKEN:?CICADA_MODULE_AGENT_TOKEN is required}
+      - ALLOW_LOCAL_IMAGES=false
+      - ALLOWED_REGISTRIES=${CICADA_ALLOWED_MODULE_REGISTRIES:-ghcr.io/rnf-si/}
+      - MAX_MEMORY_MB=${CICADA_MODULE_MAX_MEMORY_MB:-2048}
+      - MAX_CPUS=${CICADA_MODULE_MAX_CPUS:-2.0}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - module_agent_net
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9090/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
 volumes:
   postgres_data:
     driver: local
@@ -250,3 +301,6 @@ volumes:
 networks:
   cicada_network:
     driver: bridge
+  module_agent_net:
+    driver: bridge
+    internal: true

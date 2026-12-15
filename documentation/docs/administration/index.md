@@ -93,4 +93,4 @@ Pour les mainteneurs : tag, images, paquet, dépôt APT, notes de version, CI.
 
 !!! note "Documentation des développeurs"
 
-    Le fonctionnement du code (règles métier, tests, design system, banc multi-instances) est décrit dans le dossier [`docs/`](https://github.com/RNF-SI/Cicada/tree/develop/docs) du dépôt, à partir de `CONTRIBUTING.md`.
+    La création de modules externes et les guides dédiés aux développeurs sont rassemblés dans la partie [Développement](../developpement/index.md). Le fonctionnement interne du code (règles métier, tests, design system, banc multi-instances) est aussi décrit dans le dossier [`docs/`](https://github.com/RNF-SI/Cicada/tree/develop/docs) du dépôt, à partir de `CONTRIBUTING.md`.
