@@ -54,6 +54,8 @@ plans.CorIndicateurNe.id_indicateur -> plans.Indicateur : CASCADE
 plans.CorIndicateurNe.id_ne -> plans.NiveauExigence : CASCADE
 plans.CorIndicateurRa.id_indicateur -> plans.Indicateur : CASCADE
 plans.CorIndicateurRa.id_resultat_attendu -> plans.ResultatAttendu : CASCADE
+plans.CorNeOlt.id_ne -> plans.NiveauExigence : CASCADE  # #963 : le lien part avec le niveau d'exigence
+plans.CorNeOlt.id_olt -> plans.ObjectifLongTerme : CASCADE  # #963 : le lien seul ; le niveau d'exigence reste sous son OLT porteur
 plans.CorOoEnjeu.id_enjeu -> plans.Enjeu : CASCADE
 plans.CorOoEnjeu.id_oo -> plans.ObjectifOperationnel : CASCADE
 plans.CorOoPression.id_oo -> plans.ObjectifOperationnel : CASCADE
