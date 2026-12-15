@@ -229,6 +229,13 @@ export interface FacteurInfluence {
    * répercute partout.
    */
   enjeu_ids?: number[];
+  /**
+   * #953 — Un facteur lié à plusieurs enjeux peut y avoir des pressions
+   * différentes : il est alors servi en plusieurs lignes du même `groupe`
+   * (même intitulé, pressions propres à leurs enjeux). Pour l'utilisateur,
+   * c'est le même facteur : voir `facteur-groupe.ts`.
+   */
+  groupe?: string;
   libelle: string;
   description?: string;
   pressions?: Pression[];
@@ -252,6 +259,8 @@ export interface FacteurInfluenceCreatePayload {
  */
 export interface PressionCreatePayload {
   id_facteur_influence: number;
+  /** #953 — À la création : enjeux du facteur sous lesquels la pression apparaît. */
+  enjeu_ids?: number[];
   id_type_pression?: number;
   /** #929 — Codes PressRef complémentaires (absent : inchangés). */
   types_pression_complementaires?: number[];

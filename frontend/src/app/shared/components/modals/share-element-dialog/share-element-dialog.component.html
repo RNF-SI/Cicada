@@ -178,6 +178,23 @@
       </div>
     }
   </div>
+
+  <!-- #953 — Facteur lié : les pressions qui le suivent sous l'enjeu retenu. -->
+  @if (choixDesPressions()) {
+    <div class="target-picker target-picker--pressions" data-testid="facteur-link-pressions">
+      <span class="target-label">{{ 'enjeux.repartition.facteur.pressionsLiees' | translate }}</span>
+      <p class="dialog-subtitle">{{ 'enjeux.repartition.facteur.pressionsLieesAide' | translate }}</p>
+      <div class="pressions-a-cocher" role="group"
+           [attr.aria-label]="'enjeux.repartition.facteur.pressionsLiees' | translate">
+        @for (pression of data.pressions; track pression.id_pression) {
+          <app-checkbox data-testid="facteur-link-pression"
+                        [label]="pression.libelle"
+                        [checked]="pressionCochee(pression.id_pression)"
+                        (checkedChange)="basculerPression(pression.id_pression, $event)"></app-checkbox>
+        }
+      </div>
+    </div>
+  }
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">

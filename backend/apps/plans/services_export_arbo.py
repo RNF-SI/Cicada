@@ -468,11 +468,13 @@ def _collect_bottom(enjeu, codes, reponses=None):
 
     # Via facteurs → pressions → OO
     # #932 — une pression liée à plusieurs facteurs apparaît sous chacun,
-    # avec la mention « élément lié ».
+    # avec la mention « élément lié ». #953 — comme à l'écran, les lignes d'un
+    # même facteur (pressions propres à certains enjeux) n'en font qu'un.
+    from . import facteur_variantes
     from .models_enjeux import pressions_du_facteur
 
     def libelle_pression(pression):
-        if len(pression.facteur_ids()) > 1:
+        if facteur_variantes.nb_facteurs(pression) > 1:
             return f"{pression.libelle} ({ELEMENT_LIE})"
         return pression.libelle
 
@@ -829,8 +831,9 @@ def _prefetched_enjeux(plan):
             "facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__metriques__score_blocks",
             "facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__operations",
             # #932 — pressions liées au facteur, et facteurs de chaque pression.
-            "facteurs_influence__pressions__cor_facteurs",
-            "facteurs_influence__cor_pressions__id_pression__cor_facteurs",
+            "facteurs_influence__pressions__cor_facteurs__id_facteur_influence",
+            "facteurs_influence__cor_pressions__id_pression__id_facteur_influence",
+            "facteurs_influence__cor_pressions__id_pression__cor_facteurs__id_facteur_influence",
             "facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__type_indicateur",
             "facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__metriques__operations",
             "facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__metriques__score_blocks",

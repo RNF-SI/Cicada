@@ -41,3 +41,58 @@ describe('DeleteFacteurDialogComponent (#730)', () => {
     expect(dialogRef.close).toHaveBeenCalledWith({ action: 'cancel' });
   });
 });
+
+describe('DeleteFacteurDialogComponent — rappel de l’arborescence (#953)', () => {
+  const data: DeleteFacteurDialogData = {
+    libelle: 'Piétinement', enjeuLibelle: 'A', facteurLibelle: 'Pastoralisme', nbEnjeux: 2,
+    cle: 'enjeux.pression.deleteDialog',
+    apercu: {
+      actuel: [
+        { enjeu: 'A', facteur: 'Pastoralisme', pressions: [{ libelle: 'Piétinement' }] },
+        { enjeu: 'B', facteur: 'Pastoralisme', pressions: [{ libelle: 'Piétinement' }] },
+      ],
+      unlink: [
+        { enjeu: 'A', facteur: 'Pastoralisme', pressions: [{ libelle: 'Piétinement', etat: 'retiree' }] },
+        { enjeu: 'B', facteur: 'Pastoralisme', pressions: [{ libelle: 'Piétinement' }] },
+      ],
+      delete: [
+        { enjeu: 'A', facteur: 'Pastoralisme', pressions: [{ libelle: 'Piétinement', etat: 'retiree' }] },
+        { enjeu: 'B', facteur: 'Pastoralisme', pressions: [{ libelle: 'Piétinement', etat: 'retiree' }] },
+      ],
+    },
+  };
+
+  function monter(donnees: DeleteFacteurDialogData) {
+    TestBed.configureTestingModule({
+      imports: [DeleteFacteurDialogComponent, NoopAnimationsModule, TranslateModule.forRoot()],
+      providers: [
+        { provide: MatDialogRef, useValue: { close: jest.fn() } },
+        { provide: MAT_DIALOG_DATA, useValue: donnees },
+      ],
+    });
+    const fixture = TestBed.createComponent(DeleteFacteurDialogComponent);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function retirees(fixture: ComponentFixture<DeleteFacteurDialogComponent>): number {
+    return (fixture.nativeElement as HTMLElement)
+      .querySelectorAll('[data-testid="apercu-propose"] .arbo-apercu__pression--retiree').length;
+  }
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('montre l’arborescence proposée par le choix en cours', () => {
+    const fixture = monter(data);
+    expect(retirees(fixture)).toBe(1);
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('[data-testid="facteur-delete-choice"]')!.click();
+    fixture.detectChanges();
+    expect(retirees(fixture)).toBe(2);
+  });
+
+  it('sans aperçu fourni, le dialogue reste celui du choix seul', () => {
+    const fixture = monter({ libelle: 'Urbanisation', enjeuLibelle: 'Zones humides', nbEnjeux: 2 });
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="suppression-apercus"]')).toBeNull();
+  });
+});

@@ -1,0 +1,37 @@
+@import 'variables';
+
+// Arborescence actuelle et proposée, côte à côte (#953).
+.apercus {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $spacing-lg;
+  margin-top: $spacing-lg;
+  padding-top: $spacing-md;
+  border-top: $border-width solid $gray-light;
+}
+
+@media (max-width: 768px) {
+  .apercus {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.enjeux-a-cocher {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  margin: $spacing-md 0 0;
+}
+
+.dialog-aide {
+  margin: $spacing-sm 0 0;
+  color: $gray-dark;
+  font-size: $font-size-small;
+}
+
+.dialog-erreur {
+  margin: $spacing-sm 0 0;
+  color: $error-color;
+  font-size: $font-size-small;
+  font-weight: $font-weight-semibold;
+}

@@ -124,3 +124,8 @@ plans.0166_completer_oo_directs_versions : RunPython au retour vide
 # métrique reclassées sous l'indicateur de leur première métrique. Le retour
 # garde ce rattachement : c'est l'affichage voulu.
 plans.0171_actions_indicateur_direct_delie : RunPython au retour vide
+# #953 — un groupe propre à chaque facteur d'influence existant (la colonne
+# naît avec la même valeur partout). Le retour retire la colonne : les lignes
+# d'un facteur aux pressions propres à certains enjeux restent, avec leurs
+# pressions liées, comme des facteurs de même intitulé indépendants.
+plans.0173_facteur_groupe : RunPython au retour vide

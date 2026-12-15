@@ -1,0 +1,37 @@
+<section class="arbo-apercu" [attr.aria-label]="titre()">
+  @if (titre()) {
+    <p class="arbo-apercu__titre">{{ titre() }}</p>
+  }
+  @for (ligne of lignes(); track $index) {
+    <div class="arbo-apercu__enjeu" data-testid="apercu-enjeu">
+      <p class="arbo-apercu__enjeu-libelle">{{ ligne.enjeu }}</p>
+      <p class="arbo-apercu__facteur" [class.arbo-apercu__facteur--modifie]="ligne.modifie || ligne.duplique"
+         [class.arbo-apercu__facteur--retire]="ligne.retire">
+        <span class="arbo-apercu__facteur-libelle">{{ ligne.facteur }}</span>
+        @if (ligne.retire) {
+          <span class="arbo-apercu__marque">{{ 'enjeux.repartition.apercu.retire' | translate }}</span>
+        } @else if (ligne.duplique) {
+          <span class="arbo-apercu__marque">{{ 'enjeux.repartition.apercu.duplique' | translate }}</span>
+        } @else if (ligne.modifie) {
+          <span class="arbo-apercu__marque">{{ 'enjeux.repartition.apercu.modifie' | translate }}</span>
+        }
+      </p>
+      <ul class="arbo-apercu__pressions">
+        @for (pression of ligne.pressions; track $index) {
+          <li class="arbo-apercu__pression"
+              [class.arbo-apercu__pression--ajoutee]="pression.etat === 'ajoutee'"
+              [class.arbo-apercu__pression--retiree]="pression.etat === 'retiree'">
+            <span class="arbo-apercu__pression-libelle">{{ pression.libelle }}</span>
+            @if (pression.etat) {
+              <span class="arbo-apercu__marque">{{ ('enjeux.repartition.apercu.' + pression.etat) | translate }}</span>
+            }
+          </li>
+        } @empty {
+          <li class="arbo-apercu__pression arbo-apercu__pression--vide">
+            {{ 'enjeux.repartition.apercu.aucunePression' | translate }}
+          </li>
+        }
+      </ul>
+    </div>
+  }
+</section>

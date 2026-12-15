@@ -5666,6 +5666,43 @@
       "enregistrementRefuse": "L'action n'a pas été enregistrée et le serveur n'a pas donné de motif. Réessayez ; si l'erreur revient, signalez-la au support avec l'heure de l'essai.",
       "enregistrementRefuseReference": "L'action n'a pas été enregistrée et le serveur n'a pas donné de motif. Réessayez ; si l'erreur revient, signalez-la au support avec la référence {{reference}}."
     },
+    "repartition": {
+      "confirmer": "Enregistrer",
+      "apercu": {
+        "actuelle": "Arborescence actuelle",
+        "proposee": "Arborescence proposée",
+        "ajoutee": "ajoutée",
+        "retiree": "retirée",
+        "modifie": "modifié",
+        "duplique": "dupliqué",
+        "retire": "retiré",
+        "aucunePression": "Aucune pression"
+      },
+      "pression": {
+        "action": "Enjeux concernés",
+        "title": "Enjeux concernés par cette pression",
+        "subtitle": "« {{pression}} » — cochez les enjeux du facteur d'influence « {{facteur}} » sous lesquels cette pression doit apparaître.",
+        "aide": "C'est la même pression sous chaque enjeu coché : ses objectifs opérationnels et ses actions ne sont pas copiés. Le facteur d'influence garde son intitulé sous tous ses enjeux.",
+        "aucunEnjeu": "Cochez au moins un enjeu. Pour retirer la pression de tous les enjeux, supprimez-la.",
+        "success": "Enjeux de la pression mis à jour.",
+        "error": "Erreur lors de la mise à jour des enjeux de la pression.",
+        "partielle": "Sous {{count}} des {{total}} enjeux du facteur",
+        "partielleTooltip": "Cette pression n'apparaît pas sous tous les enjeux de son facteur d'influence. Elle apparaît sous : {{enjeux}}.",
+        "nouvelle": "Enjeux concernés",
+        "nouvelleAide": "Ce facteur d'influence est lié à plusieurs enjeux. Cochez ceux sous lesquels la nouvelle pression doit apparaître."
+      },
+      "facteur": {
+        "title": "Modifier un facteur d'influence lié",
+        "subtitle": "Le facteur d'influence « {{libelle}} » est lié à {{count}} enjeux. Que souhaitez-vous faire ?",
+        "memeLabel": "Garder le même facteur d'influence",
+        "memeDescription": "La modification s'applique sous ses {{count}} enjeux.",
+        "dupliquerLabel": "Le dupliquer pour l'enjeu « {{enjeu}} »",
+        "dupliquerDescription": "Sous cet enjeu, il devient un facteur d'influence à part, que vous modifiez sans toucher aux autres enjeux. Ses pressions ne sont pas copiées : ce sont les mêmes.",
+        "dupliquerSuccess": "Facteur d'influence dupliqué pour cet enjeu.",
+        "pressionsLiees": "Pressions qui suivent le facteur d'influence",
+        "pressionsLieesAide": "Décochez les pressions qui ne concernent pas cet enjeu. Vous pourrez ensuite en ajouter d'autres, propres à cet enjeu."
+      }
+    },
     "share": {
       "linkOption": "Lier",
       "copyOption": "Copier",
@@ -5678,7 +5715,7 @@
       "facteur": {
         "title": "Partager ou copier ce facteur d'influence",
         "subtitle": "« {{label}} » — choisissez de le lier à un autre enjeu (élément unique partagé) ou d'en créer une copie indépendante.",
-        "linkDescription": "Le facteur reste UN SEUL élément, affiché sous plusieurs enjeux. Toute modification (nom, pressions, objectifs, actions…) se répercute partout.",
+        "linkDescription": "Le facteur reste UN SEUL élément, affiché sous plusieurs enjeux, avec le même intitulé. Vous choisissez les pressions qui le suivent : ce sont les mêmes pressions sous chaque enjeu, pas des copies.",
         "copyDescription": "Crée un duplicata indépendant du facteur et de tout son sous-arbre, rattaché à l'enjeu choisi. Modifiable séparément, sans impacter l'original.",
         "targetLabel": "Enjeu de destination",
         "noTarget": "Aucun autre enjeu disponible dans ce plan.",
@@ -5760,7 +5797,7 @@
         "copyError": "Erreur lors de la copie de l'action.",
         "sharedBadge": "Liée à plusieurs métriques"
       },
-      "sharedBannerFacteur": "Ce facteur est partagé entre {{count}} enjeux. Toute modification s'applique partout.",
+      "sharedBannerFacteur": "Ce facteur est partagé entre {{count}} enjeux. Son intitulé est le même partout ; ses pressions peuvent différer d'un enjeu à l'autre.",
       "sharedBannerOo": "Cet objectif est partagé entre {{count}} enjeux. Toute modification s'applique partout.",
       "indicateurEtat": {
         "title": "Partager cet indicateur d'état",
@@ -5866,15 +5903,15 @@
       "pressrefComplementairesShort": "Codes complémentaires :",
       "pressrefDefinition": "DÉFINITION PRESSREF",
       "pressrefExamples": "EXEMPLES EN AIRES PROTÉGÉES",
-      "unlinkSuccess": "Pression retirée de ce facteur d'influence",
+      "unlinkSuccess": "Pression retirée de cet endroit",
       "deleteDialog": {
         "title": "Supprimer la pression",
-        "subtitle": "La pression « {{libelle}} » est liée à {{count}} facteurs d'influence. Que souhaitez-vous faire ?",
-        "unlinkLabel": "La retirer du facteur « {{enjeu}} » seulement",
-        "unlinkDescription": "La pression et ses objectifs opérationnels restent sous les autres facteurs d'influence.",
-        "deleteLabel": "La supprimer de tous les facteurs ({{count}})",
-        "deleteDescription": "La pression est supprimée définitivement, avec ses objectifs opérationnels, sous chacun des facteurs.",
-        "confirmUnlink": "Retirer de ce facteur",
+        "subtitle": "La pression « {{libelle}} » apparaît à {{count}} endroits de l'arborescence. Que souhaitez-vous faire ?",
+        "unlinkLabel": "La retirer du facteur « {{facteur}} » sous l'enjeu « {{enjeu}} » seulement",
+        "unlinkDescription": "La pression et ses objectifs opérationnels restent aux autres endroits.",
+        "deleteLabel": "La supprimer partout ({{count}} endroits)",
+        "deleteDescription": "La pression est supprimée définitivement, avec ses objectifs opérationnels, sous tous ses enjeux et facteurs d'influence.",
+        "confirmUnlink": "Retirer d'ici",
         "confirmDelete": "Supprimer partout"
       }
     },

@@ -48,6 +48,8 @@ import {
 import { LinkOperationDialogComponent, LinkOperationDialogData, LinkOperationDialogResult } from '../../../../shared/components/modals';
 import {
   DeleteFacteurDialogComponent, DeleteFacteurDialogData, DeleteFacteurDialogResult,
+  FacteurPorteeDialogComponent, FacteurPorteeDialogData, FacteurPorteeDialogResult,
+  PressionEnjeuxDialogComponent, PressionEnjeuxDialogData, PressionEnjeuxDialogResult,
   DeleteOperationDialogComponent, DeleteOperationDialogResult,
 } from '../../../../shared/components/modals';
 import {
@@ -93,6 +95,11 @@ import { ouvrirSiSuppressionRefusee } from '../../../../shared/components/modals
 import { messageErreur, messageErreurApi } from '../../../../shared/utils/erreur-api';
 import { inclusiviteBornes } from '../../../../shared/utils/metrique-bornes';
 import { facteursDeOO, regrouperPressions } from './oo-pressions';
+import {
+  apercuActuel, apercuModification, apercuRepartition, apercuSuppressionFacteur,
+  apercuSuppressionPression, cle as cleFacteur, indexerFacteurs, lignesDeLaPression,
+  lignesDuFacteur, pressionsDuFacteur,
+} from './facteur-groupe';
 
 /** #497/#574 — résultat de l'enregistrement des métriques d'un indicateur. */
 interface BilanMetriques {
@@ -245,6 +252,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
   newFacteurDescription = '';
   newPressionLibelle = '';
   newPressionDescription = '';
+  /** #953 — Enjeux du facteur sous lesquels la nouvelle pression apparaîtra. */
+  newPressionEnjeux = signal<number[]>([]);
   editingFacteurId = signal<number | null>(null);
   editFacteurLibelle = '';
   editFacteurDescription = '';
@@ -1752,11 +1761,13 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     const enjeu = this.selectedEnjeu();
     if (enjeu && this.isFacteurShared(facteur)) {
       this.dialog.open(DeleteFacteurDialogComponent, {
-        width: '520px', maxWidth: '95vw',
+        width: '1100px', maxWidth: '95vw', maxHeight: '90vh',
         data: {
           libelle: facteur.libelle,
           enjeuLibelle: enjeu.intitule_court || enjeu.libelle,
           nbEnjeux: this.facteurEnjeuIds(facteur).length,
+          apercu: apercuSuppressionFacteur(
+            lignesDuFacteur(this.allEnjeuxAndFcr(), facteur), enjeu.id_enjeu),
         } as DeleteFacteurDialogData,
       }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe((result: DeleteFacteurDialogResult | undefined) => {
@@ -1766,7 +1777,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
               'enjeux.facteurInfluence.unlinkSuccess', 'enjeux.messages.deleteError',
             );
           } else if (result?.action === 'delete') {
-            this.performDeleteFacteur(facteur);
+            // #953 — sous tous ses enjeux, y compris là où ses pressions diffèrent.
+            this.performDeleteFacteur(facteur, true);
           }
         });
       return;
@@ -1791,8 +1803,11 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
   }
 
   /** Suppression du facteur et de son sous-arbre, sous tous ses enjeux. */
-  private performDeleteFacteur(facteur: FacteurInfluence): void {
-    this.enjeuService.deleteFacteurInfluence(facteur.id_facteur_influence).subscribe({
+  private performDeleteFacteur(facteur: FacteurInfluence, partout = false): void {
+    const suppression$ = partout
+      ? this.enjeuService.deleteFacteurInfluence(facteur.id_facteur_influence, true)
+      : this.enjeuService.deleteFacteurInfluence(facteur.id_facteur_influence);
+    suppression$.subscribe({
       next: () => {
         this.snackBar.open(
           this.translate.instant('enjeux.facteurInfluence.deleteSuccess'),
@@ -1830,6 +1845,10 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
 
   startAddPression(facteurId: number): void {
     this.addingPressionForFacteur.set(facteurId);
+    // #953 — facteur lié à plusieurs enjeux : l'enjeu affiché est coché, les
+    // autres se cochent à la demande.
+    const affiche = this.selectedEnjeu();
+    this.newPressionEnjeux.set(affiche ? [affiche.id_enjeu] : []);
     this.newPressionLibelle = '';
     this.newPressionDescription = '';
     this.selectedPressref.set(null);
@@ -1877,11 +1896,31 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
 
   parsePressrefDefinition = parseNomenclatureDefinition;
 
+  /** #953 — Enjeux proposés à l'ajout d'une pression sous un facteur lié. */
+  enjeuxDuFacteur(facteur: FacteurInfluence): Enjeu[] {
+    const ids = new Set(this.facteurEnjeuIds(facteur));
+    return this.allEnjeuxAndFcr().filter((e) => ids.has(e.id_enjeu));
+  }
+
+  basculerNewPressionEnjeu(enjeuId: number, coche: boolean): void {
+    this.newPressionEnjeux.update((ids) => (coche
+      ? [...ids.filter((id) => id !== enjeuId), enjeuId]
+      : ids.filter((id) => id !== enjeuId)));
+  }
+
+  /** Vrai quand l'ajout d'une pression ne peut pas être enregistré. */
+  newPressionIncomplete(facteur: FacteurInfluence): boolean {
+    return !this.newPressionLibelle.trim()
+      || (this.isFacteurShared(facteur) && !this.newPressionEnjeux().length);
+  }
+
   savePression(facteur: FacteurInfluence): void {
-    if (!this.newPressionLibelle.trim()) return;
+    if (this.newPressionIncomplete(facteur)) return;
 
     this.unSeulEnvoi('pression', () => this.enjeuService.createPression({
       id_facteur_influence: facteur.id_facteur_influence,
+      // #953 — sous un facteur lié, seuls les enjeux cochés reçoivent la pression.
+      ...(this.isFacteurShared(facteur) ? { enjeu_ids: this.newPressionEnjeux() } : {}),
       id_type_pression: this.selectedPressref()?.id_nomenclature || undefined,
       types_pression_complementaires: this.newPressrefComplementaires(),
       libelle: this.newPressionLibelle.trim(),
@@ -1903,22 +1942,31 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
   }
 
   deletePression(pression: Pression, facteur?: FacteurInfluence): void {
-    // #932 — pression liée à plusieurs facteurs : proposer de la retirer du
-    // seul facteur affiché plutôt que de tout supprimer (comme un facteur, #730).
-    if (facteur && this.isPressionShared(pression)) {
+    // #932, #953 — pression présente à plusieurs endroits (plusieurs facteurs,
+    // ou un facteur lié à plusieurs enjeux) : proposer de la retirer du seul
+    // endroit affiché plutôt que de tout supprimer (comme un facteur, #730).
+    const enjeu = this.selectedEnjeu();
+    // Le plus grand des deux comptes : l'arborescence chargée, ou ce que dit le
+    // serveur des facteurs de la pression.
+    const endroits = Math.max(this.endroitsPression(pression), this.nbFacteursPression(pression));
+    if (facteur && enjeu && endroits > 1) {
       this.dialog.open(DeleteFacteurDialogComponent, {
-        width: '520px', maxWidth: '95vw',
+        width: '1100px', maxWidth: '95vw', maxHeight: '90vh',
         data: {
           libelle: pression.libelle,
-          enjeuLibelle: facteur.libelle,
-          nbEnjeux: this.pressionFacteurIds(pression).length,
+          enjeuLibelle: enjeu.intitule_court || enjeu.libelle,
+          facteurLibelle: facteur.libelle,
+          nbEnjeux: endroits,
           cle: 'enjeux.pression.deleteDialog',
+          apercu: this.apercuSuppressionPression(pression, facteur, enjeu),
         } as DeleteFacteurDialogData,
       }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe((result: DeleteFacteurDialogResult | undefined) => {
           if (result?.action === 'unlink') {
+            // Elle reste sous les autres enjeux de ce facteur, et sous ses autres facteurs.
+            const restants = this.pressionEnjeuIds(pression, facteur).filter((id) => id !== enjeu.id_enjeu);
             this.runShareCall(
-              this.enjeuService.unlinkPressionFromFacteur(pression.id_pression, facteur.id_facteur_influence),
+              this.enjeuService.repartirPression(pression.id_pression, facteur.id_facteur_influence, restants),
               'enjeux.pression.unlinkSuccess', 'enjeux.messages.deleteError',
             );
           } else if (result?.action === 'delete') {
@@ -1944,6 +1992,14 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         this.performDeletePression(pression);
       }
     });
+  }
+
+  /** Rappel de l'arborescence au dialogue de suppression (rien si la pression n'est pas chargée). */
+  private apercuSuppressionPression(pression: Pression, facteur: FacteurInfluence, enjeu: Enjeu) {
+    const lignes = lignesDeLaPression(this.allEnjeuxAndFcr(), pression.id_pression);
+    return lignes.length
+      ? apercuSuppressionPression(lignes, pression.id_pression, enjeu.id_enjeu, facteur)
+      : undefined;
   }
 
   /** Suppression de la pression et de son sous-arbre, sous tous ses facteurs. */
@@ -1973,9 +2029,79 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     return [...this.enjeux(), ...this.fcr()];
   }
 
-  /** #552 — Enjeux sous lesquels un facteur est déjà présent (partage M2M). */
+  /**
+   * #953 — Index de l'arborescence chargée : enjeux de chaque facteur (toutes
+   * ses lignes), endroits de chaque pression. Recalculé à chaque rechargement.
+   */
+  private readonly indexFacteurs = computed(() => indexerFacteurs(this.allEnjeuxAndFcr()));
+
+  /**
+   * #552 — Enjeux sous lesquels un facteur est déjà présent. #953 — toutes ses
+   * lignes comprises : là où ses pressions diffèrent, c'est encore lui.
+   */
   facteurEnjeuIds(facteur: FacteurInfluence): number[] {
-    return facteur.enjeu_ids?.length ? facteur.enjeu_ids : [facteur.id_enjeu];
+    const ids = [...(this.indexFacteurs().enjeuxDuFacteur.get(cleFacteur(facteur)) ?? [])];
+    for (const id of facteur.enjeu_ids || []) {
+      if (!ids.includes(id)) ids.push(id);
+    }
+    return ids.length ? ids : [facteur.id_enjeu];
+  }
+
+  /** #953 — Enjeux de ce facteur sous lesquels la pression apparaît. */
+  pressionEnjeuIds(pression: Pression, facteur: FacteurInfluence): number[] {
+    return this.indexFacteurs().enjeuxDeLaPression.get(pression.id_pression)?.get(cleFacteur(facteur)) ?? [];
+  }
+
+  /** #953 — Nombre d'endroits (un facteur sous un enjeu) où la pression apparaît. */
+  endroitsPression(pression: Pression): number {
+    let total = 0;
+    for (const ou of this.indexFacteurs().enjeuxDeLaPression.get(pression.id_pression)?.values() ?? []) {
+      total += ou.length;
+    }
+    return total;
+  }
+
+  /**
+   * #953 — La pression n'apparaît pas sous tous les enjeux de son facteur :
+   * `{ count, total, enjeux }` pour la mention affichée, sinon `null`.
+   */
+  pressionPartielle(pression: Pression, facteur: FacteurInfluence): { count: number; total: number; enjeux: string } | null {
+    const total = this.facteurEnjeuIds(facteur).length;
+    const presents = new Set(this.pressionEnjeuIds(pression, facteur));
+    if (total < 2 || !presents.size || presents.size >= total) return null;
+    const enjeux = this.allEnjeuxAndFcr()
+      .filter((e) => presents.has(e.id_enjeu))
+      .map((e) => e.intitule_court || e.libelle)
+      .join(' ; ');
+    return { count: presents.size, total, enjeux };
+  }
+
+  /**
+   * #953 — Dialogue « Enjeux concernés » : les enjeux du facteur sous lesquels
+   * la pression apparaît, avec l'arborescence actuelle et proposée.
+   */
+  openPressionEnjeux(pression: Pression, facteur: FacteurInfluence): void {
+    if (!this.canEditPlan()) return;
+    const lignes = lignesDuFacteur(this.allEnjeuxAndFcr(), facteur);
+    this.dialog.open(PressionEnjeuxDialogComponent, {
+      width: '1100px', maxWidth: '95vw', maxHeight: '90vh',
+      data: {
+        pressionLibelle: pression.libelle,
+        facteurLibelle: facteur.libelle,
+        enjeux: lignes.map((l) => ({ id_enjeu: l.enjeu.id_enjeu, libelle: l.enjeu.intitule_court || l.enjeu.libelle })),
+        presents: this.pressionEnjeuIds(pression, facteur),
+        actuel: apercuActuel(lignes),
+        apercu: (enjeuIds: number[]) => apercuRepartition(lignes, pression, enjeuIds),
+        peutToutDecocher: this.nbFacteursPression(pression) > 1,
+      } as PressionEnjeuxDialogData,
+    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((result: PressionEnjeuxDialogResult | undefined) => {
+        if (!result) return;
+        this.runShareCall(
+          this.enjeuService.repartirPression(pression.id_pression, facteur.id_facteur_influence, result.enjeuIds),
+          'enjeux.repartition.pression.success', 'enjeux.repartition.pression.error',
+        );
+      });
   }
 
   /** #552 — Vrai si le facteur est partagé entre plusieurs enjeux. */
@@ -1988,9 +2114,19 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     return pression.facteur_ids?.length ? pression.facteur_ids : [pression.id_facteur_influence];
   }
 
+  /**
+   * #932 — Nombre de facteurs d'influence qui portent la pression. #953 — les
+   * lignes d'un même facteur (pressions propres à certains enjeux) n'en font
+   * qu'un : la pression n'y est pas « liée à plusieurs facteurs ».
+   */
+  nbFacteursPression(pression: Pression): number {
+    const groupes = this.indexFacteurs().groupeDeLaLigne;
+    return new Set(this.pressionFacteurIds(pression).map((id) => groupes.get(id) ?? `facteur-${id}`)).size;
+  }
+
   /** #932 — Vrai si la pression est liée à plusieurs facteurs d'influence. */
   isPressionShared(pression: Pression): boolean {
-    return this.pressionFacteurIds(pression).length > 1;
+    return this.nbFacteursPression(pression) > 1;
   }
 
   /**
@@ -2053,6 +2189,8 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         elementLabel: facteur.libelle,
         mode,
         enjeux: targets,
+        // #953 — en mode « lier », on choisit les pressions qui le suivent.
+        pressions: pressionsDuFacteur(lignesDuFacteur(this.allEnjeuxAndFcr(), facteur)),
       } as ShareElementDialogData,
     });
 
@@ -2062,7 +2200,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         const isCopy = result.mode === 'copy';
         const call$ = isCopy
           ? this.enjeuService.copyFacteurToEnjeu(facteur.id_facteur_influence, result.targetEnjeuId)
-          : this.enjeuService.linkFacteurToEnjeu(facteur.id_facteur_influence, result.targetEnjeuId);
+          : this.enjeuService.linkFacteurToEnjeu(facteur.id_facteur_influence, result.targetEnjeuId, result.pressionIds);
         this.runShareCall(call$, isCopy ? 'enjeux.share.facteur.copySuccess' : 'enjeux.share.facteur.linkSuccess',
           isCopy ? 'enjeux.share.facteur.copyError' : 'enjeux.share.facteur.linkError');
       });
@@ -2624,12 +2762,53 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
     if (!this.editFacteurLibelle.trim()) return;
     const newLibelle = this.editFacteurLibelle.trim();
     const newDescription = this.editFacteurDescription.trim() || undefined;
+    const enjeu = this.selectedEnjeu();
+    const change = newLibelle !== facteur.libelle || (newDescription ?? '') !== (facteur.description ?? '');
 
-    this.enjeuService.updateFacteurInfluence(facteur.id_facteur_influence, {
-      libelle: newLibelle,
-      description: newDescription
-    }).subscribe({
+    // #953 — facteur lié à plusieurs enjeux : le même facteur (modifié
+    // partout), ou un facteur dupliqué pour l'enjeu affiché. Le choix se fait
+    // au vu de l'arborescence actuelle et proposée.
+    if (enjeu && change && this.isFacteurShared(facteur)) {
+      const lignes = lignesDuFacteur(this.allEnjeuxAndFcr(), facteur);
+      const { meme, duplique } = apercuModification(lignes, enjeu.id_enjeu, newLibelle);
+      this.dialog.open(FacteurPorteeDialogComponent, {
+        width: '1100px', maxWidth: '95vw', maxHeight: '90vh',
+        data: {
+          libelle: facteur.libelle,
+          enjeuLibelle: enjeu.intitule_court || enjeu.libelle,
+          nbEnjeux: this.facteurEnjeuIds(facteur).length,
+          actuel: apercuActuel(lignes),
+          meme,
+          duplique,
+        } as FacteurPorteeDialogData,
+      }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((result: FacteurPorteeDialogResult | undefined) => {
+          if (!result) return;
+          if (result.action === 'dupliquer') {
+            this.enjeuService.detacherFacteur(facteur.id_facteur_influence, enjeu.id_enjeu, {
+              libelle: newLibelle, description: newDescription ?? '',
+            }).subscribe({
+              next: () => this.facteurEnregistre('enjeux.repartition.facteur.dupliquerSuccess'),
+              error: (err: unknown) => this.signalerEchec(err, 'enjeux.messages.updateError'),
+            });
+          } else {
+            this.enregistrerFacteur(facteur, newLibelle, newDescription);
+          }
+        });
+      return;
+    }
+    this.enregistrerFacteur(facteur, newLibelle, newDescription);
+  }
+
+  /** Le facteur est modifié : sous tous ses enjeux s'il est lié (#552, #953). */
+  private enregistrerFacteur(facteur: FacteurInfluence, libelle: string, description?: string): void {
+    const lie = this.isFacteurShared(facteur);
+    this.enjeuService.updateFacteurInfluence(facteur.id_facteur_influence, { libelle, description }).subscribe({
       next: () => {
+        if (lie) {
+          this.facteurEnregistre('enjeux.facteurInfluence.updateSuccess');
+          return;
+        }
         this.snackBar.open(
           this.translate.instant('enjeux.facteurInfluence.updateSuccess'),
           this.translate.instant('common.actions.close'),
@@ -2642,7 +2821,7 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
             ...e,
             facteurs_influence: (e.facteurs_influence || []).map(f =>
               f.id_facteur_influence === facteur.id_facteur_influence
-                ? { ...f, libelle: newLibelle, description: newDescription }
+                ? { ...f, libelle, description }
                 : f
             ),
           })));
@@ -2652,6 +2831,17 @@ export class EnjeuxListComponent implements OnInit, OnDestroy {
         this.signalerEchec(err, 'enjeux.messages.updateError');
       }
     });
+  }
+
+  /** Un facteur lié change sous d'autres enjeux que celui affiché : on relit. */
+  private facteurEnregistre(message: string): void {
+    this.snackBar.open(
+      this.translate.instant(message),
+      this.translate.instant('common.actions.close'),
+      { duration: 3000 }
+    );
+    this.cancelEditFacteur();
+    this.loadPlanData(true);
   }
 
   // ============================================

@@ -4,6 +4,7 @@ Modèles pour les Enjeux, FCR (Facteurs Clés de Réussite) et Responsabilités.
 import uuid
 
 from django.contrib.gis.db import models
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
@@ -427,6 +428,18 @@ class FacteurInfluence(models.Model):
         blank=True,
         null=True,
         help_text=_("Description détaillée du facteur d'influence")
+    )
+    # #953 — Un facteur lié à plusieurs enjeux peut y avoir des pressions
+    # différentes. Il est alors porté par plusieurs lignes du même ``groupe``
+    # (une par jeu de pressions), de même intitulé et de même description :
+    # pour l'utilisateur, c'est le même facteur. Toute la règle est dans
+    # ``facteur_variantes.py`` ; ne pas écrire ce champ ailleurs.
+    groupe = models.UUIDField(
+        _("Groupe"),
+        default=uuid.uuid4,
+        editable=False,
+        db_index=True,
+        help_text=_("Lignes d'un même facteur d'influence dont les pressions diffèrent selon l'enjeu (#953)")
     )
 
     # Audit
@@ -1230,6 +1243,18 @@ class CorFacteurEnjeu(models.Model):
 
     def __str__(self):
         return f"Facteur {self.id_facteur_influence_id} ↔ Enjeu {self.id_enjeu_id}"
+
+    def save(self, *args, **kwargs):
+        # #953 — un enjeu ne porte qu'UNE ligne d'un même facteur (groupe) :
+        # deux lignes y afficheraient deux fois le facteur, avec des pressions
+        # différentes. Lier un facteur passe par `facteur_variantes`.
+        if self._state.adding and CorFacteurEnjeu.objects.filter(
+            id_enjeu_id=self.id_enjeu_id,
+            id_facteur_influence__groupe=self.id_facteur_influence.groupe,
+        ).exclude(id_facteur_influence_id=self.id_facteur_influence_id).exists():
+            raise ValidationError(
+                _("Ce facteur d'influence est déjà présent sous cet enjeu."))
+        super().save(*args, **kwargs)
 
 
 class CorOoEnjeu(models.Model):

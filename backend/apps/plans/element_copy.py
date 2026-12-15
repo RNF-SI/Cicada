@@ -20,6 +20,8 @@ le même parti pris que la duplication de plan : les **entités indépendantes d
 plan** (sites, organismes, postes, suivis) sont **conservées par référence**, et
 les **données empiriques** (réalisations) ne sont **pas** copiées.
 """
+import uuid
+
 from django.db import transaction
 
 from .services import PlanDuplicationService
@@ -166,7 +168,9 @@ class ElementCopyService:
         from django.db.models import Max
 
         dup = PlanDuplicationService._dup
-        new_fi = dup(old_facteur, user)
+        # #953 — une copie est un autre facteur : elle ne suit plus les
+        # modifications de l'original (autre groupe).
+        new_fi = dup(old_facteur, user, groupe=uuid.uuid4())
         new_fi.save()
 
         max_ordre = CorFacteurEnjeu.objects.filter(

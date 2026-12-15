@@ -27,7 +27,8 @@ from apps.users.models import Site
 from .serializers_enjeux import (
     EnjeuListSerializer, EnjeuDetailSerializer, EnjeuCreateSerializer,
     FacteurInfluenceSerializer, FacteurInfluenceListSerializer, FacteurInfluenceCreateSerializer,
-    PressionSerializer, PressionCreateSerializer,
+    FacteurDetacherSerializer,
+    PressionSerializer, PressionCreateSerializer, PressionRepartirSerializer,
     ObjectifLongTermeSerializer, ObjectifLongTermeListSerializer, ObjectifLongTermeCreateSerializer,
     NiveauExigenceSerializer, NiveauExigenceCreateSerializer,
     ObjectifOperationnelSerializer, ObjectifOperationnelListSerializer, ObjectifOperationnelCreateSerializer,
@@ -38,6 +39,7 @@ from .serializers_enjeux import (
 from apps.users.permissions import IsReferent, IsSuperAdmin, IsAdminOrganisme
 from .permissions import CanModifyOnlyDraftPlan, IsReferentOrReadOnly, PeutEcrireLePlan, PeutGererLeSite
 from .access import assert_plan_access, plan_scope_q, scope_by_plan
+from . import facteur_variantes
 from .exploration import LectureExplorationMixin
 from .suivi_porte import (
     SuppressionSansPerteDeSuiviMixin, confirmation_donnee, refuser_si_suivi,
@@ -665,6 +667,13 @@ class ResponsabiliteViewSet(viewsets.ModelViewSet):
         })
 
 
+def _liste_d_entiers(valeur):
+    """Vrai pour une liste d'identifiants (entiers, ou chaînes de chiffres)."""
+    return isinstance(valeur, (list, tuple)) and all(
+        isinstance(v, int) and not isinstance(v, bool) or (isinstance(v, str) and v.isdigit())
+        for v in valeur)
+
+
 class FacteurInfluenceViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin, viewsets.ModelViewSet):
     """
     ViewSet pour les Facteurs d'Influence.
@@ -728,8 +737,23 @@ class FacteurInfluenceViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorati
     def perform_create(self, serializer):
         serializer.save(id_utilisateur_ajout=self.request.user)
 
+    @transaction.atomic
     def perform_update(self, serializer):
-        serializer.save(id_utilisateur_maj=self.request.user)
+        # #953 — c'est le même facteur sous tous ses enjeux : ses autres lignes
+        # (pressions propres à certains enjeux) prennent la modification.
+        facteur_variantes.propager(serializer.save(id_utilisateur_maj=self.request.user))
+
+    @extend_schema(parameters=[OpenApiParameter(
+        'variantes', OpenApiTypes.BOOL, OpenApiParameter.QUERY,
+        description="#953 — `1` : supprime le facteur sous tous ses enjeux, y compris "
+                    "là où ses pressions diffèrent. Sans lui, seule cette ligne part.")])
+    def destroy(self, request, *args, **kwargs):
+        if request.query_params.get('variantes') not in ('1', 'true'):
+            return super().destroy(request, *args, **kwargs)
+        # Tout ou rien : un refus (suivi emporté, #829) annule le regroupement.
+        with transaction.atomic():
+            self.perform_destroy(facteur_variantes.regrouper(self.get_object()))
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @staticmethod
     def _assert_draft_or_403(plan):
@@ -812,7 +836,11 @@ class FacteurInfluenceViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorati
         """
         #552 — Rattache (partage) ce facteur à un enjeu supplémentaire.
 
-        POST /api/plans/facteurs-influence/{id}/link/  body: { "enjeu_id": <int> }
+        POST /api/plans/facteurs-influence/{id}/link/
+        body: { "enjeu_id": <int>, "pression_ids": [<int>, ...] }
+        `pression_ids` (#953, facultatif) : les pressions du facteur qui le
+        suivent sous cet enjeu ; absent, toutes. Le facteur garde son intitulé
+        sous chaque enjeu, seules ses pressions diffèrent.
         Contraintes : même plan que le facteur, plan en brouillon.
         """
         facteur = self.get_object()
@@ -832,17 +860,50 @@ class FacteurInfluenceViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorati
         if blocked:
             return blocked
 
-        max_ordre = CorFacteurEnjeu.objects.filter(id_enjeu=enjeu).aggregate(m=Max('ordre'))['m']
-        CorFacteurEnjeu.objects.get_or_create(
-            id_facteur_influence=facteur, id_enjeu=enjeu,
-            defaults={'ordre': (max_ordre + 1) if max_ordre is not None else 0},
-        )
+        # #953 — `pression_ids` : les pressions du facteur qui le suivent sous
+        # cet enjeu (absent : toutes).
+        pression_ids = request.data.get('pression_ids')
+        if pression_ids is not None and not _liste_d_entiers(pression_ids):
+            return Response({'detail': "pression_ids : liste d'identifiants attendue."},
+                            status=status.HTTP_400_BAD_REQUEST)
+        try:
+            facteur = facteur_variantes.lier_a_un_enjeu(facteur, enjeu, request.user, pression_ids)
+        except facteur_variantes.RepartitionRefusee as refus:
+            return Response({'detail': str(refus)}, status=status.HTTP_400_BAD_REQUEST)
         facteur.id_utilisateur_maj = request.user
         facteur.save(update_fields=['id_utilisateur_maj', 'date_maj'])
         return Response(
-            FacteurInfluenceSerializer(facteur, context=self.get_serializer_context()).data,
+            FacteurInfluenceSerializer(
+                self.get_queryset().get(pk=facteur.pk), context=self.get_serializer_context()).data,
             status=status.HTTP_200_OK,
         )
+
+    @extend_schema(request=FacteurDetacherSerializer, responses=FacteurInfluenceSerializer)
+    @action(detail=True, methods=['post'], url_path='detacher')
+    def detacher(self, request, pk=None):
+        """
+        #953 — « Dupliquer pour cet enjeu » : sous `enjeu_id`, ce facteur devient
+        un facteur à part, qui prend l'intitulé et la description reçus. Les
+        autres enjeux gardent le facteur d'origine. Les pressions ne sont pas
+        copiées : ce sont les mêmes, liées au facteur dupliqué.
+
+        POST /api/plans/facteurs-influence/{id}/detacher/
+        body: { "enjeu_id": <int>, "libelle": "...", "description": "..." }
+        """
+        facteur = self.get_object()
+        blocked = self._assert_draft_or_403(facteur.get_plan_de_gestion())
+        if blocked:
+            return blocked
+        donnees = FacteurDetacherSerializer(data=request.data)
+        donnees.is_valid(raise_exception=True)
+        champs = dict(donnees.validated_data)
+        try:
+            nouveau = facteur_variantes.detacher(
+                facteur, champs.pop('enjeu_id'), request.user, **champs)
+        except facteur_variantes.RepartitionRefusee as refus:
+            return Response({'detail': str(refus)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(FacteurInfluenceSerializer(
+            self.get_queryset().get(pk=nouveau.pk), context=self.get_serializer_context()).data)
 
     @action(detail=True, methods=['post'], url_path='copy')
     def copy(self, request, pk=None):
@@ -1189,6 +1250,9 @@ class PressionViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin,
                 id_pression=pression, id_facteur_influence=facteur,
                 defaults={'ordre': dernier + 1},
             )
+            # #953 — liée à une autre ligne du même facteur, les deux lignes
+            # peuvent porter les mêmes pressions : elles n'en font qu'une.
+            facteur_variantes.fusionner(facteur.groupe)
         pression.id_utilisateur_maj = request.user
         pression.save(update_fields=['id_utilisateur_maj', 'date_maj'])
         return self._rendu(pression)
@@ -1229,20 +1293,40 @@ class PressionViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin,
             return refus
 
         with transaction.atomic():
-            liens = CorPressionFacteur.objects.filter(id_pression=pression).order_by('ordre', 'pk')
-            if facteur_id != pression.id_facteur_influence_id:
-                liens.filter(id_facteur_influence_id=facteur_id).delete()
-            else:
-                suivant = liens.first()
-                if suivant is None:
-                    # Dernier facteur : la pression part, avec les mêmes
-                    # garde-fous qu'une suppression (#829, #919).
-                    return self.destroy(request, pk=pk)
-                pression.id_facteur_influence_id = suivant.id_facteur_influence_id
-                pression.ordre = suivant.ordre
-                suivant.delete()
+            if not facteur_variantes.retirer(pression, facteur_id):
+                # Dernier facteur : la pression part, avec les mêmes
+                # garde-fous qu'une suppression (#829, #919).
+                return self.destroy(request, pk=pk)
+            groupe = FacteurInfluence.objects.filter(pk=facteur_id).values_list('groupe', flat=True).first()
+            if groupe is not None:
+                facteur_variantes.fusionner(groupe)  # #953
             pression.id_utilisateur_maj = request.user
-            pression.save(update_fields=['id_facteur_influence', 'ordre', 'id_utilisateur_maj', 'date_maj'])
+            pression.save(update_fields=['id_utilisateur_maj', 'date_maj'])
+        return self._rendu(pression)
+
+    @extend_schema(request=PressionRepartirSerializer, responses=PressionSerializer)
+    @action(detail=True, methods=['post'], url_path='repartir')
+    def repartir(self, request, pk=None):
+        """
+        #953 — Enjeux sous lesquels cette pression apparaît, parmi ceux du
+        facteur `facteur_id`. C'est la même pression partout (mêmes objectifs
+        opérationnels, mêmes actions) ; le facteur garde son intitulé sous
+        chaque enjeu, seules ses pressions diffèrent.
+
+        POST /api/plans/pressions/{id}/repartir/
+        body: { "facteur_id": <int>, "enjeu_ids": [<int>, ...] }
+        """
+        pression = self.get_object()
+        facteur, refus = self._facteur_cible(request, pression, 'répartie')
+        if refus:
+            return refus
+        donnees = PressionRepartirSerializer(data=request.data)
+        donnees.is_valid(raise_exception=True)
+        try:
+            facteur_variantes.repartir(
+                pression, facteur, donnees.validated_data['enjeu_ids'], request.user)
+        except facteur_variantes.RepartitionRefusee as refus:
+            return Response({'detail': str(refus)}, status=status.HTTP_400_BAD_REQUEST)
         return self._rendu(pression)
 
 

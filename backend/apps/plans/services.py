@@ -443,6 +443,7 @@ class PlanDuplicationService:
         #   - OO partagé       → M2M `pressions`, un même OO pouvant être
         #     rattaché aux pressions de DEUX facteurs, donc de deux enjeux.
         facteur_map = {}
+        groupe_map = {}  # #953 — ancien groupe de facteur → groupe de la copie
         pression_map = {}  # #932 — pour reposer les liens pression ↔ facteur
         oo_map = {}
         # #552 — ancien enjeu → nouvel enjeu, pour recopier l'ordre des OO
@@ -533,7 +534,10 @@ class PlanDuplicationService:
                     )
                     continue
 
-                new_fi = dup(old_fi, user)
+                # #953 — les lignes d'un même facteur (pressions propres à
+                # certains enjeux) restent groupées entre elles dans la copie,
+                # sans rester liées à celles du plan d'origine.
+                new_fi = dup(old_fi, user, groupe=groupe_map.setdefault(old_fi.groupe, uuid.uuid4()))
                 new_fi.save()
                 facteur_map[old_fi.pk] = new_fi
                 # L'ordre est porté par la liaison, propre à chaque enjeu (#552).

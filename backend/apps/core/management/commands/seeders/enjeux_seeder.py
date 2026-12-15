@@ -6605,6 +6605,8 @@ class EnjeuxSeeder(BaseSeeder):
         # UNIQUE affichée sous les deux enjeux. Sert de support de démonstration
         # de la fonctionnalité « Lier » (#552) pour la recette.
         self._seed_shared_facteur_demo(plans, enjeux_created)
+        # #953 — sous ce facteur partagé, une pression propre à un seul enjeu.
+        self._seed_pression_par_enjeu_demo(plans)
 
         # ==================== #585 — DÉMO ÉLÉMENTS PARTAGÉS ====================
         # Même intention que ci-dessus, pour les trois relations arbitrées en
@@ -6652,8 +6654,11 @@ class EnjeuxSeeder(BaseSeeder):
             facteur = FacteurInfluence.objects.filter(enjeux=source_enjeu).first()
             if facteur is None:
                 continue
+            # #953 — le facteur peut être porté par plusieurs lignes du même
+            # groupe (pressions propres à un enjeu) : c'est le groupe qui dit
+            # s'il est déjà sous l'enjeu, pas la seule ligne de départ.
             if CorFacteurEnjeu.objects.filter(
-                id_facteur_influence=facteur, id_enjeu=target_enjeu
+                id_facteur_influence__groupe=facteur.groupe, id_enjeu=target_enjeu
             ).exists():
                 self.log_item('déjà', f'Facteur partagé « {facteur.libelle} » (#552)')
                 return
@@ -6667,6 +6672,50 @@ class EnjeuxSeeder(BaseSeeder):
             self.log_item(
                 'créé',
                 f'Facteur « {facteur.libelle} » partagé entre 2 enjeux (#552)',
+            )
+            return
+
+    #: #953 — pression de démonstration, propre à un seul enjeu du facteur partagé.
+    PRESSION_PROPRE_A_UN_ENJEU = 'Abreuvement direct du bétail dans les mares'
+
+    def _seed_pression_par_enjeu_demo(self, plans) -> None:
+        """#953 — Sous le facteur partagé entre deux enjeux (#552), une pression
+        qui n'apparaît que sous le premier : le facteur garde son intitulé sous
+        les deux, ses autres pressions restent communes."""
+        from django.db.models import Count
+
+        from apps.plans import facteur_variantes
+
+        for plan in self._draft_plans(plans):
+            if Pression.objects.filter(
+                libelle=self.PRESSION_PROPRE_A_UN_ENJEU,
+                id_facteur_influence__enjeux__id_pg=plan,
+            ).exists():
+                self.log_item('déjà', 'Pression propre à un enjeu sous un facteur partagé (#953)')
+                return
+            facteur = (
+                FacteurInfluence.objects.filter(enjeux__id_pg=plan)
+                .annotate(nb_enjeux=Count('enjeux')).filter(nb_enjeux__gt=1)
+                .order_by('pk').first())
+            if facteur is None:
+                continue
+            premier = (CorFacteurEnjeu.objects.filter(id_facteur_influence=facteur)
+                       .order_by('id_enjeu_id').first())
+            dernier = max(
+                [ordre for _pk, ordre in facteur_variantes.pressions_ordonnees(facteur)], default=-1)
+            pression = Pression.objects.create(
+                id_facteur_influence=facteur,
+                libelle=self.PRESSION_PROPRE_A_UN_ENJEU,
+                description="Pression de démonstration : elle ne concerne qu'un des enjeux du facteur.",
+                ordre=dernier + 1,
+                id_utilisateur_ajout=facteur.id_utilisateur_ajout,
+            )
+            facteur_variantes.repartir(
+                pression, facteur, [premier.id_enjeu_id], facteur.id_utilisateur_ajout)
+            self.log_item(
+                'créé',
+                f'Pression « {pression.libelle} » sous un seul des enjeux de '
+                f'« {facteur.libelle} » (#953)',
             )
             return
 

@@ -14,7 +14,7 @@
         <span class="radio-dot" [class.active]="mode() === 'unlink'"></span>
       </div>
       <div class="choice-content">
-        <span class="choice-label">{{ (cle + '.unlinkLabel') | translate:{ enjeu: data.enjeuLibelle } }}</span>
+        <span class="choice-label">{{ (cle + '.unlinkLabel') | translate:{ enjeu: data.enjeuLibelle, facteur: data.facteurLibelle } }}</span>
         <span class="choice-description">{{ (cle + '.unlinkDescription') | translate }}</span>
       </div>
     </button>
@@ -32,6 +32,15 @@
       </div>
     </button>
   </div>
+
+  <!-- #953 — rappel de l'arborescence, avant et après le choix en cours. -->
+  @if (data.apercu; as apercu) {
+    <div class="apercus" data-testid="suppression-apercus">
+      <app-arbo-apercu [titre]="'enjeux.repartition.apercu.actuelle' | translate" [lignes]="apercu.actuel"></app-arbo-apercu>
+      <app-arbo-apercu data-testid="apercu-propose"
+                       [titre]="'enjeux.repartition.apercu.proposee' | translate" [lignes]="propose()"></app-arbo-apercu>
+    </div>
+  }
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">

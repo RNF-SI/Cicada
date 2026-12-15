@@ -34,6 +34,7 @@ from .realisations_seeder import RealisationsSeeder
 from .rh_seeder import RhSeeder
 from .ventilation_plans_seeder import VentilationPlansSeeder
 from .suivi_versions_seeder import SuiviVersionsSeeder
+from .pressions_par_enjeu_seeder import PressionsParEnjeuSeeder
 from .plans_complets_seeder import PlansCompletsSeeder
 from .pending_users_seeder import PendingUsersSeeder
 from .validation_requests_seeder import ValidationRequestsSeeder
@@ -68,6 +69,8 @@ SEEDER_CLASSES: List[Type[BaseSeeder]] = [
     # Financeurs (#790), types complémentaires (#792), planification ajustée
     # (#794) et appariements (#770) sur les plans réalistes.
     PlansCompletsSeeder,     # deps: realisations, rh, minimal_plans
+    # #953 — pressions propres à certains enjeux sous un facteur lié.
+    PressionsParEnjeuSeeder,  # deps: plans
     PendingUsersSeeder,  # deps: organismes
     # #835 — passage TaxRef de recette : taxons « à actualiser ».
     ReferentielsSeeder,  # deps: enjeux
@@ -180,6 +183,7 @@ __all__ = [
     'VentilationPlansSeeder',
     'SuiviVersionsSeeder',
     'PlansCompletsSeeder',
+    'PressionsParEnjeuSeeder',
     'PendingUsersSeeder',
     'ValidationRequestsSeeder',
     'NotificationsSeeder',

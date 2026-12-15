@@ -77,23 +77,30 @@ def _charger_enjeux(plan):
 
 def _rattacher_facteurs(plan, enjeux_par_id):
     """Un facteur peut être partagé entre plusieurs enjeux (#552) : il apparaît sous chacun."""
-    from apps.plans.models_enjeux import Pression
+    from apps.plans.models_enjeux import CorPressionFacteur, Pression
 
+    pressions = Pression.objects.select_related('id_type_pression')
     facteurs = (
         FacteurInfluence.objects.filter(enjeux__id_pg=plan)
         .distinct()
         .prefetch_related(
             'enjeux',
+            Prefetch('pressions', queryset=pressions, to_attr='pressions_propres_pub'),
+            # #932, #953 — les pressions liées au facteur s'affichent sous lui
+            # comme les siennes : c'est par elles qu'un facteur lié à plusieurs
+            # enjeux porte des pressions différentes sous chacun.
             Prefetch(
-                'pressions',
-                queryset=Pression.objects.select_related('id_type_pression')
-                .order_by('libelle'),
-                to_attr='pressions_pub',
+                'cor_pressions',
+                queryset=CorPressionFacteur.objects.select_related('id_pression__id_type_pression'),
+                to_attr='liens_pressions_pub',
             ),
         )
         .order_by('libelle')
     )
     for facteur in facteurs:
+        facteur.pressions_pub = sorted(
+            facteur.pressions_propres_pub + [lien.id_pression for lien in facteur.liens_pressions_pub],
+            key=lambda pression: (pression.libelle, pression.pk))
         for enjeu in facteur.enjeux.all():
             cible = enjeux_par_id.get(enjeu.pk)
             if cible is not None:
