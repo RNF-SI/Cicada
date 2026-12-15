@@ -87,6 +87,7 @@ urlpatterns = [
     path('api/public/documents/<uuid:uuid>/', DocumentPublicView.as_view(),
          name='public-document'),
     path('api/public/', include('apps.plans.urls_public')),
+    path('api/sig/', include('apps.plans.urls_sig')),
     path('api/campanule/', include('apps.campanule.urls')),
     path('admin/system/', include('apps.system.urls')),
     path('api/system/', include('apps.system.api_urls')),

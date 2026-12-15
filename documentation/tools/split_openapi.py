@@ -21,6 +21,7 @@ from pathlib import Path
 DOMAINES = [
     ("auth", r"^/api/auth/"),
     ("public", r"^/api/public/"),
+    ("sig", r"^/api/sig/"),
     ("exploration", r"^/api/(exploration|federation)/"),
     ("organismes-sites", r"^/api/(users/(organismes|sites)|geo)/"),
     ("users", r"^/api/users/"),

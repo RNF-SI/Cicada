@@ -73,6 +73,12 @@ Une fiche (onglet) par action dont le suivi est saisi l'année choisie (`build_f
 - La fiche action a un bouton unique « Exporter ou imprimer » (`ExportFicheActionDialogComponent`) : impression / PDF, Excel ou Word (#642, #662). Le choix des sections ne vaut que pour l'impression.
 - Les pages du plan ont un bouton « Générer » (#795, `PlanGenerateMenuComponent`) : les exports de la page, pris dans le catalogue partagé avec la page Exports (`plan-exports.catalog.ts`), « Imprimer / PDF » pour le Bilan et le tableau de bord, et un lien vers tous les exports. Les exports d'une année restent sur la page Exports.
 
+### Couches SIG (extension QGIS)
+
+- `/api/sig/` (`apps/plans/sig.py`, `views_sig.py`) sert en GeoJSON EPSG:4326 les sites visibles et les couches d'un plan : sites, périmètre, enjeux, emprises prévues des actions (globales et par année), emprises réalisées. Client : extension QGIS 4, dépôt séparé `cicada-qgis`.
+- **Mêmes droits que l'application**, pas ceux des exports : sites par `accessible_site_ids()`, plan par le périmètre de lecture (#610, 404 sinon), emprises réalisées par la lecture des suivis (#740, jamais pour un rédacteur externe). La lecture d'exploration (#683) n'ouvre pas cette API.
+- Contrat versionné (`VERSION_CONTRAT`, lu par `GET /api/sig/`) : l'incrémenter dès qu'un client existant lirait mal la réponse. Une couche d'action peut mêler points, lignes et polygones ; le client les répartit.
+
 ### Les imports
 
 - Deux classeurs, dans cet ordre : le **contenu du plan**, puis les **actions** (elles se rattachent à ses indicateurs).
@@ -117,6 +123,7 @@ Import en masse de sites : voir [15. Import en masse](15-import-masse.md).
 | `backend/apps/plans/services_export_finance.py` | Calcul du budget et du temps, commun aux exports, au Bilan et aux financeurs |
 | `backend/apps/plans/export_theme.py` | Mise en forme commune, `neutraliser_formules()` |
 | `backend/apps/plans/services_import.py`, `services_import_actions.py`, `services_import_actions_fiche.py` | Classeurs réimportables : écriture, lecture, validation, import |
+| `backend/apps/plans/sig.py`, `views_sig.py`, `urls_sig.py` | API des couches SIG |
 | `frontend/src/app/features/plans/exports/` | Page Exports (`plan-exports.catalog.ts`), bouton « Générer » (`plan-generate-menu/`) |
 | `frontend/src/app/features/plans/plan-settings.component.*`, `import-grid/` | Import depuis *Paramètres du plan*, grille de correction |
 
@@ -125,11 +132,12 @@ Import en masse de sites : voir [15. Import en masse](15-import-masse.md).
 - `tests/integration/test_api_exports.py`, `test_api_exports_fiche_action.py`, `test_export_actions_branche_pressions.py`, `test_export_couleur_instance.py`, `test_import_actions_appariement.py`
 - `tests/apps/plans/test_export_budget_rh_ventilation.py`, `test_export_fiche_suivi.py`, `test_export_planification_annuelle.py`, `test_export_suivi_detail.py`, `test_export_grille_pictogrammes.py`, `test_import_arborescence.py`, `test_import_arborescence_grilles.py`, `test_import_actions.py`, `test_import_actions_portable.py`, `test_import_actions_referentiel.py`, `test_import_endpoints.py`
 - `tests/integrite/test_exports_formules.py` (aucune formule dans un export)
+- `tests/integration/test_api_sig.py` (couches SIG et leurs droits)
 - E2E : `e2e/tests/features/import-plan.spec.ts`, `import-actions.spec.ts`
 
 ## Page d'aide liée
 
-Notice référent, [§ 4.12 Les exports](../../documentation/docs/referent/exports.md) et [§ 4.3.2 Importer un plan depuis Excel](../../documentation/docs/referent/parametrage.md#432-importer-un-plan-depuis-un-fichier-excel). API : [Plans de gestion](../../documentation/docs/api/plans.md).
+Notice référent, [§ 4.12 Les exports](../../documentation/docs/referent/exports.md) et [§ 4.3.2 Importer un plan depuis Excel](../../documentation/docs/referent/parametrage.md#432-importer-un-plan-depuis-un-fichier-excel). API : [Plans de gestion](../../documentation/docs/api/plans.md), [Couches SIG](../../documentation/docs/api/sig.md).
 
 ---
 

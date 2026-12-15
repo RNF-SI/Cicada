@@ -8,6 +8,10 @@ Public (page de connexion) :
   vers ``/auth/retour?ticket=…`` (ou ``/auth/login?sso_erreur=…``) ;
 - ``POST /api/auth/oidc/ticket/`` — échange le ticket contre la session CICADA.
 
+Application installée (extension QGIS) : ``connexion/?application=<port>&defi=<S256>``,
+puis retour sur ``http://127.0.0.1:<port>/?ticket=…`` (ou ``?erreur=…``) et
+échange du ticket avec ``verificateur`` au lieu du cookie (`providers.oidc`).
+
 Super administrateur (Administration > Paramètres > Connexion) :
 
 - ``/api/auth/fournisseurs-identite/`` (liste, création, modification, suppression) ;
@@ -69,8 +73,14 @@ class OidcConnexionView(APIView):
     @extend_schema(
         operation_id='auth_oidc_connexion', tags=[TAG], auth=[],
         summary="Se connecter avec un fournisseur d'identité",
-        description="Redirige (302) vers le fournisseur. `suite` : page de l'application où revenir.",
-        parameters=[OpenApiParameter('suite', str, required=False)],
+        description=(
+            "Redirige (302) vers le fournisseur. `suite` : page de l'application où revenir. "
+            "Application installée : `application` (port d'écoute sur 127.0.0.1) et `defi` "
+            "(défi PKCE S256 de son vérificateur) — le ticket lui sera remis sur la boucle locale."
+        ),
+        parameters=[OpenApiParameter('suite', str, required=False),
+                    OpenApiParameter('application', int, required=False),
+                    OpenApiParameter('defi', str, required=False)],
         responses={302: OpenApiResponse(description="Vers le fournisseur, ou vers la page de connexion en cas d'erreur.")},
     )
     def get(self, request, code):
@@ -78,7 +88,12 @@ class OidcConnexionView(APIView):
         if fournisseur is None:
             return _vers_connexion('fournisseur_inconnu')
         try:
-            adresse, cookie = oidc.debut(fournisseur, oidc.racine_publique(request), request.query_params.get('suite'))
+            application = None
+            if request.query_params.get('application'):
+                application = oidc.application_sure(request.query_params.get('application'),
+                                                    request.query_params.get('defi'))
+            adresse, cookie = oidc.debut(fournisseur, oidc.racine_publique(request),
+                                         request.query_params.get('suite'), application)
         except oidc.ErreurOidc as exc:
             logger.error("OIDC %s : %s", code, exc.journal)
             return _vers_connexion(exc.code)
@@ -126,12 +141,26 @@ class OidcRetourView(APIView):
             # #952 — refusée après s'être identifiée, la personne garde sa
             # session chez le fournisseur : on la ferme, sinon l'essai suivant
             # ramène le même compte et le même refus.
+            application = (etat or {}).get('app')
+            if application:
+                # L'application affiche la raison ; pas de fin de session chez
+                # le fournisseur, qui ramènerait sur la page de connexion web.
+                reponse = HttpResponseRedirect(oidc.adresse_application(application, erreur=exc.code))
+                reponse.delete_cookie(oidc.COOKIE_ETAT, path=oidc.CHEMIN_COOKIES)
+                return reponse
             sortie = oidc.sortie_apres_refus(fournisseur, identite, etat['r'], exc.code) if identite else ''
             reponse = HttpResponseRedirect(sortie) if sortie else _vers_connexion(exc.code)
             reponse.delete_cookie(oidc.COOKIE_ETAT, path=oidc.CHEMIN_COOKIES)
             return reponse
 
         session = oidc.ouvrir_session(compte, fournisseur, identite)
+        application = etat.get('app')
+        if application:
+            ticket, _lien = oidc.emettre_ticket(compte, fournisseur, identite.id_token, session.pk,
+                                                defi=application['d'])
+            reponse = HttpResponseRedirect(oidc.adresse_application(application, ticket=ticket))
+            reponse.delete_cookie(oidc.COOKIE_ETAT, path=oidc.CHEMIN_COOKIES)
+            return reponse
         ticket, lien = oidc.emettre_ticket(compte, fournisseur, identite.id_token, session.pk)
         reponse = HttpResponseRedirect('/auth/retour?' + urlencode({'ticket': ticket, 'suite': etat['suite']}))
         reponse.delete_cookie(oidc.COOKIE_ETAT, path=oidc.CHEMIN_COOKIES)
@@ -149,17 +178,21 @@ class OidcTicketView(APIView):
         summary="Échanger le ticket de connexion contre la session CICADA",
         description=(
             "Le ticket est à usage unique, valable une minute, et lié au navigateur qui a fait la "
-            "connexion. Réponse : celle de `POST /api/auth/login/`, plus `deconnexion` (adresse de fin "
+            "connexion — ou, pour une application installée, à son `verificateur` PKCE. Réponse : "
+            "celle de `POST /api/auth/login/`, plus `deconnexion` (adresse de fin "
             "de session chez le fournisseur, ou chaîne vide)."
         ),
-        request=inline_serializer('TicketOidc', fields={'ticket': serializers.CharField()}),
+        request=inline_serializer('TicketOidc', fields={
+            'ticket': serializers.CharField(),
+            'verificateur': serializers.CharField(required=False, help_text="Application installée"),
+        }),
         responses={200: OpenApiTypes.OBJECT, 401: OpenApiResponse(description="Ticket refusé (`code`).")},
     )
     def post(self, request):
-        ticket = request.data.get('ticket') if isinstance(request.data, dict) else None
+        donnees = request.data if isinstance(request.data, dict) else {}
         try:
             compte, fournisseur, id_token, session_id = oidc.lire_ticket(
-                ticket, request.COOKIES.get(oidc.COOKIE_TICKET))
+                donnees.get('ticket'), request.COOKIES.get(oidc.COOKIE_TICKET), donnees.get('verificateur'))
         except oidc.ErreurOidc as exc:
             journal_connexion.refus('ticket', echecs.adresse(request), f'oidc-{exc.journal}')
             return Response({'code': exc.code, 'detail': exc.message}, status=status.HTTP_401_UNAUTHORIZED)
