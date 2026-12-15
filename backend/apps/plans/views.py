@@ -155,6 +155,9 @@ DONNEES_ARBORESCENCE_REQUEST = inline_serializer(
 
 logger = logging.getLogger(__name__)
 
+# #961 — même refus par les deux gestes de rattachement direct
+SITE_ARCHIVE_NON_RATTACHABLE = "Ce site est archivé : il ne se rattache plus à un plan de gestion."
+
 
 class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
     """
@@ -772,6 +775,9 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 refus = self._lien_direct_refuse(request.user, site)
                 if refus is not None:
                     return refus
+                if site.est_archive:  # #961
+                    return Response({'error': SITE_ARCHIVE_NON_RATTACHABLE, 'code': 'site_archive'},
+                                    status=status.HTTP_400_BAD_REQUEST)
 
             # Créer ou mettre à jour la relation
             cor_site_pg, created = CorSitePg.objects.update_or_create(
@@ -3749,6 +3755,10 @@ def bulk_assign_sites(request):
         plans = PlanGestion.objects.filter(id_pg__in=plan_ids)
         sites = Site.objects.filter(id_site__in=site_ids)
         
+        # #961 — un site archivé ne se rattache plus à un plan
+        if any(site.est_archive for site in sites):
+            return Response({'error': SITE_ARCHIVE_NON_RATTACHABLE, 'code': 'site_archive'},
+                            status=status.HTTP_400_BAD_REQUEST)
         # Vérifier les permissions sur tous les sites
         for site in sites:
             if not request.user.can_manage_site(site):

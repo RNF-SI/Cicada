@@ -4532,6 +4532,41 @@
     "actions": {
       "view": "Voir le site",
       "back": "Retour à la liste"
+    },
+    "archive": {
+      "action": "Archiver le site",
+      "undo": "Annuler l'archivage",
+      "tag": "Archivé",
+      "since": "Archivé depuis le {{date}}",
+      "mention": "archivé depuis le {{date}}",
+      "showArchived": "Afficher les sites archivés",
+      "showArchivedCount": "Afficher les sites archivés ({{count}})",
+      "bannerTitle": "Site archivé depuis le {{date}}",
+      "bannerText": "Ce site a cessé d'exister. Sa fiche et ses plans de gestion restent consultables, mais il ne se propose plus pour un nouveau plan.",
+      "bannerMotif": "Motif : {{motif}}",
+      "fieldDateFin": "Archivé depuis le",
+      "done": "Le site est archivé.",
+      "undone": "L'archivage du site est annulé.",
+      "error": "L'archivage du site n'a pas pu être enregistré.",
+      "undoConfirmTitle": "Annuler l'archivage",
+      "undoConfirmMessage": "Le site « {{name}} » redeviendra un site en cours : il réapparaîtra dans la liste des sites et pourra de nouveau recevoir un plan de gestion. La date de fin et le motif seront effacés.",
+      "dialog": {
+        "title": "Archiver le site",
+        "intro": "Archivez le site « {{name}} » s'il a cessé d'exister (classement arrivé à échéance, convention terminée…).",
+        "effectsTitle": "Ce que cela change",
+        "effectKept": "La fiche du site, ses utilisateurs et ses organismes sont conservés.",
+        "effectPlans": "Ses plans de gestion ({{count}}) restent consultables et modifiables comme avant.",
+        "effectNoPlans": "Ce site n'a aucun plan de gestion.",
+        "effectHidden": "Le site est masqué de la liste des sites (la case « Afficher les sites archivés » le fait réapparaître) et ne se propose plus pour un nouveau plan.",
+        "effectReversible": "Vous pouvez annuler l'archivage à tout moment depuis la fiche du site.",
+        "dateLabel": "Date de fin du site",
+        "dateHelp": "Jour où le site a cessé d'exister. Elle s'affiche partout où le site apparaît.",
+        "dateRequired": "Indiquez la date de fin du site.",
+        "dateFuture": "La date de fin ne peut pas être dans le futur.",
+        "motifLabel": "Motif",
+        "motifHelp": "Facultatif. Visible sur la fiche du site.",
+        "motifPlaceholder": "Ex. : classement arrivé à échéance"
+      }
     }
   },
   "accessRequest": {

@@ -126,7 +126,8 @@ export class InventairesListComponent implements OnInit {
   }
 
   loadSiteOptions(): void {
-    toutesLesPages((p) => this.adminService.getSites(p), {}).subscribe({
+    // #961 — sites archivés compris : un inventaire peut porter sur un site archivé
+    toutesLesPages((p) => this.adminService.getSites({ ...p, archives: true }), {}).subscribe({
       next: (response) => {
         this.siteOptions.set(
           response.results

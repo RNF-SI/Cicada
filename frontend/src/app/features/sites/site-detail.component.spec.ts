@@ -71,6 +71,8 @@ describe('SiteDetailComponent', () => {
   let logoutMock: jest.Mock;
   let stopImpersonationMock: jest.Mock;
   let getMyAccessibleModulesMock: jest.Mock;
+  let archiveSiteMock: jest.Mock;
+  let unarchiveSiteMock: jest.Mock;
 
   const mockOrganisme = {
     id_organisme: 1,
@@ -203,10 +205,15 @@ describe('SiteDetailComponent', () => {
     stopImpersonationMock = jest.fn().mockReturnValue(of(null));
     getMyAccessibleModulesMock = jest.fn().mockReturnValue(of([]));
 
+    archiveSiteMock = jest.fn();
+    unarchiveSiteMock = jest.fn();
+
     const adminServiceMock = {
       getSite: getSiteMock,
       getSiteGeoJSON: getSiteGeoJSONMock,
-      getPlans: getPlansMock
+      getPlans: getPlansMock,
+      archiveSite: archiveSiteMock,
+      unarchiveSite: unarchiveSiteMock,
     };
 
     const validationServiceMock = {
@@ -900,6 +907,107 @@ describe('SiteDetailComponent', () => {
       const info = component.siteInfo();
       const typeInfo = info.find(i => i.label === 'sites.detail.fields.type');
       expect(typeInfo?.value).toBe('-');
+    }));
+  });
+
+  // ==================== #961 — ARCHIVER LE SITE ====================
+
+  describe('Archivage du site (#961)', () => {
+    const archive = { ...mockSiteWithUsers, archive: true, date_fin: '2024-03-09', motif_fin: 'Classement échu' };
+    const q = (testid: string): HTMLElement | null =>
+      fixture.nativeElement.querySelector(`[data-testid="${testid}"]`);
+
+    // Les services simulés répondent de façon synchrone : pas d'attente à passer.
+    const afficher = (site: AdminSite) => {
+      getSiteMock.mockReturnValue(of(site));
+      fixture.detectChanges();
+      fixture.detectChanges();
+    };
+
+    it('propose « Archiver le site » à qui gère un site en cours', () => {
+      afficher(mockSiteWithUsers);
+      expect(q('site-archive')).not.toBeNull();
+      expect(q('site-unarchive')).toBeNull();
+      expect(q('site-archive-banner')).toBeNull();
+    });
+
+    it('ne le propose ni à un simple membre ni sur un site en attente de validation', () => {
+      afficher({ ...mockSiteWithUsers, current_user_is_referent: false });
+      expect(q('site-archive')).toBeNull();
+    });
+
+    it('ne le propose pas sur un site dont la création attend sa validation', () => {
+      afficher({ ...mockSiteWithUsers, active: false });
+      expect(q('site-archive')).toBeNull();
+    });
+
+    it('enregistre la date et le motif saisis, puis affiche la mention', fakeAsync(() => {
+      afficher(mockSiteWithUsers);
+      dialogOpenMock.mockReturnValue({ afterClosed: () => of({ date_fin: '2024-03-09', motif: 'Classement échu' }) });
+      archiveSiteMock.mockReturnValue(of(archive));
+
+      component.archiveSite();
+      tick();
+      fixture.detectChanges();
+
+      expect(archiveSiteMock).toHaveBeenCalledWith('site-test', { date_fin: '2024-03-09', motif: 'Classement échu' });
+      expect(component.site()!.archive).toBe(true);
+      expect(q('site-archive-banner')).not.toBeNull();
+      expect(q('site-archive-motif-affiche')).not.toBeNull();
+      expect(q('site-unarchive')).not.toBeNull();
+      expect(q('site-archive')).toBeNull();
+      expect(snackBarOpenMock).toHaveBeenCalledWith('sites.archive.done', expect.anything(), expect.anything());
+    }));
+
+    it('ne fait rien si la fenêtre est annulée', fakeAsync(() => {
+      afficher(mockSiteWithUsers);
+      dialogOpenMock.mockReturnValue({ afterClosed: () => of(undefined) });
+      component.archiveSite();
+      tick();
+      expect(archiveSiteMock).not.toHaveBeenCalled();
+    }));
+
+    it('affiche le motif du refus du serveur', fakeAsync(() => {
+      afficher(mockSiteWithUsers);
+      dialogOpenMock.mockReturnValue({ afterClosed: () => of({ date_fin: '2024-03-09', motif: '' }) });
+      archiveSiteMock.mockReturnValue(throwError(() => new Error('La date de fin ne peut pas être dans le futur')));
+
+      component.archiveSite();
+      tick();
+
+      expect(component.archiving()).toBe(false);
+      expect(component.site()!.archive).toBeFalsy();
+      expect(snackBarOpenMock).toHaveBeenCalledWith(
+        'La date de fin ne peut pas être dans le futur', expect.anything(), expect.anything());
+    }));
+
+    it('un site archivé ne propose plus de lui lier un plan', () => {
+      afficher(archive);
+      const boutons = Array.from(fixture.nativeElement.querySelectorAll('.btn-manage')) as HTMLElement[];
+      expect(boutons.some(b => b.textContent!.includes('sites.detail.linkPlan'))).toBe(false);
+    });
+
+    it('annule l\'archivage après confirmation', fakeAsync(() => {
+      afficher(archive);
+      dialogOpenMock.mockReturnValue({ afterClosed: () => of(true) });
+      unarchiveSiteMock.mockReturnValue(of({ ...mockSiteWithUsers, archive: false, date_fin: null, motif_fin: '' }));
+
+      component.unarchiveSite();
+      tick();
+      fixture.detectChanges();
+
+      expect(unarchiveSiteMock).toHaveBeenCalledWith('site-test');
+      expect(component.site()!.archive).toBe(false);
+      expect(q('site-archive-banner')).toBeNull();
+      expect(q('site-archive')).not.toBeNull();
+    }));
+
+    it('garde l\'archivage si la confirmation est refusée', fakeAsync(() => {
+      afficher(archive);
+      dialogOpenMock.mockReturnValue({ afterClosed: () => of(false) });
+      component.unarchiveSite();
+      tick();
+      expect(unarchiveSiteMock).not.toHaveBeenCalled();
     }));
   });
 });

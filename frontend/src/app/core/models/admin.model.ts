@@ -83,6 +83,12 @@ export interface AdminSite {
   marin?: boolean;
   outre_mer?: boolean;
   active?: boolean;
+  /** #961 — site archivé : il a cessé d'exister, ses plans restent consultables. */
+  archive?: boolean;
+  /** Date de fin (AAAA-MM-JJ) d'un site archivé, sinon `null`. */
+  date_fin?: string | null;
+  /** Motif saisi à l'archivage (fiche du site seulement). */
+  motif_fin?: string;
   /** Organismes gestionnaires du site */
   organismes?: SiteOrganisme[];
   users?: AdminUser[];
@@ -257,6 +263,8 @@ export interface OrganismeSite {
   /** Précision du type de site quand le type est "Autre" */
   type_site_precision?: string | null;
   active?: boolean;
+  /** #961 — date de fin d'un site archivé, sinon `null`. */
+  date_fin?: string | null;
   principal?: boolean;
 }
 
@@ -398,6 +406,8 @@ export interface PlanSite {
   rang?: number;
   /** Indique si l'utilisateur courant a accès à ce site */
   current_user_has_access?: boolean;
+  /** #961 — date de fin (AAAA-MM-JJ) d'un site archivé, sinon `null`. */
+  archive_depuis?: string | null;
   /** Statut du lien plan-site (active = lié, pending = en attente de validation) */
   status?: 'active' | 'pending';
   /** Organismes liés au site */

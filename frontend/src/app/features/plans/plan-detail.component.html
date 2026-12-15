@@ -656,7 +656,7 @@
                     <app-entity-tile
                       icon="fi-rr-marker"
                       [name]="site.nom_site"
-                      [subtitle]="site.type_site_label || ''"
+                      [subtitle]="siteSubtitle(site)"
                       [routerLink]="['/sites', site.slug]"
                       [title]="'sites.actions.view' | translate">
                       <span tileAction class="site-card-cta" aria-hidden="true">
@@ -667,7 +667,7 @@
                     <app-entity-tile
                       icon="fi-rr-marker"
                       [name]="site.nom_site"
-                      [subtitle]="site.type_site_label || ''"
+                      [subtitle]="siteSubtitle(site)"
                       [locked]="true">
                       <div class="site-request-actions">
                         @if (authService.isAdminOrganisme()) {

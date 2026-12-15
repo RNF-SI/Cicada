@@ -412,6 +412,63 @@ describe('SitesListComponent', () => {
     });
   });
 
+  // ==================== #961 — SITES ARCHIVÉS ====================
+
+  describe('Sites archivés (#961)', () => {
+    const archive: AdminSite = {
+      ...mockSite2, id_site: 3, slug: 'site-archive', nom_site: 'Site archivé',
+      archive: true, date_fin: '2024-03-09',
+    };
+
+    beforeEach(fakeAsync(() => {
+      getSitesMock.mockReturnValue(of({
+        count: 3, next: null, previous: null, results: [mockSite, mockSite2, archive],
+      }));
+      fixture.detectChanges();
+      tick();
+      component.onScopeChange('all');
+      fixture.detectChanges();
+    }));
+
+    const q = (testid: string): HTMLElement | null =>
+      fixture.nativeElement.querySelector(`[data-testid="${testid}"]`);
+
+    it('charge aussi les sites archivés, pour les montrer sans nouvel appel', () => {
+      expect(getSitesMock).toHaveBeenCalledWith(expect.objectContaining({ archives: true }));
+      expect(getSitesGeoJSONMock).toHaveBeenCalledWith({ archives: true });
+    });
+
+    it('les masque par défaut et propose de les afficher', () => {
+      expect(component.scopedSites().map(s => s.slug)).toEqual(['site-test', 'site-test-2']);
+      expect(component.archivedCount()).toBe(1);
+      expect(q('sites-show-archived')).not.toBeNull();
+    });
+
+    it('les affiche quand la case est cochée, en revenant à la première page', () => {
+      component.currentPage.set(2);
+      component.onShowArchivedChange(true);
+      fixture.detectChanges();
+
+      expect(component.scopedSites().map(s => s.slug)).toContain('site-archive');
+      expect(component.currentPage()).toBe(1);
+      expect(fixture.nativeElement.querySelector('.site-archive-tag')).not.toBeNull();
+    });
+
+    it('ne les montre pas sur la carte tant que la case est décochée', () => {
+      component.mapData.set({
+        type: 'FeatureCollection',
+        features: [
+          { ...mockGeoJSON.features[0] },
+          { ...mockGeoJSON.features[0], id: 3, properties: { id_site: 3, slug: 'site-archive', nom_site: 'Site archivé' } },
+        ],
+      } as GeoJSONFeatureCollection);
+
+      expect(component.mapGeoJSON()!.features.map(f => f.properties?.['id_site'])).toEqual([1]);
+      component.onShowArchivedChange(true);
+      expect(component.mapGeoJSON()!.features.map(f => f.properties?.['id_site'])).toEqual([1, 3]);
+    });
+  });
+
   // ==================== SEARCH FILTERING ====================
 
   describe('Search Filtering', () => {

@@ -100,6 +100,8 @@ NOM_BROUAGE_ORIGINE = "Plan de gestion - Marais de Brouage (ENS, version d'origi
 NOM_BROUAGE_ETENDU = 'Plan de gestion - Marais de Brouage (ENS étendu +2 ans)'
 #: #718 — plan confié au rédacteur externe du jeu d'essai.
 NOM_PLAN_REDACTION_EXTERNE = 'Plan de gestion 2027-2037 - Lac de Remoray (rédaction externalisée)'
+# #961 — plan terminé du site archivé du jeu d'essai
+NOM_PLAN_SITE_ARCHIVE = 'Plan de gestion - Vallon des Sources (site archivé)'
 
 
 def periodes_extension(annee=None):
@@ -724,6 +726,32 @@ class PlansSeeder(BaseSeeder):
                 # #739 — son bureau devient organisme rédacteur SECONDAIRE ;
                 # le principal reste le gestionnaire du site (cf. plus bas).
                 'membres': [(redacteur_externe, True)],
+            })
+
+        # #961 — plan terminé d'un site archivé (dernier de la liste des sites) :
+        # il reste consultable, son site s'affiche « archivé depuis le … ».
+        if len(sites) > 8:
+            annee = date.today().year
+            plans.append({
+                'nom': NOM_PLAN_SITE_ARCHIVE,
+                'annee_debut': annee - 12,
+                'annee_fin': annee - 3,
+                'rang': 1,
+                'surface': 64,
+                'statut': 'archive',
+                'version': '1',
+                'gestion_partagee': False,
+                'ct88': False,
+                'risque_incendie': False,
+                'id_evaluation': eval_fin,
+                'id_redacteur_type': redac_gest,
+                'redacteur_nom': 'RNF',
+                'commentaire': "Plan d'un site archivé (#961) : le classement du site "
+                               "est arrivé à échéance, le plan reste consultable.",
+                'sites': [sites[8]],  # Vallon des Sources (site archivé)
+                'membres': [
+                    (users[1], True),  # admin.rnf - référent
+                ],
             })
 
         return plans

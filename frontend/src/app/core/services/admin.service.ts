@@ -182,8 +182,15 @@ export class AdminService {
   /**
    * Get list of sites
    */
-  getSites(params?: { search?: string; page?: number; page_size?: number; type?: string; organisme?: number }): Observable<PaginatedResponse<AdminSite>> {
+  getSites(params?: {
+    search?: string; page?: number; page_size?: number; type?: string; organisme?: number;
+    /** #961 — vrai : les sites archivés aussi (masqués par défaut, donc absents des sélecteurs). */
+    archives?: boolean;
+  }): Observable<PaginatedResponse<AdminSite>> {
     let httpParams = new HttpParams();
+    if (params?.archives) {
+      httpParams = httpParams.set('archives', '1');
+    }
     if (params?.search) {
       httpParams = httpParams.set('search', params.search);
     }
@@ -300,6 +307,24 @@ export class AdminService {
   }
 
   /**
+   * #961 — Archive un site : il a cessé d'exister à `date_fin` (AAAA-MM-JJ).
+   * POST /api/users/sites/{slug}/archiver/
+   */
+  archiveSite(slug: string, payload: { date_fin: string; motif?: string }): Observable<AdminSite> {
+    return this.http.post<AdminSite>(`${this.apiUrl}/sites/${slug}/archiver/`, payload)
+      .pipe(catchError(this.handleError));
+  }
+
+  /**
+   * #961 — Annule l'archivage d'un site.
+   * POST /api/users/sites/{slug}/desarchiver/
+   */
+  unarchiveSite(slug: string): Observable<AdminSite> {
+    return this.http.post<AdminSite>(`${this.apiUrl}/sites/${slug}/desarchiver/`, {})
+      .pipe(catchError(this.handleError));
+  }
+
+  /**
    * Check for duplicate sites by INPN code or name
    * GET /api/users/sites/check_duplicates/
    * @param params - nom_site: search by similar names, id_inpn: exact INPN match, exclude_id: site to exclude (edit mode)
@@ -345,8 +370,9 @@ export class AdminService {
    * Get all accessible sites as GeoJSON FeatureCollection
    * Limited to 100 sites for performance
    */
-  getSitesGeoJSON(): Observable<GeoJSONFeatureCollection> {
-    return this.http.get<GeoJSONFeatureCollection>(`${this.apiUrl}/sites/geojson_list/`)
+  getSitesGeoJSON(params?: { archives?: boolean }): Observable<GeoJSONFeatureCollection> {
+    const httpParams = params?.archives ? new HttpParams().set('archives', '1') : new HttpParams();
+    return this.http.get<GeoJSONFeatureCollection>(`${this.apiUrl}/sites/geojson_list/`, { params: httpParams })
       .pipe(catchError(this.handleError));
   }
 

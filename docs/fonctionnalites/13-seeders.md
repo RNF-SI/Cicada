@@ -59,6 +59,7 @@ Mot de passe commun : **`Test123!`** (`DEFAULT_PASSWORD`, `users_seeder.py`).
 | Scandola | RNN | Parc des Écrins + OFB |
 | Lac de Remoray | RNN | RNF |
 | Forêt de Saou | ENSD, sans code INPN | CEN AURA |
+| Vallon des Sources | RNR, **site archivé** (#961) | RNF |
 
 ### Cas de recette
 
@@ -112,6 +113,10 @@ Deux plans sans action ni suivi, construits avec les règles de l'écran (`facte
 
 - *Pressions par enjeu — estives et tourbières* (brouillon) : « Activité pastorale » est lié à quatre enjeux. « Chargement instantané inadapté » est commune aux quatre, « Piétinement autour des points d'abreuvement » aux deux premiers, « Abandon du pâturage… » et « Écobuage non maîtrisé » propres à un seul. « Changement climatique », lié à trois enjeux, garde les mêmes pressions partout. Tous les gestes restent à faire : « Enjeux concernés », ajout d'une pression, suppression d'une pression commune (retrait d'ici ou partout, avec le rappel de l'arborescence), modification du facteur, « Lier à un autre enjeu ».
 - *Pressions par enjeu — pelouses sèches et milieux aquatiques* (validé, lecture seule) : « Pastoralisme » n'a pas les mêmes pressions sous les pelouses et sous les mares ; « Fréquentation » a été dupliqué pour l'enjeu des mares (« Fréquentation des berges »), sa pression porte le badge « Élément lié ». Sert à l'export « Arborescence » et à l'affichage sans droit d'écriture.
+
+#### Site archivé (`sites`, `plans`, #961)
+
+*Réserve Naturelle Régionale du Vallon des Sources* (RNF) est archivée depuis le 31 décembre d'il y a deux ans, motif « Classement arrivé à échéance, non renouvelé. ». Son plan terminé, *Plan de gestion - Vallon des Sources (site archivé)*, dont `admin.rnf@test.fr` est référent, reste consultable. À recetter avec `admin.rnf@test.fr` (admin de l'organisme gestionnaire) ou `admin@test.fr` : le site est absent de « Mes sites » tant que « Afficher les sites archivés » n'est pas coché, sa fiche porte la mention et le bouton « Annuler l'archivage », il ne se propose pas à la création d'un plan. Relancer le seed ré-archive le site.
 
 #### Plans réalistes au niveau des derniers chantiers (`plans_complets`)
 

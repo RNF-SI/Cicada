@@ -123,7 +123,8 @@ export class LinkPlanSiteModalComponent implements OnInit {
     if (filterByOrg) {
       this.adminService.getOrganismeSites(currentOrgId!).subscribe({
         next: (orgSites) => {
-          const sites: AdminSite[] = orgSites.map(os => ({
+          // #961 — un site archivé ne se rattache plus à un plan
+          const sites: AdminSite[] = orgSites.filter(os => !os.date_fin).map(os => ({
             id_site: os.id_site,
             nom_site: os.nom_site,
             surf_off: os.surf_off,

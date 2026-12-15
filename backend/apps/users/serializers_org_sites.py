@@ -279,8 +279,24 @@ class OrganismeCreateUpdateSerializer(serializers.ModelSerializer):
         return instance
 
 
+class SiteArchivageSerializer(serializers.Serializer):
+    """#961 — saisie du geste « Archiver le site »."""
+
+    date_fin = serializers.DateField(help_text="Date à laquelle le site a cessé d'exister.")
+    motif = serializers.CharField(required=False, allow_blank=True, max_length=1000, trim_whitespace=True)
+
+    def validate_date_fin(self, value):
+        from django.utils import timezone
+        if value > timezone.localdate():
+            raise serializers.ValidationError(
+                "La date de fin ne peut pas être dans le futur : archivez le site le moment venu.")
+        return value
+
+
 class SiteListSerializer(serializers.ModelSerializer):
     """Serializer pour la liste des sites."""
+
+    archive = serializers.BooleanField(source='est_archive', read_only=True)
 
     type_site = serializers.CharField(source='id_type_site.label', read_only=True)
     type_site_label = serializers.CharField(source='id_type_site.label', read_only=True)
@@ -299,10 +315,11 @@ class SiteListSerializer(serializers.ModelSerializer):
         fields = [
             'id_site', 'slug', 'id_local', 'id_inpn', 'nom_site',
             'surf_off', 'type_site', 'type_site_label', 'type_site_precision', 'date_crea', 'marin',
-            'outre_mer', 'active', 'geom_pt_geojson',
+            'outre_mer', 'active', 'archive', 'date_fin', 'geom_pt_geojson',
             'organismes_count', 'users_count', 'plans_count', 'organismes', 'users',
             'current_user_access'
         ]
+        read_only_fields = ['date_fin']
 
     @extend_schema_field(OpenApiTypes.OBJECT)
     def get_geom_pt_geojson(self, obj):
@@ -489,13 +506,14 @@ class SiteGeoJSONSerializer(serializers.ModelSerializer):
     type_site_label = serializers.SerializerMethodField()
     organismes = serializers.SerializerMethodField()
     users_assignes = serializers.SerializerMethodField()
+    archive = serializers.BooleanField(source='est_archive', read_only=True)
 
     class Meta:
         model = Site
         fields = [
             'id_site', 'slug', 'id_local', 'id_inpn', 'nom_site',
             'surf_off', 'type_site', 'type_site_label', 'type_site_precision', 'date_crea', 'marin',
-            'outre_mer', 'active', 'organismes',
+            'outre_mer', 'active', 'archive', 'date_fin', 'organismes',
             'users_assignes', 'modif_adm', 'modif_geo'
         ]
 
@@ -566,16 +584,20 @@ class SiteDetailSerializer(serializers.ModelSerializer):
     # Informations sur l'acces de l'utilisateur courant
     current_user_is_referent = serializers.SerializerMethodField()
     current_user_access = serializers.SerializerMethodField()
+    # #961 — site archivé : lecture seule ici, l'état change par `archiver` / `desarchiver`
+    archive = serializers.BooleanField(source='est_archive', read_only=True)
 
     class Meta:
         model = Site
         fields = [
             'id_site', 'slug', 'id_local', 'id_inpn', 'nom_site',
             'jonction_nom', 'surf_off', 'type_site', 'type_site_label', 'type_site_precision', 'date_crea',
-            'marin', 'outre_mer', 'active', 'modif_adm', 'modif_geo',
+            'marin', 'outre_mer', 'active', 'archive', 'date_fin', 'motif_fin', 'modif_adm', 'modif_geo',
             'geom_geojson', 'geom_pt_geojson', 'organismes',
             'users_assignes', 'current_user_is_referent', 'current_user_access'
         ]
+        # #961 — l'archivage ne s'écrit que par `archiver` / `desarchiver`
+        read_only_fields = ['date_fin', 'motif_fin']
     
     @extend_schema_field(TypeSiteSchema(allow_null=True))
     def get_type_site(self, obj):

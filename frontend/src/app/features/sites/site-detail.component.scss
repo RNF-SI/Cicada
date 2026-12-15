@@ -200,3 +200,6 @@ h1 { @include sites-h1; }
   .info-item { padding: $spacing-sm; }
   .info-icon { width: 29px; height: 29px; i { font-size: 13px; } }
 }
+
+// #961 — bandeau d'un site archivé, au-dessus des informations
+.site-archive-banner { margin-bottom: $spacing-md; }

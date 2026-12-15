@@ -41,7 +41,8 @@
               }
               <span>
                 @for (site of p.sites; track site.id_site) {
-                  <span>{{ site.nom_site }}@if (!$last) {, }</span>
+                  <span>{{ site.nom_site }}@if (site.archive_depuis) {
+                    <span class="fiche-site-archive" data-testid="fiche-site-archive">({{ 'sites.archive.mention' | translate: { date: (site.archive_depuis | date:'dd/MM/yyyy') } }})</span>}@if (!$last) {, }</span>
                 }
               </span>
             </li>

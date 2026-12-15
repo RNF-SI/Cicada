@@ -969,6 +969,13 @@ app-plan-gauge {
   margin-left: $spacing-xxs;
 }
 
+// #961 — site archivé : mention à la suite du nom
+.site-archive-mention {
+  font-size: $font-size-small;
+  color: $gray-dark;
+  margin-left: $spacing-xxs;
+}
+
 .chip-icon {
   font-size: 11px;
   margin-right: $spacing-xxs;

@@ -13,6 +13,8 @@ Le tableau affiche pour chaque site :
 
 La barre de recherche (« Rechercher un site... ») et le filtre « **Type d'aire protégée** » réduisent la liste. Le super administrateur dispose en plus d'un filtre « Organisme ».
 
+Les sites archivés ([§ 5.3.7](#537-archiver-un-site)) sont masqués par défaut : cochez « **Afficher les sites archivés** » pour les voir. Ils portent alors la mention « Archivé » à la suite de leur nom.
+
 ## 5.3.2. Créer un site
 
 Cliquez sur « **Ajouter un site** » : la fenêtre de création d'un site s'ouvre (nom, type, code INPN, contour sur la carte…), la même que dans le module « Mes sites » ([§ 3.5](../utilisateur/notice/rejoindre-creer-site.md)). Le site créé est rattaché à votre organisme, qui en devient l'organisme principal (pastille **P**).
@@ -54,4 +56,28 @@ CICADA refuse la suppression dans deux cas (seul le super administrateur peut al
 
 !!! warning "La suppression d'un site est définitive"
 
-    Les plans de gestion liés ne sont pas supprimés, mais ils perdent leur lien avec le site. Un plan qui n'a plus aucun site devient un « plan sans site », signalé au super administrateur et aux rédacteurs généraux ([§ 5.7](orphelins.md)).
+    Les plans de gestion liés ne sont pas supprimés, mais ils perdent leur lien avec le site. Un plan qui n'a plus aucun site devient un « plan sans site », signalé au super administrateur et aux rédacteurs généraux ([§ 5.7](orphelins.md)). Si le site a seulement cessé d'exister, archivez-le plutôt ([§ 5.3.7](#537-archiver-un-site)) : ses plans gardent leur site.
+
+## 5.3.7. Archiver un site
+
+Un site peut cesser d'exister (classement arrivé à échéance, convention terminée) alors que ses plans de gestion doivent rester consultables. Dans ce cas, ne le supprimez pas : archivez-le.
+
+1. Ouvrez la fiche du site dans le module « Mes sites » ([§ 3.4](../utilisateur/notice/consulter-sites.md)) ;
+2. Cliquez sur « **Archiver le site** » ;
+3. Indiquez la « **Date de fin du site** » (le jour où il a cessé d'exister, jamais dans le futur) et, si vous le souhaitez, un « **Motif** » ;
+4. Validez par « **Archiver le site** ».
+
+Le bouton s'affiche pour les référents du site, les administrateurs d'un organisme gestionnaire du site, les rédacteurs généraux et le super administrateur. Un site dont la création attend encore sa validation ne s'archive pas.
+
+Une fois le site archivé :
+
+- sa fiche, ses utilisateurs et ses organismes gestionnaires sont conservés ; la fiche affiche « Archivé depuis le … » et le motif saisi ;
+- ses plans de gestion restent consultables et modifiables comme avant. Sur la page d'un plan, le site porte la mention « Archivé depuis le … », de même que dans l'exploration des données ;
+- il est masqué de la liste des sites, sauf si vous cochez « **Afficher les sites archivés** » ;
+- il ne se propose plus quand vous créez un plan de gestion, ni quand vous rattachez un site à un plan ou à un organisme.
+
+Pour revenir en arrière, ouvrez la fiche du site et cliquez sur « **Annuler l'archivage** » : le site redevient un site en cours, sa date de fin et son motif sont effacés.
+
+!!! tip "Faut-il archiver aussi les plans du site ?"
+
+    Non. Archiver un site ne change pas le statut de ses plans. Si un plan est lui aussi arrivé à son terme, terminez-le depuis sa page, comme pour tout autre plan.

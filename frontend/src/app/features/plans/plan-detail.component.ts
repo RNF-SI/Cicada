@@ -23,6 +23,7 @@ import { EnjeuService } from '../../core/services/enjeu.service';
 import { ValidationService } from '../../core/services/validation.service';
 import { ValidationRequestListItem } from '../../core/models/notification.model';
 import { AdminPlan, PlanFichier, PlanMembre, PlanSite, PlanStatut, PlanVersionChainItem } from '../../core/models/admin.model';
+import { dateArchivage } from '../../shared/utils/site-archive';
 import { PlanVersionTimelineComponent } from '../../shared/components/plan-version-timeline/plan-version-timeline.component';
 import { EntityTileComponent } from '../../shared/components/entity-tile/entity-tile.component';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
@@ -1459,6 +1460,15 @@ export class PlanDetailComponent implements OnInit, OnDestroy {
         }
       },
     });
+  }
+
+  /** #961 — sous-titre d'un site du plan : son type, puis « Archivé depuis le … ». */
+  siteSubtitle(site: PlanSite): string {
+    const morceaux = [site.type_site_label || ''];
+    if (site.archive_depuis) {
+      morceaux.push(this.translate.instant('sites.archive.since', { date: dateArchivage(site.archive_depuis) }));
+    }
+    return morceaux.filter(Boolean).join(' · ');
   }
 
   requestSiteAccess(site: PlanSite): void {

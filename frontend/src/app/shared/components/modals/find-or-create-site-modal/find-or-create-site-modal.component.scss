@@ -502,3 +502,10 @@ mat-dialog-actions {
     justify-content: space-between;
   }
 }
+
+// #961 — site archivé : mention à la suite du nom
+.site-archive-mention {
+  margin-left: $spacing-xxs;
+  font-weight: $font-weight-regular;
+  color: $gray-dark;
+}

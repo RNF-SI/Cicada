@@ -763,6 +763,14 @@ class ValidationRequestViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_404_NOT_FOUND
             )
 
+        # #961 — un site archivé ne se rattache plus à un plan
+        if site.est_archive:
+            return Response(
+                {'error': "Ce site est archivé : il ne se rattache plus à un plan de gestion.",
+                 'code': 'site_archive'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         # Verifier que le site n'est pas deja lie
         if CorSitePg.objects.filter(plan_de_gestion=plan, site=site).exists():
             return Response(

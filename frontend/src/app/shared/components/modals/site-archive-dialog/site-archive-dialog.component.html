@@ -1,0 +1,56 @@
+<h2 mat-dialog-title>
+  <i class="fi fi-rr-archive title-icon" aria-hidden="true"></i>
+  {{ 'sites.archive.dialog.title' | translate }}
+</h2>
+
+<mat-dialog-content>
+  <p class="message" data-testid="site-archive-intro">
+    {{ 'sites.archive.dialog.intro' | translate: { name: data.siteName } }}
+  </p>
+
+  <div class="info-block">
+    <div class="info-block-icon"></div>
+    <div class="info-block-content">
+      <p class="info-block-content-title">{{ 'sites.archive.dialog.effectsTitle' | translate }}</p>
+      <ul class="effets">
+        <li>{{ 'sites.archive.dialog.effectKept' | translate }}</li>
+        <li data-testid="site-archive-plans">
+          {{ (data.plansCount > 0 ? 'sites.archive.dialog.effectPlans' : 'sites.archive.dialog.effectNoPlans')
+             | translate: { count: data.plansCount } }}
+        </li>
+        <li>{{ 'sites.archive.dialog.effectHidden' | translate }}</li>
+        <li>{{ 'sites.archive.dialog.effectReversible' | translate }}</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="champs">
+    <app-form-field
+      class="champ-date"
+      [label]="'sites.archive.dialog.dateLabel' | translate"
+      [required]="true"
+      [helpText]="'sites.archive.dialog.dateHelp' | translate"
+      [error]="erreurDate() ? (erreurDate()! | translate) : undefined">
+      <input type="date" [max]="aujourdhui" [ngModel]="dateFin()" (ngModelChange)="dateFin.set($event)"
+             data-testid="site-archive-date" />
+    </app-form-field>
+
+    <app-form-field
+      [label]="'sites.archive.dialog.motifLabel' | translate"
+      [helpText]="'sites.archive.dialog.motifHelp' | translate">
+      <textarea rows="3" maxlength="1000" [ngModel]="motif()" (ngModelChange)="motif.set($event)"
+                [placeholder]="'sites.archive.dialog.motifPlaceholder' | translate"
+                data-testid="site-archive-motif"></textarea>
+    </app-form-field>
+  </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-stroked-button (click)="annuler()" data-testid="site-archive-cancel">
+    {{ 'common.actions.cancel' | translate }}
+  </button>
+  <button mat-flat-button color="primary" [disabled]="!!erreurDate()" (click)="valider()"
+          data-testid="site-archive-confirm">
+    {{ 'sites.archive.action' | translate }}
+  </button>
+</mat-dialog-actions>

@@ -168,6 +168,25 @@ class CorPgFichierSerializer(serializers.ModelSerializer):
         return instance
 
 
+def refuser_sites_archives(sites_ids, plan=None):
+    """#961 — un site archivé ne reçoit plus de plan.
+
+    Un plan qui le porte déjà le garde (ses plans restent modifiables comme
+    avant) : seuls les sites **ajoutés** sont contrôlés.
+    """
+    from apps.users.models import Site
+    deja = set()
+    if plan is not None:
+        deja = set(CorSitePg.objects.filter(plan_de_gestion=plan).values_list('site_id', flat=True))
+    archives = list(
+        Site.objects.filter(id_site__in=set(sites_ids) - deja, date_fin__isnull=False)
+        .order_by('nom_site').values_list('nom_site', flat=True))
+    if archives:
+        raise serializers.ValidationError({'sites_ids': [_(
+            "Site archivé : %(noms)s. Un site archivé ne se rattache plus à un plan de gestion."
+        ) % {'noms': ', '.join(archives)}]})
+
+
 class PlanSiteListSerializer(serializers.ModelSerializer):
     """Serializer simplifié pour les sites dans la liste des plans."""
     id_site = serializers.IntegerField(source='site.id_site')
@@ -177,11 +196,13 @@ class PlanSiteListSerializer(serializers.ModelSerializer):
     type_site_mnemonique = serializers.SerializerMethodField()
     current_user_has_access = serializers.SerializerMethodField()
     organismes = serializers.SerializerMethodField()
+    # #961 — date de fin d'un site archivé, vide pour un site en cours
+    archive_depuis = serializers.DateField(source='site.date_fin', read_only=True, allow_null=True)
 
     class Meta:
         model = CorSitePg
         fields = ['id_site', 'nom_site', 'slug', 'type_site_label', 'type_site_mnemonique',
-                  'rang', 'current_user_has_access', 'organismes']
+                  'rang', 'current_user_has_access', 'organismes', 'archive_depuis']
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_type_site_label(self, obj):
@@ -268,10 +289,11 @@ class PlanSiteMinimalSerializer(serializers.ModelSerializer):
     type_site_mnemonique = serializers.CharField(
         source='site.id_type_site.mnemonique', read_only=True, allow_null=True
     )
+    archive_depuis = serializers.DateField(source='site.date_fin', read_only=True, allow_null=True)
 
     class Meta:
         model = CorSitePg
-        fields = ['id_site', 'nom_site', 'type_site_mnemonique']
+        fields = ['id_site', 'nom_site', 'type_site_mnemonique', 'archive_depuis']
 
 
 class PlanGestionListSerializer(serializers.ModelSerializer):
@@ -730,6 +752,7 @@ class PlanGestionDetailSerializer(serializers.ModelSerializer):
         principal_fourni = 'organisme_redacteur_principal_id' in validated_data
         principal_id = validated_data.pop('organisme_redacteur_principal_id', None)
 
+        refuser_sites_archives(sites_ids)
         plan = super().create(validated_data)
 
         # Ajouter les sites
@@ -792,6 +815,7 @@ class PlanGestionDetailSerializer(serializers.ModelSerializer):
 
         if sites_ids is not None:
             self._verifier_nouveaux_sites(instance, sites_ids)
+            refuser_sites_archives(sites_ids, plan=instance)
 
         plan = super().update(instance, validated_data)
 
@@ -892,6 +916,7 @@ class PlanGestionCreateSerializer(serializers.ModelSerializer):
         principal_fourni = 'organisme_redacteur_principal_id' in validated_data
         principal_id = validated_data.pop('organisme_redacteur_principal_id', None)
 
+        refuser_sites_archives(sites_ids)
         # Créer le plan
         plan = super().create(validated_data)
 

@@ -1,6 +1,7 @@
 """
 Seeder pour les sites.
 """
+from datetime import date
 from typing import Any, Dict, List, Tuple
 
 from django.contrib.gis.geos import Point, MultiPolygon, Polygon
@@ -9,6 +10,15 @@ from apps.core.models import Nomenclature
 from apps.users.models import Site, CorOgSite, BibOrganismes
 
 from .base import BaseSeeder
+
+# #961 — site archivé du jeu d'essai (nom sans année, pour rester stable).
+NOM_SITE_ARCHIVE = 'Réserve Naturelle Régionale du Vallon des Sources'
+MOTIF_SITE_ARCHIVE = 'Classement arrivé à échéance, non renouvelé.'
+
+
+def date_fin_site_archive(annee=None):
+    """Fin du classement : le 31 décembre d'il y a deux ans."""
+    return date((annee or date.today().year) - 2, 12, 31)
 
 
 class SitesSeeder(BaseSeeder):
@@ -24,6 +34,7 @@ class SitesSeeder(BaseSeeder):
     - Réserve Naturelle de Scandola (RNN)
     - Réserve Naturelle du Lac de Remoray (RNN)
     - Espace Naturel Sensible Départemental de la Forêt de Saou (ENSD, sans code INPN)
+    - Réserve Naturelle Régionale du Vallon des Sources (RNR, site archivé #961)
     """
 
     name = 'sites'
@@ -39,6 +50,7 @@ class SitesSeeder(BaseSeeder):
         'Réserve Naturelle de Scandola': (8.55, 42.37, 0.05),
         'Réserve Naturelle du Lac de Remoray': (6.21, 46.77, 0.04),
         'Espace Naturel Sensible Départemental de la Forêt de Saou': (5.04, 44.68, 0.05),
+        NOM_SITE_ARCHIVE: (3.42, 46.12, 0.03),
     }
 
     def _get_sites_data(self, organismes: List[BibOrganismes]) -> List[Dict]:
@@ -139,6 +151,22 @@ class SitesSeeder(BaseSeeder):
                 'active': True,
                 'organismes': [organismes[1]]  # CEN AURA
             },
+            # #961 — site archivé : son classement est arrivé à échéance, son
+            # plan terminé reste consultable. En fin de liste (les sites sont
+            # désignés par leur index).
+            {
+                'nom_site': NOM_SITE_ARCHIVE,
+                'id_local': 'RNR999',
+                'id_inpn': None,
+                'id_type_site': type_rnr,
+                'surf_off': 64.0,
+                'marin': False,
+                'outre_mer': False,
+                'active': True,
+                'date_fin': date_fin_site_archive(),
+                'motif_fin': MOTIF_SITE_ARCHIVE,
+                'organismes': [organismes[0]]  # RNF
+            },
         ]
 
     def _create_site_geometry(
@@ -234,7 +262,7 @@ class SitesSeeder(BaseSeeder):
             Liste des lignes du résumé
         """
         return [
-            '\nSites (8) avec organismes gestionnaires:',
+            '\nSites (9) avec organismes gestionnaires:',
             '  - Réserve Naturelle de la Camargue (RNN)',
             '      Organismes: RNF [PRINCIPAL], OFB',
             '  - Réserve Naturelle des Aiguilles Rouges (RNN)',
@@ -251,4 +279,6 @@ class SitesSeeder(BaseSeeder):
             '      Organismes: RNF [PRINCIPAL]',
             '  - Espace Naturel Sensible Départemental de la Forêt de Saou (ENSD, sans code INPN)',
             '      Organismes: CEN AURA [PRINCIPAL]',
+            f'  - {NOM_SITE_ARCHIVE} (RNR, site archivé #961)',
+            '      Organismes: RNF [PRINCIPAL]',
         ]
