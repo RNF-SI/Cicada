@@ -777,10 +777,10 @@ class TestExportArborescencePresentation:
         assert ws.cell(r_a, 10).value in (None, '')
         assert ws.cell(r_b, 10).value == 'Linéaire fermé'
 
-    def test_indicateur_de_reponse_sans_action_affichee_reste_visible(self, plan_arbo):
-        """#937 — un indicateur de réponse dont l'action n'est plus rattachée
-        à ce niveau d'exigence garde une ligne à lui : il ne disparaît pas de
-        l'export, et ne se pose pas en face d'une action qui n'est pas la sienne."""
+    def test_indicateur_de_reponse_sans_action_n_est_pas_affiche(self, plan_arbo):
+        """#937 (retour du 16/12) — un indicateur de réponse qui n'a plus d'action
+        (action supprimée, lien retiré) n'a plus de ligne à lui : l'écran ne le
+        montre nulle part, et le classeur affichait une réponse sans action."""
         from apps.plans.models_operations import CorOperationMetrique
         met = plan_arbo['met']
         ind = met.id_indicateur
@@ -790,9 +790,48 @@ class TestExportArborescencePresentation:
 
         ws = self._sheet(plan_arbo['plan'])
         lignes = list(self._lignes_bloc_haut(ws))
-        assert [ws.cell(r, 10).value or '' for r in lignes] == [
-            '', 'Indicateur orphelin']
-        assert [ws.cell(r, 9).value or '' for r in lignes][1] == ''
+        assert [ws.cell(r, 7).value for r in lignes] == ['Recouvrement']
+        assert [ws.cell(r, 10).value or '' for r in lignes] == ['']
+        assert _find_row(ws, 'Indicateur orphelin', col=10) is None
+
+    def test_indicateur_de_reponse_d_une_action_supprimee_dans_la_strategie(self, plan_arbo):
+        """#937 (retour du 16/12) — le cas de la capture : sous un résultat
+        attendu, l'action d'un indicateur de réponse a été supprimée. Les
+        actions restantes gardent leur ligne et leur réponse, et aucune ligne
+        ne porte une réponse sans action."""
+        met_p = plan_arbo['met_pression']
+        ind_p = met_p.id_indicateur
+        cs = plan_arbo['op'].id_categorie_action_reserve
+        garde = OperationFactory(metriques=[met_p], id_categorie_action_reserve=cs,
+                                 libelle='Suivre les pratiques')
+        supprimee = OperationFactory(metriques=[met_p], id_categorie_action_reserve=cs,
+                                     libelle='Co-construire les plans de pâturage')
+        t_rep = _nomenclature('TYPE_INDICATEUR', 'REPONSE', 'Réponse')
+
+        def reponse(action, nom):
+            from apps.plans.models_operations import CorOperationMetrique
+            rep = IndicateurFactory(
+                id_resultat_attendu=ind_p.id_resultat_attendu, id_ne=None,
+                type_indicateur=t_rep, nom_indicateur=nom)
+            CorOperationMetrique.objects.create(
+                id_operation=action,
+                id_metrique=MetriqueFactory(id_indicateur=rep, nom_metrique=''))
+
+        reponse(garde, 'Suivis réalisés')
+        reponse(supprimee, 'Plans de pâturage co-construits')
+        supprimee.delete()
+
+        ws = self._sheet(plan_arbo['plan'])
+        r_garde = _find_row(ws, 'Suivre les pratiques', col=9)
+        assert ws.cell(r_garde, 10).value == 'Suivis réalisés'
+        assert _find_row(ws, 'Plans de pâturage co-construits', col=10) is None
+        # aucune ligne du classeur ne porte une réponse sans action en face
+        sans_action = [
+            ws.cell(r, 10).value for r in range(1, ws.max_row + 1)
+            if ws.cell(r, 10).value and not ws.cell(r, 9).value
+            and not str(ws.cell(r, 10).value).startswith('Indicateurs de réponse')
+        ]
+        assert sans_action == [], sans_action
 
     def test_action_sous_plusieurs_metriques_reponse_sur_chaque_ligne(self, plan_arbo):
         """#937 (retour du 04/12) — une action rattachée à des métriques de deux

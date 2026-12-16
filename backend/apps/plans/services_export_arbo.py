@@ -380,36 +380,25 @@ def reponses_par_action(plan) -> dict:
     return resultat
 
 
-def _lignes_avec_reponses(leaf, rep, prefix, reponses=None, actions_du_plan=()):
+def _lignes_avec_reponses(leaf, prefix, reponses):
     """#937 — Place chaque indicateur de réponse en face de SON action.
 
     Un indicateur de réponse appartient à une action (``create-indicator``) et
     n'est rangé sous le niveau d'exigence ou le résultat attendu que pour le
     contexte. La colonne réunissait tous ceux du niveau dans une case fusionnée
     sur toutes ses lignes : on ne savait plus lequel répondait à quelle action.
-    Chaque ligne d'action porte maintenant les siens ; un indicateur dont
-    aucune action n'est affichée ici garde une ligne à lui, plutôt que de
-    disparaître de l'export ou de s'afficher en face d'une autre action.
+    Chaque ligne d'action porte maintenant les siens (``reponses`` :
+    ``reponses_par_action()``), où qu'ils soient rangés dans le plan.
+
+    Un indicateur de réponse sans action n'a pas de ligne : supprimer une
+    action laisse son indicateur en base, et aucun écran ne le montre. Le
+    classeur lui donnait une ligne à lui, soit une réponse sans action en face
+    (retour du 16/12).
     """
-    actions_de = [(i, _ids_actions_de(i)) for i in rep]
-    affichees = {r.get("op_id") for r in leaf} - {None}
+    reponses = reponses or {}
     for r in leaf:
         op_id = r.get("op_id")
-        if reponses is not None:
-            # Ceux de l'action, où qu'ils soient rangés dans le plan.
-            r["reponse"] = " ; ".join(reponses.get(op_id, [])) if op_id is not None else ""
-        else:
-            r["reponse"] = " ; ".join(
-                i.nom_indicateur for i, ids in actions_de if op_id is not None and op_id in ids)
-    for i, ids in actions_de:
-        # Déjà en face de son action, ici ou sous un autre parent du plan.
-        if ids & affichees or ids & set(actions_du_plan):
-            continue
-        leaf.append({
-            "path": prefix + (("r", i.id_indicateur),), "ind": "", "met": "",
-            "met_obj": None, "code": "", "action": "", "priorite": "",
-            "reponse": i.nom_indicateur,
-        })
+        r["reponse"] = " ; ".join(reponses.get(op_id, [])) if op_id is not None else ""
     if not leaf:
         leaf.append({
             "path": prefix, "ind": "", "met": "", "met_obj": None,
@@ -424,11 +413,10 @@ def _collect_top(enjeu, codes, reponses=None):
     for olt in enjeu.objectifs_long_terme.all():
         for ne in olt.niveaux_exigence_partages.all():  # #963 — NE partagés compris
             inds = list(ne.indicateurs.all())
-            non_rep, rep = _split_indicateurs(inds)
+            non_rep, _rep = _split_indicateurs(inds)
             prefix = (("o", olt.id_olt), ("n", ne.id_ne))
             leaf = _lignes_avec_reponses(
-                _leaf_rows_for_indicateurs(non_rep, prefix, codes), rep, prefix,
-                reponses, codes)
+                _leaf_rows_for_indicateurs(non_rep, prefix, codes), prefix, reponses)
             for r in leaf:
                 r["olt"] = olt.libelle
                 r["ne"] = ne.libelle
@@ -446,11 +434,10 @@ def _collect_bottom(enjeu, codes, reponses=None):
     def emit_oo(oo, facteur_lbl, pression_lbl, keyprefix):
         for ra in oo.resultats_attendus.all():
             inds = list(ra.indicateurs.all())
-            non_rep, rep = _split_indicateurs(inds)
+            non_rep, _rep = _split_indicateurs(inds)
             prefix = keyprefix + (("oo", oo.id_oo), ("ra", ra.id_ra))
             leaf = _lignes_avec_reponses(
-                _leaf_rows_for_indicateurs(non_rep, prefix, codes), rep, prefix,
-                reponses, codes)
+                _leaf_rows_for_indicateurs(non_rep, prefix, codes), prefix, reponses)
             for r in leaf:
                 r["facteur"] = facteur_lbl
                 r["pression"] = pression_lbl
