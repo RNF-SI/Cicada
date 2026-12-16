@@ -442,7 +442,6 @@ def _collect_bottom(enjeu, codes, reponses=None):
     from .models_enjeux import ObjectifOperationnel
 
     rows = []
-    seen_oo = set()
 
     def emit_oo(oo, facteur_lbl, pression_lbl, keyprefix):
         for ra in oo.resultats_attendus.all():
@@ -466,57 +465,46 @@ def _collect_bottom(enjeu, codes, reponses=None):
                 "action": "", "priorite": "", "reponse": "",
             })
 
-    # Via facteurs → pressions → OO
     # #932 — une pression liée à plusieurs facteurs apparaît sous chacun,
     # avec la mention « élément lié ». #953 — comme à l'écran, les lignes d'un
     # même facteur (pressions propres à certains enjeux) n'en font qu'un.
     from . import facteur_variantes
-    from .models_enjeux import pressions_du_facteur
+    from .strategie_enjeu import strategie
 
     def libelle_pression(pression):
         if facteur_variantes.nb_facteurs(pression) > 1:
             return f"{pression.libelle} ({ELEMENT_LIE})"
         return pression.libelle
 
-    # #960 — même règle qu'à l'écran (#948, vue `mindmap`) : un OO rattaché à
-    # plusieurs couples facteur / pression de l'enjeu n'est pas répété, avec
-    # tout son sous-arbre, sous chacun. Il forme un bloc à part, écrit une
-    # fois, dont les couples se répètent à gauche, une ligne par couple.
-    couples = [(f, list(pressions_du_facteur(f))) for f in enjeu.facteurs_influence.all()]
-    liens_par_oo, oos_par_id = {}, {}
-    for facteur, pressions in couples:
-        for pression in pressions:
-            for oo in pression.objectifs_operationnels.all():
-                oos_par_id.setdefault(oo.id_oo, oo)
-                liens_par_oo.setdefault(oo.id_oo, []).append((facteur, pression))
-    partages = {i for i, liens in liens_par_oo.items() if len(liens) > 1}
+    # OO rattachés directement à l'enjeu (cas FCR notamment, #337)
+    directs = ObjectifOperationnel.objects.filter(id_enjeu=enjeu).prefetch_related(
+        "resultats_attendus__indicateurs__metriques__operations",
+        "resultats_attendus__indicateurs__metriques__score_blocks",
+        "resultats_attendus__indicateurs__operations",
+        "resultats_attendus__indicateurs__type_indicateur",
+    )
 
-    for facteur, pressions in couples:
-        for pression in pressions:
-            pression_lbl = libelle_pression(pression)
-            oos = list(pression.objectifs_operationnels.all())
-            if not oos:
-                rows.append({
-                    "path": (("f", facteur.id_facteur_influence), ("p", pression.id_pression)),
-                    "facteur": facteur.libelle, "pression": pression_lbl,
-                    "oo": "", "ra": "", "ind": "", "met": "", "code": "",
-                    "action": "", "priorite": "", "reponse": "",
-                })
-                continue
-            # Une pression dont tous les OO sont partagés figure dans leurs
-            # blocs, pas une fois de plus ici.
-            for oo in oos:
-                seen_oo.add(oo.id_oo)
-                if oo.id_oo in partages:
-                    continue
-                emit_oo(oo, facteur.libelle, pression_lbl,
-                        (("f", facteur.id_facteur_influence), ("p", pression.id_pression)))
-
-    for id_oo, liens in liens_par_oo.items():  # ordre de première apparition
-        if id_oo not in partages:
+    # #960 — même règle qu'à l'écran (#948, vue `mindmap`), donnée par
+    # `strategie()` : les OO guident l'ordre des lignes. Chaque OO est écrit
+    # une fois, son facteur et sa pression à sa gauche ; les cases de deux OO
+    # qui se suivent sous le même couple fusionnent (clés de `path`), et un
+    # facteur se réécrit plus bas si un autre s'intercale.
+    plan_strategie = strategie(enjeu, directs=directs)
+    for oo, liens in plan_strategie.objectifs:
+        if not liens:
+            # Rattaché à l'enjeu : colonnes facteur et pression vides.
+            emit_oo(oo, "", "", (("direct", oo.id_oo), ("direct", oo.id_oo)))
             continue
+        if len(liens) == 1:
+            facteur, pression = liens[0]
+            emit_oo(oo, facteur.libelle, libelle_pression(pression),
+                    (("f", facteur.id_facteur_influence), ("p", pression.id_pression)))
+            continue
+        # OO rattaché à plusieurs couples facteur / pression : un bloc écrit
+        # une fois, dont les couples se répètent à gauche, une ligne par couple.
+        id_oo = oo.id_oo
         debut = len(rows)
-        emit_oo(oos_par_id[id_oo], "", "", (("lien", id_oo), ("lien", id_oo)))
+        emit_oo(oo, "", "", (("lien", id_oo), ("lien", id_oo)))
         bloc = rows[debut:]
         # Moins de lignes que de couples : le bloc s'allonge (lignes vides à
         # droite, fusionnées avec la dernière).
@@ -535,20 +523,17 @@ def _collect_bottom(enjeu, codes, reponses=None):
             r["key_f"] = ("lien", id_oo, "f", facteur.id_facteur_influence)
             r["key_p"] = ("lien", id_oo, "p", c)
 
-    # OO rattachés directement à l'enjeu (cas FCR notamment)
-    direct = ObjectifOperationnel.objects.filter(id_enjeu=enjeu).exclude(
-        id_oo__in=seen_oo
-    ).prefetch_related(
-        "resultats_attendus__indicateurs__metriques__operations",
-        "resultats_attendus__indicateurs__metriques__score_blocks",
-        "resultats_attendus__indicateurs__operations",
-        "resultats_attendus__indicateurs__type_indicateur",
-    )
-    for oo in direct:
-        if oo.id_oo in seen_oo:
-            continue
-        seen_oo.add(oo.id_oo)
-        emit_oo(oo, "", "", (("oo", oo.id_oo),))
+    # Sans objectif (pression sans OO, facteur sans pression) : en fin d'enjeu.
+    for facteur, pressions in plan_strategie.sans_objectif:
+        for pression in pressions or [None]:
+            rows.append({
+                "path": (("f", facteur.id_facteur_influence),
+                         ("p", pression.id_pression if pression else 0)),
+                "facteur": facteur.libelle,
+                "pression": libelle_pression(pression) if pression else "",
+                "oo": "", "ra": "", "ind": "", "met": "", "code": "",
+                "action": "", "priorite": "", "reponse": "",
+            })
 
     return rows
 
