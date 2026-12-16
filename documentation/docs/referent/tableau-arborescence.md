@@ -6,7 +6,12 @@ Un indicateur placé sous un niveau d'exigence y est un « Indicateur d'état »
 
 Un facteur clé de réussite se saisit sans facteur d'influence ni pression obligatoires ([§ 4.5](enjeux.md)). Son objectif opérationnel s'affiche alors dans la colonne des objectifs opérationnels, comme les autres : les colonnes « Facteur d'influence » et « Pression » restent vides devant lui.
 
-Un objectif opérationnel rattaché à plusieurs pressions ([§ 4.6](lier-copier.md)) ne s'affiche qu'une fois, avec tout ce qui en dépend : ses couples facteur d'influence / pression se répètent à sa gauche, un par ligne. Une pression dont tous les objectifs sont dans ce cas n'apparaît que dans ces groupes.
+Sous un enjeu, les lignes suivent **l'ordre des objectifs opérationnels**, celui de la page de l'enjeu ([§ 4.5](enjeux.md)), et non l'ordre des facteurs d'influence. Le facteur d'influence et la pression d'un objectif s'affichent à sa gauche. Deux objectifs qui se suivent sous la même pression partagent ses cases ; un facteur d'influence réapparaît plus bas si un autre s'intercale entre deux de ses objectifs. Une pression sans objectif opérationnel, ou un facteur d'influence sans pression, s'affiche en fin d'enjeu.
+
+Un objectif opérationnel rattaché à plusieurs pressions ([§ 4.6](lier-copier.md)) ne s'affiche qu'une fois, à sa place dans cet ordre, avec tout ce qui en dépend : ses couples facteur d'influence / pression se répètent à sa gauche, un par ligne.
+
+!!! tip "Le premier facteur d'influence saisi n'est pas en haut du tableau ?"
+    Le tableau suit l'ordre des objectifs opérationnels. Pour changer l'ordre des lignes, déplacez les objectifs opérationnels par glisser-déposer dans la page de l'enjeu ([§ 4.5](enjeux.md)).
 
 Ouvrez-le depuis la barre latérale (« **Tableau d'arborescence** ») ou par le bouton « **Voir le tableau d'arborescence** » de la vue d'ensemble du plan.
 
