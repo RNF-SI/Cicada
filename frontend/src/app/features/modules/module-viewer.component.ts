@@ -4,13 +4,14 @@ import {
   OnDestroy,
   OnInit,
   computed,
+  effect,
   inject,
   signal,
   viewChild,
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { DomSanitizer, SafeResourceUrl, Title } from '@angular/platform-browser';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
@@ -33,6 +34,8 @@ import { messageErreur } from '../../shared/utils/erreur-api';
 import { getModuleContainerStatusTag, getValidationStatusTag } from '../../shared/utils/tag-icons';
 
 type ViewerErrorKind = 'not_found' | 'forbidden' | 'access_required' | 'stopped' | 'generic';
+
+const DEFAULT_MODULE_PAGE_TITLE = 'Module · CICADA';
 
 @Component({
   selector: 'app-module-viewer',
@@ -57,6 +60,7 @@ export class ModuleViewerComponent implements OnInit, OnDestroy {
   private readonly moduleService = inject(ModuleService);
   private readonly authService = inject(AuthService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly title = inject(Title);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly translate = inject(TranslateService);
@@ -80,6 +84,22 @@ export class ModuleViewerComponent implements OnInit, OnDestroy {
   private keepaliveTimer: ReturnType<typeof setInterval> | null = null;
   private readonly onWindowMessage = (event: MessageEvent) => this.gererMessageIframe(event);
 
+  constructor() {
+    effect(() => {
+      const mod = this.module();
+      if (this.errorKind() === 'not_found') {
+        this.title.setTitle(DEFAULT_MODULE_PAGE_TITLE);
+        return;
+      }
+      const nom = mod?.name?.trim();
+      if (nom) {
+        this.title.setTitle(`${nom} · CICADA`);
+      } else if (!this.loading()) {
+        this.title.setTitle(DEFAULT_MODULE_PAGE_TITLE);
+      }
+    });
+  }
+
   ngOnInit(): void {
     window.addEventListener('message', this.onWindowMessage);
     this.route.paramMap.subscribe((params) => {
@@ -96,12 +116,16 @@ export class ModuleViewerComponent implements OnInit, OnDestroy {
 
   chargerModule(): void {
     if (!this.currentCode) {
+      this.module.set(null);
       this.errorKind.set('not_found');
       this.loading.set(false);
       return;
     }
 
     this.arreterKeepalive();
+    if (this.module()?.code !== this.currentCode) {
+      this.module.set(null);
+    }
     this.currentModuleOrigin = '';
     this.loading.set(true);
     this.errorKind.set(null);

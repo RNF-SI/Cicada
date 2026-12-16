@@ -107,6 +107,7 @@ export interface ReferentielDonnees {
   version: { code: string; libelle: string };
   nombre: number;
   source_url: string | null;
+  module?: { code: string; name: string } | null;
 }
 
 /** #777 — un référentiel vu de la page super-admin. */
@@ -302,7 +303,13 @@ export class ReferentielActionsService {
     return this.http.get<{ referentiels: ReferentielDonnees[] }>('/api/plans/referentiels/donnees/');
   }
 
-  telechargerCsv(code: string): Observable<Blob> {
+  telechargerCsv(code: string, moduleCode?: string | null): Observable<Blob> {
+    if (moduleCode) {
+      return this.http.get(
+        `/api/plans/referentiels/donnees/modules/${encodeURIComponent(moduleCode)}/${encodeURIComponent(code)}/csv/`,
+        { responseType: 'blob' },
+      );
+    }
     return this.http.get(`/api/plans/referentiels/donnees/${code}/csv/`, { responseType: 'blob' });
   }
 

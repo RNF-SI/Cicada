@@ -1,5 +1,20 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { ResolveFn, Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
+import { ModuleService } from './core/services/module.service';
+
+export const DEFAULT_MODULE_PAGE_TITLE = 'Module · CICADA';
+
+export const resolveModuleTitle: ResolveFn<string> = (route) => {
+  const code = route.paramMap.get('code');
+  if (!code) return DEFAULT_MODULE_PAGE_TITLE;
+  const moduleService = inject(ModuleService);
+  const mod =
+    moduleService.accessibleModules().find((m) => m.code === code && m.module_type === 'docker') ??
+    moduleService.allModules().find((m) => m.code === code && m.module_type === 'docker');
+  const nom = mod?.name?.trim();
+  return nom ? `${nom} · CICADA` : DEFAULT_MODULE_PAGE_TITLE;
+};
 
 // Titres de page dans l'onglet du navigateur (revue design — Amandine demandait que
 // le titre se mette à jour selon la page, pas "mon profil" partout)
@@ -89,7 +104,7 @@ export const routes: Routes = [
   },
   {
     path: 'modules/:code',
-    title: 'Module · CICADA',
+    title: resolveModuleTitle,
     canActivate: [authGuard],
     loadComponent: () => import('./features/modules/module-viewer.component')
       .then(m => m.ModuleViewerComponent)

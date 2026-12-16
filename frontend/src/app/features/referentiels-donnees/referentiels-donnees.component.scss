@@ -52,7 +52,8 @@
   border: 1px solid $gray-light;
   border-radius: $border-radius-sm;
 
-  h2 {
+  h2,
+  h3 {
     font-size: $font-size-h4;
     color: $primary-color;
     margin: 0;
@@ -74,4 +75,17 @@
       margin-right: $spacing-xxs;
     }
   }
+}
+
+.module-section {
+  margin-top: $spacing-xl;
+  padding-top: $spacing-lg;
+  border-top: 1px solid $gray-light;
+}
+
+.module-section-title {
+  font-size: $font-size-h3;
+  font-weight: 700;
+  color: $primary-color;
+  margin: 0 0 $spacing-md;
 }

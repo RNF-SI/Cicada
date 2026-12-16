@@ -17,7 +17,7 @@
     <div class="info-block info-block-error" role="alert">{{ 'referentielsDonnees.erreur' | translate }}</div>
   } @else {
     <div class="cartes">
-      @for (r of referentiels(); track r.code) {
+      @for (r of referentielsNoyau(); track cle(r)) {
         <section class="carte" [attr.data-testid]="'referentiel-donnees-' + r.code">
           <h2>{{ r.libelle }}</h2>
           <p class="version">
@@ -26,9 +26,9 @@
           <p class="text-small text-muted">{{ 'referentielsDonnees.nombre' | translate:{ n: (r.nombre | number:'1.0-0') } }}</p>
           <div class="actions">
             <button mat-flat-button color="primary" type="button" (click)="telecharger(r)"
-                    [disabled]="telechargement() === r.code" data-testid="referentiel-donnees-telecharger">
+                    [disabled]="telechargement() === cle(r)" data-testid="referentiel-donnees-telecharger">
               <i class="fi fi-rr-download"></i>
-              {{ (telechargement() === r.code ? 'referentielsDonnees.enCours' : 'referentielsDonnees.telecharger') | translate }}
+              {{ (telechargement() === cle(r) ? 'referentielsDonnees.enCours' : 'referentielsDonnees.telecharger') | translate }}
             </button>
             @if (r.source_url) {
               <a class="link-default" [href]="r.source_url" target="_blank" rel="noopener">
@@ -39,5 +39,36 @@
         </section>
       }
     </div>
+
+    @for (groupe of groupesModules(); track groupe.code) {
+      <section class="module-section" [attr.data-testid]="'referentiels-module-' + groupe.code">
+        <h2 class="module-section-title">
+          {{ 'referentielsDonnees.moduleSection' | translate:{ nom: groupe.name } }}
+        </h2>
+        <div class="cartes">
+          @for (r of groupe.referentiels; track cle(r)) {
+            <section class="carte" [attr.data-testid]="'referentiel-donnees-' + groupe.code + '-' + r.code">
+              <h3>{{ r.libelle }}</h3>
+              <p class="version">
+                {{ 'referentielsDonnees.version' | translate }} <strong>{{ r.version.libelle }}</strong>
+              </p>
+              <p class="text-small text-muted">{{ 'referentielsDonnees.nombre' | translate:{ n: (r.nombre | number:'1.0-0') } }}</p>
+              <div class="actions">
+                <button mat-flat-button color="primary" type="button" (click)="telecharger(r)"
+                        [disabled]="telechargement() === cle(r)" data-testid="referentiel-donnees-telecharger">
+                  <i class="fi fi-rr-download"></i>
+                  {{ (telechargement() === cle(r) ? 'referentielsDonnees.enCours' : 'referentielsDonnees.telecharger') | translate }}
+                </button>
+                @if (r.source_url) {
+                  <a class="link-default" [href]="r.source_url" target="_blank" rel="noopener">
+                    {{ 'referentielsDonnees.sourceExterne' | translate }}
+                  </a>
+                }
+              </div>
+            </section>
+          }
+        </div>
+      </section>
+    }
   }
 </div>

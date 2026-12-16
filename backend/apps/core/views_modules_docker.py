@@ -83,6 +83,7 @@ REDIRECT_STATUS_CODES = frozenset({301, 302, 303, 307, 308})
 INTERNAL_MODULE_PREFIX = '_cicada'
 BOOTSTRAP_SUBPATH = '_cicada_bootstrap'
 RE_MODULE_RESOURCE_ID = re.compile(r'^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,119}$')
+RE_MODULE_REFERENTIEL_CODE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$')
 MAX_PENDING_MODULE_RESOURCE_REQUESTS = 20
 
 
@@ -348,7 +349,7 @@ def construire_csp_module(
 ) -> str:
     """
     Construit la politique Content-Security-Policy appliquée à toutes les réponses
-    du proxy de module (autorise WebAssembly et les fonds cartographiques IGN/CARTO,
+    du proxy de module (autorise WebAssembly et les fonds cartographiques OSM/IGN/CARTO,
     interdit l'exfiltration vers des tiers et restreint l'encadrement à CICADA).
     """
     ancetres = origines_hote_cicada_autorisees(
@@ -362,8 +363,8 @@ def construire_csp_module(
         "script-src 'self' 'wasm-unsafe-eval'; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn-uicons.flaticon.com; "
         "font-src 'self' data: https://fonts.gstatic.com https://cdn-uicons.flaticon.com; "
-        "img-src 'self' data: blob: https://data.geopf.fr https://*.basemaps.cartocdn.com; "
-        "connect-src 'self' https://data.geopf.fr https://*.basemaps.cartocdn.com; "
+        "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://data.geopf.fr https://*.basemaps.cartocdn.com; "
+        "connect-src 'self' https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://data.geopf.fr https://*.basemaps.cartocdn.com; "
         "worker-src 'self' blob:; "
         "object-src 'none'; "
         "base-uri 'self'; "
@@ -536,6 +537,236 @@ def verifier_ressource_module(module: Module, resource_id: str, user: Role) -> d
         'label': label,
         'requestable': True,
     }
+
+
+class ModuleReferentielError(Exception):
+    """Erreur lors de la récupération ou du téléchargement d'un référentiel de module Docker."""
+
+    def __init__(self, message: str, status_code: int = status.HTTP_503_SERVICE_UNAVAILABLE):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
+def valider_code_referentiel_module(ref_code: str) -> str:
+    val = (ref_code or '').strip()
+    if not val or '..' in val or not RE_MODULE_REFERENTIEL_CODE.match(val):
+        raise ModuleReferentielError(
+            _("Code de référentiel invalide."),
+            status.HTTP_400_BAD_REQUEST,
+        )
+    return val
+
+
+def _nettoyer_url_http(raw: str | None) -> str | None:
+    val = str(raw or '').strip()[:500]
+    if not val:
+        return None
+    parsed = urlparse(val)
+    if (parsed.scheme or '').lower() not in ('http', 'https') or not parsed.netloc:
+        return None
+    return val
+
+
+def _nom_fichier_csv_sur(brut: str | None, defaut: str) -> str:
+    nom = ''
+    if brut:
+        match = re.search(r'filename="?([^";\r\n]+)"?', brut)
+        if match:
+            nom = match.group(1).strip()
+    nom = re.sub(r'[^a-zA-Z0-9._-]+', '_', nom).strip('._')
+    if not nom:
+        nom = re.sub(r'[^a-zA-Z0-9._-]+', '_', defaut).strip('._') or 'referentiel.csv'
+    if not nom.lower().endswith('.csv'):
+        nom = f'{nom}.csv'
+    return nom[:120]
+
+
+def _appeler_module_interne(
+    module: Module,
+    chemin: str,
+    user: Role,
+    *,
+    accept: str = 'application/json',
+    stream: bool = False,
+    timeout: tuple[float, float] = (1.5, 4),
+) -> requests.Response:
+    """
+    Appelle un endpoint interne `/_cicada/...` d'un conteneur de module Docker
+    avec en-têtes d'authentification interne et relance unique si l'IP du conteneur a changé.
+    """
+    if not module.container_name or module.container_status != Module.CONTAINER_STATUS_RUNNING:
+        raise ModuleReferentielError(
+            _("Le module est arrêté."),
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+    try:
+        base_url = adresse_conteneur(module.container_name, module.container_port)
+    except DockerModuleError as exc:
+        raise ModuleReferentielError(exc.message, exc.status_code) from exc
+
+    entetes = {
+        'X-Cicada-Module-Code': module.code,
+        'X-Cicada-User-Id': str(user.pk),
+        'X-Cicada-Internal-Call': '1',
+        HEADER_INTERNAL_SECRET: signer_secret_interne_module(module.code),
+        'Accept': accept,
+    }
+
+    def _appeler(url_base: str) -> requests.Response:
+        return _PROXY_SESSION.get(
+            f"{url_base.rstrip('/')}{chemin}",
+            headers=entetes,
+            timeout=timeout,
+            allow_redirects=False,
+            stream=stream,
+        )
+
+    try:
+        return _appeler(base_url)
+    except requests.ConnectionError as exc:
+        invalider_cache_conteneur(module.container_name)
+        try:
+            nouvelle_base = adresse_conteneur(
+                module.container_name,
+                module.container_port,
+                bypass_cache=True,
+            )
+        except DockerModuleError:
+            nouvelle_base = base_url
+        if nouvelle_base != base_url:
+            try:
+                return _appeler(nouvelle_base)
+            except requests.RequestException as exc2:
+                raise ModuleReferentielError(
+                    _("Impossible de joindre le module."),
+                    status.HTTP_503_SERVICE_UNAVAILABLE,
+                ) from exc2
+        raise ModuleReferentielError(
+            _("Impossible de joindre le module."),
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+        ) from exc
+    except requests.RequestException as exc:
+        raise ModuleReferentielError(
+            _("Impossible de joindre le module."),
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+        ) from exc
+
+
+def lister_referentiels_module(module: Module, user: Role) -> list[dict]:
+    """
+    Interroge `GET /_cicada/referentiels/` sur un module Docker démarré.
+    Retourne une liste vide si le module n'expose pas de référentiels (404/405)
+    ou est temporairement injoignable, afin de ne jamais bloquer `/referentiels`.
+    """
+    try:
+        resp = _appeler_module_interne(module, '/_cicada/referentiels/', user)
+    except ModuleReferentielError as exc:
+        logger.debug('Référentiels du module %s indisponibles: %s', module.code, exc.message)
+        return []
+
+    if resp.status_code in (404, 405):
+        return []
+    if resp.status_code != 200:
+        logger.warning(
+            'Référentiels du module %s : statut HTTP inattendu %s',
+            module.code,
+            resp.status_code,
+        )
+        return []
+
+    try:
+        payload = resp.json()
+    except ValueError:
+        logger.warning('Référentiels du module %s : réponse JSON invalide.', module.code)
+        return []
+
+    brut = payload.get('referentiels') if isinstance(payload, dict) else payload
+    if not isinstance(brut, list):
+        return []
+
+    sortie: list[dict] = []
+    vus: set[str] = set()
+    for item in brut:
+        if not isinstance(item, dict):
+            continue
+        code = str(item.get('code') or '').strip()
+        if not code or '..' in code or not RE_MODULE_REFERENTIEL_CODE.match(code) or code in vus:
+            continue
+        libelle = str(item.get('libelle') or '').strip()[:200]
+        if not libelle:
+            continue
+        version_raw = item.get('version') if isinstance(item.get('version'), dict) else {}
+        version_code = str(version_raw.get('code') or code).strip()[:80] or code
+        version_libelle = str(version_raw.get('libelle') or version_code).strip()[:120] or version_code
+        try:
+            nombre = max(0, int(item.get('nombre') or 0))
+        except (TypeError, ValueError):
+            nombre = 0
+        vus.add(code)
+        sortie.append({
+            'code': code,
+            'libelle': libelle,
+            'version': {'code': version_code, 'libelle': version_libelle},
+            'nombre': nombre,
+            'source_url': _nettoyer_url_http(item.get('source_url')),
+            'module': {'code': module.code, 'name': module.name},
+        })
+    return sortie
+
+
+def lister_referentiels_modules_installes(user: Role) -> list[dict]:
+    """
+    Agrège les référentiels déclarés par tous les modules Docker installés, actifs
+    et démarrés auxquels l'utilisateur connecté a accès.
+    """
+    modules = Module.objects.filter(
+        module_type=Module.MODULE_TYPE_DOCKER,
+        is_active=True,
+        container_status=Module.CONTAINER_STATUS_RUNNING,
+    ).order_by('display_order', 'name')
+    referentiels: list[dict] = []
+    for mod in modules:
+        if not utilisateur_a_acces_module(user, mod):
+            continue
+        referentiels.extend(lister_referentiels_module(mod, user))
+    return referentiels
+
+
+def ouvrir_flux_referentiel_module_csv(
+    module: Module,
+    ref_code: str,
+    user: Role,
+) -> tuple[requests.Response, str]:
+    """
+    Ouvre le flux CSV (`GET /_cicada/referentiels/<code>/csv/`) d'un référentiel
+    exposé par un module Docker démarré.
+    """
+    clean_code = valider_code_referentiel_module(ref_code)
+    chemin = f"/_cicada/referentiels/{quote(clean_code, safe='')}/csv/"
+    resp = _appeler_module_interne(
+        module,
+        chemin,
+        user,
+        accept='text/csv, */*',
+        stream=True,
+        timeout=(2, 30),
+    )
+    if resp.status_code == 404:
+        resp.close()
+        raise ModuleReferentielError(_("Référentiel inconnu."), status.HTTP_404_NOT_FOUND)
+    if resp.status_code != 200:
+        resp.close()
+        raise ModuleReferentielError(
+            _("Le module n'a pas pu fournir ce référentiel."),
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+    filename = _nom_fichier_csv_sur(
+        resp.headers.get('Content-Disposition'),
+        f'{module.code}_{clean_code.lower()}.csv',
+    )
+    return resp, filename
 
 BRIDGE_NOMENCLATURE_TYPE_ALIASES = {
     'TYPE_SITE': 'Espace naturel',

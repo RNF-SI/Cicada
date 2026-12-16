@@ -25,7 +25,9 @@ from .views_referentiels_admin import (
     AttenteReferentielView, EtatReferentielsView, PassageReferentielView, RelancerReferentsView,
     VersionsADeciderView,
 )
-from .views_referentiels_donnees import ReferentielDonneesCsvView, ReferentielsDonneesView
+from .views_referentiels_donnees import (
+    ReferentielDonneesCsvView, ReferentielModuleDonneesCsvView, ReferentielsDonneesView,
+)
 from .views_planification_annuelle import (
     AjustementAnnuelView, AjustementsDuPlanView, ReglagesAnnuelsView, ReportAnnuelView,
     TableauPlanificationAnnuelleView,
@@ -89,6 +91,8 @@ urlpatterns = [
          name='referentiels-accepter-propositions'),
     # #778 — page « Référentiels de données » (versions et téléchargements)
     path('referentiels/donnees/', ReferentielsDonneesView.as_view(), name='referentiels-donnees'),
+    path('referentiels/donnees/modules/<str:module_code>/<str:code>/csv/',
+         ReferentielModuleDonneesCsvView.as_view(), name='referentiels-donnees-module-csv'),
     path('referentiels/donnees/<str:code>/csv/', ReferentielDonneesCsvView.as_view(),
          name='referentiels-donnees-csv'),
     # #777 — page super-admin « Référentiels »
