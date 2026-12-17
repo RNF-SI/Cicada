@@ -10,6 +10,7 @@
  *  - 'edit-auto'     : saisie des valeurs des métriques, score auto calculé
  *  - 'edit-override' : override manuel du score, message info + textarea raisons
  */
+import { chargerPlansDuSuivi } from '../suivi-en-vigueur';
 import { SuiviPoursuiviBannerComponent } from '../suivi-poursuivi-banner/suivi-poursuivi-banner.component';
 import { SuiviPoursuiviDans } from '../../../../core/models/admin.model';
 import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
@@ -60,6 +61,8 @@ const SCORE_LEVELS: ScoreLevel[] = ['very-bad', 'bad', 'neutral', 'good', 'very-
 export class IndicateurSaisieComponent implements OnInit {
   /** #803 — version du même rang qui porte désormais le suivi (renvoi). */
   suiteSuivi = signal<SuiviPoursuiviDans | null>(null);
+  /** Brouillon d'une nouvelle version : la version en vigueur qui porte le suivi jusqu'à la validation. */
+  suiviEnVigueur = signal<SuiviPoursuiviDans | null>(null);
 
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -489,13 +492,15 @@ export class IndicateurSaisieComponent implements OnInit {
     this.errorMessage.set(null);
 
     // Plan
-    this.adminService.getPlanBySlug(slug).subscribe({
-      next: (plan) => {
+    // Brouillon d'une nouvelle version : suivi de la version en vigueur, en lecture.
+    chargerPlansDuSuivi(this.adminService, slug).subscribe({
+      next: ({ page, plan, enVigueur }) => {
         this.suiteSuivi.set(plan.suivi_poursuivi_dans ?? null);  // #803
+        this.suiviEnVigueur.set(enVigueur);
         this.planId.set(plan.id_pg);
-        this.planNom.set(plan.nom);
+        this.planNom.set(page.nom);
         this.planStatut.set((plan as any).statut ?? null);
-        this.lectureSeule.set(plan.peut_saisir_suivis === false);
+        this.lectureSeule.set(plan.peut_saisir_suivis === false || !!enVigueur);
         const fin = planEndYear(plan);  // #672 — prolongation comprise
         if (plan.annee_debut && fin) {
           this.planYearStart.set(plan.annee_debut);

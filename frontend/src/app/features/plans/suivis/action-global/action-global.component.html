@@ -52,6 +52,9 @@
         </div>
       </section>
 
+      <app-suivi-poursuivi-banner [suite]="suiviEnVigueur()" [brouillon]="true"
+                                  [page]="operation() ? 'suivi-actions/action/' + operation()!.id_operation : 'suivi-actions'"></app-suivi-poursuivi-banner>
+
       <section class="content-section">
 
         <!-- ===== Bloc 1 : Réalisation globale ===== -->

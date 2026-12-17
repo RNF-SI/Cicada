@@ -528,6 +528,8 @@ export interface AdminPlan {
   peut_saisir_suivis?: boolean;
   /** #803 — version du même rang qui porte désormais le suivi (null = celle-ci). */
   suivi_poursuivi_dans?: SuiviPoursuiviDans | null;
+  /** Brouillon d'une nouvelle version au même rang : la version en vigueur qui porte le suivi jusqu'à la validation. */
+  suivi_en_vigueur_dans?: SuiviPoursuiviDans | null;
   /** #803 — réponse de `change-status` : ce que la validation a repris des versions antérieures. */
   suivi_repris?: { actions?: number; annees?: number; ajustements?: number; mesures?: number };
   /** Exports du plan, dont ceux du volet Suivis : référents et gestionnaires. */

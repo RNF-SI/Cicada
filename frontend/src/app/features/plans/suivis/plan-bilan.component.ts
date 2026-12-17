@@ -14,6 +14,7 @@
  * défaut), changer de portée ou d'année ne changeait donc rien à l'écran, et
  * « Mi-parcours » n'envoyait aucun filtre du tout.
  */
+import { chargerPlansDuSuivi } from './suivi-en-vigueur';
 import { SuiviPoursuiviBannerComponent } from './suivi-poursuivi-banner/suivi-poursuivi-banner.component';
 import { SuiviPoursuiviDans } from '../../../core/models/admin.model';
 import { Component, ElementRef, OnInit, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
@@ -102,6 +103,8 @@ type Scope = 'global' | 'mi_parcours' | 'annuel';
 export class PlanBilanComponent implements OnInit {
   /** #803 — version du même rang qui porte désormais le suivi (renvoi). */
   suiteSuivi = signal<SuiviPoursuiviDans | null>(null);
+  /** Brouillon d'une nouvelle version : la version en vigueur qui porte le suivi jusqu'à la validation. */
+  suiviEnVigueur = signal<SuiviPoursuiviDans | null>(null);
 
   private readonly route = inject(ActivatedRoute);
   private readonly adminService = inject(AdminService);
@@ -765,11 +768,13 @@ export class PlanBilanComponent implements OnInit {
       this.planSlug.set(slug);
       if (!slug) return;
 
-      this.adminService.getPlanBySlug(slug).subscribe({
-        next: (plan) => {
-        this.suiteSuivi.set(plan.suivi_poursuivi_dans ?? null);  // #803
+      // Brouillon d'une nouvelle version : Bilan de la version en vigueur.
+      chargerPlansDuSuivi(this.adminService, slug).subscribe({
+        next: ({ page, plan, enVigueur }) => {
+          this.suiteSuivi.set(plan.suivi_poursuivi_dans ?? null);  // #803
+          this.suiviEnVigueur.set(enVigueur);
           this.planId.set(plan.id_pg);
-          this.planNom.set(plan.nom);
+          this.planNom.set(page.nom);
           this.peutExporter.set(plan.peut_exporter === true);
           this.loadBilan(plan.id_pg);
           // Onglet Indicateurs par défaut (Figma) → précharger les agrégations.

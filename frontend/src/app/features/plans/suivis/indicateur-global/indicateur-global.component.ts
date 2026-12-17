@@ -1,4 +1,7 @@
 import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
+import { SuiviPoursuiviBannerComponent } from '../suivi-poursuivi-banner/suivi-poursuivi-banner.component';
+import { chargerPlansDuSuivi } from '../suivi-en-vigueur';
+import { SuiviPoursuiviDans } from '../../../../core/models/admin.model';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule } from '@angular/router';
@@ -33,6 +36,7 @@ type ScoreLevel = 'very-bad' | 'bad' | 'neutral' | 'good' | 'very-good' | 'no-da
   selector: 'app-indicateur-global',
   standalone: true,
   imports: [
+    SuiviPoursuiviBannerComponent,
     CommonModule, FormsModule, RouterModule, MatButtonModule,
     MatProgressSpinnerModule, MatTooltipModule, TranslateModule,
     HeaderComponent, PlanSidebarComponent
@@ -92,7 +96,9 @@ export class IndicateurGlobalComponent implements OnInit {
   /** #896 — forcer le résultat global : qui gère le plan (`peut_gerer`, même
    *  règle que le serveur, `user_can_manage_plan`). */
   private planPeutGerer = signal(false);
-  canManageGlobal = computed<boolean>(() => this.planPeutGerer());
+  /** Brouillon d'une nouvelle version : la version en vigueur qui porte le suivi (lecture seule ici). */
+  suiviEnVigueur = signal<SuiviPoursuiviDans | null>(null);
+  canManageGlobal = computed<boolean>(() => this.planPeutGerer() && !this.suiviEnVigueur());
 
   /** Score effectif affiché pour l'état courant (surcharge si posée, sinon calcul). */
   etatCourantEffectif = computed<number | null>(() => {
@@ -154,8 +160,10 @@ export class IndicateurGlobalComponent implements OnInit {
     const indId = Number(this.route.snapshot.paramMap.get('indicateur_id'));
     if (slug) {
       this.planSlug.set(slug);
-      this.adminService.getPlanBySlug(slug).subscribe({
-        next: (plan) => {
+      // Brouillon d'une nouvelle version : suivi de la version en vigueur, en lecture.
+      chargerPlansDuSuivi(this.adminService, slug).subscribe({
+        next: ({ plan, enVigueur }) => {
+          this.suiviEnVigueur.set(enVigueur);
           this.planId.set(plan.id_pg);
           this.planPeutGerer.set(plan.peut_gerer === true);
         }

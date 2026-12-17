@@ -59,6 +59,9 @@
         </div>
       </section>
 
+      <app-suivi-poursuivi-banner [suite]="suiviEnVigueur()" [brouillon]="true"
+                                  [page]="'tableau-de-bord/indicateur/' + indicateurId()"></app-suivi-poursuivi-banner>
+
       <section class="content-section">
         <!-- Cartes de synthèse -->
         <div class="summary-cards">

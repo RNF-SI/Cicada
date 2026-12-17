@@ -114,6 +114,9 @@
       <!-- #379 — Bannière : saisie impossible tant que le plan n'est pas validé -->
       @if (suiteSuivi()) {
         <app-suivi-poursuivi-banner [suite]="suiteSuivi()" page="suivi-actions"></app-suivi-poursuivi-banner>
+      } @else if (suiviEnVigueur()) {
+        <app-suivi-poursuivi-banner [suite]="suiviEnVigueur()" [brouillon]="true"
+                                    [page]="'suivi-actions/saisie/' + operationId() + '/' + selectedYear()"></app-suivi-poursuivi-banner>
       } @else if (planNotValidated()) {
         <div class="lock-banner" role="status">
           <i class="fi fi-rr-lock"></i>

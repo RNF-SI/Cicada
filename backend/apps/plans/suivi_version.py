@@ -329,6 +329,27 @@ def anterieures_meme_rang(plan, M):
     return resultat
 
 
+def porteur_pendant_le_brouillon(plan, apps=None):
+    """Version du même rang qui porte le suivi tant que ``plan`` est en
+    brouillon : la plus proche version antérieure validée (ou celle vers
+    laquelle elle renvoie). ``None`` si ``plan`` n'est pas un brouillon ou s'il
+    ouvre son rang (premier plan, rang suivant) : il démarre alors son suivi.
+
+    Le suivi n'y passe qu'à la validation : sans ce renvoi, les pages de suivi
+    du brouillon montraient les actions copiées, vides, comme si la saisie
+    avait été perdue."""
+    if plan.statut != 'draft':
+        return None
+    M = modeles(apps)
+    for ancienne in anterieures_meme_rang(plan, M):
+        if ancienne.statut == 'draft':
+            continue
+        if ancienne.suivi_poursuivi_dans_id and ancienne.suivi_poursuivi_dans_id != plan.pk:
+            return M.PlanGestion._base_manager.filter(pk=ancienne.suivi_poursuivi_dans_id).first()
+        return ancienne
+    return None
+
+
 def porte_du_suivi(plan_id, M):
     """Le plan porte-t-il du suivi saisi (réalisations, niveau global, mesures,
     scores, ajustements annuels) ?"""
@@ -386,12 +407,17 @@ def reporter_origines(plan_id, M):
             modele._base_manager.filter(origine_id=pk).exclude(pk__in=ids).update(origine_id=origine)
 
 
-def rendre_suivi(plan, apps=None):
+def rendre_suivi(plan, apps=None, suppression=True):
     """Avant la suppression de ``plan`` : s'il porte le suivi de versions
     antérieures, il le rend à la plus proche du même rang. Les copies de ses
-    objets sont d'abord rattachées à leurs originaux (#834)."""
+    objets sont d'abord rattachées à leurs originaux (#834).
+
+    ``suppression=False`` : ``plan`` repasse en brouillon (il reste). Le suivi
+    revient de même à la version en vigueur, où il se saisit ; il repassera
+    dans ``plan`` à sa prochaine validation. Ses objets gardent leurs copies."""
     M = modeles(apps)
-    reporter_origines(plan.pk, M)
+    if suppression:
+        reporter_origines(plan.pk, M)
     if not M.PlanGestion._base_manager.filter(suivi_poursuivi_dans_id=plan.pk).exists():
         return {}
     anciennes = anterieures_meme_rang(plan, M)
@@ -405,6 +431,24 @@ def rendre_suivi(plan, apps=None):
         pk=receveuse.pk).update(suivi_poursuivi_dans_id=receveuse.pk)
     M.PlanGestion._base_manager.filter(pk=receveuse.pk).update(suivi_poursuivi_dans_id=None)
     return dict(stats)
+
+
+def rendre_le_suivi_des_brouillons(apps=None):
+    """Migration : un brouillon ne porte jamais le suivi de son rang. Avant
+    que le retour en brouillon ne le rende (``rendre_suivi(…, suppression=False)``),
+    une version validée puis repassée en brouillon le gardait, et les versions
+    antérieures renvoyaient vers elle : le suivi n'était plus saisissable nulle
+    part. Il revient à la version en vigueur."""
+    M = modeles(apps)
+    brouillons = M.PlanGestion._base_manager.filter(
+        statut='draft',
+        pk__in=M.PlanGestion._base_manager.exclude(suivi_poursuivi_dans_id=None).values(
+            'suivi_poursuivi_dans_id'))
+    rendus = 0
+    for brouillon in brouillons:
+        rendre_suivi(brouillon, apps, suppression=False)
+        rendus += 1
+    return rendus
 
 
 # ---------------------------------------------------------------------------

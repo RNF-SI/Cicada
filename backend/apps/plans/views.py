@@ -2632,7 +2632,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         # statut plateforme et conservées telles quelles.
 
         from django.db import transaction
-        from .suivi_version import transferer_suivi
+        from .suivi_version import rendre_suivi, transferer_suivi
         with transaction.atomic():
             if set_mi_parcours_flag:
                 # #838 — un seul mi-parcours par chaîne : contrôle refait sous
@@ -2651,6 +2651,10 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
             suivi_repris = {}
             if old_status == 'draft' and new_status in ('valide', 'modifie'):
                 suivi_repris = transferer_suivi(plan)
+            elif new_status == 'draft' and old_status in ('valide', 'modifie'):
+                # Repassé en brouillon : le suivi revient à la version en
+                # vigueur, où il se saisit ; il repassera ici à la validation.
+                rendre_suivi(plan, suppression=False)
 
         # Le changement de statut est journalisé par le signal post_save
         # (`log_plan_activity_on_save`, #837).

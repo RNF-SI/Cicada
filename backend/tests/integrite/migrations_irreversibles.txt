@@ -129,3 +129,7 @@ plans.0171_actions_indicateur_direct_delie : RunPython au retour vide
 # d'un facteur aux pressions propres à certains enjeux restent, avec leurs
 # pressions liées, comme des facteurs de même intitulé indépendants.
 plans.0173_facteur_groupe : RunPython au retour vide
+# #803 — suivi gardé par une version validée puis repassée en brouillon rendu à
+# la version en vigueur du rang. Le retour le laisse là : c'est là qu'il se
+# saisit, et la prochaine validation du brouillon le lui redonne.
+plans.0174_suivi_rendu_aux_versions_en_vigueur : RunPython au retour vide

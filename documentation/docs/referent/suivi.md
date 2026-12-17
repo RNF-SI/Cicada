@@ -178,7 +178,7 @@ Comme le reste du suivi, la page est consultable par les utilisateurs liés au p
 
 Une nouvelle version d'un plan de gestion **au même rang** (« Modifier ce plan de gestion », prolongation, évaluation à mi-parcours) est le même plan de gestion, qui continue. Il n'a donc qu'**un seul suivi**, porté par sa dernière version validée.
 
-- **Pendant la rédaction** de la nouvelle version (brouillon), le suivi continue de se saisir sur la version en vigueur : rien n'est à ressaisir, rien n'est perdu.
+- **Pendant la rédaction** de la nouvelle version (brouillon), le suivi reste sur la version en vigueur, et c'est là qu'il se saisit : rien n'est à ressaisir, rien n'est perdu. Les pages du menu « Suivis » du brouillon affichent ce suivi en consultation, sous le bandeau « **Suivi de la version en vigueur** » : les actions et les indicateurs affichés sont alors ceux de la version en vigueur, pas ceux du brouillon. Le lien « **Saisir le suivi sur la version** » du bandeau ouvre la même page sur la version en vigueur.
 - **À la validation** de la nouvelle version, tout le suivi déjà saisi y passe : réalisation des actions (niveau, budget, temps de travail, ventilation par organisme, financeurs, commentaires, emprise réalisée), niveau de réalisation global et réglages du suivi, ajustements de la planification annuelle ([§ 4.9.4](#494-lajustement-de-la-planification-annuelle)), mesures et scores des indicateurs. Le suivi est **déplacé**, pas copié : il n'existe qu'à un endroit.
 - **Les versions antérieures du rang** affichent, sur chaque page du menu « Suivis », le bandeau « **Le suivi se poursuit dans une version plus récente** », avec un lien vers la même page de la version qui le porte. Leur suivi se consulte mais ne se saisit pas.
 
@@ -198,7 +198,7 @@ Si une même année d'une action a été saisie sur les deux versions, c'est la 
 
 Si une version intermédiaire est supprimée (une version validée, alors qu'une suivante est en brouillon), le suivi revient à la version précédente ; à la validation du brouillon, il y passe comme prévu.
 
-Supprimer la version qui porte le suivi le rend à la version précédente du rang. **Un nouveau rang** (plan de gestion suivant) n'est pas concerné : il démarre son propre suivi.
+Supprimer la version qui porte le suivi, ou la repasser en brouillon, le rend à la version précédente du rang ; un brouillon revalidé le reprend. **Un nouveau rang** (plan de gestion suivant) n'est pas concerné : il démarre son propre suivi.
 
 !!! tip "Comment une action est-elle retrouvée d'une version à l'autre ?"
 

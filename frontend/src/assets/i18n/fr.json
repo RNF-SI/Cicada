@@ -2985,6 +2985,12 @@
         "text": "Ce plan a été remplacé par sa version {{version}} (« {{nom}} »), validée au même rang. Le suivi déjà saisi l'y a suivi : c'est là qu'il se consulte et se saisit.",
         "link": "Ouvrir le suivi de la version {{version}}"
       },
+      "enVigueurBanner": {
+        "title": "Suivi de la version en vigueur (version {{version}})",
+        "text": "Ce plan est une nouvelle version en cours de rédaction. Le suivi affiché ici est celui de la version en vigueur, la version {{version}} (« {{nom}} ») : les actions et les indicateurs affichés sont ceux de cette version, pas ceux du brouillon. Il se consulte ici mais se saisit sur la version {{version}}.",
+        "validation": "À la validation de cette nouvelle version, le suivi y passera et s'affichera sur ses actions : les actions ajoutées apparaîtront, sans suivi ; les actions supprimées disparaîtront (leur suivi restera consultable sur la version {{version}}) ; les actions modifiées garderont leur suivi.",
+        "link": "Saisir le suivi sur la version {{version}}"
+      },
       "readOnlyBanner": {
         "title": "Consultation seule",
         "text": "Vous consultez le suivi de ce plan. Sa saisie est réservée aux référents du plan et aux gestionnaires."
