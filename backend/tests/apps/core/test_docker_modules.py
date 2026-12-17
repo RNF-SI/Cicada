@@ -788,6 +788,21 @@ def test_isolation_origine_dediee_obligatoire_en_prod_et_bootstrap_anti_rejeu(_m
         )
         assert r_bad_origin.status_code == 403
 
+        # Preflight CORS navigateur (OPTIONS + Access-Control-Request-Method) :
+        # ne doit pas être court-circuité par CorsMiddleware sans Allow-Credentials.
+        r_preflight = anonyme.options(
+            '/api/modules/proxy/demo_iso/_cicada_bootstrap/',
+            HTTP_HOST='modules.cicada.example.org',
+            HTTP_X_FORWARDED_PROTO='https',
+            HTTP_ORIGIN='https://cicada.example.org',
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD='POST',
+            HTTP_ACCESS_CONTROL_REQUEST_HEADERS='content-type',
+        )
+        assert r_preflight.status_code == 204
+        assert r_preflight['Access-Control-Allow-Origin'] == 'https://cicada.example.org'
+        assert r_preflight['Access-Control-Allow-Credentials'] == 'true'
+        assert 'POST' in r_preflight['Access-Control-Allow-Methods']
+
         # Bootstrap légitime depuis https://cicada.example.org -> 204 + cookie HttpOnly host-only
         r_boot = anonyme.post(
             '/api/modules/proxy/demo_iso/_cicada_bootstrap/',
@@ -813,6 +828,211 @@ def test_isolation_origine_dediee_obligatoire_en_prod_et_bootstrap_anti_rejeu(_m
             HTTP_ORIGIN='https://cicada.example.org',
         )
         assert r_replay.status_code == 401
+
+    # 4. En production sans sous-domaine DNS : second port HTTPS sur le même domaine (ex. :8443)
+    with override_settings(
+        DEBUG=False,
+        CICADA_MODULES_ORIGIN='https://cicada.example.org:8443',
+        SITE_URL='https://cicada.example.org',
+        ALLOWED_HOSTS=['cicada.example.org', 'testserver'],
+        SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO', 'https'),
+    ):
+        r_port = client.post(
+            f'/api/modules/{module.id}/launch-session/',
+            HTTP_HOST='cicada.example.org',
+            HTTP_X_FORWARDED_PROTO='https',
+            HTTP_ORIGIN='https://cicada.example.org',
+        )
+        assert r_port.status_code == 200
+        assert r_port.data['module_origin'] == 'https://cicada.example.org:8443'
+        assert r_port.data['proxy_url'] == 'https://cicada.example.org:8443/api/modules/proxy/demo_iso/'
+        ticket_port = r_port.data['bootstrap_ticket']
+        assert ticket_port
+
+        anonyme_port = APIClient()
+        # Port 443 refusé (421), port 8443 accepté pour le preflight et le bootstrap
+        assert anonyme_port.get(
+            '/api/modules/proxy/demo_iso/',
+            HTTP_HOST='cicada.example.org',
+            HTTP_X_FORWARDED_PROTO='https',
+        ).status_code == 421
+
+        r_pre_port = anonyme_port.options(
+            '/api/modules/proxy/demo_iso/_cicada_bootstrap/',
+            HTTP_HOST='cicada.example.org:8443',
+            HTTP_X_FORWARDED_PROTO='https',
+            HTTP_ORIGIN='https://cicada.example.org',
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD='POST',
+            HTTP_ACCESS_CONTROL_REQUEST_HEADERS='content-type',
+        )
+        assert r_pre_port.status_code == 204
+        assert r_pre_port['Access-Control-Allow-Origin'] == 'https://cicada.example.org'
+        assert r_pre_port['Access-Control-Allow-Credentials'] == 'true'
+
+        r_boot_port = anonyme_port.post(
+            '/api/modules/proxy/demo_iso/_cicada_bootstrap/',
+            {'ticket': ticket_port},
+            format='json',
+            HTTP_HOST='cicada.example.org:8443',
+            HTTP_X_FORWARDED_PROTO='https',
+            HTTP_ORIGIN='https://cicada.example.org',
+        )
+        assert r_boot_port.status_code == 204
+        assert r_boot_port['Access-Control-Allow-Origin'] == 'https://cicada.example.org'
+        assert r_boot_port['Access-Control-Allow-Credentials'] == 'true'
+        assert COOKIE_SESSION_MODULE in r_boot_port.cookies
+
+
+@patch('apps.core.views_modules_docker._PROXY_SESSION.request')
+@patch('apps.core.views_modules_docker.adresse_conteneur', return_value='http://10.247.0.3:8080')
+@patch('apps.core.views_modules_docker.statut_conteneur', return_value='running')
+def test_mode_meme_origine_opt_in_production(_mock_statut, _mock_addr, mock_http):
+    """
+    Vérifie le mode opt-in `CICADA_ALLOW_SAME_ORIGIN_MODULES=True` en production
+    (sans sous-domaine DNS ni second port HTTPS) :
+    - cookie posé directement par `launch-session` (sans `_cicada_bootstrap`) ;
+    - `X-Frame-Options: SAMEORIGIN`, `CSP frame-ancestors 'self'`, `X-Cicada-Host-Origin` ;
+    - protection CSRF toujours active ;
+    - si une origine dédiée distincte est fournie, elle reste prioritaire.
+    """
+    module = Module.objects.create(
+        code='demo_same',
+        name='Module même origine',
+        route='/modules/demo_same',
+        requires_access=False,
+        is_active=True,
+        module_type=Module.MODULE_TYPE_DOCKER,
+        image_source=Module.IMAGE_SOURCE_LOCAL,
+        image_ref='ghcr.io/rnf-si/cicada-module-same:0.1.0',
+        container_name='cicada_mod_demo_same',
+        container_port=8080,
+        container_status=Module.CONTAINER_STATUS_RUNNING,
+    )
+    user = RoleFactory()
+    client = APIClient()
+    client.force_authenticate(user=user)
+
+    def _faux_upstream(*args, **kwargs):
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.iter_content.return_value = [b'{"ok":true}']
+        resp.headers = {'Content-Type': 'application/json'}
+        return resp
+
+    mock_http.side_effect = _faux_upstream
+
+    # 1. CICADA_MODULES_ORIGIN vide + CICADA_ALLOW_SAME_ORIGIN_MODULES=True
+    with override_settings(
+        DEBUG=False,
+        CICADA_MODULES_ORIGIN='',
+        CICADA_ALLOW_SAME_ORIGIN_MODULES=True,
+        SITE_URL='https://cicada.example.org',
+        ALLOWED_HOSTS=['cicada.example.org', 'testserver'],
+        SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO', 'https'),
+    ):
+        r_launch = client.post(
+            f'/api/modules/{module.id}/launch-session/',
+            HTTP_HOST='cicada.example.org',
+            HTTP_X_FORWARDED_PROTO='https',
+            HTTP_ORIGIN='https://cicada.example.org',
+        )
+        assert r_launch.status_code == 200
+        assert r_launch.data['module_origin'] == ''
+        assert r_launch.data['proxy_url'] == '/api/modules/proxy/demo_same/'
+        assert r_launch.data['bootstrap_url'] == ''
+        assert r_launch.data['bootstrap_ticket'] == ''
+        assert COOKIE_SESSION_MODULE in r_launch.cookies
+        assert r_launch.cookies[COOKIE_SESSION_MODULE]['httponly'] is True
+
+        proxy_client = APIClient()
+        proxy_client.cookies[COOKIE_SESSION_MODULE] = r_launch.cookies[COOKIE_SESSION_MODULE].value
+
+        r_get = proxy_client.get(
+            '/api/modules/proxy/demo_same/',
+            HTTP_HOST='cicada.example.org',
+            HTTP_X_FORWARDED_PROTO='https',
+            HTTP_REFERER='https://cicada.example.org/modules/demo_same',
+        )
+        assert r_get.status_code == 200
+        assert r_get['X-Frame-Options'] == 'SAMEORIGIN'
+        assert "frame-ancestors 'self'" in r_get['Content-Security-Policy']
+        sent_headers = mock_http.call_args.kwargs['headers']
+        assert sent_headers['X-Cicada-Host-Origin'] == 'https://cicada.example.org'
+
+        # CSRF cross-site toujours bloqué en 403
+        r_csrf_bad = proxy_client.post(
+            '/api/modules/proxy/demo_same/api/items',
+            {'x': 1},
+            format='json',
+            HTTP_HOST='cicada.example.org',
+            HTTP_X_FORWARDED_PROTO='https',
+            HTTP_ORIGIN='https://evil.example.net',
+            HTTP_SEC_FETCH_SITE='cross-site',
+        )
+        assert r_csrf_bad.status_code == 403
+
+        # Écriture légitime same-origin autorisée
+        r_csrf_ok = proxy_client.post(
+            '/api/modules/proxy/demo_same/api/items',
+            {'x': 1},
+            format='json',
+            HTTP_HOST='cicada.example.org',
+            HTTP_X_FORWARDED_PROTO='https',
+            HTTP_ORIGIN='https://cicada.example.org',
+            HTTP_SEC_FETCH_SITE='same-origin',
+        )
+        assert r_csrf_ok.status_code == 200
+
+    # 2. CICADA_MODULES_ORIGIN égal à SITE_URL + CICADA_ALLOW_SAME_ORIGIN_MODULES=True
+    with override_settings(
+        DEBUG=False,
+        CICADA_MODULES_ORIGIN='https://cicada.example.org',
+        CICADA_ALLOW_SAME_ORIGIN_MODULES=True,
+        SITE_URL='https://cicada.example.org',
+        ALLOWED_HOSTS=['cicada.example.org', 'testserver'],
+        SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO', 'https'),
+    ):
+        r_same_cfg = client.post(
+            f'/api/modules/{module.id}/launch-session/',
+            HTTP_HOST='cicada.example.org',
+            HTTP_X_FORWARDED_PROTO='https',
+            HTTP_ORIGIN='https://cicada.example.org',
+        )
+        assert r_same_cfg.status_code == 200
+        assert r_same_cfg.data['module_origin'] == ''
+        assert r_same_cfg.data['proxy_url'] == '/api/modules/proxy/demo_same/'
+        assert COOKIE_SESSION_MODULE in r_same_cfg.cookies
+
+        proxy_client2 = APIClient()
+        proxy_client2.cookies[COOKIE_SESSION_MODULE] = r_same_cfg.cookies[COOKIE_SESSION_MODULE].value
+        r_get2 = proxy_client2.get(
+            '/api/modules/proxy/demo_same/',
+            HTTP_HOST='cicada.example.org',
+            HTTP_X_FORWARDED_PROTO='https',
+        )
+        assert r_get2.status_code == 200
+        assert r_get2['X-Frame-Options'] == 'SAMEORIGIN'
+        assert "frame-ancestors 'self'" in r_get2['Content-Security-Policy']
+
+    # 3. Une origine dédiée distincte reste prioritaire même si le flag est True
+    with override_settings(
+        DEBUG=False,
+        CICADA_MODULES_ORIGIN='https://modules.cicada.example.org',
+        CICADA_ALLOW_SAME_ORIGIN_MODULES=True,
+        SITE_URL='https://cicada.example.org',
+        ALLOWED_HOSTS=['cicada.example.org', 'modules.cicada.example.org', 'testserver'],
+        SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO', 'https'),
+    ):
+        r_ded = client.post(
+            f'/api/modules/{module.id}/launch-session/',
+            HTTP_HOST='cicada.example.org',
+            HTTP_X_FORWARDED_PROTO='https',
+            HTTP_ORIGIN='https://cicada.example.org',
+        )
+        assert r_ded.status_code == 200
+        assert r_ded.data['module_origin'] == 'https://modules.cicada.example.org'
+        assert r_ded.data['bootstrap_ticket']
+        assert COOKIE_SESSION_MODULE not in r_ded.cookies
 
 
 @patch('apps.core.views_modules_docker._PROXY_SESSION.request')

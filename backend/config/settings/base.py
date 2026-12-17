@@ -23,6 +23,13 @@ ALLOWED_HOSTS = [h.strip() for h in os.environ.get('ALLOWED_HOSTS', 'localhost')
 # - ou sous-domaine wildcard par module : https://{code}.modules.cicada.exemple.fr
 # Obligatoire en production (DEBUG=False) pour isoler l'iframe du localStorage (JWT) de CICADA.
 CICADA_MODULES_ORIGIN = os.environ.get('CICADA_MODULES_ORIGIN', '').strip().rstrip('/')
+# Mode opt-in même-origine pour les déploiements sans sous-domaine DNS ni
+# second port HTTPS (port 443 unique). Désactivé par défaut : à réserver aux
+# instances n'exécutant que des modules de confiance (ex. ghcr.io/rnf-si/).
+CICADA_ALLOW_SAME_ORIGIN_MODULES = (
+    os.environ.get('CICADA_ALLOW_SAME_ORIGIN_MODULES', 'False').strip().lower()
+    in ('1', 'true', 'yes', 'on')
+)
 if CICADA_MODULES_ORIGIN:
     _probe_origin = CICADA_MODULES_ORIGIN.replace('{code}', 'wildcard')
     _mod_host = (_urlparse(_probe_origin).hostname or '').strip()
@@ -455,6 +462,12 @@ SPECTACULAR_SETTINGS = {
 # CORS settings
 CORS_ALLOW_ALL_ORIGINS = DEBUG
 CORS_ALLOWED_ORIGINS = os.environ.get('CORS_ALLOWED_ORIGINS', '').split(',') if os.environ.get('CORS_ALLOWED_ORIGINS') else []
+# Le proxy des modules externes (/api/modules/proxy/…) gère sa propre politique
+# CORS stricte uniquement sur `/_cicada_bootstrap/` (preflight OPTIONS +
+# Access-Control-Allow-Credentials: true) : sans cette exclusion, CorsMiddleware
+# intercepte les requêtes preflight OPTIONS en production avant la vue sans
+# poser `Access-Control-Allow-Credentials: true`.
+CORS_URLS_REGEX = r"^(?!/api/modules/proxy/).*$"
 
 # Celery Configuration
 CELERY_BROKER_URL = os.environ.get('CELERY_BROKER_URL', 'redis://redis:6379/0')

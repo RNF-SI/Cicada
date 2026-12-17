@@ -147,6 +147,34 @@ def origine_modules_configuree(module_code: str = '') -> str:
     return normaliser_origine(rendu)
 
 
+def modules_meme_origine_autorises() -> bool:
+    """
+    Indique si le mode opt-in même-origine (`CICADA_ALLOW_SAME_ORIGIN_MODULES=true`)
+    est activé pour les déploiements sans sous-domaine DNS ni second port HTTPS.
+    """
+    val = getattr(settings, 'CICADA_ALLOW_SAME_ORIGIN_MODULES', None)
+    if val is not None:
+        return bool(val)
+    return os.environ.get('CICADA_ALLOW_SAME_ORIGIN_MODULES', '').strip().lower() in (
+        '1', 'true', 'yes', 'on',
+    )
+
+
+def est_mode_meme_origine_modules(module_code: str = '') -> bool:
+    """
+    Retourne True lorsque les modules sont servis sur la même origine que CICADA :
+    - `CICADA_ALLOW_SAME_ORIGIN_MODULES=true` sans `CICADA_MODULES_ORIGIN`, ou
+    - `CICADA_ALLOW_SAME_ORIGIN_MODULES=true` avec `CICADA_MODULES_ORIGIN` égal à `SITE_URL`.
+    """
+    if not modules_meme_origine_autorises():
+        return False
+    mod_origin = origine_modules_configuree(module_code)
+    if not mod_origin:
+        return True
+    site_origin = normaliser_origine(getattr(settings, 'SITE_URL', ''))
+    return bool(site_origin and mod_origin == site_origin)
+
+
 def origines_hote_cicada_autorisees(
     request=None,
     module_code: str = '',
@@ -193,7 +221,7 @@ def origines_hote_cicada_autorisees(
                     origines.append(dev_front)
 
     mod_origin = origine_modules_configuree(module_code)
-    if mod_origin:
+    if mod_origin and not est_mode_meme_origine_modules(module_code):
         origines = [o for o in origines if o != mod_origin]
     return origines
 
@@ -250,11 +278,17 @@ def resoudre_origine_modules(request, module_code: str = '') -> str:
     site_origin = normaliser_origine(getattr(settings, 'SITE_URL', ''))
     caller_origin = normaliser_origine(request.headers.get('Origin')) if request is not None else ''
     req_curr = origine_requete_courante(request) if request is not None else ''
+    meme_origine_ok = modules_meme_origine_autorises()
 
     if cfg:
-        if (site_origin and cfg == site_origin) or (caller_origin and cfg == caller_origin) or (
-            req_curr and not caller_origin and not site_origin and cfg == req_curr
-        ):
+        est_meme_origine = (
+            (site_origin and cfg == site_origin)
+            or (caller_origin and cfg == caller_origin)
+            or (req_curr and not caller_origin and not site_origin and cfg == req_curr)
+        )
+        if est_meme_origine:
+            if meme_origine_ok:
+                return ''
             raise ModuleOriginConfigError(
                 _(
                     "L'origine dédiée des modules (CICADA_MODULES_ORIGIN) doit être distincte "
@@ -265,6 +299,8 @@ def resoudre_origine_modules(request, module_code: str = '') -> str:
         return cfg
 
     if not getattr(settings, 'DEBUG', False):
+        if meme_origine_ok:
+            return ''
         raise ModuleOriginConfigError(
             _(
                 "L'origine dédiée des modules externes (CICADA_MODULES_ORIGIN, "
@@ -352,12 +388,15 @@ def construire_csp_module(
     du proxy de module (autorise WebAssembly et les fonds cartographiques OSM/IGN/CARTO,
     interdit l'exfiltration vers des tiers et restreint l'encadrement à CICADA).
     """
-    ancetres = origines_hote_cicada_autorisees(
-        request,
-        module_code=module_code,
-        session_host_origin=session_host_origin,
-    )
-    ancetres_str = ' '.join(ancetres) if ancetres else "'self'"
+    if est_mode_meme_origine_modules(module_code):
+        ancetres_str = "'self'"
+    else:
+        ancetres = origines_hote_cicada_autorisees(
+            request,
+            module_code=module_code,
+            session_host_origin=session_host_origin,
+        )
+        ancetres_str = ' '.join(ancetres) if ancetres else "'self'"
     return (
         "default-src 'self'; "
         "script-src 'self' 'wasm-unsafe-eval'; "
@@ -1256,9 +1295,19 @@ class ModuleProxyView(APIView):
         """
         Impose que le proxy de module ne réponde que sur `CICADA_MODULES_ORIGIN`
         (y compris le sous-domaine spécifique `{code}.modules.<domaine>` lorsqu'un
-        gabarit wildcard est configuré).
+        gabarit wildcard est configuré), sauf lorsque le mode opt-in même-origine
+        (`CICADA_ALLOW_SAME_ORIGIN_MODULES=true`) est activé.
         """
         cfg_origin = origine_modules_configuree(code)
+        if est_mode_meme_origine_modules(code):
+            if cfg_origin:
+                courante = origine_requete_courante(request)
+                if courante and courante != cfg_origin:
+                    return Response(
+                        {'detail': _("Les modules externes ne peuvent être servis que sur l'origine configurée.")},
+                        status=421,
+                    )
+            return None
         if not getattr(settings, 'DEBUG', False) and not cfg_origin:
             return Response(
                 {'detail': _("L'origine dédiée des modules (CICADA_MODULES_ORIGIN) n'est pas configurée.")},

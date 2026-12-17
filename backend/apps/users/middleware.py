@@ -27,12 +27,15 @@ class SecurityHeadersMiddleware(MiddlewareMixin):
         # - en mode test même-hôte (testserver sans CICADA_MODULES_ORIGIN), on conserve SAMEORIGIN.
         if request.path.startswith('/api/modules/proxy/'):
             from django.conf import settings as dj_settings
+            from apps.core.views_modules_docker import est_mode_meme_origine_modules
             try:
                 hote_req = request.get_host().split(':', 1)[0].lower()
             except Exception:
                 hote_req = ''
-            mode_cross_origin = bool(getattr(dj_settings, 'CICADA_MODULES_ORIGIN', '')) or (
-                bool(getattr(dj_settings, 'DEBUG', False)) and hote_req != 'testserver'
+            meme_origine = est_mode_meme_origine_modules()
+            mode_cross_origin = not meme_origine and (
+                bool(getattr(dj_settings, 'CICADA_MODULES_ORIGIN', ''))
+                or (bool(getattr(dj_settings, 'DEBUG', False)) and hote_req != 'testserver')
             )
             if mode_cross_origin:
                 if 'Content-Security-Policy' in response:

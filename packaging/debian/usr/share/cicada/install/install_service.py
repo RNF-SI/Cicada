@@ -417,6 +417,7 @@ class InstallService:
             "",
             f"CICADA_MODULE_AGENT_TOKEN={secrets_data['module_agent_token']}",
             f"CICADA_MODULES_ORIGIN={modules_origin}",
+            "CICADA_ALLOW_SAME_ORIGIN_MODULES=false",
         ]
         # --- Exploration fédérée (#636) ---
         # Toujours écrites, vides si la fédération n'est pas configurée : une

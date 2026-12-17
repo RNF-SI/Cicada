@@ -42,7 +42,7 @@ La section « **Modules externes** » permet d'installer un module autonome empa
 4. Le module apparaît dans « **Modules installés** » et sa tuile s'affiche sur la page d'accueil. Depuis le tableau, cliquez sur « **Ouvrir** », « **Démarrer** », « **Arrêter** », « **Mettre à jour** », « **Journaux** » ou « **Désinstaller** ».
 
 !!! info "Prérequis d'exploitation en production et effet de « Désinstaller »"
-    - **Production** : l'instance doit disposer d'une origine dédiée même-site pour les modules (`CICADA_MODULES_ORIGIN`, ex. `https://modules.<domaine>`), du service d'isolation `cicada-module-agent` et d'images publiées sur un registre autorisé (`CICADA_ALLOWED_MODULE_REGISTRIES`) exécutées sous un utilisateur **non-root**.
+    - **Production** : l'instance doit disposer d'une origine dédiée même-site pour les modules (`CICADA_MODULES_ORIGIN`, ex. `https://modules.<domaine>` ou second port HTTPS `https://<domaine>:8443`), ou activer explicitement le mode même-origine (`CICADA_ALLOW_SAME_ORIGIN_MODULES=true`, réservé aux déploiements sans accès DNS ni proxy et aux modules de confiance uniquement), du service d'isolation `cicada-module-agent` et d'images publiées sur un registre autorisé (`CICADA_ALLOWED_MODULE_REGISTRIES`) exécutées sous un utilisateur **non-root**.
     - **Désinstaller** supprime le conteneur et le réseau isolé du module puis verrouille son rôle PostgreSQL (`NOLOGIN`), tout en **préservant** le schéma de base de données (`mod_<code>`) et le volume persistant (`cicada_mod_data_<code>`) afin d'éviter toute perte de données accidentelle.
 
 !!! note "Vous souhaitez développer votre propre module externe ?"
