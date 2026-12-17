@@ -18,10 +18,10 @@ Pour copier un plan entier, voir [§ 4.1.1](creer-plan.md#411-partir-dun-plan-ex
 
 ## 4.6.1. Des pressions propres à certains enjeux
 
-Un facteur d'influence lié à plusieurs enjeux garde le même intitulé partout, mais ses pressions peuvent différer d'un enjeu à l'autre : un facteur « Pastoralisme » n'exerce pas les mêmes pressions sur des pelouses sèches et sur des milieux aquatiques.
+Un facteur d'influence lié à plusieurs enjeux garde le même intitulé partout, mais ses pressions peuvent différer d'un enjeu à l'autre : un facteur « Pastoralisme » n'exerce pas les mêmes pressions sur des pelouses sèches et sur des milieux aquatiques. Ces gestes ne concernent qu'un facteur qui porte la mention « **Lié à plusieurs enjeux** » : deux facteurs distincts de même intitulé (créés séparément, copiés ou importés) restent indépendants, et leurs pressions ne proposent ni « Enjeux concernés » ni « Retirer d'ici ».
 
 - **Au moment de lier le facteur** (« **Lier à un autre enjeu** ») : sous « **Pressions qui suivent le facteur d'influence** », décochez les pressions qui ne concernent pas l'enjeu choisi.
-- **Sur une pression existante** : cliquez sur « **Enjeux concernés** » dans l'en-tête de la pression, puis cochez les enjeux sous lesquels elle doit apparaître. La mention « Sous 1 des 2 enjeux du facteur » signale ensuite une pression qui n'apparaît pas partout.
+- **Sur une pression existante** : cliquez sur l'icône « **Enjeux concernés** » (une liste cochée, la première des icônes à droite de l'intitulé de la pression ; son nom s'affiche au survol), puis cochez les enjeux sous lesquels elle doit apparaître. La mention « Sous 1 des 2 enjeux du facteur » signale ensuite une pression qui n'apparaît pas partout.
 - **À l'ajout d'une pression** : sous un facteur lié, le formulaire liste ses enjeux sous « **Enjeux concernés** ». Seul l'enjeu affiché est coché : cochez les autres si la pression les concerne aussi.
 - **À la suppression d'une pression** présente à plusieurs endroits : choisissez de la retirer sous l'enjeu affiché seulement (« **Retirer d'ici** »), ou « **Supprimer partout** ». Le facteur lié propose le même choix : le retirer de l'enjeu affiché, ou le supprimer de tous ses enjeux.
 
@@ -33,4 +33,4 @@ Quand vous modifiez l'intitulé ou la description d'un facteur lié, la fenêtre
 - le dupliquer pour l'enjeu affiché : sous cet enjeu, il devient un facteur à part, que vous modifiez sans toucher aux autres. Ses pressions ne sont pas copiées : ce sont les mêmes.
 
 !!! tip "Comment retirer une pression et son objectif opérationnel d'un seul enjeu ?"
-    Ouvrez un des enjeux du facteur, cliquez sur « **Enjeux concernés** » dans l'en-tête de la pression et décochez l'enjeu à dégager. La pression, ses objectifs opérationnels et leurs actions restent sous les enjeux cochés.
+    Ouvrez un des enjeux du facteur, cliquez sur l'icône « **Enjeux concernés** » (liste cochée) de la pression et décochez l'enjeu à dégager. La pression, ses objectifs opérationnels et leurs actions restent sous les enjeux cochés.
