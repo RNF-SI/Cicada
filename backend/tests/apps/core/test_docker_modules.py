@@ -834,7 +834,7 @@ def test_isolation_origine_dediee_obligatoire_en_prod_et_bootstrap_anti_rejeu(_m
         DEBUG=False,
         CICADA_MODULES_ORIGIN='https://cicada.example.org:8443',
         SITE_URL='https://cicada.example.org',
-        ALLOWED_HOSTS=['cicada.example.org', 'testserver'],
+        ALLOWED_HOSTS=['cicada.example.org', 'web', 'testserver'],
         SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO', 'https'),
     ):
         r_port = client.post(
@@ -927,7 +927,7 @@ def test_mode_meme_origine_opt_in_production(_mock_statut, _mock_addr, mock_http
         CICADA_MODULES_ORIGIN='',
         CICADA_ALLOW_SAME_ORIGIN_MODULES=True,
         SITE_URL='https://cicada.example.org',
-        ALLOWED_HOSTS=['cicada.example.org', 'testserver'],
+        ALLOWED_HOSTS=['cicada.example.org', 'web', 'testserver'],
         SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO', 'https'),
     ):
         r_launch = client.post(
@@ -983,13 +983,26 @@ def test_mode_meme_origine_opt_in_production(_mock_statut, _mock_addr, mock_http
         )
         assert r_csrf_ok.status_code == 200
 
+        # Écriture légitime same-origin même si un proxy interne (ng serve changeOrigin)
+        # a réécrit Host en `web:8000` : SITE_URL certifie l'origine attendue.
+        r_csrf_proxied = proxy_client.put(
+            '/api/modules/proxy/demo_same/api/textes/2',
+            {'titre': 'Modifié'},
+            format='json',
+            HTTP_HOST='web:8000',
+            HTTP_X_FORWARDED_PROTO='https',
+            HTTP_ORIGIN='https://cicada.example.org',
+            HTTP_SEC_FETCH_SITE='same-origin',
+        )
+        assert r_csrf_proxied.status_code == 200
+
     # 2. CICADA_MODULES_ORIGIN égal à SITE_URL + CICADA_ALLOW_SAME_ORIGIN_MODULES=True
     with override_settings(
         DEBUG=False,
         CICADA_MODULES_ORIGIN='https://cicada.example.org',
         CICADA_ALLOW_SAME_ORIGIN_MODULES=True,
         SITE_URL='https://cicada.example.org',
-        ALLOWED_HOSTS=['cicada.example.org', 'testserver'],
+        ALLOWED_HOSTS=['cicada.example.org', 'web', 'testserver'],
         SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO', 'https'),
     ):
         r_same_cfg = client.post(
@@ -1020,7 +1033,7 @@ def test_mode_meme_origine_opt_in_production(_mock_statut, _mock_addr, mock_http
         CICADA_MODULES_ORIGIN='',
         CICADA_ALLOW_SAME_ORIGIN_MODULES=True,
         SITE_URL='https://cicada.example.org',
-        ALLOWED_HOSTS=['cicada.example.org', 'testserver'],
+        ALLOWED_HOSTS=['cicada.example.org', 'web', 'testserver'],
         SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO', 'https'),
     ):
         r_debug_same = client.post(

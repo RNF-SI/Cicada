@@ -58,23 +58,16 @@ def public_urls(data):
 
 
 def default_modules_origin(data, site_url):
-    """Origine dédiée proposée par défaut pour l'encadrement isolé des modules Docker.
+    """Origine dédiée des modules Docker (facultative).
 
-    Exige un vrai nom de domaine DNS (ex. `cicada.exemple.org` -> `https://modules.cicada.exemple.org`).
-    Pour une adresse IP brute ou `localhost`, laisse vide afin que l'administrateur
-    renseigne explicitement un hôte distinct lorsqu'il active des modules externes.
+    Sans origine explicitement fournie (`modules_origin`), reste vide afin que
+    l'instance fonctionne immédiatement en mode même-origine
+    (`CICADA_ALLOW_SAME_ORIGIN_MODULES=true`) sans avoir à créer de sous-domaine
+    DNS ni de second port HTTPS. Un administrateur disposant de son DNS/proxy peut
+    renseigner ultérieurement `CICADA_MODULES_ORIGIN=https://modules.<domaine>`
+    dans `/var/lib/cicada/.env` pour activer l'isolation inter-origines.
     """
-    explicit = str(data.get('modules_origin') or '').strip().rstrip('/')
-    if explicit:
-        return explicit
-    domain = str(data.get('domain') or '').strip().lower()
-    if not domain or '.' not in domain or re.fullmatch(r'[\d.]+', domain) or ':' in domain:
-        return ''
-    from urllib.parse import urlparse
-    parsed = urlparse(site_url)
-    scheme = parsed.scheme or 'https'
-    port_suffix = f':{parsed.port}' if parsed.port else ''
-    return f'{scheme}://modules.{domain}{port_suffix}'
+    return str(data.get('modules_origin') or '').strip().rstrip('/')
 
 
 def get_hub_url():
@@ -373,6 +366,7 @@ class InstallService:
 
         site_url, direct_url = public_urls(data)
         modules_origin = default_modules_origin(data, site_url)
+        allow_same_origin_modules = 'false' if modules_origin else 'true'
         # L'accès direct par le port reste autorisé : c'est par lui que l'on
         # vérifie l'application avant d'avoir configuré le virtual host.
         cors_origins = ','.join(dict.fromkeys([site_url, direct_url]))
@@ -417,7 +411,7 @@ class InstallService:
             "",
             f"CICADA_MODULE_AGENT_TOKEN={secrets_data['module_agent_token']}",
             f"CICADA_MODULES_ORIGIN={modules_origin}",
-            "CICADA_ALLOW_SAME_ORIGIN_MODULES=false",
+            f"CICADA_ALLOW_SAME_ORIGIN_MODULES={allow_same_origin_modules}",
         ]
         # --- Exploration fédérée (#636) ---
         # Toujours écrites, vides si la fédération n'est pas configurée : une

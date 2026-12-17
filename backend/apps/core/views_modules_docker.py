@@ -1409,12 +1409,31 @@ class ModuleProxyView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        attendue = origine_modules_configuree(code) or origine_requete_courante(request)
+        attendues: list[str] = []
+        cfg_mod = origine_modules_configuree(code)
+        if cfg_mod:
+            attendues.append(cfg_mod)
+        elif est_mode_meme_origine_modules(code):
+            for cand in (
+                getattr(settings, 'SITE_URL', ''),
+                *(getattr(settings, 'CORS_ALLOWED_ORIGINS', None) or []),
+            ):
+                norm = normaliser_origine(cand)
+                if norm and norm not in attendues:
+                    attendues.append(norm)
+            courante = origine_requete_courante(request)
+            if courante and courante not in attendues:
+                attendues.append(courante)
+        else:
+            courante = origine_requete_courante(request)
+            if courante:
+                attendues.append(courante)
+
         source = normaliser_origine(request.headers.get('Origin')) or normaliser_origine(
             request.headers.get('Referer')
         )
         if source:
-            if source != attendue:
+            if source not in attendues:
                 return Response(
                     {'detail': _("Origine de requête invalide pour ce module.")},
                     status=status.HTTP_403_FORBIDDEN,

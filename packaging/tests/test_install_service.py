@@ -133,6 +133,24 @@ def test_enable_ssl_suit_l_acces_choisi(service, tmp_path, configuration, attend
     assert read_env(tmp_path)['ENABLE_SSL'] == attendu
 
 
+def test_modules_sans_dns_par_defaut_dans_le_paquet(service, tmp_path):
+    """Par défaut, l'installeur active le mode même-origine sans exiger de sous-domaine DNS ;
+    si une origine dédiée est fournie, elle est conservée avec le mode même-origine désactivé."""
+    service.run_installation({**BASE, **CONFIGURATIONS['apache_https_base_docker']})
+    env = read_env(tmp_path)
+    assert env['CICADA_MODULES_ORIGIN'] == ''
+    assert env['CICADA_ALLOW_SAME_ORIGIN_MODULES'] == 'true'
+
+    service.run_installation({
+        **BASE,
+        **CONFIGURATIONS['apache_https_base_docker'],
+        'modules_origin': 'https://modules.cicada.example.org/',
+    })
+    env_dedie = read_env(tmp_path)
+    assert env_dedie['CICADA_MODULES_ORIGIN'] == 'https://modules.cicada.example.org'
+    assert env_dedie['CICADA_ALLOW_SAME_ORIGIN_MODULES'] == 'false'
+
+
 def test_champs_requis_manquants(service):
     result = service.run_installation({'domain': 'cicada.example.org'})
 
