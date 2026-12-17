@@ -133,3 +133,7 @@ plans.0173_facteur_groupe : RunPython au retour vide
 # la version en vigueur du rang. Le retour le laisse là : c'est là qu'il se
 # saisit, et la prochaine validation du brouillon le lui redonne.
 plans.0174_suivi_rendu_aux_versions_en_vigueur : RunPython au retour vide
+# #970 — supprime les indicateurs de réponse restés sans action (leur action a
+# été supprimée), invisibles à l'écran. Seuls ceux sans aucun suivi partent :
+# ceux qui portent des mesures, un score ou une évaluation forcée restent.
+plans.0175_indicateurs_reponse_sans_action : RunPython au retour vide

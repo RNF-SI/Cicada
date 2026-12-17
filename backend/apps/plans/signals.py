@@ -89,6 +89,37 @@ def delete_orphaned_objectif_operationnel(sender, instance, **kwargs):
     oo.delete()
 
 
+@receiver(post_delete, sender='plans.CorOperationMetrique')
+def supprimer_indicateurs_reponse_de_l_action(sender, instance, **kwargs):
+    """#970 — Un indicateur de réponse part avec sa dernière action.
+
+    Il tient à l'action par sa métrique : supprimer l'action n'effaçait que la
+    liaison, et l'indicateur restait en base, sans action, invisible. Seule la
+    suppression d'une action est concernée (``origin``) : délier une action
+    d'une métrique (#964) ou supprimer la métrique ne passe pas par ici. La
+    garde du suivi (`suivi_porte`) compte ces indicateurs dans ce que la
+    suppression de l'action emporte.
+    """
+    from django.db.models import QuerySet
+
+    from .indicateurs_reponse import sans_action
+    from .models_indicateurs import Metrique
+    from .models_operations import Operation
+
+    origin = kwargs.get('origin')
+    origin_model = origin.model if isinstance(origin, QuerySet) else type(origin)
+    if origin_model is not Operation:
+        return
+    indicateur_id = (Metrique.objects.filter(pk=instance.id_metrique_id)
+                     .values_list('id_indicateur_id', flat=True).first())
+    if indicateur_id is None:
+        return
+    for indicateur in sans_action(ids=[indicateur_id]):
+        logger.debug("Suppression de l'indicateur de réponse %s avec sa dernière action",
+                     indicateur.pk)
+        indicateur.delete()
+
+
 @receiver(post_save, sender='plans.CorRolePlan')
 def rattacher_organisme_du_redacteur_membre(sender, instance, created, **kwargs):
     """#714 — un rédacteur externe rattaché au plan rend son organisme rédacteur."""

@@ -30,6 +30,7 @@ from tests.factories.enjeux import (
     NomenclatureTypeMetriqueFactory,
     ObjectifLongTermeFactory,
     ObjectifOperationnelFactory,
+    OperationFactory,
     ResultatAttenduFactory,
 )
 from tests.factories.plans import PlanGestionFactory
@@ -101,12 +102,15 @@ def source():
     oo = ObjectifOperationnelFactory(id_enjeu=enjeu)
     ind_rep = IndicateurFactory(id_ne=None, id_resultat_attendu=ResultatAttenduFactory(id_oo=oo),
                                 type_indicateur=reponse)
-    MetriqueFactory(
+    met_rep = MetriqueFactory(
         id_indicateur=ind_rep, nom_metrique="Comité local", type_metrique=texte,
         format_metrique=grille, unite=None,
         score_1_label="Aucune réunion", score_2_label="1 réunion", score_3_label="2 réunions",
         score_4_label="3 réunions", score_5_label="4 réunions ou plus",
     )
+    # Un indicateur de réponse appartient à une action : sans elle, il n'est
+    # pas exporté (#970).
+    OperationFactory(metriques=[met_rep])
     return plan, user
 
 
