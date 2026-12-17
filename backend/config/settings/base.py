@@ -17,6 +17,7 @@ DEBUG = os.environ.get('DEBUG', 'False').lower() == 'true'
 from urllib.parse import urlparse as _urlparse
 
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get('ALLOWED_HOSTS', 'localhost').split(',') if h.strip()]
+SITE_URL = os.environ.get('SITE_URL', '').strip().rstrip('/')
 
 # Origine publique dédiée au proxy des modules externes Docker :
 # - sous-domaine mutualisé : https://modules.cicada.exemple.fr

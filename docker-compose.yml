@@ -100,6 +100,7 @@ services:
       - DJANGO_SUPERUSER_EMAIL=${DJANGO_SUPERUSER_EMAIL:-admin}
       - DJANGO_SUPERUSER_PASSWORD=${DJANGO_SUPERUSER_PASSWORD:-admin}
       # Modules externes Docker
+      - SITE_URL=${SITE_URL:-}
       - CICADA_MODULE_AGENT_URL=http://module-agent:9090
       - CICADA_MODULE_AGENT_TOKEN=${CICADA_MODULE_AGENT_TOKEN:-dev-module-agent-token}
       - CICADA_MODULES_ORIGIN=${CICADA_MODULES_ORIGIN:-}

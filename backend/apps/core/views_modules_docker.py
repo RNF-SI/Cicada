@@ -298,9 +298,10 @@ def resoudre_origine_modules(request, module_code: str = '') -> str:
             )
         return cfg
 
+    if meme_origine_ok:
+        return ''
+
     if not getattr(settings, 'DEBUG', False):
-        if meme_origine_ok:
-            return ''
         raise ModuleOriginConfigError(
             _(
                 "L'origine dédiée des modules externes (CICADA_MODULES_ORIGIN, "

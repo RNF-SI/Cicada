@@ -1014,7 +1014,28 @@ def test_mode_meme_origine_opt_in_production(_mock_statut, _mock_addr, mock_http
         assert r_get2['X-Frame-Options'] == 'SAMEORIGIN'
         assert "frame-ancestors 'self'" in r_get2['Content-Security-Policy']
 
-    # 3. Une origine dédiée distincte reste prioritaire même si le flag est True
+    # 3. En staging avec DEBUG=True + CICADA_ALLOW_SAME_ORIGIN_MODULES=True (ne doit pas fabriquer :8000)
+    with override_settings(
+        DEBUG=True,
+        CICADA_MODULES_ORIGIN='',
+        CICADA_ALLOW_SAME_ORIGIN_MODULES=True,
+        SITE_URL='https://cicada.example.org',
+        ALLOWED_HOSTS=['cicada.example.org', 'testserver'],
+        SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO', 'https'),
+    ):
+        r_debug_same = client.post(
+            f'/api/modules/{module.id}/launch-session/',
+            HTTP_HOST='cicada.example.org',
+            HTTP_X_FORWARDED_PROTO='https',
+            HTTP_ORIGIN='https://cicada.example.org',
+        )
+        assert r_debug_same.status_code == 200
+        assert r_debug_same.data['module_origin'] == ''
+        assert r_debug_same.data['proxy_url'] == '/api/modules/proxy/demo_same/'
+        assert r_debug_same.data['bootstrap_url'] == ''
+        assert COOKIE_SESSION_MODULE in r_debug_same.cookies
+
+    # 4. Une origine dédiée distincte reste prioritaire même si le flag est True
     with override_settings(
         DEBUG=False,
         CICADA_MODULES_ORIGIN='https://modules.cicada.example.org',
