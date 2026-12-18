@@ -274,7 +274,7 @@ def _poste_type_label(poste):
         return "Bénévoles"
     if tp == "partenaire":
         return "Partenaires"
-    return _txt(f.libelle) or "Sans poste"
+    return _txt(f.libelle_affiche) or "Sans poste"  # inclusif (#973)
 
 
 def regles_salaire_prevu(op):

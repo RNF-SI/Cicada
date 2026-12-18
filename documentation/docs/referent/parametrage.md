@@ -6,7 +6,7 @@ La page **Postes / RH / Financeurs** décrit les types de postes qui travaillent
 
 Cliquez sur « Ajouter un type de poste » puis :
 
-- Choisissez la fonction (si elle manque, « ajouter une nouvelle fonction » : elle ne sera proposée que dans ce plan). Chaque fonction est associée à une des 5 catégories suivantes : salarié, stagiaire, bénévole, partenaire ou prestataire ;
+- Choisissez la fonction (si elle manque, « ajouter une nouvelle fonction » : elle ne sera proposée que dans ce plan). Chaque fonction est associée à une des 5 catégories suivantes : salarié, stagiaire, bénévole, partenaire ou prestataire. Les fonctions proposées à tous les plans s'affichent en écriture inclusive (« Conservateur·rice », « Chargé·e de mission ») ; une fonction ajoutée au plan garde le libellé saisi ;
 - Indiquez le nombre de personnes ayant la même fonction ;
 - Pour les salariés et stagiaires : l'organisme et le coût jour de chaque personne ;
 - Pour les bénévoles : un coût jour de 0 est mis par défaut, mais il est possible de le modifier ;

@@ -49,7 +49,7 @@ class TestFonctionEndpoint:
         assert r.status_code == 200
         data = r.json()
         libelles = [f['libelle'] for f in data]
-        assert 'Conservateur' in libelles
+        assert 'Conservateur·rice' in libelles  # forme affichée (#973)
         # Au moins une fonction non financée par défaut (écovolontaire, bénévole…)
         assert any(f['finance_par_defaut'] is False for f in data)
         assert all(f['is_socle'] for f in data)
@@ -197,7 +197,7 @@ class TestSocleFonctions:
 
     def test_garde_animateur_dans_le_socle(self, admin_client):
         libelles = [f['libelle'] for f in admin_client.get('/api/plans/fonctions/').json()]
-        assert 'Garde animateur' in libelles
+        assert 'Garde animateur·rice' in libelles  # forme affichée (#973)
 
     def test_pas_de_fonction_test(self):
         assert not Fonction.objects.filter(libelle__iexact='test', actif=True).exists()
@@ -235,7 +235,7 @@ class TestFonctionPorteePlan:
             for f in admin_client.get(f'/api/plans/fonctions/?id_pg={plan.id_pg}').json()
         ]
         assert 'Garde du marais' in libelles          # la sienne
-        assert 'Conservateur' in libelles             # le socle partagé
+        assert 'Conservateur·rice' in libelles          # le socle partagé
         assert "Garde de l'étang" not in libelles     # celle du voisin
 
     def test_liste_sans_plan_ne_renvoie_que_le_socle(self, admin_client):
@@ -315,7 +315,7 @@ class TestPosteEndpoint:
         r = admin_client.post('/api/plans/postes/', payload, format='json')
         assert r.status_code == 201, r.content
         body = r.json()
-        assert body['libelle'] == 'Conservateur'
+        assert body['libelle'] == 'Conservateur·rice'  # forme affichée (#973)
         assert body['organisme_nom'] == organisme.nom_organisme
         assert body['nombre'] == 1
         assert len(body['fonctions']) == 1
@@ -345,7 +345,7 @@ class TestPosteEndpoint:
             ],
         }, format='json')
         assert r.status_code == 201, r.content
-        assert r.json()['libelle'] == 'Animateur nature · Garde'
+        assert r.json()['libelle'] == 'Animateur·rice nature · Garde'
         assert all(f['pourcentage'] is None for f in r.json()['fonctions'])
 
     def test_poste_avec_quotites(self, admin_client):
@@ -361,7 +361,7 @@ class TestPosteEndpoint:
             ],
         }, format='json')
         assert r.status_code == 201, r.content
-        assert r.json()['libelle'] == 'Animateur nature 50 % · Garde 50 %'
+        assert r.json()['libelle'] == 'Animateur·rice nature 50 % · Garde 50 %'
 
     def test_quotites_doivent_faire_100(self, admin_client):
         plan = PlanGestionFactory()

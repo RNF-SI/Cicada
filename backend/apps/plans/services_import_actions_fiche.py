@@ -423,7 +423,7 @@ def extraire_fiche(ops, op_code, poste_code_by_id, postes, org_code_by_id=None):
             f = pf.id_fonction
             rows["fonctions"].append({
                 "poste": poste_code_by_id[poste.id_poste],
-                "fonction": f.libelle,
+                "fonction": f.libelle_affiche,
                 "type_poste": f.id_type_poste.cd_nomenclature if f.id_type_poste else "",
                 "finance_par_defaut": "Oui" if f.finance_par_defaut else "Non",
                 "pourcentage": vers_cellule(pf.pourcentage, "decimal"),
@@ -729,6 +729,7 @@ def creer_postes(plan, parsed):
     """Crée les postes absents du plan (Q4) avec leurs fonctions ; renvoie
     ``{code: id_poste}``."""
     from .models_operations import Fonction, Poste, PosteFonction
+    from .fonctions_inclusives import libelle_enregistre
     from .services_import import _norm
     from .services_import_actions import _plan_organismes
 
@@ -751,7 +752,8 @@ def creer_postes(plan, parsed):
         for row in fonctions:
             if _str(row.get("poste")) != code:
                 continue
-            libelle = _str(row.get("fonction"))
+            # Forme inclusive du classeur → forme enregistrée (#973).
+            libelle = libelle_enregistre(_str(row.get("fonction")))
             fonction = (Fonction.objects.filter(libelle=libelle, id_pg=plan).first()
                         or Fonction.objects.filter(libelle=libelle, id_pg__isnull=True).first())
             if fonction is None:

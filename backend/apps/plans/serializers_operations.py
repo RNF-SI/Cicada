@@ -12,6 +12,7 @@ from drf_spectacular.types import OpenApiTypes
 
 from config.spectacular import geojson_geometry_schema
 
+from .fonctions_inclusives import libelle_enregistre
 from .rh_total import est_temps_total_unique, fusionner_annee, fusionner_temps_total
 from .models_indicateurs import sorte_indicateur
 from .models_operations import (
@@ -396,6 +397,18 @@ class FonctionSerializer(serializers.ModelSerializer):
         read_only_fields = ['id_fonction', 'is_socle', 'type_poste_display']
         extra_kwargs = {'id_pg': {'required': False, 'allow_null': True}}
 
+    def validate_libelle(self, value):
+        """
+        Une forme inclusive saisie (« Conservateur·rice ») est ramenée à la
+        forme enregistrée (#973) : l'écriture inclusive n'est qu'un affichage.
+        """
+        return libelle_enregistre(value)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data['libelle'] = instance.libelle_affiche
+        return data
+
     def validate_type_poste(self, value):
         """Refuse un type inconnu plutôt que de l'enregistrer vide."""
         if value and Fonction.nomenclature_type_poste(value) is None:
@@ -407,7 +420,8 @@ class FonctionSerializer(serializers.ModelSerializer):
 
 class PosteFonctionSerializer(serializers.ModelSerializer):
     """Fonction portée par un poste (lecture)."""
-    fonction_libelle = serializers.CharField(source='id_fonction.libelle', read_only=True)
+    # Forme affichée, inclusive pour une fonction du socle (#973).
+    fonction_libelle = serializers.CharField(source='id_fonction.libelle_affiche', read_only=True)
     finance_par_defaut = serializers.BooleanField(
         source='id_fonction.finance_par_defaut', read_only=True
     )

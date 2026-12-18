@@ -2171,7 +2171,8 @@ class FonctionViewSet(viewsets.ModelViewSet):
         plan = serializer.validated_data.get('id_pg')
         self._assert_can_write(plan)
         # Réutilise une fonction existante du périmètre (socle + plan, insensible
-        # à la casse) pour éviter les doublons lors de l'ajout à la volée.
+        # à la casse) pour éviter les doublons lors de l'ajout à la volée. Le
+        # libellé est déjà ramené à sa forme enregistrée (#973).
         libelle = (serializer.validated_data.get('libelle') or '').strip()
         scope = Q(id_pg__isnull=True)
         if plan is not None:

@@ -87,6 +87,8 @@ Le **mode de ventilation** (`Operation.ventilation_mode`) fixe la forme du table
 
 Postes (`Poste`) propres au plan : organisme, coût jour, fonctions, type de poste. Page « Postes / RH / Financeurs ». Un poste qui porte du suivi ou un ajustement annuel ne se supprime pas (409). Une fonction propre au plan portée par un poste ne se supprime pas non plus (409 `element_utilise`) ; elle part avec le plan.
 
+Fonctions du socle en écriture inclusive (#973) : **affichage seul**, la base garde « Conservateur ». La table unique est `apps/plans/fonctions_inclusives.py`, lue par `Fonction.libelle_affiche`, d'où `Poste.libelle`, l'API, les exports et le classeur d'actions. Toute saisie (API, import) passe par `libelle_enregistre()` pour retrouver la fonction du socle. Une fonction propre au plan s'affiche telle que saisie.
+
 ## Financeurs (#790)
 
 Montants **facultatifs**.

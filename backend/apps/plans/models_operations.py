@@ -2008,6 +2008,16 @@ class Fonction(models.Model):
         """Vrai pour une fonction du socle, partagée par tous les plans (#631)."""
         return self.id_pg_id is None
 
+    @property
+    def libelle_affiche(self):
+        """
+        Libellé à montrer (#973) : inclusif pour une fonction du socle
+        (« Conservateur·rice »), tel que saisi pour une fonction propre à un
+        plan. Le libellé enregistré, lui, ne change pas.
+        """
+        from .fonctions_inclusives import libelle_affiche
+        return libelle_affiche(self.libelle, socle=self.is_globale())
+
     @staticmethod
     def nomenclature_type_poste(code):
         """
@@ -2178,11 +2188,12 @@ class Poste(models.Model):
         """
         parts = []
         for pf in self.fonctions.all():
+            libelle = pf.id_fonction.libelle_affiche
             if pf.pourcentage is None:
-                parts.append(pf.id_fonction.libelle)
+                parts.append(libelle)
             else:
                 pct = pf.pourcentage.normalize()
-                parts.append(f"{pf.id_fonction.libelle} {pct:f} %")
+                parts.append(f"{libelle} {pct:f} %")
         return ' · '.join(parts)
 
     def is_finance_par_defaut(self):
