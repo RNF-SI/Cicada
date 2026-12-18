@@ -159,6 +159,7 @@
           "compte_inconnu": "Aucun compte CICADA ne correspond à votre compte. Demandez-en un à votre administrateur.",
           "compte_desactive": "Ce compte CICADA est désactivé.",
           "compte_en_attente": "Votre compte CICADA est en attente de validation par un administrateur.",
+          "application_invalide": "La demande de connexion de l'application (extension QGIS…) est invalide. Relancez la connexion depuis l'application.",
           "inconnue": "La connexion n'a pas abouti. Recommencez."
         }
       },
