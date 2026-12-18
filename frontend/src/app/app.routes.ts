@@ -41,6 +41,13 @@ export const routes: Routes = [
     loadChildren: () => import('./features/notifications/notifications.routes').then(m => m.NOTIFICATIONS_ROUTES)
   },
   {
+    // #974 — nouveautés des dernières versions installées
+    path: 'nouveautes',
+    title: 'Nouveautés · CICADA',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/nouveautes/nouveautes-page.component').then(m => m.NouveautesPageComponent)
+  },
+  {
     path: 'profile',
     title: 'Mon profil · CICADA',
     loadChildren: () => import('./features/profile/profile.routes').then(m => m.PROFILE_ROUTES)

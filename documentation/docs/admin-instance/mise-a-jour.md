@@ -23,7 +23,9 @@ Si le serveur de suivi n'a pas pu être interrogé, la page l'indique : la véri
 
 ## 6.9.2. Lancer la mise à jour
 
-Quand une version plus récente est publiée, la page affiche « Mise à jour disponible » avec son numéro. Pendant la sauvegarde et le redémarrage, personne ne peut utiliser CICADA : choisissez un moment creux et annoncez-la d'abord ([§ 6.9.3](#693-annoncer-la-mise-à-jour)).
+Quand une version plus récente est publiée, la page affiche « Mise à jour disponible » avec son numéro. En dessous, « **Ce que cette version apporte aux utilisateurs :** » résume ses nouveautés en quelques lignes, rédigées par RNF pour les utilisateurs ; le lien « **Notes détaillées de la version** » ouvre les notes complètes publiées sur GitHub (corrections, changements techniques). Une version sans changement visible affiche « Corrections et améliorations de stabilité. ».
+
+Pendant la sauvegarde et le redémarrage, personne ne peut utiliser CICADA : choisissez un moment creux et annoncez-la d'abord ([§ 6.9.3](#693-annoncer-la-mise-à-jour)).
 
 1. Cliquez sur « **Mettre à jour** ».
 2. Confirmez. Le message rappelle que l'application est indisponible quelques minutes, qu'une sauvegarde est faite avant et qu'en cas d'échec la version actuelle est rétablie automatiquement. Si aucune mise à jour n'a été annoncée alors que d'autres personnes ont utilisé CICADA dans le dernier quart d'heure, il le signale, avec leur nombre.
@@ -39,11 +41,13 @@ Un utilisateur qui avait gardé CICADA ouvert pendant la mise à jour voit ensui
 Le bloc « **Annoncer la mise à jour** », sous la version, prévient chaque utilisateur à l'avance. Il indique aussi combien d'autres personnes ont utilisé CICADA ces 15 dernières minutes.
 
 1. Renseignez la « **Date** », l'« **Heure** » et la « **Durée prévue (minutes)** », de 1 à 240.
-2. Ajoutez au besoin un « **Message (facultatif)** », par exemple ce qui change dans la nouvelle version.
+2. Relisez le « **Message (facultatif)** ». Quand une version plus récente est disponible, il est pré-rempli avec ses nouveautés (« Nouveautés de la version … : » puis le résumé de RNF) : adaptez-le à votre structure, raccourcissez-le ou effacez-le. Il s'affiche dans le bandeau et dans la notification.
 3. Laissez cochée « **Envoyer une notification à chaque compte actif** » pour que chacun la trouve dans sa cloche ; cochez en plus « **Envoyer aussi la notification par e-mail** » pour une mise à jour longue ou annoncée plusieurs jours à l'avance.
 4. Cliquez sur « **Publier l'annonce** ».
 
 Un bandeau s'affiche alors en haut de toutes les pages, page de connexion comprise, et suit la mise à jour : prévue, en cours dès l'heure annoncée, puis faite quand la nouvelle version répond. Les utilisateurs voient ce qu'ils doivent faire à chaque étape ([§ 3.1.8 de la notice utilisateur](../utilisateur/notice/se-connecter.md#318-pendant-une-mise-à-jour-de-cicada)). Lancer la mise à jour avant l'heure annoncée fait passer le bandeau à « en cours » tout de suite.
+
+Après la mise à jour, chaque utilisateur voit une fois le bandeau « **Quoi de neuf dans la version … ?** », qui mène à la page « **Nouveautés** » ([§ 3.3.5 de la notice utilisateur](../utilisateur/notice/en-tete.md#335-les-nouveautés-de-cicada)), sans que vous ayez rien à faire.
 
 L'annonce s'efface d'elle-même dès que la nouvelle version est en service, quand le serveur a rendu compte d'une mise à jour défaite, ou au plus tard à la fin de la durée prévue.
 

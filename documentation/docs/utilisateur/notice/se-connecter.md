@@ -121,6 +121,8 @@ Quand l'administrateur de votre instance annonce une mise à jour, un bandeau s'
 - **pendant** (bandeau rouge) : « Mise à jour de CICADA en cours. » CICADA ne répond pas. **Ne rechargez pas la page** : une saisie non enregistrée reste à l'écran. Si vous cliquez sur « Enregistrer », le message « CICADA est en cours de mise à jour : la demande n'a pas abouti » s'affiche ; recommencez quand CICADA répond de nouveau ;
 - **après** (bandeau vert) : « CICADA a été mis à jour (version …). » Enregistrez votre saisie en cours, puis cliquez sur « **Recharger la page** » pour utiliser la nouvelle version.
 
+Une fois la page rechargée, le bandeau « **Quoi de neuf dans la version … ?** » mène aux nouveautés de la version ([§ 3.3.5](en-tete.md#335-les-nouveautés-de-cicada)).
+
 Vous pouvez aussi recevoir une notification annonçant la date de la mise à jour, dans la cloche, et selon le choix de l'administrateur par e-mail.
 
 !!! tip "Vais-je perdre ce que je suis en train de saisir ?"

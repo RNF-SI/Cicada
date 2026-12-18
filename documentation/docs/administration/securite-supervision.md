@@ -232,7 +232,7 @@ Ces fichiers sont ceux que lit la page. Ils se lisent en root.
 |---|---|
 | `/var/lib/cicada/updates/backups.json` | `derniere_tentative` (`date`, `raison`, `ok`, `erreur`) ; `derniere` (dernière sauvegarde réussie : `nom`, `date`, `version`, `taille`) ; `nombre` de sauvegardes gardées |
 | `/var/lib/cicada/updates/update_result.json` | dernière mise à jour : `statut` (`reussie`, `a_jour`, `annulee`, `echec_retour_fait`, `echec_sans_retour`, `retour_demande`), `version`, `timestamp`, `error` (cause), `commande` (à lancer pour reprendre, si besoin) |
-| `/var/lib/cicada/updates/update_available.json` | dernière réponse du serveur de suivi : `latest_version`, `last_check`, `last_check_error` |
+| `/var/lib/cicada/updates/update_available.json` | dernière réponse du serveur de suivi : `latest_version`, `latest_summary` (résumé de cette version pour les utilisateurs, #974), `last_check`, `last_check_error` |
 | `/var/log/cicada/battement-taches` | réécrit toutes les 5 minutes par une tâche de contrôle. Sa date de modification est le dernier passage de beat **et** du worker. |
 
 Les dates sont au format ISO 8601. Trois contrôles suffisent :

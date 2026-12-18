@@ -16,6 +16,11 @@ Une version de référentiel (Gestref, PressRef, TaxRef, HabRef) livrée depuis
 le tag de départ fait l'objet d'une section (#956) : elle ne s'applique pas
 seule, le super admin en décide dans *Administration › Référentiels*.
 
+Le résumé pour les utilisateurs (#974), `backend/nouveautes/X.Y.Z.md` à la
+révision publiée, ouvre les notes (« En bref ») : c'est le même texte que les
+instances affichent. Absent, le script le signale (sans bloquer) : l'écran dira
+« Corrections et améliorations de stabilité ».
+
 `--a-savoir FICHIER` ajoute en tête un texte rédigé à la main : problème connu,
 changement de comportement, geste attendu de l'administrateur… Relire le
 résultat avant `gh release create vX.Y.Z --notes-file release.md`.
@@ -94,6 +99,18 @@ def nouveaux_referentiels(depuis, jusqua):
     return [v for code, v in versions_livrees(jusqua).items() if code not in avant]
 
 
+def resume_utilisateurs(tag):
+    """#974 — résumé de la version pour les utilisateurs, à la révision `tag`
+    (`HEAD` avant de taguer : la version est alors celle de version.txt), ou None."""
+    version = tag.lstrip('v')
+    if not re.fullmatch(r'\d+\.\d+\.\d+', version):
+        version = git('show', f'{tag}:version.txt').strip()
+    try:
+        return git('show', f'{tag}:backend/nouveautes/{version}.md').strip() or None
+    except subprocess.CalledProcessError:
+        return None
+
+
 def classer(sujets):
     nouveautes, corrections, technique, autres = [], [], [], []
     for ligne in sujets:
@@ -119,6 +136,12 @@ def notes(tag, depuis, a_savoir=None):
     nouveautes, corrections, technique = classer(commits(depuis, tag))
     version = tag.lstrip('v')
     morceaux = []
+    resume = resume_utilisateurs(tag)
+    if resume:
+        morceaux += ['## En bref', '', resume, '']
+    else:
+        print(f'⚠ pas de résumé pour les utilisateurs (backend/nouveautes/<version>.md à {tag}) : '
+              'les instances afficheront « Corrections et améliorations de stabilité ».', file=sys.stderr)
     if a_savoir:
         morceaux += ['## À savoir', '', a_savoir.strip(), '']
     referentiels = nouveaux_referentiels(depuis, tag)

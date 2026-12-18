@@ -281,6 +281,8 @@
     "administration": "Administration",
     "help": "Aide",
     "helpTitle": "Ouvrir la documentation de CICADA (nouvel onglet)",
+    "nouveautes": "Nouveautés",
+    "nouveautesTitle": "Ce qu'apportent les dernières versions de CICADA",
     "profile": "Mon profil",
     "myRequests": "Mes demandes",
     "settings": "Paramètres",
@@ -1580,7 +1582,8 @@
         "publieeNotifiee": "Annonce publiée : {{n}} personne(s) prévenue(s).",
         "retiree": "Annonce retirée.",
         "dateRequise": "Indiquez la date et l'heure de la mise à jour.",
-        "erreur": "L'annonce n'a pas pu être enregistrée."
+        "erreur": "L'annonce n'a pas pu être enregistrée.",
+        "texteDeBase": "Nouveautés de la version {{version}} :"
       },
       "declaration": {
         "titre": "Faire connaître votre structure à RNF",
@@ -1661,6 +1664,10 @@
           "beat": "Tant que ce n'est pas réparé, les purges, la publication de nuit vers le hub et les relances ne se font plus ; les e-mails, eux, partent toujours."
         },
         "quoiFaire": "Sur le serveur : « sudo cicada-update status » montre l'état des services ; « sudo docker logs cicada_prod_celery_worker » (ou cicada_prod_celery_beat) la cause."
+      },
+      "resume": {
+        "titre": "Ce que cette version apporte aux utilisateurs :",
+        "detail": "Notes détaillées de la version"
       }
     },
     "rgpd": {
@@ -5022,6 +5029,23 @@
     "detail": "Indiquez-le : RNF saura qui utilise l'outil et pourra, si vous le souhaitez, vous prévenir d'une mise à jour de sécurité.",
     "indiquer": "Indiquer mon organisme",
     "plusTard": "Plus tard"
+  },
+  "nouveautes": {
+    "phraseType": "Corrections et améliorations de stabilité.",
+    "bandeau": {
+      "titre": "Quoi de neuf dans la version {{version}} ?",
+      "voir": "Voir les nouveautés",
+      "fermer": "Fermer ce bandeau"
+    },
+    "page": {
+      "titre": "Nouveautés",
+      "intro": "Ce qu'apportent les dernières versions de CICADA installées sur cette instance, la plus récente en premier.",
+      "retour": "Retour à l'accueil",
+      "version": "Version {{version}}",
+      "enService": "version en service",
+      "detail": "Notes détaillées de la version",
+      "chargement": "Chargement…"
+    }
   },
   "enjeux": {
     "taxons": {

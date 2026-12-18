@@ -195,12 +195,24 @@ sudo apt install cicada
 | Étape | Action |
 |-------|--------|
 | 1 | Développement sur `develop`, CI verte. |
-| 2 | Bumper `version.txt`, commiter, **mettre tout `develop` sur `main`**, puis créer et pousser le tag `vX.Y.Z` → la CI construit les images Docker et le .deb. |
+| 2 | Bumper `version.txt` et rédiger le [résumé pour les utilisateurs](#resume-utilisateurs) `backend/nouveautes/X.Y.Z.md`, commiter, **mettre tout `develop` sur `main`**, puis créer et pousser le tag `vX.Y.Z` → la CI construit les images Docker et le .deb. |
 | 3 | Attendre que **Docker Build & Push** soit vert : il rejoue la suite `Tests` sur le tag, puis construit les images et le `.deb` (job `paquet-deb`). |
 | 4 | Créer la release GitHub avec le `.deb` en pièce jointe et ses [notes de version](#notes-de-version) (`gh run download <run_id> -n cicada-deb-X.Y.Z`, puis `gh release create … --notes-file`). |
 | 5 | Publier le `.deb` dans le dépôt APT (`publish.sh`, qui vérifie l'index publié) puis mettre l'API de suivi à la version (`tracking-api/mettre-a-jour.sh`, qui annonce `LATEST_VERSION` seulement si le paquet est publié — §4). |
 | 5 bis | Sur chaque instance : bouton « Mettre à jour », `sudo apt install cicada`, ou `sudo dpkg -i` du .deb — le `postinst` fait le reste (voir §7). |
 | 6 | Vérifier les tags d’images et les logs de démarrage (voir §7.4). |
+
+### Résumé pour les utilisateurs {#resume-utilisateurs}
+
+Chaque version porte, **avant le tag**, un résumé court de ce qu'elle change pour ceux qui utilisent CICADA : `backend/nouveautes/X.Y.Z.md` (règles d'écriture dans `backend/nouveautes/README.md`). Quelques lignes à puces, 800 caractères au plus, vouvoiement, libellés de l'écran ; ni numéro d'issue, ni ce qui ne change rien pour l'utilisateur (dépendances, sécurité interne, CI). Une version sans changement visible n'en a pas : les écrans disent « Corrections et améliorations de stabilité. ».
+
+Ce même texte sert partout :
+
+- **avant l'installation**, l'API de suivi le lit dans son clone du dépôt, posé sur l'étiquette par `mettre-a-jour.sh`, et l'envoie avec `LATEST_VERSION` au heartbeat (`latest_summary`, écrit dans `update_available.json`). La page *Administration › Mise à jour* l'affiche sous la version disponible et en pré-remplit le message de l'annonce, que le super admin relit ;
+- **après l'installation**, livré dans l'image, il alimente la page « Nouveautés » et le bandeau « Quoi de neuf », vus une fois par compte ;
+- en tête des [notes de version](#notes-de-version) (« En bref »).
+
+Le relire avant le tag : l'image et l'API de suivi (posée sur l'étiquette) le prennent tel qu'il est à l'étiquette, une correction ultérieure ne vaut que pour la version suivante.
 
 ### Notes de version {#notes-de-version}
 
@@ -214,6 +226,8 @@ scripts/notes-de-version.py vX.Y.Z --a-savoir a-savoir.md > release.md
 
 gh release create vX.Y.Z cicada_X.Y.Z_amd64.deb --title vX.Y.Z --notes-file release.md
 ```
+
+Le [résumé pour les utilisateurs](#resume-utilisateurs) de la version ouvre les notes (« En bref ») ; s'il manque, le script le signale sans bloquer.
 
 Une version de référentiel (Gestref, PressRef, TaxRef, HabRef) livrée depuis la release précédente a sa propre section, « Nouvelle version de référentiel », qui rappelle qu'elle attend la décision du super admin.
 

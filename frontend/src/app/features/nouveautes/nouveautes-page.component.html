@@ -1,0 +1,36 @@
+<app-header></app-header>
+<main class="nouveautes-page">
+  <div class="nouveautes-page__contenu">
+    <a routerLink="/accueil" class="link-default nouveautes-page__retour">
+      <i class="fi fi-rr-arrow-left" aria-hidden="true"></i>
+      {{ 'nouveautes.page.retour' | translate }}
+    </a>
+    <h1>{{ 'nouveautes.page.titre' | translate }}</h1>
+    <p class="subtitle">{{ 'nouveautes.page.intro' | translate }}</p>
+
+    @for (v of versions(); track v.version; let premiere = $first) {
+      <section class="version" [class.version--en-service]="premiere" data-testid="nouveautes-version">
+        <h2 class="version__titre">
+          {{ 'nouveautes.page.version' | translate:{ version: v.version } }}
+          @if (premiere) {
+            <span class="text-mention">{{ 'nouveautes.page.enService' | translate }}</span>
+          }
+        </h2>
+        @if (v.html) {
+          <div class="version__resume" [innerHTML]="v.html" data-testid="nouveautes-resume"></div>
+        } @else {
+          <p class="version__resume" data-testid="nouveautes-resume">{{ 'nouveautes.phraseType' | translate }}</p>
+        }
+        <a class="link-default text-small" [href]="v.lien" target="_blank" rel="noopener"
+           data-testid="nouveautes-lien">
+          {{ 'nouveautes.page.detail' | translate }}
+          <i class="fi fi-rr-arrow-up-right-from-square" aria-hidden="true"></i>
+        </a>
+      </section>
+    } @empty {
+      @if (etat() === null) {
+        <p class="text-muted">{{ 'nouveautes.page.chargement' | translate }}</p>
+      }
+    }
+  </div>
+</main>

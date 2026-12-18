@@ -48,7 +48,7 @@
   </div>
   <app-form-field [label]="'admin.update.annonce.champs.message' | translate"
                   [helpText]="'admin.update.annonce.champs.messageAide' | translate">
-    <textarea rows="2" maxlength="1000" [ngModel]="message()" (ngModelChange)="message.set($event)"
+    <textarea rows="6" maxlength="1000" [ngModel]="message()" (ngModelChange)="message.set($event)"
               data-testid="admin-annonce-message"></textarea>
   </app-form-field>
   <app-checkbox [ngModel]="notifier()" (ngModelChange)="notifier.set($event)"

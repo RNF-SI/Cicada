@@ -89,6 +89,10 @@ export interface SystemVersionInfo {
   current_version: string;
   update_available: boolean;
   latest_version: string | null;
+  /** #974 — résumé, pour les utilisateurs, de la version disponible (Markdown à puces), ou nul */
+  latest_summary?: string | null;
+  /** #974 — notes détaillées de la version disponible (release GitHub), ou nul */
+  latest_release_url?: string | null;
   last_check: string | null;
   /** Échec de la dernière interrogation de l'API de suivi, effacé par la suivante qui réussit */
   last_check_error?: string | null;

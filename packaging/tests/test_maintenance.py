@@ -870,6 +870,19 @@ def test_heartbeat_annonce_la_version_en_service(tmp_path):
     assert hb.get_version() == '1.1.0'
 
 
+def test_heartbeat_transmet_le_resume_de_la_version_disponible(tmp_path):
+    """#974 — le résumé reçu de l'API de suivi part dans update_available.json."""
+    hb = charger_heartbeat(tmp_path)
+    etat = hb.etat_mise_a_jour({'update_available': True, 'latest_version': '1.1.0',
+                                'latest_summary': '- Nouveau tableau de bord',
+                                'last_heartbeat': '2026-12-18T10:00:00Z'}, '1.0.7')
+    assert etat == {'update_available': True, 'current_version': '1.0.7', 'latest_version': '1.1.0',
+                    'latest_summary': '- Nouveau tableau de bord', 'last_check': '2026-12-18T10:00:00Z'}
+    # API de suivi d'avant #974, ou valeur inattendue : pas de résumé
+    assert hb.etat_mise_a_jour({'latest_version': '1.1.0'}, '1.0.7')['latest_summary'] is None
+    assert hb.etat_mise_a_jour({'latest_summary': ['x']}, '1.0.7')['latest_summary'] is None
+
+
 def test_le_paquet_deroule_la_mise_a_jour_et_ses_services():
     postinst = (RACINE_PAQUET / 'DEBIAN/postinst').read_text()
     assert '/usr/bin/cicada-update deploy' in postinst

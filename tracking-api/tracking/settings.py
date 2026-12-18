@@ -133,6 +133,11 @@ REST_FRAMEWORK = {
 # signaler une « mise à jour disponible » à toutes les instances).
 LATEST_VERSION = config('LATEST_VERSION', default='')
 
+# #974 — résumé, pour les utilisateurs, de chaque version : `backend/nouveautes/X.Y.Z.md`
+# du clone du dépôt où tourne l'API (mettre-a-jour.sh le pose sur l'étiquette de la
+# version). Celui de LATEST_VERSION part avec le heartbeat ; absent = rien.
+NOUVEAUTES_DIR = Path(config('NOUVEAUTES_DIR', default=str(BASE_DIR.parent / 'backend' / 'nouveautes')))
+
 # Hub d'exploration fédérée (#696) : l'API de suivi enrôle les instances dont
 # l'adhésion est confirmée par code. HUB_ADMIN_TOKEN est le même que celui du
 # hub ; vides = la confirmation échoue (hub_injoignable), rien n'est enrôlé.

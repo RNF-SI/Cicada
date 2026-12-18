@@ -10,11 +10,12 @@ import { SessionEcheanceService } from './core/services/session-echeance.service
 import { CguGateComponent } from './shared/components/cgu-gate/cgu-gate.component';
 import { AnnonceMiseAJourComponent } from './shared/components/annonce-mise-a-jour/annonce-mise-a-jour.component';
 import { RappelDeclarationComponent } from './shared/components/rappel-declaration/rappel-declaration.component';
+import { NouveautesBandeauComponent } from './shared/components/nouveautes-bandeau/nouveautes-bandeau.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, CguGateComponent, AnnonceMiseAJourComponent, RappelDeclarationComponent],
+  imports: [RouterOutlet, CguGateComponent, AnnonceMiseAJourComponent, RappelDeclarationComponent, NouveautesBandeauComponent],
   templateUrl: './app.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './app.component.scss'

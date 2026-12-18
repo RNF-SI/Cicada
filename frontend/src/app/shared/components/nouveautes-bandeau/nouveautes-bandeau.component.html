@@ -1,0 +1,15 @@
+@if (visible()) {
+  <div class="quoi-de-neuf" [class.quoi-de-neuf--administration]="dansAdministration()" role="status"
+       data-testid="nouveautes-bandeau">
+    <i class="fi fi-rr-megaphone" aria-hidden="true"></i>
+    <strong>{{ 'nouveautes.bandeau.titre' | translate:{ version: version() } }}</strong>
+    <a class="quoi-de-neuf__bouton" routerLink="/nouveautes" data-testid="nouveautes-bandeau-lien">
+      {{ 'nouveautes.bandeau.voir' | translate }}
+    </a>
+    <button type="button" class="quoi-de-neuf__fermer" (click)="fermer()"
+            [attr.aria-label]="'nouveautes.bandeau.fermer' | translate"
+            [title]="'nouveautes.bandeau.fermer' | translate" data-testid="nouveautes-bandeau-fermer">
+      <i class="fi fi-rr-cross-small" aria-hidden="true"></i>
+    </button>
+  </div>
+}

@@ -152,9 +152,15 @@ class Role(AbstractUser):
         _("Dernière activité"), null=True, blank=True,
         help_text=_("Dernière requête authentifiée, à 15 minutes près (hors impersonation)")
     )
+    # #974 — version dont le compte a vu les nouveautés (bandeau « Quoi de
+    # neuf » refermé ou page ouverte) : le bandeau revient à la version suivante.
+    nouveautes_vues = models.CharField(
+        _("Nouveautés vues"), max_length=20, null=True, blank=True,
+        help_text=_("Version dont l'utilisateur a vu les nouveautés")
+    )
     date_insert = models.DateTimeField(auto_now_add=True)
     date_update = models.DateTimeField(auto_now=True)
-    
+
     # Manager personnalisé
     objects = RoleManager()
     

@@ -1,9 +1,11 @@
 import { ComponentFixture, TestBed, fakeAsync, tick, discardPeriodicTasks } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 import { of } from 'rxjs';
 
 import { AdminUpdateComponent } from './admin-update.component';
+import { AdminAnnonceComponent } from './annonce/admin-annonce.component';
 import { SystemUpdateService, SystemVersionInfo } from '../../../core/services/system-update.service';
 
 const fr = require('../../../../assets/i18n/fr.json');
@@ -262,5 +264,49 @@ describe('AdminUpdateComponent', () => {
     expect(confirmer.mock.calls[0][0]).not.toContain("aucune mise à jour n'a été annoncée");
     expect(page.querySelector('[data-testid="admin-annonce-en-vigueur"]')).not.toBeNull();
     expect(page.querySelector('[data-testid="admin-annonce-actifs"]')?.textContent).toContain('3 autre(s) personne(s)');
+  });
+
+  it('#974 — résumé de la version disponible, lien vers ses notes, annonce pré-remplie', () => {
+    const page = creer(info({
+      latest_summary: '- Nouveau tableau de bord\n- Exports plus rapides',
+      latest_release_url: 'https://github.com/RNF-SI/Cicada/releases/tag/v0.1.70',
+    }));
+    const resume = page.querySelector('[data-testid="update-resume"]')!;
+    expect(resume.textContent).toContain('Ce que cette version apporte aux utilisateurs');
+    expect(Array.from(resume.querySelectorAll('li')).map(li => li.textContent))
+      .toEqual(['Nouveau tableau de bord', 'Exports plus rapides']);
+    expect(page.querySelector('[data-testid="update-release-link"]')?.getAttribute('href'))
+      .toBe('https://github.com/RNF-SI/Cicada/releases/tag/v0.1.70');
+    const message = page.querySelector('[data-testid="admin-annonce-message"]') as HTMLTextAreaElement;
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.directive(AdminAnnonceComponent)).componentInstance.message())
+      .toBe('Nouveautés de la version 0.1.70 :\n- Nouveau tableau de bord\n- Exports plus rapides');
+    expect(message).not.toBeNull();
+  });
+
+  it('#974 — version sans résumé : phrase type, dans la page et l\'annonce', () => {
+    const page = creer(info({ latest_summary: null }));
+    expect(page.querySelector('[data-testid="update-resume"]')?.textContent)
+      .toContain('Corrections et améliorations de stabilité.');
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.directive(AdminAnnonceComponent)).componentInstance.message())
+      .toBe('Nouveautés de la version 0.1.70 :\nCorrections et améliorations de stabilité.');
+  });
+
+  it('#974 — une annonce en vigueur garde son message ; à jour : rien de pré-rempli', () => {
+    service.getAnnonce.mockReturnValue(of({
+      ...SANS_ANNONCE,
+      annonce: { debut: '2026-12-10T11:30:00Z', fin: '2026-12-10T11:50:00Z', duree_minutes: 20,
+        message: 'Coupure courte', commencee: false },
+    }));
+    creer(info({ latest_summary: '- Nouveau tableau de bord' }));
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.directive(AdminAnnonceComponent)).componentInstance.message()).toBe('');
+
+    service.getAnnonce.mockReturnValue(of(SANS_ANNONCE));
+    const page = creer(info({ update_available: false, latest_version: '0.1.69', latest_summary: null }));
+    fixture.detectChanges();
+    expect(page.querySelector('[data-testid="update-resume"]')).toBeNull();
+    expect(fixture.debugElement.query(By.directive(AdminAnnonceComponent)).componentInstance.message()).toBe('');
   });
 });

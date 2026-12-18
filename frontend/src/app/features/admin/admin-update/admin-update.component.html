@@ -132,6 +132,22 @@
               <i class="fi fi-rr-bell"></i>
               {{ 'admin.update.updateAvailable' | translate }}: <strong>{{ versionInfo()?.latest_version }}</strong>
             </p>
+            <!-- #974 — ce que la version apporte aux utilisateurs -->
+            <div class="update-resume" data-testid="update-resume">
+              <p class="update-resume__titre">{{ 'admin.update.resume.titre' | translate }}</p>
+              @if (resumeDisponible(); as html) {
+                <div class="update-resume__texte" [innerHTML]="html"></div>
+              } @else {
+                <p class="update-resume__texte">{{ 'nouveautes.phraseType' | translate }}</p>
+              }
+              @if (versionInfo()?.latest_release_url; as lien) {
+                <a class="link-default text-small" [href]="lien" target="_blank" rel="noopener"
+                   data-testid="update-release-link">
+                  {{ 'admin.update.resume.detail' | translate }}
+                  <i class="fi fi-rr-arrow-up-right-from-square" aria-hidden="true"></i>
+                </a>
+              }
+            </div>
             <button
               mat-flat-button
               color="primary"
@@ -180,7 +196,7 @@
 
   <!-- #938 — annoncer la mise à jour à tous les utilisateurs -->
   <section class="update-section">
-    <app-admin-annonce (etatChange)="annonce.set($event)"></app-admin-annonce>
+    <app-admin-annonce [texteDeBase]="texteAnnonce()" (etatChange)="annonce.set($event)"></app-admin-annonce>
   </section>
 
   <!-- Dire au service de suivi RNF qui est la structure -->

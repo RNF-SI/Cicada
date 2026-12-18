@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -40,6 +40,14 @@ export class AdminAnnonceComponent implements OnInit {
   /** État lu au serveur, transmis à la page (confirmation du bouton « Mettre à jour »). */
   readonly etatChange = output<GestionAnnonce>();
 
+  /**
+   * #974 — texte de base du message : la version disponible et son résumé,
+   * rédigé par RNF. Il pré-remplit un message vide, une fois ; le super admin
+   * le relit et l'adapte avant de publier.
+   */
+  readonly texteDeBase = input<string | null>(null);
+  private prerempli = false;
+
   readonly etat = signal<GestionAnnonce | null>(null);
   readonly enCours = signal(false);
   readonly erreur = signal<string | null>(null);
@@ -50,6 +58,17 @@ export class AdminAnnonceComponent implements OnInit {
   readonly message = signal('');
   readonly notifier = signal(true);
   readonly email = signal(false);
+
+  constructor() {
+    effect(() => {
+      const texte = this.texteDeBase();
+      const etat = this.etat();
+      // Après lecture de l'annonce : une annonce en vigueur garde son message.
+      if (!texte || !etat || etat.annonce || this.prerempli) return;
+      this.prerempli = true;
+      if (!untracked(this.message).trim()) this.message.set(texte);
+    });
+  }
 
   ngOnInit(): void {
     const d = heureParDefaut();

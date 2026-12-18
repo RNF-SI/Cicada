@@ -211,6 +211,23 @@ def envoyer_declaration_en_attente(tracking_url, token):
         logger.warning(f"Déclaration de la structure non transmise (HTTP {response.status_code}), nouvel essai au prochain passage")
 
 
+def etat_mise_a_jour(data, version):
+    """Contenu de update_available.json, lu par la page Administration › Mise à jour.
+
+    #974 — `latest_summary` : résumé, pour les utilisateurs, de la version
+    disponible, rédigé par RNF (absent d'une API de suivi plus ancienne).
+    L'application le borne et l'affiche ; il pré-remplit l'annonce.
+    """
+    resume = data.get('latest_summary')
+    return {
+        'update_available': data.get('update_available', False),
+        'current_version': version,
+        'latest_version': data.get('latest_version'),
+        'latest_summary': resume if isinstance(resume, str) else None,
+        'last_check': data.get('last_heartbeat'),
+    }
+
+
 def post_heartbeat(tracking_url, token, version):
     corps = {'version': version}
     etat = etat_instance()
@@ -246,12 +263,7 @@ def send_heartbeat():
 
         # Sauvegarder les infos de mise à jour
         # Dossier d'échange appartenant au conteneur : jamais en suivant un lien.
-        ecrire_echange(UPDATE_FILE, json.dumps({
-            'update_available': data.get('update_available', False),
-            'current_version': version,
-            'latest_version': data.get('latest_version'),
-            'last_check': data.get('last_heartbeat'),
-        }))
+        ecrire_echange(UPDATE_FILE, json.dumps(etat_mise_a_jour(data, version)))
 
         if data.get('update_available'):
             logger.warning(f"Mise à jour disponible: {data.get('latest_version')}")

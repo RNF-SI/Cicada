@@ -20,6 +20,8 @@ from apps.core.models import SiteConfiguration
 
 from apps.users.permissions import IsSuperAdmin
 
+from . import nouveautes
+
 
 # Fichiers d'échange avec l'hôte (dossier /var/lib/cicada/updates du serveur,
 # monté ici sous /var/lib/cicada) : écrits par cicada-heartbeat et cicada-updater,
@@ -124,8 +126,15 @@ def version_disponible(announced=None):
 def get_update_info():
     """État de la mise à jour, vu par la page d'administration."""
     announced = _read_json(UPDATE_AVAILABLE_FILE) or {}
+    disponible = version_disponible(announced)
+    a_installer = disponible['latest_version'] if disponible['update_available'] else None
     return {
-        **version_disponible(announced),
+        **disponible,
+        # #974 — résumé de la version disponible, rédigé par RNF : l'API de
+        # suivi le lit dans son clone du dépôt et le heartbeat l'écrit ici
+        # (absent d'un suivi d'avant #974 : la page dit alors seulement le lien).
+        'latest_summary': nouveautes.resume_recu(announced.get('latest_summary')) if a_installer else None,
+        'latest_release_url': nouveautes.lien(a_installer),
         'last_check': announced.get('last_check'),
         # Échec de la dernière interrogation de l'API de suivi (réseau, jeton…),
         # effacé par la suivante qui réussit
@@ -164,6 +173,12 @@ ETAT_MISE_A_JOUR = inline_serializer('SystemVersion', fields={
         help_text="Vrai si la version annoncée est plus récente que l'installée."),
     'latest_version': serializers.CharField(
         allow_null=True, help_text="Dernière version annoncée par le dépôt."),
+    'latest_summary': serializers.CharField(
+        allow_null=True,
+        help_text="#974 — résumé, pour les utilisateurs, de la version disponible (texte Markdown à puces, "
+                  "transmis par l'API de suivi), ou nul : à jour, ou suivi qui ne le transmet pas."),
+    'latest_release_url': serializers.CharField(
+        allow_null=True, help_text="#974 — notes détaillées de la version disponible (release GitHub)."),
     'last_check': serializers.CharField(
         allow_null=True, help_text="Horodatage du dernier passage du heartbeat."),
     'update_pending': serializers.BooleanField(
@@ -280,6 +295,67 @@ class SystemAppVersionView(APIView):
     )
     def get(self, request: Request) -> Response:
         return Response({'version': __version__})
+
+
+NOUVEAUTES = inline_serializer('SystemNouveautes', fields={
+    'version_en_service': serializers.CharField(help_text="Version de l'application qui tourne."),
+    'a_voir': serializers.BooleanField(
+        help_text="Le compte n'a pas encore vu les nouveautés de la version en service "
+                  "(bandeau « Quoi de neuf »)."),
+    'versions': inline_serializer('SystemNouveautesVersion', many=True, fields={
+        'version': serializers.CharField(),
+        'resume': serializers.CharField(
+            allow_null=True,
+            help_text="Résumé pour les utilisateurs (Markdown à puces), ou nul : rien de visible "
+                      "(« Corrections et améliorations de stabilité »)."),
+        'lien': serializers.CharField(help_text="Notes détaillées (release GitHub)."),
+    }, help_text="Les dernières versions installées, la plus récente (celle en service) en tête."),
+})
+
+
+class SystemNouveautesView(APIView):
+    """
+    GET /api/system/nouveautes/
+    #974 — page « Nouveautés » et bandeau « Quoi de neuf » : résumés livrés
+    avec le code, sans réseau. Tout compte connecté.
+    """
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        operation_id='system_nouveautes_retrieve',
+        summary="Nouveautés des dernières versions",
+        description="Résumés, pour les utilisateurs, des dernières versions installées (livrés avec le "
+                    "code), et si le compte a déjà vu ceux de la version en service (#974).",
+        responses={200: NOUVEAUTES, 401: REPONSE_401},
+        tags=[TAG],
+    )
+    def get(self, request: Request) -> Response:
+        return Response({
+            'version_en_service': nouveautes.__version__,
+            'a_voir': nouveautes.a_voir(request.user),
+            'versions': nouveautes.versions(),
+        })
+
+
+class SystemNouveautesVuesView(APIView):
+    """
+    POST /api/system/nouveautes/vues/
+    #974 — le compte a vu les nouveautés de la version en service : le bandeau
+    « Quoi de neuf » ne revient qu'à la version suivante.
+    """
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        operation_id='system_nouveautes_vues_create',
+        summary="Nouveautés vues",
+        description="Retient que le compte a vu les nouveautés de la version en service (#974).",
+        request=None,
+        responses={204: OpenApiResponse(description="Retenu."), 401: REPONSE_401},
+        tags=[TAG],
+    )
+    def post(self, request: Request) -> Response:
+        nouveautes.marquer_vues(request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class SystemCheckUpdateView(APIView):

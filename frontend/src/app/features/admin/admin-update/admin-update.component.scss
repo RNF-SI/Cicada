@@ -83,6 +83,25 @@
     border-radius: 8px;
     border-left: 4px solid #ffc107;
 
+    // #974 — résumé de la version disponible
+    .update-resume {
+      margin: 0 0 $spacing-md;
+
+      &__titre {
+        margin: 0 0 $spacing-xxs;
+        font-weight: $font-weight-bold;
+      }
+
+      &__texte {
+        margin-bottom: $spacing-xs;
+
+        :is(ul, ol) {
+          margin: 0;
+          padding-left: $spacing-lg;
+        }
+      }
+    }
+
     .update-message {
       margin: 0 0 $spacing-sm 0;
       display: flex;

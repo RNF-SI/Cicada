@@ -19,7 +19,7 @@ from .arriere_plan import apres_reponse
 from .models import AdhesionHub, Instance
 from .serializers import (ConfirmationSerializer, ContactSerializer, DeclarationSerializer,
                           DemandeAdhesionSerializer, InstanceSerializer)
-from tracking.settings import LATEST_VERSION
+from tracking.settings import LATEST_VERSION, NOUVEAUTES_DIR
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +52,22 @@ def is_update_available(current):
     la version de l'instance (une instance en avance n'a rien à mettre à jour)."""
     latest, installed = _version_key(LATEST_VERSION), _version_key(current)
     return bool(latest and installed and latest > installed)
+
+
+#: Le résumé pré-remplit le message d'une annonce sur l'instance : il reste court.
+RESUME_LONGUEUR_MAX = 800
+
+
+def resume_version(version):
+    """#974 — résumé de la version pour les utilisateurs (`backend/nouveautes/X.Y.Z.md`
+    du dépôt), ou None : version non numérique, pas de résumé, fichier illisible."""
+    if not _version_key(version):
+        return None
+    try:
+        texte = (NOUVEAUTES_DIR / f'{version}.md').read_text(encoding='utf-8').strip()
+    except OSError:
+        return None
+    return texte[:RESUME_LONGUEUR_MAX] or None
 
 
 def get_client_ip(request):
@@ -155,6 +171,7 @@ def heartbeat(request):
         'last_heartbeat': instance.last_heartbeat.isoformat(),
         'update_available': update_available,
         'latest_version': LATEST_VERSION or None,
+        'latest_summary': resume_version(LATEST_VERSION),
     })
 
 
@@ -166,6 +183,7 @@ def check_version(request):
     return Response({
         'current_version': current,
         'latest_version': LATEST_VERSION or None,
+        'latest_summary': resume_version(LATEST_VERSION),
         'update_available': is_update_available(current),
     })
 

@@ -10,6 +10,9 @@ urlpatterns = [
     path('mise-a-jour-disponible/', api_views.SystemMiseAJourDisponibleView.as_view(),
          name='api_system_mise_a_jour_disponible'),
     path('app-version/', api_views.SystemAppVersionView.as_view(), name='api_system_app_version'),
+    # #974 — nouveautés des dernières versions
+    path('nouveautes/', api_views.SystemNouveautesView.as_view(), name='api_system_nouveautes'),
+    path('nouveautes/vues/', api_views.SystemNouveautesVuesView.as_view(), name='api_system_nouveautes_vues'),
     path('check-update/', api_views.SystemCheckUpdateView.as_view(), name='api_system_check_update'),
     # #938 — annonce d'une mise à jour
     path('annonce/', api_views.SystemAnnonceView.as_view(), name='api_system_annonce'),

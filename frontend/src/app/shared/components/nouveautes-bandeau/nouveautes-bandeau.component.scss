@@ -1,0 +1,69 @@
+@import 'variables';
+
+// Couleurs autorisées (DESIGN_SYSTEM) : vert pâle + texte noir. Le jaune est
+// celui des bandeaux qui demandent une action (annonce de mise à jour, rappel).
+.quoi-de-neuf {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: $spacing-xs $spacing-sm;
+  padding: $spacing-xs $spacing-md;
+  background-color: $secondary-pale-green;
+  color: $black;
+  font-family: $font-family;
+  font-size: $font-size-small;
+  text-align: center;
+
+  i {
+    font-size: 1rem;
+    line-height: 1;
+  }
+
+  // Largeurs de la barre latérale d'administration (admin-layout.component.scss),
+  // comme app-rappel-declaration.
+  &--administration {
+    padding-left: calc(252px + #{$spacing-md});
+
+    @media (max-width: $breakpoint-desktop) {
+      padding-left: calc(216px + #{$spacing-md});
+    }
+
+    @media (max-width: $breakpoint-tablet) {
+      padding-left: $spacing-md;
+    }
+  }
+
+  &__bouton {
+    padding: 2px $spacing-sm;
+    border: 1px solid $primary-color;
+    border-radius: $border-radius-sm;
+    background-color: $white;
+    color: $primary-color;
+    font-family: $font-family;
+    font-size: $font-size-small;
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      background-color: $primary-bg-subtle;
+    }
+  }
+
+  &__fermer {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border: 0;
+    border-radius: $border-radius-sm;
+    background: none;
+    color: $black;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      background-color: $white;
+    }
+  }
+}

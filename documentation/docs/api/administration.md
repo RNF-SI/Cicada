@@ -13,7 +13,8 @@ Endpoints réservés au super administrateur (sauf mention), qui correspondent a
 | `GET /api/admin/error-logs/`, `…/{id}/`, `…/stats/`, `…/unacknowledged_count/` | Journal des erreurs applicatives |
 | `POST /api/admin/error-logs/{id}/acknowledge/`, `…/acknowledge_all/` | Acquitter une erreur, ou toutes |
 | `GET /api/admin/logs/?file=&level=` | Fichiers de journaux du serveur (général, erreurs, audit), filtrés par niveau, téléchargeables |
-| `GET /api/system/version/`, `…/app-version/` | Version installée et dernière version disponible ; version courte pour l'affichage |
+| `GET /api/system/version/`, `…/app-version/` | Version installée et dernière version disponible, avec le résumé de ses nouveautés pour les utilisateurs (`latest_summary`) et le lien vers ses notes (`latest_release_url`) ; version courte pour l'affichage |
+| `GET /api/system/nouveautes/`, `POST …/vues/` | Résumés des dernières versions installées, la plus récente en tête, et si le compte a vu ceux de la version en service (`a_voir`, bandeau « Quoi de neuf ») ; `vues/` le retient (tout utilisateur connecté) |
 | `POST /api/system/trigger-update/` `{ "version": "0.1.56" }` | Déclenche la mise à jour de l'instance (paquet Debian) |
 
 Les comptes, rôles et demandes RGPD sont dans [Utilisateurs](users.md) ; les validations dans [Notifications, validations et activité](notifications.md).

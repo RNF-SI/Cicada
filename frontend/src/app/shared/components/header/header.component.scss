@@ -213,8 +213,9 @@
   }
 }
 
-// Aide (documentation) et Administration : même gabarit
+// Aide (documentation), Nouveautés (#974) et Administration : même gabarit
 .help-btn,
+.nouveautes-btn,
 .admin-btn {
   i {
     font-size: $font-size-h4;
@@ -539,6 +540,7 @@
   .chevron,
   .login-btn,
   .help-btn,
+  .nouveautes-btn,
   .admin-btn {
     color: #fff;
   }

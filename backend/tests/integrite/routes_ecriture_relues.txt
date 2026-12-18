@@ -22,6 +22,7 @@ FONCTION apps.core.csp.rapport_csp         # rapports CSP du navigateur : anonym
 POST RoleViewSet.request_deletion         # request.user seulement
 POST RoleViewSet.cancel_deletion          # request.user seulement
 POST RoleViewSet.set_identifiant          # request.user, identifiant vide seulement, pas l'e-mail d'un autre
+POST SystemNouveautesVuesView             # request.user seulement : version dont il a vu les nouveautés (#974)
 
 # --- Comptes, sites, organismes : contrôle dans la vue
 POST RoleViewSet.create                   # perform_create : rôle élevé réservé au super admin, son organisme seulement

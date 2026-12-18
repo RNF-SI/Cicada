@@ -266,6 +266,50 @@ class VersionTest(TestCase):
             views.LATEST_VERSION = ''
 
 
+class ResumeVersionTest(TestCase):
+    """#974 — le heartbeat transmet le résumé de la version annoncée, lu dans le dépôt."""
+
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        cache.clear()
+        self.dossier = Path(tempfile.mkdtemp())
+        (self.dossier / '1.1.0.md').write_text('- Nouveau tableau de bord\n', encoding='utf-8')
+        patchs = [mock.patch.object(views, 'NOUVEAUTES_DIR', self.dossier),
+                  mock.patch.object(views, 'LATEST_VERSION', '1.1.0')]
+        for p in patchs:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_resume(self):
+        self.assertEqual(views.resume_version('1.1.0'), '- Nouveau tableau de bord')
+        self.assertIsNone(views.resume_version('1.0.9'))
+        self.assertIsNone(views.resume_version('../../etc/passwd'))
+        self.assertIsNone(views.resume_version(''))
+
+    def test_heartbeat_et_check_version(self):
+        instance = nouvelle_instance(version='1.0.7')
+        corps = self.client.post('/api/instances/heartbeat/', {'version': '1.0.7'}, format='json',
+                                 HTTP_X_INSTANCE_TOKEN=instance.jeton).json()
+        self.assertEqual(corps['latest_version'], '1.1.0')
+        self.assertEqual(corps['latest_summary'], '- Nouveau tableau de bord')
+        corps = self.client.get('/api/instances/version/', {'current_version': '1.0.7'},
+                                HTTP_X_INSTANCE_TOKEN=instance.jeton).json()
+        self.assertEqual(corps['latest_summary'], '- Nouveau tableau de bord')
+
+    def test_sans_resume(self):
+        (self.dossier / '1.1.0.md').unlink()
+        instance = nouvelle_instance(version='1.0.7')
+        corps = self.client.post('/api/instances/heartbeat/', {'version': '1.0.7'}, format='json',
+                                 HTTP_X_INSTANCE_TOKEN=instance.jeton).json()
+        self.assertIsNone(corps['latest_summary'])
+
+    def test_resume_du_depot_present(self):
+        """Le chemin par défaut mène bien aux résumés du dépôt."""
+        from tracking.settings import NOUVEAUTES_DIR
+        self.assertTrue(any(NOUVEAUTES_DIR.glob('*.*.*.md')), NOUVEAUTES_DIR)
+
+
 # --- Adhésion au hub (#696) ------------------------------------------------
 
 EMPREINTE_DEPOT = empreinte('jeton-depot')

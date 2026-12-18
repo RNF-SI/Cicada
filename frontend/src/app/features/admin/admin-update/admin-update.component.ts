@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, signal, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -15,6 +15,7 @@ import {
 } from '../../../core/services/system-update.service';
 import { AdminAnnonceComponent } from './annonce/admin-annonce.component';
 import { AdminDeclarationComponent } from './declaration/admin-declaration.component';
+import { renderMarkdown } from '../../../shared/utils/markdown.utils';
 
 /** Issues d'échec qui ont un libellé propre (#796) */
 const FAILURE_OUTCOMES: SystemUpdateOutcome[] = ['annulee', 'echec_retour_fait', 'echec_sans_retour'];
@@ -61,6 +62,28 @@ export class AdminUpdateComponent implements OnInit, OnDestroy {
   readonly versionInfo = signal<SystemVersionInfo | null>(null);
   /** #938 — annonce en vigueur et personnes connectées, lues par le bloc d'annonce. */
   readonly annonce = signal<GestionAnnonce | null>(null);
+
+  /** #974 — version disponible (pas encore installée), ou nul. */
+  readonly versionDisponible = computed(() => {
+    const info = this.versionInfo();
+    return info?.update_available && info.latest_version ? info.latest_version : null;
+  });
+  /** #974 — son résumé pour les utilisateurs, rédigé par RNF (transmis par l'API de suivi). */
+  readonly resumeDisponible = computed(() => {
+    const resume = this.versionDisponible() ? this.versionInfo()?.latest_summary : null;
+    return resume ? renderMarkdown(resume) : null;
+  });
+  /**
+   * #974 — texte de base de l'annonce : la version disponible et son résumé
+   * (ou la phrase type), que le super admin relit et adapte avant de publier.
+   */
+  readonly texteAnnonce = computed(() => {
+    const version = this.versionDisponible();
+    if (!version) return null;
+    const resume = this.versionInfo()?.latest_summary
+      || this.translate.instant('nouveautes.phraseType');
+    return `${this.translate.instant('admin.update.annonce.texteDeBase', { version })}\n${resume}`.slice(0, 1000);
+  });
   readonly loading = signal(true);
   readonly updating = signal(false);
   /** Vérification demandée, en attente de la réponse de l'API de suivi */

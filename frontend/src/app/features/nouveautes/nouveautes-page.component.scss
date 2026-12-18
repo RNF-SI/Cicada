@@ -1,0 +1,59 @@
+@import 'variables';
+
+.nouveautes-page {
+  display: flex;
+  justify-content: center;
+  padding: $spacing-lg $spacing-md;
+
+  &__contenu {
+    width: 100%;
+    max-width: 900px;
+  }
+
+  &__retour {
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-xs;
+    margin-bottom: $spacing-md;
+    font-size: $font-size-small;
+  }
+
+  .subtitle {
+    margin-bottom: $spacing-lg;
+  }
+}
+
+.version {
+  margin-bottom: $spacing-md;
+  padding: $spacing-md;
+  border: 1px solid $gray-lighter;
+  border-radius: $border-radius-md;
+  background-color: $white;
+
+  &--en-service {
+    border-left: 4px solid $primary-color;
+  }
+
+  &__titre {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: $spacing-sm;
+    margin: 0 0 $spacing-sm;
+    color: $primary-color;
+  }
+
+  &__resume {
+    margin-bottom: $spacing-sm;
+    color: $black;
+
+    :is(ul, ol) {
+      margin: 0;
+      padding-left: $spacing-lg;
+    }
+
+    li + li {
+      margin-top: $spacing-xxs;
+    }
+  }
+}
