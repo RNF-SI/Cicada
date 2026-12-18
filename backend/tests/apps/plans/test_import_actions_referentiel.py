@@ -33,6 +33,7 @@ from apps.plans.services_import_actions import (
     validate_actions_import,
 )
 from tests.factories.enjeux import (
+    NomenclatureTypeIndicateurFactory,
     EnjeuFactory,
     IndicateurFactory,
     NiveauExigenceFactory,
@@ -89,7 +90,10 @@ def _type(code):
 def plan():
     plan = PlanGestionFactory(statut="draft")
     ne = NiveauExigenceFactory(id_olt=ObjectifLongTermeFactory(id_enjeu=EnjeuFactory(id_pg=plan)))
-    ind = IndicateurFactory(id_ne=ne, nom_indicateur="Surface de prairies")
+    # Type fixé : la fabrique fait tourner ETAT / PRESSION / REPONSE, et un
+    # indicateur de réponse sans action n'est pas dans le classeur (#970).
+    etat = NomenclatureTypeIndicateurFactory(cd_nomenclature="ETAT", mnemonique="ETAT", label="État")
+    ind = IndicateurFactory(id_ne=ne, nom_indicateur="Surface de prairies", type_indicateur=etat)
     return plan, ind
 
 

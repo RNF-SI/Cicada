@@ -49,6 +49,7 @@ from apps.plans.services_import_actions_fiche import (
 from apps.users.models import BibOrganismes, CorOgSite, Site
 from tests.factories.core import NomenclatureFactory
 from tests.factories.enjeux import (
+    NomenclatureTypeIndicateurFactory,
     EnjeuFactory,
     IndicateurFactory,
     MetriqueFactory,
@@ -101,7 +102,10 @@ def source():
     plan = _plan(user, site)
     enjeu = EnjeuFactory(id_pg=plan, libelle="Prairies humides")
     ne = NiveauExigenceFactory(id_olt=ObjectifLongTermeFactory(id_enjeu=enjeu))
-    ind = IndicateurFactory(id_ne=ne, nom_indicateur="Surface de prairies")
+    # Type fixé : la fabrique fait tourner ETAT / PRESSION / REPONSE, et un
+    # indicateur de réponse sans action n'est pas dans le classeur (#970).
+    etat = NomenclatureTypeIndicateurFactory(cd_nomenclature="ETAT", mnemonique="ETAT", label="État")
+    ind = IndicateurFactory(id_ne=ne, nom_indicateur="Surface de prairies", type_indicateur=etat)
     met = MetriqueFactory(id_indicateur=ind, nom_metrique="Surface fauchée (ha)")
 
     fonction = Fonction.objects.create(libelle="Garde technicien #786", id_pg=plan,

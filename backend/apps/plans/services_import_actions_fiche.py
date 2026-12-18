@@ -27,6 +27,7 @@ au protocole revient à l'ajouter à une liste.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -354,9 +355,20 @@ def _parties(texte):
             for i in range(0, len(texte), TAILLE_PARTIE_GEOJSON)] or [""]
 
 
-def extraire_fiche(ops, op_code, poste_code_by_id, postes, org_code_by_id=None):
+def extraire_fiche(ops, op_code, poste_code_by_id, postes, org_code_by_id=None,
+                   code_indicateur=None):
     """Lignes des onglets de la fiche, et valeurs des colonnes ajoutées à
-    « Actions » (``{code action: {clé: valeur}}``)."""
+    « Actions » (``{code action: {clé: valeur}}``). ``code_indicateur`` :
+    ``{id indicateur: code}`` de l'onglet « Indicateurs », dans son ordre."""
+    code_indicateur = code_indicateur or {}
+    rang_indicateur = {pk: i for i, pk in enumerate(code_indicateur)}
+    org_code_by_id = org_code_by_id or {}
+    homonymes = _noms_de_metrique_homonymes(code_indicateur)
+
+    def _rang_org(o):
+        code = org_code_by_id.get(o.id_organisme_id, "")
+        return (len(code), code)
+
     rows = {k: [] for k in ONGLETS_FICHE}
     colonnes_action: dict[str, dict] = {}
     suivi_codes: dict[int, str] = {}
@@ -368,8 +380,13 @@ def extraire_fiche(ops, op_code, poste_code_by_id, postes, org_code_by_id=None):
         extra["programmation_globale"] = "Oui" if op.programmation_globale else "Non"
         extra["sites"] = ", ".join(
             (s.id_inpn or s.nom_site or "") for s in op.sites.all().order_by("id_site"))
+        # Ordre de l'arborescence (indicateur, puis métrique) : il se retrouve
+        # à l'identique dans le plan où le classeur est réimporté.
         extra["metriques"] = " ; ".join(
-            m.nom_metrique for m in op.metriques.all().order_by("ordre", "id_metrique"))
+            cellule_metrique(m, homonymes, code_indicateur) for m in sorted(
+                op.metriques.all(),
+                key=lambda m: (rang_indicateur.get(m.id_indicateur_id, len(rang_indicateur)),
+                               m.ordre, m.id_metrique)))
         if op.id_suivi_id:
             if op.id_suivi_id not in suivi_codes:
                 s_code = f"S{len(suivi_codes) + 1}"
@@ -404,11 +421,11 @@ def extraire_fiche(ops, op_code, poste_code_by_id, postes, org_code_by_id=None):
                 "programmee": "Oui" if oa.periodicite else "Non",
                 "mois": vers_cellule(oa.periodicite_mensuelle, "mois"),
                 "organismes": ",".join(
-                    (org_code_by_id or {})[o.id_organisme_id]
+                    org_code_by_id[o.id_organisme_id]
                     + (f":{vers_cellule(o.etp, 'decimal')}"
                        if o.etp is not None and not _a_du_temps(oa) else "")
-                    for o in oa.organismes.all().order_by("id_operation_annee_organisme")
-                    if (org_code_by_id or {}).get(o.id_organisme_id)),
+                    for o in sorted(oa.organismes.all(), key=_rang_org)
+                    if org_code_by_id.get(o.id_organisme_id)),
                 "budget_enregistre": vers_cellule(oa.budget, "decimal"),
                 "jours_enregistres": vers_cellule(oa.etp, "decimal") if not _a_du_temps(oa) else "",
             })
@@ -429,6 +446,47 @@ def extraire_fiche(ops, op_code, poste_code_by_id, postes, org_code_by_id=None):
                 "pourcentage": vers_cellule(pf.pourcentage, "decimal"),
             })
     return rows, colonnes_action
+
+
+def _noms_de_metrique_homonymes(code_indicateur) -> set:
+    """Noms (normalisés) portés par plusieurs métriques des indicateurs écrits."""
+    from collections import Counter
+
+    from .models_indicateurs import Metrique
+    from .services_import import _norm
+
+    noms = Counter(_norm(n) for n in Metrique.objects.filter(
+        id_indicateur_id__in=list(code_indicateur)).values_list("nom_metrique", flat=True))
+    return {n for n, nb in noms.items() if nb > 1}
+
+
+# Métrique désignée avec son indicateur : « Surface (ha) [I3] ».
+_METRIQUE_AVEC_INDICATEUR = re.compile(r"^(?P<nom>.*?)\s*\[(?P<code>[^\[\]]+)\]$")
+
+
+def cellule_metrique(metrique, homonymes, code_indicateur) -> str:
+    """Nom de la métrique, suivi du code de son indicateur quand une autre
+    métrique du plan porte le même nom : sinon l'import ne saurait laquelle
+    rattacher à l'action."""
+    from .services_import import _norm
+
+    code = code_indicateur.get(metrique.id_indicateur_id)
+    if code and _norm(metrique.nom_metrique) in homonymes:
+        return f"{metrique.nom_metrique} [{code}]"
+    return metrique.nom_metrique
+
+
+def metriques_du_jeton(plan, parsed, token):
+    """Métriques du plan désignées par une entrée de la colonne « métriques » :
+    un nom, ou un nom suivi du code de son indicateur (« Surface (ha) [I3] »).
+    ``parsed`` est résolu (``resoudre_references``) : ses codes d'indicateur
+    donnent des identifiants du plan."""
+    m = _METRIQUE_AVEC_INDICATEUR.match(token)
+    if m and m.group("code").strip() in parsed.get("indicateurs", {}):
+        ind_id = parsed["indicateurs"][m.group("code").strip()]
+        return [x for x in _metriques_nommees(plan, m.group("nom"))
+                if x.id_indicateur_id == ind_id]
+    return _metriques_nommees(plan, token)
 
 
 # --- Résolution des références (import, autre instance) ----------------------
@@ -636,7 +694,7 @@ def valider_fiche(plan, parsed, report, resolver, action_codes, globales):
                 report.add("Actions", row["_row"], "sites", WARNING,
                            f"Site « {token} » absent de ce plan : ignoré.")
         for token in _liste(row.get("metriques"), ";"):
-            if not _metriques_nommees(plan, token):
+            if not metriques_du_jeton(plan, parsed, token):
                 report.add("Actions", row["_row"], "metriques", WARNING,
                            f"Métrique « {token} » absente de ce plan : ignorée.")
 
@@ -827,7 +885,7 @@ def appliquer_fiche(plan, parsed, user, op_by_code, get_annee, resolver):
                 ignore_conflicts=True)
         metriques = []
         for nom in _liste(row.get("metriques"), ";"):
-            candidats = _metriques_nommees(plan, nom)
+            candidats = metriques_du_jeton(plan, parsed, nom)
             preferees = [m for m in candidats if m.id_indicateur_id == op.id_indicateur_id]
             if preferees or candidats:
                 metriques.append((preferees or candidats)[0])

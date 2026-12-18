@@ -44,6 +44,7 @@ from tests.factories.users import (
 )
 from tests.factories.plans import PlanGestionFactory
 from tests.factories.enjeux import (
+    NomenclatureTypeIndicateurFactory,
     EnjeuFactory,
     ObjectifLongTermeFactory,
     NiveauExigenceFactory,
@@ -68,7 +69,10 @@ def _plan_with_indicateur(user):
     enjeu = EnjeuFactory(id_pg=plan, id_utilisateur_ajout=user)
     olt = ObjectifLongTermeFactory(id_enjeu=enjeu, id_utilisateur_ajout=user)
     ne = NiveauExigenceFactory(id_olt=olt, id_utilisateur_ajout=user)
-    ind = IndicateurFactory(id_ne=ne, id_utilisateur_ajout=user)
+    # Type fixé : la fabrique fait tourner ETAT / PRESSION / REPONSE, et un
+    # indicateur de réponse sans action n'est pas dans le classeur (#970).
+    etat = NomenclatureTypeIndicateurFactory(cd_nomenclature="ETAT", mnemonique="ETAT", label="État")
+    ind = IndicateurFactory(id_ne=ne, id_utilisateur_ajout=user, type_indicateur=etat)
     return plan, ind
 
 

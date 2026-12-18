@@ -151,7 +151,7 @@ def test_classeur_porte_les_onglets_blocs_et_grilles(source):
     wb = load_workbook(io.BytesIO(build_arborescence_workbook(plan=plan)))
     assert "Grilles" in wb.sheetnames and "Blocs" in wb.sheetnames
     lisez_moi = " ".join(str(c.value) for row in wb["Lisez-moi"].iter_rows() for c in row if c.value)
-    assert "Format version 1.1" in lisez_moi
+    assert "Format version 1.2" in lisez_moi
 
 
 def test_classeur_1_0_sans_grilles_reste_importable(source):

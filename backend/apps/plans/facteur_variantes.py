@@ -166,6 +166,20 @@ def fusionner(groupe):
 
 
 @transaction.atomic
+def reunir(lignes):
+    """Import d'un classeur : des lignes créées séparément forment un même
+    facteur. Elles prennent le groupe, l'intitulé et la description de la
+    première ; deux lignes aux mêmes pressions n'en font qu'une."""
+    garde, *autres = lignes
+    for ligne in autres:
+        ligne.groupe = garde.groupe
+        for champ in CHAMPS_COMMUNS:
+            setattr(ligne, champ, getattr(garde, champ))
+        ligne.save(update_fields=['groupe', *CHAMPS_COMMUNS])
+    fusionner(garde.groupe)
+
+
+@transaction.atomic
 def regrouper(facteur):
     """Ramène le facteur à une seule ligne, sous tous ses enjeux et avec toutes
     ses pressions : c'est elle qu'on supprime pour supprimer le facteur partout,

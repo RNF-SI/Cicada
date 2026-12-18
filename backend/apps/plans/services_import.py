@@ -47,10 +47,15 @@ from .suivi_porte import refuser_remplacement_si_suivi, suivi_emporte_par_rempla
 
 # Version du format de fichier — incrémentée si la structure des onglets change.
 # Écrite dans l'onglet « Lisez-moi » et (à terme) vérifiée à l'import.
-FORMAT_VERSION = "1.1"
+FORMAT_VERSION = "1.2"
 # 1.1 (#787) : paramétrage des métriques (format, pondération, état de
 # référence, bloc principal) et onglets « Blocs » / « Grilles » (facultatifs :
 # un classeur 1.0 reste importable, ses métriques restent sans grille).
+# 1.2 : aller-retour fidèle — éléments partagés (NE sous plusieurs OLT #963,
+# RA sous plusieurs OO et indicateur sous plusieurs parents #585), lignes d'un
+# même facteur (#953, colonne « même facteur que »), OO rattaché à la fois à des
+# pressions et à un enjeu, onglet « Géologie » (facultatif). Un classeur 1.0 ou
+# 1.1 s'importe encore : ses colonnes de rattachement n'ont qu'un code.
 
 
 # ---------------------------------------------------------------------------
@@ -195,6 +200,10 @@ class _CodeAllocator:
         # #970 — indicateurs à ne pas écrire (réponse sans action).
         self.indicateurs_exclus: set[int] = set()
 
+    def existant(self, kind: str, pk) -> Optional[str]:
+        """Code déjà attribué, sans en créer (``None`` si l'objet n'est pas écrit)."""
+        return self._codes.get((kind, pk))
+
     def code(self, kind: str, pk: int) -> str:
         existing = self._codes.get((kind, pk))
         if existing:
@@ -227,6 +236,7 @@ class _PlanRows:
     grilles: list = field(default_factory=list)
     taxons: list = field(default_factory=list)
     habitats: list = field(default_factory=list)
+    geologie: list = field(default_factory=list)
 
 
 def _extract_plan(plan) -> _PlanRows:
@@ -290,6 +300,10 @@ def _extract_plan(plan) -> _PlanRows:
                         "olt": o_code,
                         "libelle": ne.libelle,
                         "description": ne.description or "",
+                        # #963 — autres OLT du NE partagé, codés à la fin.
+                        "_partages": ("olt", [
+                            c.id_olt_id for c in ne.cor_objectifs_long_terme.all()
+                            .order_by("ordre", "id") if c.id_olt_id != olt.id_olt]),
                     }
                 )
                 for ind in ne.indicateurs.all().order_by("ordre", "id_indicateur"):
@@ -317,6 +331,7 @@ def _extract_plan(plan) -> _PlanRows:
                         "libelle": facteur.libelle,
                         "enjeux": enjeux_codes,
                         "description": facteur.description or "",
+                        "_groupe": facteur.groupe,
                     }
                 )
                 for pr in facteur.pressions.all().order_by("ordre", "id_pression"):
@@ -348,18 +363,45 @@ def _extract_plan(plan) -> _PlanRows:
         for oo in enjeu.objectifs_operationnels_directs.all().order_by(
             "ordre", "id_oo"
         ):
-            _emit_oo(
-                alloc, rows, oo, seen_oo, enjeu_code=alloc.code("enjeu", enjeu.id_enjeu)
-            )
+            _emit_oo(alloc, rows, oo, seen_oo)
 
+    _completer_renvois(alloc, rows)
     return rows
 
 
-def _emit_oo(alloc, rows, oo, seen_oo, enjeu_code: str = "") -> None:
+def _completer_renvois(alloc, rows) -> None:
+    """Écrit ce qui renvoie à des lignes émises plus loin : parents partagés
+    (le porteur d'abord, #585 / #963) et lignes d'un même facteur (#953).
+
+    Un parent hors du classeur (autre plan, indicateur exclu) n'est pas écrit.
+    """
+    colonnes = {"ne": "olt", "ra": "oo", "indicateurs": "parent"}
+    for onglet, colonne in colonnes.items():
+        for row in getattr(rows, onglet):
+            kind, ids = row.pop("_partages", (None, []))
+            codes = [row[colonne]] + [
+                c for c in (alloc.existant(kind, pk) for pk in ids)
+                if c and c != row[colonne]]
+            row[colonne] = ",".join(dict.fromkeys(codes))
+
+    premiere_ligne: dict = {}
+    taille: dict = {}
+    for row in rows.facteurs:
+        premiere_ligne.setdefault(row["_groupe"], row["code"])
+        taille[row["_groupe"]] = taille.get(row["_groupe"], 0) + 1
+    for row in rows.facteurs:
+        groupe = row.pop("_groupe")
+        row["groupe"] = premiere_ligne[groupe] if taille[groupe] > 1 else ""
+
+
+def _emit_oo(alloc, rows, oo, seen_oo) -> None:
     if oo.id_oo in seen_oo:
         return
     seen_oo.add(oo.id_oo)
     oo_code = alloc.code("oo", oo.id_oo)
+    # Enjeu direct (#337), écrit même quand l'OO a aussi des pressions : ses
+    # deux rattachements s'affichent (#931).
+    enjeu_code = (alloc.existant("enjeu", oo.id_enjeu_id) or "") if oo.id_enjeu_id else ""
     pressions_codes = ",".join(
         alloc.code("pression", pr.id_pression)
         for pr in oo.pressions.all().order_by("ordre", "id_pression")
@@ -382,6 +424,10 @@ def _emit_oo(alloc, rows, oo, seen_oo, enjeu_code: str = "") -> None:
                 "oo": oo_code,
                 "libelle": ra.libelle,
                 "description": ra.description or "",
+                # #585 — autres OO du résultat attendu partagé.
+                "_partages": ("oo", [
+                    c.id_oo_id for c in ra.cor_objectifs.all().order_by("ordre", "id")
+                    if c.id_oo_id != oo.id_oo]),
             }
         )
         for ind in ra.indicateurs.all().order_by("ordre", "id_indicateur"):
@@ -389,13 +435,15 @@ def _emit_oo(alloc, rows, oo, seen_oo, enjeu_code: str = "") -> None:
 
 
 def _emit_bio(rows, cible_code: str, obj) -> None:
-    """Émet les taxons et habitats rattachés à un enjeu."""
+    """Émet les taxons, habitats et éléments géologiques rattachés à un enjeu."""
     for taxon in obj.taxons.all().order_by("cd_nom"):
         rows.taxons.append(
             {
                 "cible": cible_code,
                 "cd_nom": taxon.cd_nom,
                 "nom": taxon.nom_complet or taxon.nom_vern or "",
+                # Sans nom complet, le nom vernaculaire tient déjà la colonne « nom ».
+                "nom_vern": (taxon.nom_vern or "") if taxon.nom_complet else "",
             }
         )
     for habitat in obj.habitats.all().order_by("cd_hab"):
@@ -406,12 +454,35 @@ def _emit_bio(rows, cible_code: str, obj) -> None:
                 "nom": habitat.lb_hab_fr or "",
             }
         )
+    for geo in obj.geologies.all().order_by("id_inpg"):
+        rows.geologie.append(
+            {"cible": cible_code, "id_inpg": geo.id_inpg, "objet": "", "nom": geo.nom or ""}
+        )
+    for objet in obj.objets_geologiques.select_related("id_objet_geologique").order_by(
+        "id_objet_geologique__label", "id"
+    ):
+        rows.geologie.append(
+            {"cible": cible_code, "id_inpg": "",
+             "objet": _nom_label(objet.id_objet_geologique), "nom": objet.precision or ""}
+        )
 
 
 def _emit_indicateur(alloc, rows, ind, parent_code: str) -> None:
     if ind.id_indicateur in alloc.indicateurs_exclus:
         return
+    # Un indicateur n'est écrit qu'une fois, même porté par un niveau
+    # d'exigence ET un résultat attendu (donnée ancienne) : sinon son code
+    # sortirait deux fois et le classeur ne se réimporterait pas.
+    if alloc.existant("indicateur", ind.id_indicateur):
+        return
     i_code = alloc.code("indicateur", ind.id_indicateur)
+    if parent_code.startswith(_CodeAllocator.PREFIXES["ne"]):
+        partages = ("ne", [c.id_ne_id for c in ind.cor_niveaux_exigence.all()
+                           .order_by("ordre", "id") if c.id_ne_id != ind.id_ne_id])
+    else:
+        partages = ("ra", [c.id_resultat_attendu_id for c in ind.cor_resultats_attendus.all()
+                           .order_by("ordre", "id")
+                           if c.id_resultat_attendu_id != ind.id_resultat_attendu_id])
     rows.indicateurs.append(
         {
             "code": i_code,
@@ -419,6 +490,8 @@ def _emit_indicateur(alloc, rows, ind, parent_code: str) -> None:
             "type": _nom_label(ind.type_indicateur),
             "nom_indicateur": ind.nom_indicateur,
             "description": ind.description or "",
+            # #585 — autres parents de même nature de l'indicateur partagé.
+            "_partages": partages,
         }
     )
     for met in ind.metriques.all().order_by("ordre", "id_metrique"):
@@ -926,6 +999,17 @@ def _build_schema() -> list[Sheet]:
                     "partagé (ex : E1,E3).",
                 ),
                 Column("description", "description", width=40),
+                Column(
+                    "groupe",
+                    "même facteur que",
+                    ref="facteurs",
+                    width=16,
+                    help="Facteur lié à plusieurs enjeux dont les pressions diffèrent "
+                    "d'un enjeu à l'autre : une ligne par jeu de pressions, chacune "
+                    "avec ses enjeux, et ici le code de la première ligne (ex : F2). "
+                    "Les lignes ainsi réunies forment un seul facteur, de même "
+                    "libellé et même description. Vide pour un facteur ordinaire.",
+                ),
             ],
         ),
         Sheet(
@@ -1019,9 +1103,12 @@ def _build_schema() -> list[Sheet]:
                     "olt",
                     "OLT",
                     required=True,
+                    multi=True,
                     ref="olt",
                     width=12,
-                    help="Code de l'OLT parent (ex : O1).",
+                    help="Code de l'OLT parent (ex : O1). Niveau d'exigence partagé "
+                    "entre plusieurs OLT : leurs codes séparés par des virgules "
+                    "(ex : O1,O3), le premier étant celui qui le porte.",
                 ),
                 Column("libelle", "libellé", required=True, width=45),
                 Column("description", "description", width=40),
@@ -1055,7 +1142,9 @@ def _build_schema() -> list[Sheet]:
                     "enjeu (FCR)",
                     ref="enjeux",
                     width=14,
-                    help="Code de l'enjeu FCR parent, uniquement pour un OO sans pression.",
+                    help="Code de l'enjeu (ou FCR) auquel l'OO est rattaché "
+                    "directement, sans passer par une pression. Obligatoire pour un "
+                    "OO sans pression ; possible aussi en plus de ses pressions.",
                 ),
                 Column("libelle", "libellé", required=True, width=45),
                 Column(
@@ -1084,9 +1173,12 @@ def _build_schema() -> list[Sheet]:
                     "oo",
                     "OO",
                     required=True,
+                    multi=True,
                     ref="oo",
                     width=12,
-                    help="Code de l'OO parent (ex : OO1).",
+                    help="Code de l'OO parent (ex : OO1). Résultat attendu partagé "
+                    "entre plusieurs OO : leurs codes séparés par des virgules "
+                    "(ex : OO1,OO4), le premier étant celui qui le porte.",
                 ),
                 Column("libelle", "libellé", required=True, width=45),
                 Column("description", "description", width=40),
@@ -1112,7 +1204,9 @@ def _build_schema() -> list[Sheet]:
                     required=True,
                     width=18,
                     help="Code d'un niveau d'exigence (ex : N1) OU d'un résultat "
-                    "attendu (ex : R1) — un seul des deux.",
+                    "attendu (ex : R1). Indicateur partagé : plusieurs codes de même "
+                    "nature séparés par des virgules (ex : N1,N4), le premier étant "
+                    "celui qui le porte.",
                 ),
                 Column(
                     "type",
@@ -1249,6 +1343,8 @@ def _build_schema() -> list[Sheet]:
                     help="Code TaxRef de l'espèce (nombre entier).",
                 ),
                 Column("nom", "nom", width=45, help="Nom de l'espèce (facultatif)."),
+                Column("nom_vern", "nom vernaculaire", width=30,
+                       help="Nom vernaculaire affiché après le nom de l'espèce (facultatif)."),
             ],
         ),
         Sheet(
@@ -1274,6 +1370,43 @@ def _build_schema() -> list[Sheet]:
                 ),
                 Column(
                     "nom", "nom", width=45, help="Libellé de l'habitat (facultatif)."
+                ),
+            ],
+        ),
+        Sheet(
+            key="geologie",
+            name="Géologie",
+            description="Patrimoine géologique rattaché à un enjeu : élément de "
+            "l'inventaire INPG ou objet géologique, une ligne chacun.",
+            rows=lambda rows: rows.geologie,
+            optional=True,
+            columns=[
+                Column(
+                    "cible",
+                    "cible (enjeu)",
+                    required=True,
+                    width=22,
+                    help="Code d'un enjeu (ex : E1).",
+                ),
+                Column(
+                    "id_inpg",
+                    "identifiant INPG",
+                    width=16,
+                    help="Identifiant de l'élément dans l'inventaire du patrimoine "
+                    "géologique. À laisser vide pour un objet géologique.",
+                ),
+                Column(
+                    "objet",
+                    "objet géologique",
+                    nomenclature="TYPE_OBJET_GEOLOGIQUE",
+                    width=40,
+                    help="Type d'objet géologique. À laisser vide pour un élément INPG.",
+                ),
+                Column(
+                    "nom",
+                    "nom / précision",
+                    width=45,
+                    help="Nom de l'élément INPG, ou précision d'un objet « Autre ».",
                 ),
             ],
         ),
@@ -1734,8 +1867,14 @@ from .models_enjeux import (
     ResultatAttendu,
     CorEnjeuTaxon,
     CorEnjeuHabitat,
+    CorEnjeuGeologie,
+    CorEnjeuObjetGeologique,
+    CorNeOlt,
+    CorRaOo,
 )
 from .models_indicateurs import (
+    CorIndicateurNe,
+    CorIndicateurRa,
     Indicateur,
     Metrique,
     MetriqueScoreBlock,
@@ -2125,9 +2264,11 @@ def _resolve_bio_refs(parsed: dict[str, list[dict]]) -> None:
         elif cd is not None and cd in known_hab:
             r["_cd_hab"], r["_bio"] = str(cd), "ok"
         else:
-            cands = hab_by_key.get(_norm(raw), set()) or hab_by_key.get(
-                _norm(_cell_str(r.get("nom"))), set()
-            )
+            par_code = hab_by_key.get(_norm(raw), set())
+            par_nom = hab_by_key.get(_norm(_cell_str(r.get("nom"))), set())
+            # Un code typologique partagé par plusieurs habitats (« 1410 ») est
+            # départagé par le libellé, quand il le permet.
+            cands = (par_code & par_nom) or par_code or par_nom
             if len(cands) == 1:
                 r["_cd_hab"], r["_bio"] = str(next(iter(cands))), "resolved"
             elif len(cands) > 1:
@@ -2452,6 +2593,7 @@ def validate_import(
                     ERROR,
                     f"Enjeu « {c} » introuvable.",
                 )
+    _valider_lignes_d_un_facteur(parsed, report, code_sets)
 
     # --- Pressions ---
     for row in parsed.get("pressions", []):
@@ -2475,10 +2617,18 @@ def validate_import(
         _req("olt", row, "libelle", "libellé")
         _ref("olt", row, "enjeu", "enjeux", "enjeu")
 
+    def _refs(sheet_key, row, col, target_key, label):
+        """Un ou plusieurs codes (parent partagé, le premier le porte)."""
+        codes = _split_multi(row.get(col))
+        if not codes:
+            _ref(sheet_key, row, col, target_key, label)
+        for c in codes:
+            _ref(sheet_key, {**row, col: c}, col, target_key, label)
+
     # --- NE ---
     for row in parsed.get("ne", []):
         _req("ne", row, "libelle", "libellé")
-        _ref("ne", row, "olt", "olt", "OLT")
+        _refs("ne", row, "olt", "olt", "OLT")
 
     # --- OO ---
     for row in parsed.get("oo", []):
@@ -2494,15 +2644,6 @@ def validate_import(
                 "Un OO doit être rattaché à au moins une pression, ou à "
                 "un enjeu (cas FCR).",
             )
-        if pressions and enjeu:
-            report.add(
-                "OO",
-                row["_row"],
-                "enjeu",
-                WARNING,
-                "OO rattaché à la fois à des pressions et à un enjeu : "
-                "le rattachement direct à l'enjeu sera ignoré.",
-            )
         for c in pressions:
             if c not in code_sets["pressions"]:
                 report.add(
@@ -2512,7 +2653,7 @@ def validate_import(
                     ERROR,
                     f"Pression « {c} » introuvable.",
                 )
-        if enjeu and not pressions and enjeu not in code_sets["enjeux"]:
+        if enjeu and enjeu not in code_sets["enjeux"]:
             report.add(
                 "OO", row["_row"], "enjeu", ERROR, f"Enjeu « {enjeu} » introuvable."
             )
@@ -2520,13 +2661,13 @@ def validate_import(
     # --- RA ---
     for row in parsed.get("ra", []):
         _req("ra", row, "libelle", "libellé")
-        _ref("ra", row, "oo", "oo", "OO")
+        _refs("ra", row, "oo", "oo", "OO")
 
     # --- Indicateurs ---
     for row in parsed.get("indicateurs", []):
         _req("indicateurs", row, "nom_indicateur", "nom")
-        parent = _cell_str(row.get("parent"))
-        if not parent:
+        parents = _split_multi(row.get("parent"))
+        if not parents:
             report.add(
                 "Indicateurs",
                 row["_row"],
@@ -2534,7 +2675,20 @@ def validate_import(
                 ERROR,
                 "Le parent (NE ou RA) est obligatoire.",
             )
-        else:
+        natures = {
+            ("ne" if p in code_sets["ne"] else "ra")
+            for p in parents if (p in code_sets["ne"]) != (p in code_sets["ra"])
+        }
+        if len(natures) > 1:
+            report.add(
+                "Indicateurs",
+                row["_row"],
+                "parent",
+                ERROR,
+                "Un indicateur partagé a des parents de même nature : tous "
+                "niveaux d'exigence, ou tous résultats attendus.",
+            )
+        for parent in parents:
             in_ne = parent in code_sets["ne"]
             in_ra = parent in code_sets["ra"]
             if in_ne and in_ra:
@@ -2702,6 +2856,32 @@ def validate_import(
                 ERROR,
                 f"Le cd_hab « {raw} » est introuvable dans HabRef.",
             )
+        elif status == "missing":
+            # Habitat saisi sans code (libellé seul) : repris tel quel.
+            report.add(
+                "Habitats",
+                row["_row"],
+                "nom",
+                WARNING,
+                f"Habitat « {name} » sans cd_hab, introuvable dans HabRef : "
+                "repris avec son seul libellé.",
+            )
+
+    for row in parsed.get("geologie", []):
+        _check_cible("geologie", row)
+        inpg = _cell_str(row.get("id_inpg"))
+        objet = _cell_str(row.get("objet"))
+        if bool(inpg) == bool(objet):
+            report.add(
+                "Géologie",
+                row["_row"],
+                "id_inpg",
+                ERROR,
+                "Renseignez soit l'identifiant INPG, soit l'objet géologique.",
+            )
+        elif objet:
+            _nomenclature("geologie", row, "objet", "TYPE_OBJET_GEOLOGIQUE",
+                          "objet géologique")
 
     # --- Décompte de ce qui serait créé ---
     report.summary = {
@@ -2718,9 +2898,41 @@ def validate_import(
             "metriques",
             "taxons",
             "habitats",
+            "geologie",
         )
     }
     return report
+
+
+def _valider_lignes_d_un_facteur(parsed, report, code_sets) -> None:
+    """#953 — « même facteur que » : un code de l'onglet, des lignes de même
+    libellé, et jamais deux lignes du même facteur sous un même enjeu."""
+    lignes = {_cell_str(r.get("code")): r for r in parsed.get("facteurs", [])}
+    groupes: dict[str, list] = {}
+    for row in parsed.get("facteurs", []):
+        cible = _cell_str(row.get("groupe"))
+        if not cible:
+            continue
+        if cible not in code_sets["facteurs"]:
+            report.add("Facteurs", row["_row"], "groupe", ERROR,
+                       f"Facteur « {cible} » introuvable.")
+            continue
+        groupes.setdefault(cible, [lignes[cible]])
+        if row is not lignes[cible]:
+            groupes[cible].append(row)
+    for cible, rows in groupes.items():
+        libelles = {_norm(_cell_str(r.get("libelle"))) for r in rows}
+        if len(libelles) > 1:
+            report.add("Facteurs", rows[-1]["_row"], "libelle", ERROR,
+                       f"Les lignes du facteur « {cible} » doivent avoir le même libellé.")
+        vus: set = set()
+        for r in rows:
+            enjeux = set(_split_multi(r.get("enjeux")))
+            if enjeux & vus:
+                report.add("Facteurs", r["_row"], "enjeux", ERROR,
+                           f"Le facteur « {cible} » est déjà sous l'enjeu "
+                           f"{', '.join(sorted(enjeux & vus))} par une autre ligne.")
+            vus |= enjeux
 
 
 def _sheet_name(sheet_key: str) -> str:
@@ -2851,6 +3063,21 @@ def execute_import(
         pression_map[_cell_str(row.get("code"))] = pression
     counts["pressions"] = len(pression_map)
 
+    # #953 — lignes d'un même facteur (pressions propres à certains enjeux).
+    from .facteur_variantes import reunir
+
+    groupes: dict[str, list] = {}
+    for row in parsed.get("facteurs", []):
+        cible = _cell_str(row.get("groupe"))
+        if cible and cible in facteur_map:
+            groupes.setdefault(cible, [facteur_map[cible]])
+            ligne = facteur_map[_cell_str(row.get("code"))]
+            if ligne not in groupes[cible]:
+                groupes[cible].append(ligne)
+    for lignes in groupes.values():
+        if len(lignes) > 1:
+            reunir(lignes)
+
     # --- OLT ---
     olt_map: dict[str, ObjectifLongTerme] = {}
     for i, row in enumerate(parsed.get("olt", [])):
@@ -2868,13 +3095,19 @@ def execute_import(
     # --- NE ---
     ne_map: dict[str, NiveauExigence] = {}
     for i, row in enumerate(parsed.get("ne", [])):
+        # #963 — le premier OLT porte le NE, les suivants le partagent.
+        porteur, *partages = _split_multi(row.get("olt")) or [""]
         ne = NiveauExigence.objects.create(
-            id_olt=olt_map.get(_cell_str(row.get("olt"))),
+            id_olt=olt_map.get(porteur),
             libelle=_cell_str(row.get("libelle")),
             description=_cell_str(row.get("description")) or None,
             ordre=i,
             id_utilisateur_ajout=user,
         )
+        for code in partages:
+            if code in olt_map:
+                CorNeOlt.objects.get_or_create(id_ne=ne, id_olt=olt_map[code],
+                                               defaults={"ordre": i})
         ne_map[_cell_str(row.get("code"))] = ne
     counts["ne"] = len(ne_map)
 
@@ -2890,7 +3123,7 @@ def execute_import(
             ordre=i,
             id_utilisateur_ajout=user,
         )
-        if not pressions and enjeu_code:
+        if enjeu_code:
             oo.id_enjeu = enjeu_map.get(enjeu_code)
         oo.save()
         for pression_code in pressions:
@@ -2903,20 +3136,27 @@ def execute_import(
     # --- RA ---
     ra_map: dict[str, ResultatAttendu] = {}
     for i, row in enumerate(parsed.get("ra", [])):
+        # #585 — le premier OO porte le résultat attendu, les suivants le partagent.
+        porteur, *partages = _split_multi(row.get("oo")) or [""]
         ra = ResultatAttendu.objects.create(
-            id_oo=oo_map.get(_cell_str(row.get("oo"))),
+            id_oo=oo_map.get(porteur),
             libelle=_cell_str(row.get("libelle")),
             description=_cell_str(row.get("description")) or None,
             ordre=i,
             id_utilisateur_ajout=user,
         )
+        for code in partages:
+            if code in oo_map:
+                CorRaOo.objects.get_or_create(id_ra=ra, id_oo=oo_map[code],
+                                              defaults={"ordre": i})
         ra_map[_cell_str(row.get("code"))] = ra
     counts["ra"] = len(ra_map)
 
     # --- Indicateurs (parent NE ou RA) ---
     indicateur_map: dict[str, Indicateur] = {}
     for i, row in enumerate(parsed.get("indicateurs", [])):
-        parent = _cell_str(row.get("parent"))
+        # #585 — le premier parent porte l'indicateur, les suivants le partagent.
+        parent, *partages = _split_multi(row.get("parent")) or [""]
         ne = ne_map.get(parent)
         ra = ra_map.get(parent)
         indicateur = Indicateur.objects.create(
@@ -2928,6 +3168,14 @@ def execute_import(
             ordre=i,
             id_utilisateur_ajout=user,
         )
+        for code in partages:
+            if ne is not None and code in ne_map:
+                CorIndicateurNe.objects.get_or_create(
+                    id_indicateur=indicateur, id_ne=ne_map[code], defaults={"ordre": i})
+            elif ra is not None and code in ra_map:
+                CorIndicateurRa.objects.get_or_create(
+                    id_indicateur=indicateur, id_resultat_attendu=ra_map[code],
+                    defaults={"ordre": i})
         indicateur_map[_cell_str(row.get("code"))] = indicateur
     counts["indicateurs"] = len(indicateur_map)
 
@@ -2978,7 +3226,8 @@ def execute_import(
             continue
         nom_complet = _cell_str(row.get("nom")) or None
         CorEnjeuTaxon.objects.create(
-            id_enjeu=obj, cd_nom=cd_nom, nom_complet=nom_complet
+            id_enjeu=obj, cd_nom=cd_nom, nom_complet=nom_complet,
+            nom_vern=_cell_str(row.get("nom_vern")) or None,
         )
         n_taxons += 1
     counts["taxons"] = n_taxons
@@ -2987,15 +3236,35 @@ def execute_import(
     for row in parsed.get("habitats", []):
         obj = enjeu_map.get(_cell_str(row.get("cible")))
         # Code retenu par la résolution HabRef (corrigé le cas échéant).
-        cd_hab = row.get("_cd_hab") or _cell_str(row.get("cd_hab"))
-        if obj is None or not cd_hab:
-            continue
+        cd_hab = row.get("_cd_hab") or _cell_str(row.get("cd_hab")) or None
         lb_hab_fr = _cell_str(row.get("nom")) or None
+        if obj is None or not (cd_hab or lb_hab_fr):
+            continue
         CorEnjeuHabitat.objects.create(
             id_enjeu=obj, cd_hab=cd_hab, lb_hab_fr=lb_hab_fr
         )
         n_habitats += 1
     counts["habitats"] = n_habitats
+
+    n_geologie = 0
+    for row in parsed.get("geologie", []):
+        obj = enjeu_map.get(_cell_str(row.get("cible")))
+        if obj is None:
+            continue
+        inpg = _cell_str(row.get("id_inpg"))
+        if inpg:
+            CorEnjeuGeologie.objects.get_or_create(
+                id_enjeu=obj, id_inpg=inpg,
+                defaults={"nom": _cell_str(row.get("nom")) or None})
+        else:
+            objet = nom("TYPE_OBJET_GEOLOGIQUE", row.get("objet"))
+            if objet is None:
+                continue
+            CorEnjeuObjetGeologique.objects.get_or_create(
+                id_enjeu=obj, id_objet_geologique=objet,
+                defaults={"precision": _cell_str(row.get("nom"))})
+        n_geologie += 1
+    counts["geologie"] = n_geologie
 
     return counts
 

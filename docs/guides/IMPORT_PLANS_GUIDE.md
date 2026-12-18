@@ -42,22 +42,29 @@ Actions du `PlanGestionViewSet`, sous `/api/plans/plans/`. Schéma détaillé : 
 
 ## Classeur du contenu du plan
 
-Onglets : `Enjeux`, `Facteurs`, `Pressions`, `OLT`, `NE`, `OO`, `RA`, `Indicateurs`, `Metriques`, `Blocs`, `Grilles`, `Taxons`, `Habitats`, `Listes` (masqué). Structure représentée : [16. Arborescence](../fonctionnalites/16-arborescence.md#les-deux-branches).
+Onglets : `Enjeux`, `Facteurs`, `Pressions`, `OLT`, `NE`, `OO`, `RA`, `Indicateurs`, `Metriques`, `Blocs`, `Grilles`, `Taxons`, `Habitats`, `Géologie` (format 1.2, facultatif), `Listes` (masqué). Structure représentée : [16. Arborescence](../fonctionnalites/16-arborescence.md#les-deux-branches).
 
 ### Codes logiques
 
 - Chaque ligne porte un **code libre** choisi par le rédacteur (`E1`, `F1`, `P1`, `I1`…), unique dans son onglet. Ces codes ne sont pas gardés en base : ils ne servent qu'à relier les lignes du classeur.
 - Un rattachement se fait en reportant le code du parent dans la colonne dédiée (`enjeu`, `facteur`, `olt`…).
 - Les liens multiples (un facteur partagé entre plusieurs enjeux, #552 ; un OO rattaché à plusieurs pressions) s'écrivent dans une **cellule à plusieurs valeurs**, séparées par des virgules ou des points-virgules (`E1,E3`).
+- **Éléments partagés** (format 1.2) : un niveau d'exigence sous plusieurs OLT (#963), un résultat attendu sous plusieurs OO, un indicateur sous plusieurs niveaux d'exigence ou plusieurs résultats attendus (#585) portent la liste de leurs parents dans la colonne de rattachement (`O1,O3`). Le **premier** code est le parent porteur (`id_olt`, `id_oo`, `id_ne` / `id_resultat_attendu`), les suivants vont dans les tables de liaison (`CorNeOlt`, `CorRaOo`, `CorIndicateurNe` / `CorIndicateurRa`). Un classeur 1.0 ou 1.1, qui n'a qu'un code par cellule, s'importe toujours.
+
+### Aller-retour
+
+Exporter puis réimporter un plan dans un plan vierge redonne les **mêmes classeurs**, cellule par cellule (hors identifiants techniques) : `tests/apps/plans/test_import_aller_retour.py` le vérifie sur un plan qui réunit les partages, un facteur lié à plusieurs enjeux, un OO à double rattachement, la géologie et des métriques homonymes. Toute nouvelle donnée de l'arborescence ou de la fiche action doit entrer dans ce test, sinon elle se perd au voyage. Restent hors du voyage, par choix : les mesures et le réalisé, les responsabilités, l'indicateur de réponse sans action (#970). L'ordre d'affichage n'est pas porté par le classeur : une liste que l'original trie par ordre de saisie (sites ou métriques d'une action, pressions d'un facteur lié à plusieurs enjeux) peut sortir dans l'ordre de l'arborescence.
 
 ### Points d'attention
 
 - `Enjeux` : `libellé` unique dans le plan, `intitulé court` de 25 caractères au plus, `catégorie` (Enjeu / FCR) obligatoire. Types écologiques et socio-économiques en cellule à plusieurs valeurs.
-- `OO` : un OO rattaché directement à un enjeu ou un FCR, sans pression, se déclare par la colonne `enjeu (FCR)`, `pressions` vide.
-- `Indicateurs` : le parent est **soit** un niveau d'exigence (`N…`), **soit** un résultat attendu (`R…`), jamais les deux.
+- `Facteurs` : un facteur lié à plusieurs enjeux dont les pressions diffèrent d'un enjeu à l'autre (#953) s'écrit en plusieurs lignes, une par jeu de pressions, réunies par la colonne `même facteur que` (code de la première ligne). L'import les réunit par `facteur_variantes.reunir()` ; même libellé obligatoire, et jamais deux lignes du même facteur sous un même enjeu (`_valider_lignes_d_un_facteur()`).
+- `OO` : un OO rattaché directement à un enjeu ou un FCR, sans pression, se déclare par la colonne `enjeu (FCR)`, `pressions` vide. Un OO qui a les deux rattachements (#931) garde les deux colonnes remplies.
+- `Indicateurs` : les parents sont **soit** des niveaux d'exigence (`N…`), **soit** des résultats attendus (`R…`), jamais les deux. Un indicateur porté à la fois par un NE et un RA (donnée ancienne) n'est écrit qu'une fois, sous son NE.
 - `Metriques` (format 1.1, #787) : type, unité, format (Simple / Grille), pondération, état de référence et bloc principal (intitulé, sens, bornes extrêmes, parenthèses ET / OU). Le `nom` est obligatoire, sauf pour une métrique de type « Indéterminé » (#339) et pour la métrique d'un indicateur de **réponse**, enregistrée sans nom à la saisie (#398, #969).
 - `Blocs` : blocs complémentaires d'une métrique (`bloc` = 1, 2…, opérateur OU / ET). `Grilles` : une ligne par métrique, bloc (`0` = principal) et palier (1 très mauvais … 5 très bon). Une erreur de forme (nombre, palier, bloc inconnu) bloque ; un seuil incohérent n'est qu'un avertissement (`_valider_grilles()`). Une métrique sans ligne de grille reste « indéterminée ».
-- `Taxons` / `Habitats` : rattachés à un enjeu par la colonne `cible`. Les colonnes `cd_nom` / `cd_hab` doivent exister ; une cellule vide est acceptée si le nom (ou, pour un habitat, le code typologique comme « 7110 ») permet de retrouver le code (`_resolve_bio_refs()`, signalé en avertissement). Code introuvable ou ambigu : erreur.
+- `Taxons` / `Habitats` : rattachés à un enjeu par la colonne `cible`. Les colonnes `cd_nom` / `cd_hab` doivent exister ; une cellule vide est acceptée si le nom (ou, pour un habitat, le code typologique comme « 7110 ») permet de retrouver le code (`_resolve_bio_refs()`, signalé en avertissement). Code introuvable ou ambigu : erreur ; un code typologique partagé par plusieurs habitats (« 1410 ») est départagé par le libellé. Un habitat sans code et absent de HabRef est repris avec son seul libellé (avertissement). Les taxons portent aussi leur `nom vernaculaire` (format 1.2).
+- `Géologie` (format 1.2) : une ligne par élément INPG (`identifiant INPG`, `nom / précision`) ou par objet géologique (nomenclature `TYPE_OBJET_GEOLOGIQUE`), rattachée à un enjeu par `cible`.
 
 ## Classeur des actions
 

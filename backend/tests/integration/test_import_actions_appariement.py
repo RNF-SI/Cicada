@@ -23,6 +23,7 @@ from apps.plans.services_import_actions import (
     validate_actions_import,
 )
 from tests.factories.enjeux import (
+    NomenclatureTypeIndicateurFactory,
     EnjeuFactory,
     IndicateurFactory,
     NiveauExigenceFactory,
@@ -53,7 +54,9 @@ def _plan(organisme):
     CorOgSiteFactory(id_site=site, uuid_og=organisme)
     CorSitePgFactory(plan_de_gestion=plan, site=site)
     ne = NiveauExigenceFactory(id_olt=ObjectifLongTermeFactory(id_enjeu=EnjeuFactory(id_pg=plan)))
-    return plan, IndicateurFactory(id_ne=ne)
+    # Type fixé : un indicateur de réponse sans action n'est pas dans le classeur (#970).
+    etat = NomenclatureTypeIndicateurFactory(cd_nomenclature="ETAT", mnemonique="ETAT", label="État")
+    return plan, IndicateurFactory(id_ne=ne, type_indicateur=etat)
 
 
 def _parsed(ind, *lignes):

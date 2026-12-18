@@ -773,7 +773,14 @@ def build_actions_workbook(plan) -> bytes:
     plan ; l'onglet ``Actions`` est vierge (avec une ligne exemple) ou
     pré-rempli si des actions existent déjà (export/sauvegarde).
     """
-    indicateurs = _plan_indicateurs(plan)
+    # #970 — un indicateur de réponse sans action n'est pas dans le classeur de
+    # l'arborescence : il ne figure pas non plus ici, sinon le classeur
+    # réimporté perdrait une ligne.
+    from .access import ids_indicateurs_reponse
+    from .indicateurs_reponse import sans_action
+
+    exclus = set(sans_action(ids=ids_indicateurs_reponse(plan)).values_list("pk", flat=True))
+    indicateurs = [(ind, e) for ind, e in _plan_indicateurs(plan) if ind.pk not in exclus]
     code_by_id = {
         ind.id_indicateur: f"I{i}" for i, (ind, _) in enumerate(indicateurs, start=1)
     }
@@ -788,6 +795,7 @@ def build_actions_workbook(plan) -> bytes:
         _plan_operations(plan).select_related("id_suivi", "id_categorie_action_reserve")
         if code_by_id else [],
         _op_code, poste_code_by_id, postes, org_code_by_id,
+        code_indicateur=code_by_id,
     )
     action_rows = _extract_actions(plan, code_by_id, fiche_actions)
     budget_rows = _extract_budgets(plan, org_code_by_id)

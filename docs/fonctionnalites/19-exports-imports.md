@@ -89,7 +89,9 @@ Une fiche (onglet) par action dont le suivi est saisi l'année choisie (`build_f
 
 #### 1. Contenu du plan (arborescence, #787)
 
-`services_import.py`, format 1.1 (`FORMAT_VERSION`). Enjeux et FCR, facteurs, pressions, objectifs, résultats attendus, indicateurs, métriques et leur paramétrage (format, pondération, état de référence, blocs, grille de scores), taxons et habitats des enjeux.
+`services_import.py`, format 1.2 (`FORMAT_VERSION`). Enjeux et FCR, facteurs, pressions, objectifs, résultats attendus, indicateurs, métriques et leur paramétrage (format, pondération, état de référence, blocs, grille de scores), taxons, habitats et patrimoine géologique des enjeux.
+
+- **Aller-retour fidèle** : exporter puis réimporter dans un plan vierge redonne les mêmes classeurs, cellule par cellule. Le format 1.2 porte pour cela les éléments partagés (NE sous plusieurs OLT #963, RA sous plusieurs OO et indicateur sous plusieurs parents #585 : premier code = porteur), les lignes d'un facteur lié à plusieurs enjeux (#953, colonne « même facteur que », réunies par `facteur_variantes.reunir()`), l'OO rattaché à la fois à des pressions et à un enjeu, la géologie et le nom vernaculaire des taxons. Garde : `tests/apps/plans/test_import_aller_retour.py` — toute donnée nouvelle de l'arborescence ou de la fiche action y entre. Détail : [guide de l'import](../guides/IMPORT_PLANS_GUIDE.md#aller-retour).
 
 - **Trois modes** (`mode`) : `create` (défaut) refuse un plan qui a déjà des enjeux ; `add` ajoute sans toucher à l'existant et refuse un libellé d'enjeu déjà présent ; `replace` supprime toute l'arborescence et ce qui en dépend (actions, budgets, RH) avant de recréer — l'écran demande une confirmation qui liste ce qui sera perdu (`import-arborescence/existing-summary/`). Un plan qui porte du suivi saisi ne se remplace pas (#907) : la vérification passe en erreur (`suivi_bloquant` dans le rapport) et l'import répond 409 `porte_du_suivi`, par la même lecture que la suppression élément par élément (`suivi_emporte_par_remplacement()`, `apps/plans/suivi_porte.py`), qui compte aussi les actions suivies que la purge détacherait du plan.
 - Les onglets ajoutés en 1.1 sont facultatifs : un classeur 1.0 s'importe encore.
@@ -102,7 +104,8 @@ Une fiche (onglet) par action dont le suivi est saisi l'année choisie (`build_f
 `services_import_actions.py` (format, paramétrage budgétaire) et `services_import_actions_fiche.py` (reste de la fiche, références). **Création seule** : refusé si le plan a déjà des actions. Réimportable **sur une autre instance**.
 
 - Toute la fiche voyage : années et mois, emprises GeoJSON, sites (code INPN), métriques, suivis et protocoles CS, fonctions des postes, réglages (#773), programmation globale (#735), financements, types complémentaires (#792).
-- Les références se retrouvent **par leur nom**, jamais par un identifiant d'une autre instance (`resoudre_references()`) ; un poste absent est créé avec ses fonctions.
+- Les références se retrouvent **par leur nom**, jamais par un identifiant d'une autre instance (`resoudre_references()`) ; un poste absent est créé avec ses fonctions. Une métrique dont le nom est porté par une autre métrique du plan s'écrit suivie du code de son indicateur (« Surface (ha) [I3] », `cellule_metrique()`), sinon l'import rattacherait l'action à l'homonyme.
+- L'onglet « Indicateurs » n'a pas l'indicateur de réponse sans action, absent du classeur de l'arborescence (#970).
 - Le paramétrage enregistré est **celui que la fiche action enregistrerait** : mêmes règles que `operation-budget.ts` (`_salary_option_available()`, `_salary_is_computed()`, `_rh_target()`). Un montant dans une colonne que le mode n'affiche pas est une erreur : il serait invisible dans la fiche.
 - Seule la **programmation** voyage, pas le réalisé.
 - **Type d'action** écrit `CODE — libellé` (`libelle_type_action()`). À l'import (`ResolveurTypesImport`) :
@@ -130,7 +133,7 @@ Import en masse de sites : voir [15. Import en masse](15-import-masse.md).
 ## Tests
 
 - `tests/integration/test_api_exports.py`, `test_api_exports_fiche_action.py`, `test_export_actions_branche_pressions.py`, `test_export_couleur_instance.py`, `test_import_actions_appariement.py`
-- `tests/apps/plans/test_export_budget_rh_ventilation.py`, `test_export_fiche_suivi.py`, `test_export_planification_annuelle.py`, `test_export_suivi_detail.py`, `test_export_grille_pictogrammes.py`, `test_import_arborescence.py`, `test_import_arborescence_grilles.py`, `test_import_actions.py`, `test_import_actions_portable.py`, `test_import_actions_referentiel.py`, `test_import_endpoints.py`
+- `tests/apps/plans/test_export_budget_rh_ventilation.py`, `test_export_fiche_suivi.py`, `test_export_planification_annuelle.py`, `test_export_suivi_detail.py`, `test_export_grille_pictogrammes.py`, `test_import_arborescence.py`, `test_import_arborescence_grilles.py`, `test_import_aller_retour.py`, `test_import_actions.py`, `test_import_actions_portable.py`, `test_import_actions_referentiel.py`, `test_import_endpoints.py`
 - `tests/integrite/test_exports_formules.py` (aucune formule dans un export)
 - `tests/integration/test_api_sig.py` (couches SIG et leurs droits)
 - E2E : `e2e/tests/features/import-plan.spec.ts`, `import-actions.spec.ts`

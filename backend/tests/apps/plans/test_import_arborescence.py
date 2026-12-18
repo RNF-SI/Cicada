@@ -492,6 +492,7 @@ def test_execute_creates_full_arborescence_with_links():
         "metriques": 1,
         "taxons": 0,
         "habitats": 0,
+        "geologie": 0,
     }
 
     # Rattachements : facteur → enjeu E1, OO1 → pression, OO2 → enjeu FCR direct.
