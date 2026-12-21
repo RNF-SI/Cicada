@@ -449,7 +449,31 @@ Le catalogue public est publié sur [rnf-si.github.io/cicada-catalogue-modules](
 
 1. Publiez votre dépôt GitHub et son package GHCR en visibilité **Public**.
 2. Créez une **GitHub Release** contenant l'archive hors-ligne `.tar.gz` (`docker save … | gzip -9`) et son empreinte `.sha256`.
-3. Soumettez votre module via le [formulaire « Proposer un module »](https://github.com/RNF-SI/cicada-catalogue-modules/issues/new?template=proposer-module.yml). Une fois validé dans `registry.json`, les nouvelles releases sont synchronisées automatiquement chaque jour.
+3. Soumettez votre module via le [formulaire « Proposer un module »](https://github.com/RNF-SI/cicada-catalogue-modules/issues/new?template=proposer-module.yml). Une fois validé dans `registry.json`, les nouvelles releases sont synchronisées automatiquement chaque jour à 05:00 UTC (ou sur lancement manuel du workflow GitHub Pages du catalogue).
+4. *(Optionnel — mise à jour immédiate du catalogue à chaque release)* : pour les modules officiels disposant du secret d'organisation ou de dépôt **`CATALOG_DISPATCH_TOKEN`** (Fine-grained PAT limité au dépôt `RNF-SI/cicada-catalogue-modules` avec la permission **Contents : Read and write**), ajoutez en fin de job `publish` un appel `repository_dispatch` de type `module-released` :
+
+```yaml
+- name: Notifier le catalogue des modules CICADA
+  env:
+    CATALOG_DISPATCH_TOKEN: ${{ secrets.CATALOG_DISPATCH_TOKEN }}
+    MODULE_VERSION: ${{ steps.meta.outputs.version }}
+    MODULE_REPO: ${{ github.repository }}
+  run: |
+    if [ -z "$CATALOG_DISPATCH_TOKEN" ]; then
+      echo "::notice::Secret CATALOG_DISPATCH_TOKEN absent : synchronisation différée au prochain cron."
+      exit 0
+    fi
+    payload=$(python3 -c 'import json, os; print(json.dumps({"event_type": "module-released", "client_payload": {"repository": os.environ["MODULE_REPO"], "version": os.environ["MODULE_VERSION"], "tag": "v" + os.environ["MODULE_VERSION"]}}))')
+    curl --fail-with-body --silent --show-error -X POST \
+      -H "Accept: application/vnd.github+json" \
+      -H "Authorization: Bearer ${CATALOG_DISPATCH_TOKEN}" \
+      -H "X-GitHub-Api-Version: 2022-11-28" \
+      https://api.github.com/repos/RNF-SI/cicada-catalogue-modules/dispatches \
+      -d "$payload"
+```
+
+!!! note "Cache côté instance CICADA"
+    Une fois `catalog.json` redéployé sur GitHub Pages, les instances CICADA mettent le catalogue en cache pendant 10 minutes : cliquez sur le bouton d'actualisation dans **Administration › Modules** pour forcer le rafraîchissement immédiat.
 
 ### Paramètres serveur de l'instance (`.env`)
 
