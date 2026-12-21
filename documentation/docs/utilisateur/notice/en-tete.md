@@ -4,12 +4,12 @@ En haut de chaque page, vous trouvez :
 
 - **Le bouton de menu (à gauche)** : il ouvre le menu latéral (Accueil, Plans de gestion, Sites, Mes inventaires et suivis, Exploration des données, et Administration si vous y avez accès). Un module qui vous a été ouvert mais n'est pas encore disponible porte la mention « Prochainement ». Si votre instance a défini un logo, il s'affiche à côté du bouton.
 - **Le bouton « Aide »** : il ouvre cette documentation dans un nouvel onglet.
-- **Le bouton « Nouveautés »** : ce qu'apportent les dernières versions de CICADA installées sur votre instance ([§ 3.3.5](#335-les-nouveautés-de-cicada)).
 - **Le bouton « Administration »** : réservé aux référents et aux administrateurs, il ouvre l'espace d'administration dans un nouvel onglet ([§ 5.1](../../admin-organisme/espace-administration.md)).
 - **La cloche de notifications** ([§ 3.3.2](#332-les-notifications)).
 - **Le menu utilisateur** (votre nom, en haut à droite). Il rappelle votre nom et votre adresse e-mail, et donne accès à :
     - « **Mon profil** » ([§ 3.3.1](#331-mon-profil)) ;
     - « **Mes demandes** » ([§ 3.3.4](#334-mes-demandes-daccès)) ;
+    - « **Nouveautés** » : ce qu'apportent les dernières versions de CICADA installées sur votre instance ([§ 3.3.5](#335-les-nouveautés-de-cicada)) ;
     - « **Paramètres** », pour le seul administrateur de l'instance : les paramètres de l'instance ([§ 6.7](../../admin-instance/parametres.md)) ;
     - « **Validations** », pour les référents et les administrateurs : les demandes à traiter ([§ 5.6](../../admin-organisme/validations.md)) ;
     - « **Déconnexion** ».
@@ -119,9 +119,9 @@ La rubrique « **Demander l'accès à d'autres modules** » liste les **modules*
 
 ## 3.3.5. Les nouveautés de CICADA
 
-La page « **Nouveautés** », ouverte par le bouton du même nom dans l'en-tête, résume en quelques lignes ce que chacune des dernières versions installées sur votre instance a changé pour vous, la plus récente en premier (« version en service »). Une version sans changement visible porte la mention « Corrections et améliorations de stabilité. ». Le lien « **Notes détaillées de la version** » ouvre, dans un nouvel onglet, les notes complètes publiées par RNF, plus techniques.
+La page « **Nouveautés** », ouverte par le lien du même nom dans le menu utilisateur (votre nom, en haut à droite), résume en quelques lignes ce que chacune des dernières versions installées sur votre instance a changé pour vous, la plus récente en premier (« version en service »). Une version sans changement visible porte la mention « Corrections et améliorations de stabilité. ». Le lien « **Notes détaillées de la version** » ouvre, dans un nouvel onglet, les notes complètes publiées par RNF, plus techniques.
 
 Après chaque mise à jour, le bandeau « **Quoi de neuf dans la version … ?** » s'affiche une fois en haut des pages, avec le bouton « **Voir les nouveautés** ». Il disparaît dès que vous ouvrez la page ou que vous le fermez par la croix, et ne revient qu'à la version suivante, sur tous vos appareils.
 
 !!! tip "J'ai fermé le bandeau trop vite : où retrouver les nouveautés ?"
-    Toujours dans la page « **Nouveautés** », par le bouton de l'en-tête.
+    Toujours dans la page « **Nouveautés** », par le menu utilisateur (votre nom, en haut à droite).

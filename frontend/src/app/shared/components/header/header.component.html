@@ -72,12 +72,6 @@
         <span class="btn-text">{{ 'header.help' | translate }}</span>
       </a>
       @if (isAuthenticated()) {
-        <!-- #974 — nouveautés des dernières versions -->
-        <a routerLink="/nouveautes" class="nav-link nouveautes-btn" data-testid="nouveautes-link"
-           [attr.aria-label]="'header.nouveautes' | translate" [title]="'header.nouveautesTitle' | translate">
-          <i class="fi fi-rr-megaphone"></i>
-          <span class="btn-text">{{ 'header.nouveautes' | translate }}</span>
-        </a>
         <!-- Administration button - opens in new window (except during impersonation) -->
         @if (canAccessAdmin()) {
           <a (click)="openAdmin()" class="nav-link admin-btn" role="button" tabindex="0">
@@ -110,6 +104,13 @@
             <i class="fi fi-rr-time-past menu-icon"></i>
             <span>{{ 'header.myRequests' | translate }}</span>
           </button>
+          <!-- #974 — nouveautés des dernières versions (menu du compte : la barre de
+               l'en-tête déborde sous le logo à 1280 px si on y ajoute un lien) -->
+          <a mat-menu-item routerLink="/nouveautes" data-testid="nouveautes-link"
+             [title]="'header.nouveautesTitle' | translate">
+            <i class="fi fi-rr-megaphone menu-icon"></i>
+            <span>{{ 'header.nouveautes' | translate }}</span>
+          </a>
           <!-- #723 — raccourci vers les paramètres de l'instance, réservés au super admin. -->
           @if (isSuperAdmin()) {
             <a mat-menu-item routerLink="/administration/parametres" data-testid="header-settings-link">
