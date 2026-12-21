@@ -26,7 +26,7 @@ import { ValidationService } from '../../../core/services/validation.service';
 import { ModuleService } from '../../../core/services/module.service';
 import { AdminUser } from '../../../core/models/admin.model';
 import { ValidationRequestListItem } from '../../../core/models/notification.model';
-import { DockerLocalImage, DockerStatus, Module } from '../../../core/models/module.model';
+import { CatalogModule, DockerLocalImage, DockerStatus, Module } from '../../../core/models/module.model';
 import { CheckboxComponent } from '../../../shared/components/checkbox/checkbox.component';
 import {
   ConfirmDialogComponent,
@@ -45,6 +45,12 @@ interface UserWithModuleAccess {
   user: AdminUser;
   hasAccess: boolean;
   pendingRequest: boolean;
+}
+
+export interface ModuleAvailableUpdate {
+  version: string;
+  image_ref: string;
+  pull: boolean;
 }
 
 @Component({
@@ -84,6 +90,7 @@ export class AdminModulesComponent implements OnInit {
   readonly dockerLoading = signal(false);
   readonly dockerStatus = signal<DockerStatus | null>(null);
   readonly localImages = signal<DockerLocalImage[]>([]);
+  readonly catalogModules = signal<CatalogModule[]>([]);
   readonly allModules = signal<Module[]>([]);
   readonly busyModuleId = signal<number | null>(null);
   readonly togglingAccessId = signal<number | null>(null);
@@ -91,6 +98,10 @@ export class AdminModulesComponent implements OnInit {
 
   readonly dockerModules = computed(() =>
     this.allModules().filter((m) => m.module_type === 'docker')
+  );
+
+  readonly catalogByCode = computed(
+    () => new Map(this.catalogModules().map((m) => [m.code, m]))
   );
 
   readonly installedCodes = computed(
@@ -143,7 +154,7 @@ export class AdminModulesComponent implements OnInit {
     this.activeTabIndex.set(2);
   }
 
-  chargerEtatDockerEtModules(): void {
+  chargerEtatDockerEtModules(refreshCatalog = false): void {
     this.dockerLoading.set(true);
     this.moduleService.getDockerStatus().subscribe({
       next: (status) => {
@@ -164,6 +175,15 @@ export class AdminModulesComponent implements OnInit {
             this.translate.instant('admin.modules.docker.messages.loadError')
           ),
         });
+      },
+    });
+
+    this.moduleService.getModuleCatalog(refreshCatalog).subscribe({
+      next: (res) => {
+        this.catalogModules.set(res.enabled ? res.modules || [] : []);
+      },
+      error: () => {
+        // Instance hors-ligne ou catalogue indisponible : on ne bloque pas l'affichage des modules installés
       },
     });
 
@@ -194,6 +214,10 @@ export class AdminModulesComponent implements OnInit {
   onModuleUpdated(_updated: Module): void {
     this.chargerEtatDockerEtModules();
     this.loadModulesRequiringAccess();
+  }
+
+  onLocalImagesChanged(): void {
+    this.chargerImagesLocales();
   }
 
   basculerAccesSurDemande(mod: Module, requiresAccess: boolean): void {
@@ -307,7 +331,76 @@ export class AdminModulesComponent implements OnInit {
     });
   }
 
+  private comparerSemver(a: string, b: string): number | null {
+    const parse = (raw: string) => {
+      const clean = (raw || '').trim().replace(/^v/i, '').split('+')[0];
+      const [base, prerel = ''] = clean.split('-', 2);
+      const parts = base.split('.');
+      if (!parts.length || !parts.every((p) => /^\d+$/.test(p))) return null;
+      const nums = parts.map((p) => Number(p));
+      while (nums.length < 3) nums.push(0);
+      return { nums, stable: prerel ? 0 : 1, prerel };
+    };
+    const pa = parse(a);
+    const pb = parse(b);
+    if (!pa || !pb) return null;
+    const len = Math.max(pa.nums.length, pb.nums.length);
+    for (let i = 0; i < len; i++) {
+      const diff = (pa.nums[i] ?? 0) - (pb.nums[i] ?? 0);
+      if (diff !== 0) return diff;
+    }
+    if (pa.stable !== pb.stable) return pa.stable - pb.stable;
+    return pa.prerel.localeCompare(pb.prerel);
+  }
+
+  /**
+   * Détecte si une version plus récente est disponible pour un module installé
+   * (depuis le catalogue distant GHCR ou une image locale plus récente déjà chargée).
+   */
+  miseAJourDisponible(mod: Module): ModuleAvailableUpdate | null {
+    let best: ModuleAvailableUpdate | null = null;
+    const currentVer = mod.module_version || '0.0.0';
+
+    const catMod = this.catalogByCode().get(mod.code);
+    if (catMod) {
+      const cmp = this.comparerSemver(catMod.version, currentVer);
+      if (catMod.update_available || (cmp !== null && cmp > 0)) {
+        best = {
+          version: catMod.version,
+          image_ref: catMod.image_ref,
+          pull: true,
+        };
+      }
+    }
+
+    for (const img of this.localImages()) {
+      if (img.code !== mod.code || img.in_use || img.image_ref === mod.image_ref) {
+        continue;
+      }
+      const cmpInstalled = this.comparerSemver(img.version, currentVer);
+      if (cmpInstalled === null || cmpInstalled <= 0) {
+        continue;
+      }
+      if (!best) {
+        best = { version: img.version, image_ref: img.image_ref, pull: false };
+      } else {
+        const cmpBest = this.comparerSemver(img.version, best.version);
+        if (cmpBest !== null && cmpBest > 0) {
+          best = { version: img.version, image_ref: img.image_ref, pull: false };
+        }
+      }
+    }
+
+    return best;
+  }
+
   mettreAJour(mod: Module): void {
+    const available = this.miseAJourDisponible(mod);
+    const targetImageRef = available?.image_ref || mod.image_ref || '';
+    const doPull = available
+      ? available.pull
+      : mod.image_source === 'ghcr' || mod.image_source === 'url';
+
     const ref = this.dialog.open(ConfirmDialogComponent, {
       width: '560px',
       maxWidth: '95vw',
@@ -315,7 +408,7 @@ export class AdminModulesComponent implements OnInit {
         title: this.translate.instant('admin.modules.docker.updateConfirm.title'),
         message: this.translate.instant('admin.modules.docker.updateConfirm.message', {
           name: mod.name,
-          image: mod.image_ref || mod.code,
+          image: targetImageRef || mod.code,
         }),
         warningText: this.translate.instant('admin.modules.docker.updateConfirm.warning'),
         confirmText: this.translate.instant('admin.modules.docker.updateConfirm.confirm'),
@@ -325,14 +418,13 @@ export class AdminModulesComponent implements OnInit {
     ref.afterClosed().subscribe((confirmed) => {
       if (!confirmed) return;
       this.busyModuleId.set(mod.id);
-      const doPull = mod.image_source === 'ghcr' || mod.image_source === 'url';
-      this.moduleService.updateDockerModule(mod.id, { image_ref: mod.image_ref || '', pull: doPull }).subscribe({
+      this.moduleService.updateDockerModule(mod.id, { image_ref: targetImageRef, pull: doPull }).subscribe({
         next: (updated) => {
           this.busyModuleId.set(null);
           this.snackBar.open(
             this.translate.instant('admin.modules.docker.messages.updateSuccess', {
               name: updated.name,
-              version: updated.module_version || '0.1.0',
+              version: updated.module_version || available?.version || '0.1.0',
             }),
             '',
             { duration: 3500 }

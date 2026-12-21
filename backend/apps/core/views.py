@@ -48,6 +48,7 @@ from .docker_modules import (
     registres_verrouilles,
     retirer_registre_supplementaire,
     supprimer_conteneur,
+    supprimer_image_locale,
     supprimer_schema_module_pg,
     telecharger_image,
     version_est_plus_recente,
@@ -589,17 +590,93 @@ class ModuleViewSet(viewsets.ModelViewSet):
         return Response(DockerStatusSerializer(docker_disponible()).data)
 
     @extend_schema(
+        methods=['GET'],
         tags=['modules'],
         summary='Images Docker locales déclarées comme modules CICADA',
         responses={200: DockerLocalImageSerializer(many=True), 403: REPONSE_403},
     )
-    @action(detail=False, methods=['get'], url_path='local-images')
+    @extend_schema(
+        methods=['DELETE'],
+        tags=['modules'],
+        summary='Supprimer une image Docker locale de module CICADA non utilisée',
+        parameters=[
+            OpenApiParameter(
+                name='image_ref',
+                type=OpenApiTypes.STR,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description="Référence de l'image Docker à supprimer (ex. ghcr.io/rnf-si/mod:0.3.0).",
+            ),
+        ],
+        responses={
+            204: OpenApiResponse(description='Image locale supprimée'),
+            400: ERREUR_SERIALIZER,
+            403: REPONSE_403,
+            404: REPONSE_404,
+            409: ERREUR_SERIALIZER,
+        },
+    )
+    @action(detail=False, methods=['get', 'delete'], url_path='local-images')
     def local_images(self, request):
-        """GET /api/modules/local-images/ — Liste les images locales portant un label CICADA."""
+        """GET/DELETE /api/modules/local-images/ — Liste ou supprime les images locales de modules CICADA."""
+        if request.method == 'DELETE':
+            cible = (
+                request.query_params.get('image_ref')
+                or (request.data.get('image_ref') if isinstance(request.data, dict) else '')
+                or ''
+            ).strip()
+            if not cible:
+                return Response(
+                    {'detail': _("Veuillez préciser l'image Docker à supprimer (paramètre « image_ref »).")},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            mod_actif = Module.objects.filter(
+                module_type=Module.MODULE_TYPE_DOCKER,
+                image_ref=cible,
+            ).first()
+            if mod_actif is not None:
+                return Response(
+                    {
+                        'detail': _(
+                            "L'image « %(ref)s » est actuellement utilisée par le module « %(name)s ». "
+                            "Mettez à jour ou désinstallez le module avant de la supprimer."
+                        ) % {'ref': cible, 'name': mod_actif.name},
+                    },
+                    status=status.HTTP_409_CONFLICT,
+                )
+            try:
+                supprimer_image_locale(cible)
+            except DockerModuleError as exc:
+                return Response({'detail': exc.message}, status=exc.status_code)
+
+            ActivityService.log_activity(
+                entity_type='instance',
+                entity_id=1,
+                entity_name='Modules Docker',
+                action='delete',
+                actor=request.user,
+                description=f"Image Docker locale supprimée : {cible}",
+                metadata={'image_ref': cible},
+                visibility='system',
+            )
+            return Response(status=status.HTTP_204_NO_CONTENT)
+
         try:
             images = lister_images_locales()
         except DockerModuleError as exc:
             return Response({'detail': exc.message}, status=exc.status_code)
+
+        docker_mods_by_ref = {
+            m.image_ref: m
+            for m in Module.objects.filter(module_type=Module.MODULE_TYPE_DOCKER)
+            if m.image_ref
+        }
+        for img in images:
+            mod_using = docker_mods_by_ref.get(img['image_ref'])
+            img['in_use'] = mod_using is not None
+            img['installed_module_id'] = mod_using.id if mod_using else None
+            img['installed_module_name'] = mod_using.name if mod_using else ''
+
         return Response(DockerLocalImageSerializer(images, many=True).data)
 
     @extend_schema(

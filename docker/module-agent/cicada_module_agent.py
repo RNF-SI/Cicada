@@ -11,6 +11,7 @@ la socket Docker et n'expose à `cicada_web` qu'un ensemble fermé d'actions mé
 - GET    /v1/images
 - POST   /v1/images/inspect
 - POST   /v1/images/pull
+- POST   /v1/images/delete
 - GET    /v1/containers/statuses
 - GET    /v1/containers/<name>/status
 - GET    /v1/containers/<name>/address?port=8080
@@ -656,6 +657,40 @@ def handle_pull_image(image_ref: str, extra_registries: Any = None) -> dict[str,
     return handle_inspect_image(ref, extra_registries=extra_registries)
 
 
+def handle_delete_image(image_ref: str) -> dict[str, Any]:
+    """
+    Supprime une image Docker locale de module CICADA non utilisée par un conteneur.
+    Refuse toute image ne portant pas le label OCI `org.cicada.module.code`.
+    """
+    ref = (image_ref or '').strip()
+    if not ref or not RE_IMAGE_REF.match(ref) or '..' in ref:
+        raise AgentError("Référence d'image Docker invalide.", status_code=400)
+    encoded = quote(ref, safe='')
+    st, data = docker_json('GET', f'/images/{encoded}/json', timeout=5)
+    if st == 404:
+        raise AgentError(f"Image « {ref} » introuvable localement.", status_code=404)
+    if st != 200 or not isinstance(data, dict):
+        raise AgentError("Impossible d'inspecter l'image Docker.", status_code=502)
+    labels = (data.get('Config') or {}).get('Labels') or {}
+    if not str(labels.get(f'{LABEL_PREFIX}code') or '').strip():
+        raise AgentError(
+            "Suppression refusée : seules les images de modules CICADA peuvent être supprimées.",
+            status_code=403,
+        )
+    dst, ddata = docker_json('DELETE', f'/images/{encoded}', timeout=15)
+    if dst == 409:
+        raise AgentError(
+            f"Impossible de supprimer l'image « {ref} » car elle est utilisée par un conteneur existant.",
+            status_code=409,
+        )
+    if dst == 404:
+        raise AgentError(f"Image « {ref} » introuvable localement.", status_code=404)
+    if dst != 200:
+        msg = ddata.get('message') if isinstance(ddata, dict) else "Impossible de supprimer l'image Docker."
+        raise AgentError(str(msg), status_code=502)
+    return {'deleted': ref}
+
+
 def handle_start_container(payload: dict[str, Any]) -> dict[str, Any]:
     code = str(payload.get('code') or '').strip().lower()
     if not RE_CODE_MODULE.match(code):
@@ -964,6 +999,11 @@ class AgentHandler(BaseHTTPRequestHandler):
                         str(data.get('image_ref') or ''),
                         extra_registries=data.get('extra_registries'),
                     )
+                )
+                return
+            if path == '/v1/images/delete':
+                self._send_json(
+                    handle_delete_image(str(data.get('image_ref') or ''))
                 )
                 return
             if path == '/v1/containers/start':

@@ -78,6 +78,7 @@ describe('DockerModulesPanelComponent (Catalogue GHCR 1-clic)', () => {
     installDockerModule: jest.Mock;
     updateDockerModule: jest.Mock;
     inspectLocalDockerImage: jest.Mock;
+    deleteLocalDockerImage: jest.Mock;
     refreshAccessibleModules: jest.Mock;
   };
   let dialogMock: { open: jest.Mock };
@@ -120,6 +121,7 @@ describe('DockerModulesPanelComponent (Catalogue GHCR 1-clic)', () => {
       installDockerModule: jest.fn().mockReturnValue(of(CREATED_MODULE)),
       updateDockerModule: jest.fn().mockReturnValue(of(CREATED_MODULE)),
       inspectLocalDockerImage: jest.fn(),
+      deleteLocalDockerImage: jest.fn().mockReturnValue(of(void 0)),
       refreshAccessibleModules: jest.fn(),
     };
 
@@ -288,5 +290,123 @@ describe('DockerModulesPanelComponent (Catalogue GHCR 1-clic)', () => {
 
     comp.fermer();
     expect(closeSpy).toHaveBeenCalledWith(true);
+  });
+
+  it('permet de choisir une version précise du catalogue pour installer ou changer de version', () => {
+    const fixture = TestBed.createComponent(DockerModulesPanelComponent);
+    const comp = fixture.componentInstance;
+    comp.dockerStatus = {
+      available: true,
+      docker_version: '27.0',
+      api_version: '1.46',
+      message: 'OK',
+    };
+    fixture.detectChanges();
+
+    const modMultiVersion: CatalogModule = {
+      ...SAMPLE_CATALOG_MODULE,
+      version: '0.3.2',
+      image_ref: 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.2',
+      releases: [
+        {
+          version: '0.3.2',
+          tag: 'v0.3.2',
+          image_ref: 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.2',
+        },
+        {
+          version: '0.3.1',
+          tag: 'v0.3.1',
+          image_ref: 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.1',
+        },
+        {
+          version: '0.3.0',
+          tag: 'v0.3.0',
+          image_ref: 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0',
+        },
+      ],
+    };
+
+    comp.choisirVersionCatalogue(modMultiVersion, '0.3.1');
+    expect(comp.versionSelectionnee(modMultiVersion).version).toBe('0.3.1');
+
+    comp.installerDepuisCatalogue(modMultiVersion);
+    expect(moduleServiceMock.installDockerModule).toHaveBeenCalledWith({
+      image_source: 'ghcr',
+      image_ref: 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.1',
+      auto_start: true,
+    });
+
+    // Bascule d'un module déjà installé en 0.3.2 vers la version choisie 0.3.0
+    const modInstalle: CatalogModule = {
+      ...modMultiVersion,
+      installed: true,
+      installed_module_id: 10,
+      installed_version: '0.3.2',
+      installed_image_ref: 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.2',
+      update_available: false,
+    };
+    comp.choisirVersionCatalogue(modInstalle, '0.3.0');
+    expect(comp.estVersionInstallee(modInstalle, comp.versionSelectionnee(modInstalle))).toBe(false);
+    expect(comp.estMiseAJourVers(modInstalle, comp.versionSelectionnee(modInstalle))).toBe(false);
+
+    comp.mettreAJourDepuisCatalogue(modInstalle);
+    expect(moduleServiceMock.updateDockerModule).toHaveBeenCalledWith(10, {
+      image_ref: 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0',
+      pull: true,
+    });
+  });
+
+  it('supprime une image locale inutilisée après confirmation et bloque la suppression d’une image active', () => {
+    const fixture = TestBed.createComponent(DockerModulesPanelComponent);
+    const comp = fixture.componentInstance;
+    comp.dockerStatus = {
+      available: true,
+      docker_version: '27.0',
+      api_version: '1.46',
+      message: 'OK',
+    };
+    fixture.detectChanges();
+
+    let changedCount = 0;
+    comp.localImagesChanged.subscribe(() => (changedCount += 1));
+
+    // Image en cours d'utilisation : aucune suppression déclenchée
+    comp.supprimerImageLocale({
+      image_ref: 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.2',
+      has_cicada_labels: true,
+      code: 'zonages_reglementaires',
+      name: 'Zonages réglementaires',
+      description: '',
+      version: '0.3.2',
+      icon: 'fi-rr-layers',
+      color: 'primary',
+      port: 8080,
+      requires_access: true,
+      in_use: true,
+    });
+    expect(moduleServiceMock.deleteLocalDockerImage).not.toHaveBeenCalled();
+
+    // Image locale inutilisée : confirmation + suppression + émission localImagesChanged
+    comp.imageRef = 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0';
+    comp.supprimerImageLocale({
+      image_ref: 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0',
+      has_cicada_labels: true,
+      code: 'zonages_reglementaires',
+      name: 'Zonages réglementaires',
+      description: '',
+      version: '0.3.0',
+      icon: 'fi-rr-layers',
+      color: 'primary',
+      port: 8080,
+      requires_access: true,
+      in_use: false,
+    });
+
+    expect(dialogMock.open).toHaveBeenCalled();
+    expect(moduleServiceMock.deleteLocalDockerImage).toHaveBeenCalledWith(
+      'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0'
+    );
+    expect(comp.imageRef).toBe('');
+    expect(changedCount).toBe(1);
   });
 });

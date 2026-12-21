@@ -2546,3 +2546,221 @@ def test_gestion_organisations_autorisees_ui_et_garde_fous_agent(monkeypatch):
             require_allowlist=True,
             extra_registries=['ghcr.io/reseau-cen/'],
         )
+
+
+def test_suppression_image_locale_api_et_agent():
+    """GET/DELETE /api/modules/local-images/ marque in_use et supprime uniquement les images inutilisées."""
+    import importlib.util
+    from pathlib import Path
+
+    admin = SuperAdminFactory()
+    user = RoleFactory()
+    client = APIClient()
+    client.force_authenticate(user)
+    assert client.delete('/api/modules/local-images/?image_ref=ghcr.io/rnf-si/mod:0.3.0').status_code == 403
+
+    client.force_authenticate(admin)
+    mod_actif = Module.objects.create(
+        code='zonages_reglementaires',
+        name='Zonages réglementaires',
+        icon='fi-rr-layers',
+        color='primary',
+        route='/modules/zonages_reglementaires',
+        is_active=True,
+        module_type=Module.MODULE_TYPE_DOCKER,
+        image_source=Module.IMAGE_SOURCE_GHCR,
+        image_ref='ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.2',
+        container_name='cicada_mod_zonages_reglementaires',
+        container_port=8080,
+        container_status=Module.CONTAINER_STATUS_RUNNING,
+        module_version='0.3.2',
+    )
+
+    fausses_images = [
+        {
+            'image_ref': 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.2',
+            'has_cicada_labels': True,
+            'code': 'zonages_reglementaires',
+            'name': 'Zonages réglementaires',
+            'description': 'ZPF',
+            'version': '0.3.2',
+            'icon': 'fi-rr-layers',
+            'color': 'primary',
+            'port': 8080,
+            'requires_access': True,
+            'size_mb': 142.5,
+        },
+        {
+            'image_ref': 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0',
+            'has_cicada_labels': True,
+            'code': 'zonages_reglementaires',
+            'name': 'Zonages réglementaires',
+            'description': 'ZPF',
+            'version': '0.3.0',
+            'icon': 'fi-rr-layers',
+            'color': 'primary',
+            'port': 8080,
+            'requires_access': True,
+            'size_mb': 138.0,
+        },
+    ]
+
+    with patch('apps.core.views.lister_images_locales', return_value=fausses_images):
+        r_list = client.get('/api/modules/local-images/')
+        assert r_list.status_code == 200
+        assert len(r_list.data) == 2
+        assert r_list.data[0]['in_use'] is True
+        assert r_list.data[0]['installed_module_id'] == mod_actif.id
+        assert r_list.data[1]['in_use'] is False
+        assert r_list.data[1]['installed_module_id'] is None
+
+    # Paramètre manquant -> 400
+    assert client.delete('/api/modules/local-images/').status_code == 400
+
+    # Image actuellement utilisée par le module -> 409 Conflict
+    r_in_use = client.delete(
+        '/api/modules/local-images/?image_ref=ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.2'
+    )
+    assert r_in_use.status_code == 409
+
+    # Image ancienne non utilisée -> 204 No Content
+    with patch('apps.core.views.supprimer_image_locale') as mock_del:
+        r_ok = client.delete(
+            '/api/modules/local-images/?image_ref=ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0'
+        )
+        assert r_ok.status_code == 204
+        mock_del.assert_called_once_with('ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0')
+
+    # Garde-fous côté docker_modules.supprimer_image_locale (mode socket directe)
+    from apps.core.docker_modules import DockerModuleError, supprimer_image_locale
+
+    with (
+        patch('apps.core.docker_modules._utilise_agent', return_value=False),
+        patch('apps.core.docker_modules._docker_json', return_value=(200, {'Config': {'Labels': {}}})),
+    ):
+        with pytest.raises(DockerModuleError) as exc_sock_403:
+            supprimer_image_locale('postgres:16')
+        assert exc_sock_403.value.status_code == 403
+
+    with (
+        patch('apps.core.docker_modules._utilise_agent', return_value=False),
+        patch(
+            'apps.core.docker_modules._docker_json',
+            side_effect=[
+                (200, {'Config': {'Labels': {'org.cicada.module.code': 'zonages_reglementaires'}}}),
+                (409, {'message': 'conflict: image is being used by running container'}),
+            ],
+        ),
+    ):
+        with pytest.raises(DockerModuleError) as exc_sock_409:
+            supprimer_image_locale('ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0')
+        assert exc_sock_409.value.status_code == 409
+
+    # Mode agent : relaye POST /v1/images/delete
+    with (
+        patch('apps.core.docker_modules._utilise_agent', return_value=True),
+        patch('apps.core.docker_modules._agent_request', return_value=(200, {'deleted': 'ghcr.io/rnf-si/mod:0.3.0'})) as mock_agent_req,
+    ):
+        supprimer_image_locale('ghcr.io/rnf-si/mod:0.3.0')
+        mock_agent_req.assert_called_once_with(
+            'POST',
+            '/v1/images/delete',
+            body={'image_ref': 'ghcr.io/rnf-si/mod:0.3.0'},
+            timeout=15,
+        )
+
+    # Garde-fous côté cicada-module-agent (lorsque le dépôt complet est monté, ex. CI)
+    agent_path = Path(__file__).resolve().parents[4] / 'docker' / 'module-agent' / 'cicada_module_agent.py'
+    if agent_path.is_file():
+        spec = importlib.util.spec_from_file_location('cicada_module_agent_del_test', agent_path)
+        agent = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(agent)
+
+        # Image sans label org.cicada.module.code (ex. postgres) -> 403
+        with patch.object(agent, 'docker_json', return_value=(200, {'Config': {'Labels': {}}})):
+            with pytest.raises(agent.AgentError) as exc_403:
+                agent.handle_delete_image('postgres:16')
+            assert exc_403.value.status_code == 403
+
+        # Image utilisée par un conteneur -> 409
+        with patch.object(
+            agent,
+            'docker_json',
+            side_effect=[
+                (200, {'Config': {'Labels': {'org.cicada.module.code': 'zonages_reglementaires'}}}),
+                (409, {'message': 'conflict: image is being used by running container'}),
+            ],
+        ):
+            with pytest.raises(agent.AgentError) as exc_409:
+                agent.handle_delete_image('ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0')
+            assert exc_409.value.status_code == 409
+
+        # Image CICADA libre -> 200
+        with patch.object(
+            agent,
+            'docker_json',
+            side_effect=[
+                (200, {'Config': {'Labels': {'org.cicada.module.code': 'zonages_reglementaires'}}}),
+                (200, [{'Untagged': 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0'}]),
+            ],
+        ):
+            res = agent.handle_delete_image('ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0')
+            assert res == {'deleted': 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0'}
+
+
+def test_catalogue_modules_expose_et_filtre_releases():
+    """GET /api/modules/catalog/ expose les versions publiées en rejetant celles hors organisation du module."""
+    from django.core.cache import cache
+
+    cache.clear()
+    admin = SuperAdminFactory()
+    client = APIClient()
+    client.force_authenticate(admin)
+
+    faux_catalogue = {
+        'schema_version': 1,
+        'generated_at': '2026-12-21T10:00:00Z',
+        'categories': [{'id': 'reglementation', 'label': 'Réglementation'}],
+        'modules': [
+            {
+                'code': 'zonages_reglementaires',
+                'name': 'Zonages réglementaires',
+                'version': '0.3.2',
+                'official': True,
+                'category': 'reglementation',
+                'image_ref': 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.2',
+                'releases': [
+                    {
+                        'version': '0.3.2',
+                        'tag': 'v0.3.2',
+                        'image_ref': 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.2',
+                        'release_url': 'https://github.com/RNF-SI/cicada-module-zonage-reglementaire/releases/tag/v0.3.2',
+                    },
+                    {
+                        'version': '0.3.0',
+                        'tag': 'v0.3.0',
+                        'image_ref': 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0',
+                    },
+                    {
+                        # Tentative d'injection d'une autre organisation -> filtrée
+                        'version': '0.3.1',
+                        'tag': 'v0.3.1',
+                        'image_ref': 'ghcr.io/evil-org/cicada-module-zonage-reglementaire:0.3.1',
+                    },
+                ],
+            },
+        ],
+    }
+
+    class FakeResp:
+        status_code = 200
+
+        def json(self):
+            return faux_catalogue
+
+    with patch('apps.core.docker_modules.requests.get', return_value=FakeResp()):
+        resp = client.get('/api/modules/catalog/')
+        assert resp.status_code == 200
+        mod = resp.data['modules'][0]
+        assert [r['version'] for r in mod['releases']] == ['0.3.2', '0.3.0']
+        assert mod['releases'][1]['image_ref'] == 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0'

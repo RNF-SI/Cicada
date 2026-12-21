@@ -28,7 +28,7 @@
         mat-stroked-button
         class="btn-sm"
         type="button"
-        (click)="chargerEtatDockerEtModules()"
+        (click)="chargerEtatDockerEtModules(true)"
         [disabled]="dockerLoading()">
         <i class="fi fi-rr-refresh" aria-hidden="true"></i>
         {{ 'admin.modules.docker.refreshStatus' | translate }}
@@ -205,16 +205,25 @@
                             </button>
                           }
 
-                          <button
-                            mat-button
-                            class="btn-sm"
-                            type="button"
-                            (click)="mettreAJour(mod)"
-                            [disabled]="busyModuleId() === mod.id || !dockerStatus()?.available"
-                            [matTooltip]="'admin.modules.docker.actions.updateTooltip' | translate">
-                            <i class="fi fi-rr-refresh" aria-hidden="true"></i>
-                            {{ 'admin.modules.docker.actions.update' | translate }}
-                          </button>
+                          @if (miseAJourDisponible(mod); as maj) {
+                            <button
+                              mat-stroked-button
+                              class="btn-sm docker-row-actions__update-available"
+                              type="button"
+                              (click)="mettreAJour(mod)"
+                              [disabled]="busyModuleId() === mod.id || !dockerStatus()?.available"
+                              [matTooltip]="'admin.modules.docker.actions.updateAvailableTooltip' | translate:{ version: maj.version }">
+                              <i class="fi fi-rr-refresh" aria-hidden="true"></i>
+                              {{ 'admin.modules.docker.actions.updateAvailable' | translate }}
+                            </button>
+                          } @else {
+                            <span
+                              class="docker-row-actions__up-to-date"
+                              [matTooltip]="'admin.modules.docker.actions.upToDateTooltip' | translate:{ version: mod.module_version || '0.1.0' }">
+                              <i class="fi fi-rr-check" aria-hidden="true"></i>
+                              {{ 'admin.modules.docker.actions.upToDate' | translate }}
+                            </span>
+                          }
 
                           <button
                             mat-button
@@ -264,7 +273,8 @@
           [registriesVersion]="registriesVersion()"
           (moduleInstalled)="onModuleInstalled($event)"
           (moduleUpdated)="onModuleUpdated($event)"
-          (registriesChanged)="chargerEtatDockerEtModules()">
+          (registriesChanged)="chargerEtatDockerEtModules()"
+          (localImagesChanged)="onLocalImagesChanged()">
         </app-docker-modules-panel>
       </div>
     </mat-tab>

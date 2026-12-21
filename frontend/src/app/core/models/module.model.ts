@@ -108,6 +108,9 @@ export interface DockerLocalImage {
   cpus?: number;
   size_mb?: number;
   image_id?: string;
+  in_use?: boolean;
+  installed_module_id?: number | null;
+  installed_module_name?: string;
 }
 
 /**
@@ -140,6 +143,18 @@ export interface CatalogArchive {
   size_bytes?: number | null;
 }
 
+export interface CatalogRelease {
+  version: string;
+  tag?: string;
+  published_at?: string | null;
+  image_ref: string;
+  release_url?: string;
+  archive_url?: string;
+  archive_name?: string;
+  archive_sha256_url?: string;
+  archive_size_bytes?: number | null;
+}
+
 export interface CatalogModule {
   code: string;
   name: string;
@@ -159,6 +174,7 @@ export interface CatalogModule {
   registry_prefix: string;
   registry_trusted: boolean;
   archive?: CatalogArchive | null;
+  releases?: CatalogRelease[];
   icon: string;
   color: Exclude<TileColor, 'pale-green'>;
   port: number;

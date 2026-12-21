@@ -206,6 +206,15 @@ export class ModuleService {
   }
 
   /**
+   * Supprime une image Docker locale de module CICADA non utilisée (super_admin).
+   */
+  deleteLocalDockerImage(imageRef: string): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/local-images/`, {
+      params: { image_ref: imageRef },
+    });
+  }
+
+  /**
    * Inspecte une image Docker (locale ou téléchargée depuis GHCR si pull=true)
    * et extrait ses métadonnées OCI (super_admin).
    */

@@ -212,6 +212,29 @@
     gap: $spacing-xxs;
   }
 
+  &__update-available {
+    border-color: $primary-color;
+    background-color: $secondary-yellow;
+    color: $primary-color;
+    font-weight: $font-weight-bold;
+  }
+
+  &__up-to-date {
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-xxs;
+    padding: 0 $spacing-xs;
+    font-size: $font-size-small;
+    font-weight: $font-weight-semibold;
+    color: $gray-dark;
+    white-space: nowrap;
+
+    i {
+      color: $primary-color;
+      font-size: 13px;
+    }
+  }
+
   &__danger {
     color: $error-color;
   }

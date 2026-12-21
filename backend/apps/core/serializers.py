@@ -340,6 +340,9 @@ class DockerLocalImageSerializer(serializers.Serializer):
     cpus = serializers.FloatField(required=False)
     size_mb = serializers.FloatField(required=False)
     image_id = serializers.CharField(required=False, allow_blank=True)
+    in_use = serializers.BooleanField(required=False, default=False)
+    installed_module_id = serializers.IntegerField(required=False, allow_null=True)
+    installed_module_name = serializers.CharField(required=False, allow_blank=True, default='')
 
 
 class DockerInspectRequestSerializer(serializers.Serializer):
@@ -431,6 +434,18 @@ class DockerCatalogArchiveSerializer(serializers.Serializer):
     size_bytes = serializers.IntegerField(allow_null=True, required=False)
 
 
+class DockerCatalogReleaseSerializer(serializers.Serializer):
+    version = serializers.CharField()
+    tag = serializers.CharField(allow_blank=True, required=False)
+    published_at = serializers.CharField(allow_null=True, required=False)
+    image_ref = serializers.CharField()
+    release_url = serializers.CharField(allow_blank=True, required=False)
+    archive_url = serializers.CharField(allow_blank=True, required=False)
+    archive_name = serializers.CharField(allow_blank=True, required=False)
+    archive_sha256_url = serializers.CharField(allow_blank=True, required=False)
+    archive_size_bytes = serializers.IntegerField(allow_null=True, required=False)
+
+
 class DockerCatalogModuleSerializer(serializers.Serializer):
     code = serializers.CharField()
     name = serializers.CharField()
@@ -450,6 +465,7 @@ class DockerCatalogModuleSerializer(serializers.Serializer):
     registry_prefix = serializers.CharField()
     registry_trusted = serializers.BooleanField()
     archive = DockerCatalogArchiveSerializer(allow_null=True, required=False)
+    releases = DockerCatalogReleaseSerializer(many=True, required=False)
     icon = serializers.CharField()
     color = serializers.CharField()
     port = serializers.IntegerField()

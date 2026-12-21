@@ -175,6 +175,8 @@
       } @else {
         <div class="catalog-grid">
           @for (mod of filteredCatalogModules(); track mod.code) {
+            @let releases = releasesDuModule(mod);
+            @let selectedRel = versionSelectionnee(mod);
             <article class="catalog-card">
               <div class="catalog-card__head">
                 <span class="catalog-card__icon" [attr.data-color]="mod.color">
@@ -198,7 +200,7 @@
                         [label]="'admin.modules.docker.registries.untrustedTag' | translate:{ org: mod.registry_prefix }">
                       </app-tag>
                     }
-                    <app-tag variant="info" size="sm" [label]="'v' + mod.version"></app-tag>
+                    <app-tag variant="info" size="sm" [label]="'v' + selectedRel.version"></app-tag>
                   </div>
                   <div class="text-mention catalog-card__meta">
                     <code>{{ mod.code }}</code>
@@ -253,14 +255,49 @@
                     }
                     <app-tag variant="muted" size="sm" [label]="mod.memory + ' · ' + mod.cpus + ' vCPU'"></app-tag>
                   </div>
+                  <div class="text-mention catalog-card__image-ref">
+                    <code>{{ selectedRel.image_ref }}</code>
+                    @if (selectedRel.release_url) {
+                      <a
+                        [href]="selectedRel.release_url"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="catalog-card__release-link">
+                        {{ 'admin.modules.docker.catalog.releaseNotes' | translate }}
+                      </a>
+                    }
+                  </div>
                   @if (mod.maintainer) {
                     <p class="text-mention catalog-card__maintainer">{{ mod.maintainer }}</p>
                   }
                 </div>
               </details>
 
+              @if (releases.length > 1) {
+                <div class="catalog-card__version-row">
+                  <label
+                    class="catalog-card__version-label"
+                    [for]="'catalog-version-' + mod.code">
+                    {{ 'admin.modules.docker.catalog.versionLabel' | translate }}
+                  </label>
+                  <select
+                    [id]="'catalog-version-' + mod.code"
+                    class="catalog-card__version-select"
+                    [ngModel]="selectedRel.version"
+                    (ngModelChange)="choisirVersionCatalogue(mod, $event)"
+                    [disabled]="busyCatalogCode() === mod.code"
+                    [attr.aria-label]="'admin.modules.docker.catalog.versionAria' | translate:{ name: mod.name }">
+                    @for (rel of releases; track rel.version; let isFirst = $first) {
+                      <option [value]="rel.version">
+                        v{{ rel.version }}@if (isFirst) { ({{ 'admin.modules.docker.catalog.latestTag' | translate }})}@if (estVersionInstallee(mod, rel)) { — {{ 'admin.modules.docker.catalog.installedOptionTag' | translate }}}
+                      </option>
+                    }
+                  </select>
+                </div>
+              }
+
               <div class="catalog-card__footer">
-                @if (estInstalleCatalogue(mod) && mod.update_available && mod.installed_module_id) {
+                @if (estInstalleCatalogue(mod) && !estVersionInstallee(mod, selectedRel) && mod.installed_module_id) {
                   <app-tag
                     variant="muted"
                     size="sm"
@@ -276,8 +313,10 @@
                     <i class="fi fi-rr-refresh" aria-hidden="true"></i>
                     @if (busyCatalogCode() === mod.code) {
                       {{ 'admin.modules.docker.catalog.updatingBtn' | translate }}
+                    } @else if (estMiseAJourVers(mod, selectedRel)) {
+                      {{ 'admin.modules.docker.catalog.updateBtn' | translate:{ version: selectedRel.version } }}
                     } @else {
-                      {{ 'admin.modules.docker.catalog.updateBtn' | translate:{ version: mod.version } }}
+                      {{ 'admin.modules.docker.catalog.switchVersionBtn' | translate:{ version: selectedRel.version } }}
                     }
                   </button>
                 } @else if (estInstalleCatalogue(mod)) {
@@ -300,6 +339,8 @@
                       {{ 'admin.modules.docker.catalog.downloadingBtn' | translate }}
                     } @else if (!mod.registry_trusted) {
                       {{ 'admin.modules.docker.registries.authorizeAndInstallBtn' | translate }}
+                    } @else if (releases.length > 1) {
+                      {{ 'admin.modules.docker.catalog.downloadInstallVersionBtn' | translate:{ version: selectedRel.version } }}
                     } @else {
                       {{ 'admin.modules.docker.catalog.downloadInstallBtn' | translate }}
                     }
@@ -358,34 +399,63 @@
                   </span>
                   <div class="detected-image-tile__info">
                     <strong>{{ img.name }}</strong>
-                    <span class="text-mention"><code>{{ img.image_ref }}</code> · v{{ img.version }}</span>
+                    <span class="text-mention">
+                      <code>{{ img.image_ref }}</code> · v{{ img.version }}@if (img.size_mb) { · {{ img.size_mb }} Mo}
+                    </span>
                     @if (img.description) {
                       <p class="text-small detected-image-tile__desc">{{ img.description }}</p>
                     }
                   </div>
                 </div>
                 <div class="detected-image-tile__actions">
-                  @if (estDejaInstalle(img.code)) {
+                  @if (img.in_use) {
                     <app-tag
                       variant="success"
                       icon="fi-rr-check"
                       size="sm"
-                      [label]="'admin.modules.docker.alreadyInstalled' | translate">
+                      [label]="'admin.modules.docker.imageInUse' | translate">
                     </app-tag>
-                  } @else if (imageRef === img.image_ref) {
-                    <app-tag
-                      variant="primary"
-                      icon="fi-rr-check"
-                      size="sm"
-                      [label]="'admin.modules.docker.selectedImage' | translate">
-                    </app-tag>
-                  } @else {
                     <button
-                      mat-stroked-button
-                      class="btn-sm"
+                      mat-icon-button
                       type="button"
-                      (click)="selectionnerImageDetectee(img)">
-                      {{ 'admin.modules.docker.useImage' | translate }}
+                      class="detected-image-tile__delete-btn"
+                      [disabled]="true"
+                      [matTooltip]="'admin.modules.docker.deleteImageInUseTooltip' | translate"
+                      [attr.aria-label]="'admin.modules.docker.deleteImageInUseTooltip' | translate">
+                      <i class="fi fi-rr-trash" aria-hidden="true"></i>
+                    </button>
+                  } @else {
+                    @if (estDejaInstalle(img.code)) {
+                      <app-tag
+                        variant="muted"
+                        size="sm"
+                        [label]="'admin.modules.docker.imageUnused' | translate">
+                      </app-tag>
+                    } @else if (imageRef === img.image_ref) {
+                      <app-tag
+                        variant="primary"
+                        icon="fi-rr-check"
+                        size="sm"
+                        [label]="'admin.modules.docker.selectedImage' | translate">
+                      </app-tag>
+                    } @else {
+                      <button
+                        mat-stroked-button
+                        class="btn-sm"
+                        type="button"
+                        (click)="selectionnerImageDetectee(img)">
+                        {{ 'admin.modules.docker.useImage' | translate }}
+                      </button>
+                    }
+                    <button
+                      mat-icon-button
+                      type="button"
+                      class="detected-image-tile__delete-btn"
+                      (click)="supprimerImageLocale(img)"
+                      [disabled]="!!deletingImageRef() || !dockerStatus?.available"
+                      [matTooltip]="'admin.modules.docker.deleteImageTooltip' | translate"
+                      [attr.aria-label]="'admin.modules.docker.deleteImageAria' | translate:{ image: img.image_ref }">
+                      <i class="fi fi-rr-trash" aria-hidden="true"></i>
                     </button>
                   }
                 </div>

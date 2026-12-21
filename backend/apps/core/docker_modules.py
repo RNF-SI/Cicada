@@ -73,7 +73,7 @@ FORBIDDEN_REGISTRY_PREFIXES = (
     'index.docker.io/library/',
 )
 DEFAULT_MODULE_CATALOG_URL = 'https://rnf-si.github.io/cicada-catalogue-modules/catalog.json'
-CATALOG_CACHE_KEY_PREFIX = 'cicada_module_catalog_v1'
+CATALOG_CACHE_KEY_PREFIX = 'cicada_module_catalog_v2'
 CATALOG_CACHE_TTL_S = 600
 LOG_CONFIG_CONTENEUR = {
     'Type': 'json-file',
@@ -825,6 +825,70 @@ def lister_images_locales() -> list[dict]:
     return resultats
 
 
+def supprimer_image_locale(image_ref: str) -> None:
+    """
+    Supprime une image Docker locale déclarée comme module CICADA (label
+    `org.cicada.module.code`) lorsqu'aucun conteneur ne l'utilise.
+    """
+    ref = (image_ref or '').strip()
+    if not ref or not RE_IMAGE_REF.match(ref) or '..' in ref:
+        raise DockerModuleError(
+            _("Référence d'image Docker invalide."),
+            status_code=400,
+        )
+
+    if _utilise_agent():
+        st, data = _agent_request(
+            'POST',
+            '/v1/images/delete',
+            body={'image_ref': ref},
+            timeout=15,
+        )
+        if st != 200:
+            raise DockerModuleError(
+                _extraire_message_erreur(data, _("Impossible de supprimer l'image Docker.")),
+                status_code=st if st in (400, 403, 404, 409) else 502,
+            )
+        return
+
+    encoded = quote(ref, safe='')
+    st, data = _docker_json('GET', f'/images/{encoded}/json', timeout=5)
+    if st == 404:
+        raise DockerModuleError(
+            _("Image Docker « %(ref)s » introuvable localement.") % {'ref': ref},
+            status_code=404,
+        )
+    if st != 200 or not isinstance(data, dict):
+        raise DockerModuleError(
+            _extraire_message_erreur(data, _("Impossible d'inspecter l'image Docker.")),
+            status_code=502,
+        )
+    labels = (data.get('Config') or {}).get('Labels') or {}
+    if not str(labels.get(f'{LABEL_PREFIX}code') or '').strip():
+        raise DockerModuleError(
+            _("Suppression refusée : seules les images de modules CICADA peuvent être supprimées."),
+            status_code=403,
+        )
+
+    dst, ddata = _docker_json('DELETE', f'/images/{encoded}', timeout=15)
+    if dst == 409:
+        raise DockerModuleError(
+            _("Impossible de supprimer l'image « %(ref)s » car elle est utilisée par un conteneur existant.")
+            % {'ref': ref},
+            status_code=409,
+        )
+    if dst == 404:
+        raise DockerModuleError(
+            _("Image Docker « %(ref)s » introuvable localement.") % {'ref': ref},
+            status_code=404,
+        )
+    if dst != 200:
+        raise DockerModuleError(
+            _extraire_message_erreur(ddata, _("Impossible de supprimer l'image Docker.")),
+            status_code=502,
+        )
+
+
 def inspecter_image_locale(image_ref: str) -> dict:
     """Inspecte une image Docker présente localement (soumise à liste blanche en prod)."""
     ref = verifier_registre_autorise(image_ref, require_allowlist=False)
@@ -1093,6 +1157,46 @@ def _normaliser_entree_catalogue(item: object) -> dict | None:
             'size_bytes': int(size_bytes) if isinstance(size_bytes, int) and size_bytes >= 0 else None,
         }
 
+    releases: list[dict] = []
+    versions_vues: set[str] = set()
+    for raw_rel in (item.get('releases') or [])[:20]:
+        if not isinstance(raw_rel, dict):
+            continue
+        rel_ver = str(raw_rel.get('version') or '').strip()[:50]
+        rel_ref = normaliser_reference_registre(str(raw_rel.get('image_ref') or ''))
+        if not rel_ver or not rel_ref or not RE_IMAGE_REF.match(rel_ref) or '..' in rel_ref:
+            continue
+        if extraire_prefixe_organisation_image(rel_ref) != registry_prefix:
+            continue
+        if rel_ver in versions_vues:
+            continue
+        versions_vues.add(rel_ver)
+        rel_size = raw_rel.get('archive_size_bytes')
+        releases.append({
+            'version': rel_ver,
+            'tag': str(raw_rel.get('tag') or f'v{rel_ver}').strip()[:60],
+            'published_at': str(raw_rel.get('published_at') or '').strip()[:40] or None,
+            'image_ref': rel_ref,
+            'release_url': _url_https_sure(raw_rel.get('release_url')),
+            'archive_url': _url_https_sure(raw_rel.get('archive_url')),
+            'archive_name': str(raw_rel.get('archive_name') or '').strip()[:150],
+            'archive_sha256_url': _url_https_sure(raw_rel.get('archive_sha256_url')),
+            'archive_size_bytes': int(rel_size) if isinstance(rel_size, int) and rel_size >= 0 else None,
+        })
+
+    if not releases:
+        releases.append({
+            'version': version,
+            'tag': str(item.get('tag') or f'v{version}').strip()[:60],
+            'published_at': str(item.get('published_at') or '').strip()[:40] or None,
+            'image_ref': image_ref,
+            'release_url': _url_https_sure(item.get('release_url')),
+            'archive_url': archive['url'] if archive else '',
+            'archive_name': archive['name'] if archive else '',
+            'archive_sha256_url': archive['sha256_url'] if archive else '',
+            'archive_size_bytes': archive['size_bytes'] if archive else None,
+        })
+
     return {
         'code': code,
         'name': nom,
@@ -1111,6 +1215,7 @@ def _normaliser_entree_catalogue(item: object) -> dict | None:
         'image_ref': image_ref,
         'registry_prefix': registry_prefix,
         'archive': archive,
+        'releases': releases,
         'icon': icone,
         'color': couleur,
         'port': port,

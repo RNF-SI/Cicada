@@ -181,6 +181,17 @@
 
   &__actions {
     flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: $spacing-xxs;
+  }
+
+  &__delete-btn {
+    color: $error-color;
+
+    &:disabled {
+      color: $gray;
+    }
   }
 }
 
@@ -522,6 +533,64 @@
 
   &__maintainer {
     margin: 0;
+  }
+
+  &__image-ref {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $spacing-xs;
+    font-size: $font-size-small;
+
+    code {
+      word-break: break-all;
+    }
+  }
+
+  &__release-link {
+    color: $primary-color;
+    font-weight: $font-weight-bold;
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &__version-row {
+    display: flex;
+    align-items: center;
+    gap: $spacing-xs;
+  }
+
+  &__version-label {
+    font-size: $font-size-small;
+    font-weight: $font-weight-bold;
+    color: $gray-dark;
+    white-space: nowrap;
+  }
+
+  &__version-select {
+    flex: 1;
+    min-width: 0;
+    height: 34px;
+    padding: 0 $spacing-sm;
+    font-family: $font-family;
+    font-size: $font-size-small;
+    font-weight: $font-weight-semibold;
+    color: $black;
+    background: $beige;
+    border: 1px solid $gray;
+    border-radius: $border-radius-sm;
+    cursor: pointer;
+    transition: border-color $transition-fast, background-color $transition-fast;
+
+    &:focus {
+      outline: none;
+      border-color: $primary-color;
+      background: $white;
+    }
   }
 
   &__footer {
