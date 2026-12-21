@@ -37,7 +37,9 @@ import threading
 import time
 from urllib.parse import quote, urlparse
 
+import requests
 from django.conf import settings
+from django.core.cache import cache
 from django.db import connection, transaction
 from django.utils.translation import gettext as _
 
@@ -57,6 +59,9 @@ DEFAULT_CPUS = 1.0
 MIN_CPUS = 0.25
 DEFAULT_MAX_CPUS = 2.0
 DEFAULT_ALLOWED_REGISTRIES = ('ghcr.io/rnf-si/',)
+DEFAULT_MODULE_CATALOG_URL = 'https://rnf-si.github.io/cicada-catalogue-modules/catalog.json'
+CATALOG_CACHE_KEY_PREFIX = 'cicada_module_catalog_v1'
+CATALOG_CACHE_TTL_S = 600
 LOG_CONFIG_CONTENEUR = {
     'Type': 'json-file',
     'Config': {
@@ -616,6 +621,54 @@ def _separer_repo_tag(ref: str) -> tuple[str, str]:
     return ref, 'latest'
 
 
+def _analyser_erreur_pull_docker(st: int, raw: bytes, ref: str) -> tuple[str, int] | None:
+    """
+    Détecte une erreur dans le flux NDJSON de `POST /images/create`
+    (Docker peut renvoyer HTTP 200 avec une ligne finale `{"error": "..."}`).
+    """
+    texte = raw.decode('utf-8', errors='replace') if raw else ''
+    erreur_trouvee = ''
+    for ligne in texte.splitlines():
+        ligne = ligne.strip()
+        if not ligne:
+            continue
+        try:
+            obj = json.loads(ligne)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        detail = obj.get('errorDetail')
+        msg = (
+            (detail.get('message') if isinstance(detail, dict) else '')
+            or obj.get('error')
+            or (obj.get('message') if st != 200 else '')
+        )
+        if msg:
+            erreur_trouvee = str(msg).strip()
+
+    if st == 200 and not erreur_trouvee:
+        return None
+
+    brut = erreur_trouvee or texte.strip()[:300] or f'HTTP {st}'
+    lower = brut.lower()
+    if any(mot in lower for mot in ('unauthorized', 'denied', 'authentication required', 'forbidden')):
+        return (
+            _("Accès refusé lors du téléchargement de « %(ref)s » (vérifiez que le package GHCR est public).")
+            % {'ref': ref},
+            403,
+        )
+    if any(mot in lower for mot in ('manifest unknown', 'not found', 'no such image', 'does not exist')):
+        return (
+            _("Image ou version introuvable sur le registre pour « %(ref)s ».") % {'ref': ref},
+            404,
+        )
+    return (
+        _("Échec du téléchargement de l'image « %(ref)s » : %(err)s") % {'ref': ref, 'err': brut},
+        502,
+    )
+
+
 def telecharger_image(image_ref: str) -> dict:
     """
     Télécharge une image depuis un registre autorisé (liste blanche obligatoire, ex. GHCR)
@@ -642,12 +695,256 @@ def telecharger_image(image_ref: str) -> dict:
     if tag:
         query += f'&tag={quote(tag, safe="")}'
     st, raw = _docker_request('POST', f'/images/create?{query}', timeout=180)
-    if st != 200:
+    err = _analyser_erreur_pull_docker(st, raw, ref)
+    if err is not None:
+        msg, err_code = err
+        raise DockerModuleError(msg, status_code=err_code)
+    return inspecter_image_locale(ref)
+
+
+def url_catalogue_modules() -> str:
+    """
+    Retourne l'URL configurée de `catalog.json` (ou `''` si explicitement désactivée
+    par une valeur vide, `none`, `false` ou `0`).
+    """
+    if hasattr(settings, 'CICADA_MODULE_CATALOG_URL'):
+        brut = str(getattr(settings, 'CICADA_MODULE_CATALOG_URL') or '').strip()
+    elif 'CICADA_MODULE_CATALOG_URL' in os.environ:
+        brut = os.environ.get('CICADA_MODULE_CATALOG_URL', '').strip()
+    else:
+        return DEFAULT_MODULE_CATALOG_URL
+
+    if not brut or brut.lower() in ('none', 'false', '0', 'off', 'disabled'):
+        return ''
+    return brut
+
+
+def _cle_tri_semver(version: str) -> tuple[tuple[int, ...], int, str] | None:
+    """Convertit une version `0.3.0` / `v0.3.0-rc1` en tuple comparable."""
+    ver = (version or '').strip().lstrip('vV')
+    if not ver:
+        return None
+    ver = ver.split('+', 1)[0]
+    base, sep, prerel = ver.partition('-')
+    morceaux = base.split('.')
+    if not morceaux or not all(p.isdigit() for p in morceaux):
+        return None
+    nums = tuple(int(p) for p in morceaux)
+    # Normalise à au moins 3 composantes (0.3 == 0.3.0)
+    if len(nums) < 3:
+        nums = nums + (0,) * (3 - len(nums))
+    # Une version stable (sans `-rc1`) est plus récente que la pré-version du même numéro
+    est_stable = 1 if not sep else 0
+    return (nums, est_stable, prerel)
+
+
+def version_est_plus_recente(candidate: str, installee: str) -> bool:
+    """Retourne True si `candidate` est strictement plus récente que `installee`."""
+    cle_cand = _cle_tri_semver(candidate)
+    cle_inst = _cle_tri_semver(installee)
+    if cle_cand is None or cle_inst is None:
+        return False
+    return cle_cand > cle_inst
+
+
+def _url_https_sure(valeur: object) -> str:
+    raw = str(valeur or '').strip()[:500]
+    if not raw:
+        return ''
+    parsed = urlparse(raw)
+    if (parsed.scheme or '').lower() == 'https' and parsed.netloc:
+        return raw
+    return ''
+
+
+def _normaliser_entree_catalogue(item: object) -> dict | None:
+    """Valide et nettoie une entrée de `catalog.json` (rejette tout registre hors allowlist)."""
+    if not isinstance(item, dict):
+        return None
+    image_ref = str(item.get('image_ref') or '').strip()
+    try:
+        image_ref = verifier_registre_autorise(image_ref, require_allowlist=True)
+    except DockerModuleError:
+        return None
+
+    code = _normaliser_code(str(item.get('code') or ''))
+    if not RE_CODE_MODULE.match(code):
+        return None
+
+    nom = str(item.get('name') or '').strip()[:100] or code.replace('_', ' ').title()
+    version = str(item.get('version') or '0.1.0').strip()[:50] or '0.1.0'
+    ui_raw = item.get('ui') if isinstance(item.get('ui'), dict) else {}
+    icone = str(ui_raw.get('icon') or 'fi-rr-box').strip()
+    if not RE_ICONE.match(icone):
+        icone = 'fi-rr-box'
+    couleur = str(ui_raw.get('color') or 'primary').strip()
+    if couleur not in COULEURS_TUILES_VALIDES:
+        couleur = 'primary'
+
+    rt_raw = item.get('runtime') if isinstance(item.get('runtime'), dict) else {}
+    try:
+        port = int(rt_raw.get('port') or 8080)
+        if not (1 <= port <= 65535):
+            port = 8080
+    except (TypeError, ValueError):
+        port = 8080
+
+    access_mode = str(rt_raw.get('access_mode') or 'module').strip().lower()
+    if access_mode not in ('module', 'resource'):
+        access_mode = 'module'
+    database = str(rt_raw.get('database') or '').strip().lower()
+    if database not in ('', 'postgres'):
+        database = ''
+    storage = str(rt_raw.get('storage') or '').strip().lower()
+    if storage not in ('', 'volume'):
+        storage = ''
+
+    highlights = [
+        str(h).strip()[:240]
+        for h in (item.get('highlights') or [])
+        if isinstance(h, str) and h.strip()
+    ][:5]
+
+    arch_raw = item.get('archive') if isinstance(item.get('archive'), dict) else {}
+    arch_url = _url_https_sure(arch_raw.get('url'))
+    archive = None
+    if arch_url:
+        size_bytes = arch_raw.get('size_bytes')
+        archive = {
+            'name': str(arch_raw.get('name') or '').strip()[:150],
+            'url': arch_url,
+            'sha256_url': _url_https_sure(arch_raw.get('sha256_url')),
+            'size_bytes': int(size_bytes) if isinstance(size_bytes, int) and size_bytes >= 0 else None,
+        }
+
+    return {
+        'code': code,
+        'name': nom,
+        'description': str(item.get('description') or '').strip()[:600],
+        'version': version,
+        'published_at': str(item.get('published_at') or '').strip()[:40] or None,
+        'official': bool(item.get('official', False)),
+        'category': str(item.get('category') or 'outils').strip()[:50],
+        'category_label': str(item.get('category_label') or '').strip()[:80],
+        'maintainer': str(item.get('maintainer') or '').strip()[:120],
+        'license': str(item.get('license') or '').strip()[:50],
+        'min_cicada_version': str(item.get('min_cicada_version') or '').strip()[:30],
+        'highlights': highlights,
+        'repository_url': _url_https_sure(item.get('repository_url')),
+        'release_url': _url_https_sure(item.get('release_url')),
+        'image_ref': image_ref,
+        'archive': archive,
+        'icon': icone,
+        'color': couleur,
+        'port': port,
+        'requires_access': bool(rt_raw.get('requires_access', False)),
+        'access_mode': access_mode,
+        'database': database,
+        'storage': storage,
+        'memory': str(rt_raw.get('memory') or '512M').strip()[:20],
+        'cpus': str(rt_raw.get('cpus') or '1.0').strip()[:20],
+    }
+
+
+def recuperer_catalogue_modules(*, force_refresh: bool = False) -> dict:
+    """
+    Récupère, met en cache (10 min) et filtre l'index distant `catalog.json`
+    selon la liste blanche `CICADA_ALLOWED_MODULE_REGISTRIES`.
+    """
+    url = url_catalogue_modules()
+    if not url:
+        return {
+            'enabled': False,
+            'catalog_url': '',
+            'generated_at': None,
+            'categories': [],
+            'modules': [],
+        }
+
+    parsed = urlparse(url)
+    sch = (parsed.scheme or '').lower()
+    schemes_ok = ('https', 'http') if getattr(settings, 'DEBUG', False) else ('https',)
+    if sch not in schemes_ok or not parsed.netloc:
         raise DockerModuleError(
-            _("Échec du téléchargement de l'image « %(ref)s ».") % {'ref': ref},
+            _("L'URL du catalogue de modules (CICADA_MODULE_CATALOG_URL) doit utiliser HTTPS."),
+            status_code=400,
+        )
+
+    empreinte_cfg = hashlib.sha256(
+        f"{url}|{'|'.join(registres_autorises())}".encode('utf-8')
+    ).hexdigest()[:16]
+    cle_cache = f'{CATALOG_CACHE_KEY_PREFIX}:{empreinte_cfg}'
+
+    if not force_refresh:
+        en_cache = cache.get(cle_cache)
+        if isinstance(en_cache, dict):
+            return en_cache
+
+    try:
+        resp = requests.get(
+            url,
+            headers={
+                'Accept': 'application/json',
+                'User-Agent': 'CICADA-ModuleCatalog/1.0',
+            },
+            timeout=(3, 8),
+        )
+    except requests.RequestException as exc:
+        logger.warning('Catalogue de modules injoignable (%s) : %s', url, exc)
+        raise DockerModuleError(
+            _("Impossible de joindre le catalogue distant des modules."),
+            status_code=503,
+        ) from exc
+
+    if resp.status_code != 200:
+        logger.warning('Catalogue de modules (%s) statut HTTP %s', url, resp.status_code)
+        raise DockerModuleError(
+            _("Le catalogue distant des modules a répondu avec une erreur (HTTP %(code)s).")
+            % {'code': resp.status_code},
+            status_code=503,
+        )
+
+    try:
+        brut = resp.json()
+    except ValueError as exc:
+        raise DockerModuleError(
+            _("Réponse JSON invalide reçue depuis le catalogue des modules."),
+            status_code=502,
+        ) from exc
+
+    if not isinstance(brut, dict) or not isinstance(brut.get('modules'), list):
+        raise DockerModuleError(
+            _("Format du catalogue des modules non reconnu."),
             status_code=502,
         )
-    return inspecter_image_locale(ref)
+
+    categories = [
+        {
+            'id': str(cat.get('id')).strip()[:50],
+            'label': str(cat.get('label')).strip()[:80],
+        }
+        for cat in (brut.get('categories') or [])
+        if isinstance(cat, dict) and cat.get('id') and cat.get('label')
+    ]
+
+    modules: list[dict] = []
+    codes_vus: set[str] = set()
+    for raw_mod in brut['modules']:
+        propre = _normaliser_entree_catalogue(raw_mod)
+        if propre is None or propre['code'] in codes_vus:
+            continue
+        codes_vus.add(propre['code'])
+        modules.append(propre)
+
+    resultat = {
+        'enabled': True,
+        'catalog_url': url,
+        'generated_at': str(brut.get('generated_at') or '').strip()[:40] or None,
+        'categories': categories,
+        'modules': modules,
+    }
+    cache.set(cle_cache, resultat, timeout=CATALOG_CACHE_TTL_S)
+    return resultat
 
 
 def _detecter_reseau_docker() -> str | None:
@@ -1022,6 +1319,43 @@ def desactiver_role_module_pg(code: str) -> None:
             )
     except Exception as exc:
         logger.warning("Impossible de verrouiller le rôle PostgreSQL %s à la désinstallation : %s", role_name, exc)
+
+
+def supprimer_schema_module_pg(code: str) -> None:
+    """
+    Supprime définitivement le schéma PostgreSQL `mod_<code>` (`CASCADE`) ainsi que
+    le rôle dédié `cicada_mod_<code>` (après coupure des sessions actives et révocation
+    de ses privilèges `DROP OWNED BY`).
+    """
+    safe = _identifiant_pg_module(code)
+    role_name = f'cicada_mod_{safe}'
+    schema_name = f'mod_{safe}'
+    q_role = connection.ops.quote_name(role_name)
+    q_schema = connection.ops.quote_name(schema_name)
+
+    try:
+        with transaction.atomic():
+            with connection.cursor() as cur:
+                cur.execute('SELECT 1 FROM pg_roles WHERE rolname = %s', [role_name])
+                role_existe = bool(cur.fetchone())
+                if role_existe:
+                    cur.execute(f'ALTER ROLE {q_role} WITH NOLOGIN CONNECTION LIMIT 0')
+                    cur.execute(
+                        'SELECT pg_terminate_backend(pid) FROM pg_stat_activity '
+                        'WHERE usename = %s AND pid <> pg_backend_pid()',
+                        [role_name],
+                    )
+                cur.execute(f'DROP SCHEMA IF EXISTS {q_schema} CASCADE')
+                if role_existe:
+                    cur.execute(f'DROP OWNED BY {q_role}')
+                    cur.execute(f'DROP ROLE IF EXISTS {q_role}')
+    except Exception as exc:
+        logger.warning("Impossible de supprimer le schéma/rôle PostgreSQL %s : %s", schema_name, exc)
+        raise DockerModuleError(
+            _("Impossible de supprimer la base de données du module « %(code)s » (%(err)s).")
+            % {'code': code, 'err': exc},
+            status_code=500,
+        ) from exc
 
 
 def demarrer_conteneur(

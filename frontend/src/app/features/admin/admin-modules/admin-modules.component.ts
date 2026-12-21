@@ -28,7 +28,10 @@ import { AdminUser } from '../../../core/models/admin.model';
 import { ValidationRequestListItem } from '../../../core/models/notification.model';
 import { DockerLocalImage, DockerStatus, Module } from '../../../core/models/module.model';
 import { CheckboxComponent } from '../../../shared/components/checkbox/checkbox.component';
-import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import {
+  ConfirmDialogComponent,
+  ConfirmDialogOptionResult,
+} from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { SearchBarComponent } from '../../../shared/components/search-bar/search-bar.component';
 import { TagComponent } from '../../../shared/components/tag/tag.component';
 import { messageErreur } from '../../../shared/utils/erreur-api';
@@ -186,6 +189,11 @@ export class AdminModulesComponent implements OnInit {
     this.activeTabIndex.set(0);
   }
 
+  onModuleUpdated(_updated: Module): void {
+    this.chargerEtatDockerEtModules();
+    this.loadModulesRequiringAccess();
+  }
+
   basculerAccesSurDemande(mod: Module, requiresAccess: boolean): void {
     if (this.togglingAccessId() === mod.id || mod.requires_access === requiresAccess) {
       return;
@@ -300,7 +308,8 @@ export class AdminModulesComponent implements OnInit {
     ref.afterClosed().subscribe((confirmed) => {
       if (!confirmed) return;
       this.busyModuleId.set(mod.id);
-      this.moduleService.updateDockerModule(mod.id, { image_ref: mod.image_ref || '', pull: false }).subscribe({
+      const doPull = mod.image_source === 'ghcr';
+      this.moduleService.updateDockerModule(mod.id, { image_ref: mod.image_ref || '', pull: doPull }).subscribe({
         next: (updated) => {
           this.busyModuleId.set(null);
           this.snackBar.open(
@@ -337,25 +346,38 @@ export class AdminModulesComponent implements OnInit {
           name: mod.name,
         }),
         warningText: this.translate.instant('admin.modules.docker.uninstallConfirm.warning'),
+        optionCheckboxLabel: this.translate.instant(
+          'admin.modules.docker.uninstallConfirm.dropDbLabel',
+          { code: mod.code }
+        ),
+        optionCheckboxMention: this.translate.instant(
+          'admin.modules.docker.uninstallConfirm.dropDbMention'
+        ),
+        optionCheckboxWarning: this.translate.instant(
+          'admin.modules.docker.uninstallConfirm.dropDbWarning',
+          { code: mod.code }
+        ),
+        optionCheckboxDefault: false,
         confirmText: this.translate.instant('admin.modules.docker.uninstallConfirm.confirm'),
         destructive: true,
       },
     });
 
-    ref.afterClosed().subscribe((confirmed) => {
-      if (!confirmed) return;
+    ref.afterClosed().subscribe((result: boolean | ConfirmDialogOptionResult | undefined) => {
+      if (!result) return;
+      const dropDatabase =
+        typeof result === 'object' && 'optionChecked' in result ? !!result.optionChecked : false;
       this.busyModuleId.set(mod.id);
-      this.moduleService.uninstallDockerModule(mod.id).subscribe({
+      this.moduleService.uninstallDockerModule(mod.id, dropDatabase).subscribe({
         next: () => {
           this.busyModuleId.set(null);
           if (this.selectedModule()?.code === mod.code) {
             this.closeGrantAccessSection();
           }
-          this.snackBar.open(
-            this.translate.instant('admin.modules.docker.messages.uninstallSuccess'),
-            '',
-            { duration: 3000 }
-          );
+          const msgKey = dropDatabase
+            ? 'admin.modules.docker.messages.uninstallSuccessWithDb'
+            : 'admin.modules.docker.messages.uninstallSuccess';
+          this.snackBar.open(this.translate.instant(msgKey), '', { duration: 3500 });
           this.chargerEtatDockerEtModules();
           this.loadModulesRequiringAccess();
           this.moduleService.refreshAccessibleModules();

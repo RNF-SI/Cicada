@@ -112,6 +112,28 @@ mat-dialog-content {
   }
 }
 
+.option-checkbox-block {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  padding: $spacing-sm $spacing-md;
+  background-color: $beige;
+  border: 1px solid $gray-light;
+  border-radius: $border-radius-md;
+}
+
+.option-warning-text {
+  background-color: rgba($error-color, 0.08);
+  border-left: 3px solid $error-color;
+  color: $black;
+  font-style: normal;
+  font-weight: $font-weight-semibold;
+
+  i {
+    color: $error-color;
+  }
+}
+
 mat-dialog-actions {
   padding-top: $spacing-md;
   gap: $spacing-sm;

@@ -8,13 +8,7 @@
 
     <div class="header-status">
       @if (dockerStatus(); as st) {
-        @if (st.available) {
-          <app-tag
-            variant="success"
-            icon="fi-rr-check"
-            [label]="'admin.modules.docker.daemonAvailable' | translate:{ version: st.docker_version || '?' }">
-          </app-tag>
-        } @else {
+        @if (!st.available) {
           <app-tag
             variant="error"
             icon="fi-rr-cross"
@@ -259,7 +253,8 @@
           [dockerStatus]="dockerStatus()"
           [localImages]="localImages()"
           [installedCodes]="installedCodes()"
-          (moduleInstalled)="onModuleInstalled($event)">
+          (moduleInstalled)="onModuleInstalled($event)"
+          (moduleUpdated)="onModuleUpdated($event)">
         </app-docker-modules-panel>
       </div>
     </mat-tab>

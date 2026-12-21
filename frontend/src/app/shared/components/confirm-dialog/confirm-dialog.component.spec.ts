@@ -121,4 +121,32 @@ describe('ConfirmDialogComponent', () => {
     expect(el.querySelector('[data-testid="confirm-acknowledge"]')).toBeNull();
     expect(el.querySelectorAll<HTMLButtonElement>('mat-dialog-actions button')[1].disabled).toBe(false);
   });
+
+  it('optionCheckboxLabel : retourne { confirmed: true, optionChecked } et affiche l’alerte une fois cochée', () => {
+    createComponent({
+      ...defaultData,
+      optionCheckboxLabel: 'Supprimer également la base de données du module',
+      optionCheckboxWarning: 'Suppression définitive du schéma PostgreSQL.',
+    });
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="confirm-option-checkbox"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="confirm-option-warning"]')).toBeNull();
+
+    // Décoché par défaut
+    component.onConfirm();
+    expect(mockDialogRef.close).toHaveBeenCalledWith({
+      confirmed: true,
+      optionChecked: false,
+    });
+
+    // Coché -> alerte affichée + optionChecked: true
+    component.optionChecked = true;
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="confirm-option-warning"]')).not.toBeNull();
+    component.onConfirm();
+    expect(mockDialogRef.close).toHaveBeenLastCalledWith({
+      confirmed: true,
+      optionChecked: true,
+    });
+  });
 });

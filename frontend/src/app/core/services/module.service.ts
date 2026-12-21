@@ -14,6 +14,7 @@ import {
   DockerInstallModuleRequest,
   DockerUpdateModuleRequest,
   DockerLogsResponse,
+  ModuleCatalogResponse,
   ModuleLaunchSessionResponse,
 } from '../models/module.model';
 
@@ -164,6 +165,14 @@ export class ModuleService {
   }
 
   /**
+   * Récupère le catalogue distant des modules officiels GHCR + état d'installation local (super_admin).
+   */
+  getModuleCatalog(refresh = false): Observable<ModuleCatalogResponse> {
+    const params: Record<string, string> = refresh ? { refresh: '1' } : {};
+    return this.http.get<ModuleCatalogResponse>(`${this.apiUrl}/catalog/`, { params });
+  }
+
+  /**
    * Liste les images Docker locales déclarées comme modules CICADA (super_admin).
    */
   getLocalDockerImages(): Observable<DockerLocalImage[]> {
@@ -210,10 +219,11 @@ export class ModuleService {
   }
 
   /**
-   * Désinstalle un module Docker et supprime son conteneur (super_admin).
+   * Désinstalle un module Docker et supprime son conteneur (et sa base PG si dropDatabase=true).
    */
-  uninstallDockerModule(moduleId: number): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/${moduleId}/uninstall/`);
+  uninstallDockerModule(moduleId: number, dropDatabase = false): Observable<void> {
+    const params: Record<string, string> = dropDatabase ? { drop_database: 'true' } : {};
+    return this.http.delete<void>(`${this.apiUrl}/${moduleId}/uninstall/`, { params });
   }
 
   /**

@@ -113,6 +113,7 @@ def test_administration_docker_reservee_au_super_admin():
 
     assert client.get('/api/modules/docker-status/').status_code == 403
     assert client.get('/api/modules/local-images/').status_code == 403
+    assert client.get('/api/modules/catalog/').status_code == 403
     assert client.post('/api/modules/inspect-image/', {'image_ref': 'cicada-module-demo:latest'}).status_code == 403
     assert client.post('/api/modules/install-docker/', {}).status_code == 403
 
@@ -134,18 +135,13 @@ def test_installation_refuse_source_url_et_registre_non_autorise():
     assert resp_url.status_code == 400
     assert 'image_source' in resp_url.data
 
-    # GHCR désactivé dans cette version (seule la source locale est active)
-    resp_ghcr = client.post('/api/modules/install-docker/', {
+    # GHCR est autorisé mais strictement soumis à la liste blanche des registres
+    resp_hors_allowlist = client.post('/api/modules/install-docker/', {
         'image_source': 'ghcr',
-        'image_ref': 'ghcr.io/rnf-si/cicada-module-zonages:latest',
-        'code': 'test_ghcr',
-        'name': 'Test GHCR',
-        'icon': 'fi-rr-box',
-        'color': 'primary',
-        'container_port': 8080,
+        'image_ref': 'docker.io/evil/cicada-module-zonages:latest',
+        'auto_start': False,
     }, format='json')
-    assert resp_ghcr.status_code == 400
-    assert 'image_source' in resp_ghcr.data
+    assert resp_hors_allowlist.status_code == 403
 
 
 @override_settings(DEBUG=True)
@@ -497,18 +493,36 @@ def test_bascule_requires_access_apres_activation():
 
 
 @patch('apps.core.views.telecharger_image')
-def test_inspect_image_refuse_pull_ghcr(mock_pull):
+def test_inspect_image_pull_ghcr_appelle_telecharger_image(mock_pull):
+    mock_pull.return_value = {
+        'image_ref': 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0',
+        'has_cicada_labels': True,
+        'code': 'zonages_reglementaires',
+        'name': 'Zonages réglementaires',
+        'description': 'Module ZPF',
+        'version': '0.3.0',
+        'icon': 'fi-rr-layers',
+        'color': 'primary',
+        'port': 8080,
+        'requires_access': True,
+        'access_mode': 'resource',
+        'database': 'postgres',
+        'storage': 'volume',
+        'memory_mb': 512,
+        'cpus': 1.0,
+    }
     admin = SuperAdminFactory()
     client = APIClient()
     client.force_authenticate(admin)
 
     resp = client.post(
         '/api/modules/inspect-image/',
-        {'image_ref': 'ghcr.io/rnf-si/cicada-module-zonages:latest', 'pull': True},
+        {'image_ref': 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0', 'pull': True},
         format='json',
     )
-    assert resp.status_code == 400
-    mock_pull.assert_not_called()
+    assert resp.status_code == 200
+    assert resp.data['code'] == 'zonages_reglementaires'
+    mock_pull.assert_called_once_with('ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0')
 
 
 def test_cache_adresse_conteneur_et_invalidation():
@@ -2141,3 +2155,265 @@ def test_proxy_upload_aligne_sur_taille_max_instance(monkeypatch):
     # 4. Surcharge explicite par variable d'environnement toujours honorée
     monkeypatch.setenv('CICADA_MODULE_MAX_UPLOAD_MB', '2')
     assert _taille_max_upload_proxy_mo() == 2
+
+
+@patch('apps.core.views.demarrer_conteneur', return_value=('cicada_mod_zonages_reglementaires', 'running'))
+@patch('apps.core.views.telecharger_image')
+def test_installation_un_clic_ghcr_depuis_labels_oci_et_doublon(mock_pull, mock_start):
+    """Installation 1-clic depuis le catalogue GHCR : métadonnées lues sur les labels OCI."""
+    mock_pull.return_value = {
+        'image_ref': 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0',
+        'has_cicada_labels': True,
+        'code': 'zonages_reglementaires',
+        'name': 'Zonages réglementaires',
+        'description': 'Standard ZPF',
+        'version': '0.3.0',
+        'icon': 'fi-rr-layers',
+        'color': 'primary',
+        'port': 8080,
+        'requires_access': True,
+        'access_mode': 'resource',
+        'database': 'postgres',
+        'storage': 'volume',
+        'memory_mb': 512,
+        'cpus': 1.0,
+    }
+    admin = SuperAdminFactory()
+    client = APIClient()
+    client.force_authenticate(admin)
+
+    resp = client.post(
+        '/api/modules/install-docker/',
+        {
+            'image_source': 'ghcr',
+            'image_ref': 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0',
+            'auto_start': True,
+        },
+        format='json',
+    )
+    assert resp.status_code == 201
+    assert resp.data['code'] == 'zonages_reglementaires'
+    assert resp.data['name'] == 'Zonages réglementaires'
+    assert resp.data['icon'] == 'fi-rr-layers'
+    assert resp.data['requires_access'] is True
+    assert resp.data['access_mode'] == 'resource'
+    assert resp.data['module_version'] == '0.3.0'
+    assert resp.data['image_source'] == 'ghcr'
+    assert resp.data['container_status'] == 'running'
+    mock_start.assert_called_once()
+
+    # Une seconde installation du même module est refusée proprement en 400
+    resp_dup = client.post(
+        '/api/modules/install-docker/',
+        {
+            'image_source': 'ghcr',
+            'image_ref': 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0',
+            'auto_start': True,
+        },
+        format='json',
+    )
+    assert resp_dup.status_code == 400
+    assert 'code' in resp_dup.data
+
+
+def test_catalogue_modules_filtrage_cache_maj_et_desactivation(monkeypatch):
+    """GET /api/modules/catalog/ filtre sur la liste blanche, met en cache et détecte les MAJ."""
+    from django.core.cache import cache
+    import requests as req_mod
+
+    cache.clear()
+    admin = SuperAdminFactory()
+    client = APIClient()
+    client.force_authenticate(admin)
+
+    # Module déjà installé en v0.2.0 pour vérifier `update_available` face à v0.3.0
+    mod_existant = Module.objects.create(
+        code='zonages_reglementaires',
+        name='Zonages réglementaires',
+        icon='fi-rr-layers',
+        color='primary',
+        route='/modules/zonages_reglementaires',
+        requires_access=True,
+        access_mode='resource',
+        is_active=True,
+        module_type=Module.MODULE_TYPE_DOCKER,
+        image_source=Module.IMAGE_SOURCE_GHCR,
+        image_ref='ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.2.0',
+        container_name='cicada_mod_zonages_reglementaires',
+        container_port=8080,
+        container_status=Module.CONTAINER_STATUS_RUNNING,
+        module_version='0.2.0',
+    )
+
+    faux_catalogue = {
+        'schema_version': 1,
+        'generated_at': '2026-12-21T10:00:00Z',
+        'categories': [{'id': 'reglementation', 'label': 'Réglementation'}],
+        'modules': [
+            {
+                'code': 'zonages_reglementaires',
+                'name': 'Zonages réglementaires',
+                'description': 'Module ZPF',
+                'version': '0.3.0',
+                'official': True,
+                'category': 'reglementation',
+                'category_label': 'Réglementation',
+                'maintainer': 'RNF-SI',
+                'license': 'GPL-3.0',
+                'min_cicada_version': '0.1.0',
+                'highlights': ['Point 1'],
+                'repository_url': 'https://github.com/RNF-SI/cicada-module-zonage-reglementaire',
+                'release_url': 'https://github.com/RNF-SI/cicada-module-zonage-reglementaire/releases/tag/v0.3.0',
+                'image_ref': 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0',
+                'ui': {'icon': 'fi-rr-layers', 'color': 'primary'},
+                'runtime': {
+                    'port': 8080,
+                    'requires_access': True,
+                    'access_mode': 'resource',
+                    'database': 'postgres',
+                    'storage': 'volume',
+                    'memory': '512M',
+                    'cpus': '1.0',
+                },
+            },
+            {
+                # Doit être filtré silencieusement car hors liste blanche ghcr.io/rnf-si/
+                'code': 'module_externe_non_autorise',
+                'name': 'Module Externe',
+                'version': '1.0.0',
+                'image_ref': 'ghcr.io/autre-org/module-externe:1.0.0',
+            },
+        ],
+    }
+
+    class FakeResp:
+        status_code = 200
+
+        def json(self):
+            return faux_catalogue
+
+    with patch('apps.core.docker_modules.requests.get', return_value=FakeResp()) as mock_get:
+        r1 = client.get('/api/modules/catalog/')
+        assert r1.status_code == 200
+        assert r1.data['enabled'] is True
+        assert len(r1.data['modules']) == 1
+        item = r1.data['modules'][0]
+        assert item['code'] == 'zonages_reglementaires'
+        assert item['installed'] is True
+        assert item['installed_module_id'] == mod_existant.id
+        assert item['installed_version'] == '0.2.0'
+        assert item['update_available'] is True
+        assert mock_get.call_count == 1
+
+        # Second appel servi depuis le cache sans requête HTTP
+        r2 = client.get('/api/modules/catalog/')
+        assert r2.status_code == 200
+        assert mock_get.call_count == 1
+
+        # `?refresh=1` force le rechargement distant
+        r3 = client.get('/api/modules/catalog/?refresh=1')
+        assert r3.status_code == 200
+        assert mock_get.call_count == 2
+
+    # Erreur réseau -> 503 propre (après vidage du cache)
+    cache.clear()
+    with patch(
+        'apps.core.docker_modules.requests.get',
+        side_effect=req_mod.ConnectionError('DNS error'),
+    ):
+        r_err = client.get('/api/modules/catalog/')
+        assert r_err.status_code == 503
+
+    # Catalogue explicitement désactivé sur une instance hors-ligne
+    monkeypatch.setenv('CICADA_MODULE_CATALOG_URL', 'none')
+    r_off = client.get('/api/modules/catalog/')
+    assert r_off.status_code == 200
+    assert r_off.data['enabled'] is False
+    assert r_off.data['modules'] == []
+
+
+def test_agent_pull_image_detecte_erreurs_ndjson():
+    """L'agent Docker remonte 403/404 même si Docker /images/create répond HTTP 200 avec erreur NDJSON."""
+    import importlib.util
+    from pathlib import Path
+
+    agent_path = Path(__file__).resolve().parents[4] / 'docker' / 'module-agent' / 'cicada_module_agent.py'
+    spec = importlib.util.spec_from_file_location('cicada_module_agent_pull_test', agent_path)
+    agent = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(agent)
+    agent.ALLOWED_REGISTRIES = ('ghcr.io/rnf-si/',)
+
+    flux_prive = (
+        b'{"status":"Pulling from rnf-si/mod"}\n'
+        b'{"errorDetail":{"message":"unauthorized: authentication required"},"error":"unauthorized: authentication required"}\n'
+    )
+    with patch.object(agent, 'docker_request', return_value=(200, flux_prive)):
+        with pytest.raises(agent.AgentError) as exc_403:
+            agent.handle_pull_image('ghcr.io/rnf-si/mod:0.1.0')
+        assert exc_403.value.status_code == 403
+
+    flux_absent = b'{"error":"manifest for ghcr.io/rnf-si/mod:9.9.9 not found: manifest unknown"}\n'
+    with patch.object(agent, 'docker_request', return_value=(200, flux_absent)):
+        with pytest.raises(agent.AgentError) as exc_404:
+            agent.handle_pull_image('ghcr.io/rnf-si/mod:9.9.9')
+        assert exc_404.value.status_code == 404
+
+    flux_ok = b'{"status":"Pulling from rnf-si/mod"}\n{"status":"Status: Downloaded newer image"}\n'
+    with (
+        patch.object(agent, 'docker_request', return_value=(200, flux_ok)),
+        patch.object(agent, 'handle_inspect_image', return_value={'image_ref': 'ghcr.io/rnf-si/mod:0.3.0', 'labels': {}}),
+    ):
+        res = agent.handle_pull_image('ghcr.io/rnf-si/mod:0.3.0')
+        assert res['image_ref'] == 'ghcr.io/rnf-si/mod:0.3.0'
+
+
+@patch('apps.core.views.supprimer_conteneur')
+@patch('apps.core.views.desactiver_role_module_pg')
+@patch('apps.core.views.supprimer_schema_module_pg')
+def test_desinstallation_conserve_ou_supprime_base_postgresql_selon_option(
+    mock_drop_pg,
+    mock_lock_pg,
+    mock_rm_container,
+):
+    """Par défaut la BDD du module est conservée ; `?drop_database=true` supprime schéma et rôle PG."""
+    admin = SuperAdminFactory()
+    client = APIClient()
+    client.force_authenticate(admin)
+
+    mod_keep = Module.objects.create(
+        code='mod_keep_db',
+        name='Module Keep DB',
+        icon='fi-rr-box',
+        color='primary',
+        route='/modules/mod_keep_db',
+        is_active=True,
+        module_type=Module.MODULE_TYPE_DOCKER,
+        image_source=Module.IMAGE_SOURCE_GHCR,
+        image_ref='ghcr.io/rnf-si/mod-keep:0.1.0',
+        container_name='cicada_mod_mod_keep_db',
+        container_port=8080,
+        container_status=Module.CONTAINER_STATUS_RUNNING,
+    )
+    r_keep = client.delete(f'/api/modules/{mod_keep.id}/uninstall/')
+    assert r_keep.status_code == 204
+    mock_lock_pg.assert_called_once_with('mod_keep_db')
+    mock_drop_pg.assert_not_called()
+
+    mod_drop = Module.objects.create(
+        code='mod_drop_db',
+        name='Module Drop DB',
+        icon='fi-rr-box',
+        color='primary',
+        route='/modules/mod_drop_db',
+        is_active=True,
+        module_type=Module.MODULE_TYPE_DOCKER,
+        image_source=Module.IMAGE_SOURCE_GHCR,
+        image_ref='ghcr.io/rnf-si/mod-drop:0.1.0',
+        container_name='cicada_mod_mod_drop_db',
+        container_port=8080,
+        container_status=Module.CONTAINER_STATUS_RUNNING,
+    )
+    r_drop = client.delete(f'/api/modules/{mod_drop.id}/uninstall/?drop_database=true')
+    assert r_drop.status_code == 204
+    mock_drop_pg.assert_called_once_with('mod_drop_db')
+    assert mock_rm_container.call_count == 2

@@ -539,6 +539,50 @@ def handle_inspect_image(image_ref: str) -> dict[str, Any]:
     }
 
 
+def _analyser_erreur_pull_docker(st: int, raw: bytes, ref: str) -> tuple[str, int] | None:
+    """
+    Extrait une erreur éventuelle du flux NDJSON renvoyé par `POST /images/create`
+    (Docker Engine peut renvoyer HTTP 200 avec une ligne `{"error": "..."}` en fin de flux).
+    """
+    texte = raw.decode('utf-8', errors='replace') if raw else ''
+    erreur_trouvee = ''
+    for ligne in texte.splitlines():
+        ligne = ligne.strip()
+        if not ligne:
+            continue
+        try:
+            obj = json.loads(ligne)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        detail = obj.get('errorDetail')
+        msg = (
+            (detail.get('message') if isinstance(detail, dict) else '')
+            or obj.get('error')
+            or (obj.get('message') if st != 200 else '')
+        )
+        if msg:
+            erreur_trouvee = str(msg).strip()
+
+    if st == 200 and not erreur_trouvee:
+        return None
+
+    brut = erreur_trouvee or texte.strip()[:300] or f'HTTP {st}'
+    lower = brut.lower()
+    if any(mot in lower for mot in ('unauthorized', 'denied', 'authentication required', 'forbidden')):
+        return (
+            f"Accès refusé lors du téléchargement de « {ref} » (vérifiez que le package GHCR est public) : {brut}",
+            403,
+        )
+    if any(mot in lower for mot in ('manifest unknown', 'not found', 'no such image', 'does not exist')):
+        return (
+            f"Image ou version introuvable sur le registre pour « {ref} » : {brut}",
+            404,
+        )
+    return (f"Échec du téléchargement de « {ref} » : {brut}", 502)
+
+
 def handle_pull_image(image_ref: str) -> dict[str, Any]:
     ref = valider_image_ref(image_ref, require_allowlist=True)
     repo, tag = _split_image_tag(ref)
@@ -546,9 +590,10 @@ def handle_pull_image(image_ref: str) -> dict[str, Any]:
     if tag:
         query += f'&tag={quote(tag, safe="")}'
     st, raw = docker_request('POST', f'/images/create?{query}', timeout=180)
-    if st != 200:
-        msg = raw.decode('utf-8', errors='replace')[:300]
-        raise AgentError(f"Échec du téléchargement de « {ref} » : {msg}", status_code=502)
+    err = _analyser_erreur_pull_docker(st, raw, ref)
+    if err is not None:
+        msg, code = err
+        raise AgentError(msg, status_code=code)
     return handle_inspect_image(ref)
 
 

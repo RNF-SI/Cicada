@@ -263,3 +263,329 @@
     }
   }
 }
+
+// ============================================================================
+// Catalogue officiel (GHCR) — cartes condensées & téléchargement 1-clic
+// ============================================================================
+
+.catalog-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  margin-bottom: $spacing-md;
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $spacing-xs;
+
+    a,
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: $spacing-xxs;
+    }
+  }
+}
+
+.catalog-search {
+  position: relative;
+  flex: 1 1 260px;
+  max-width: 460px;
+
+  &__icon {
+    position: absolute;
+    left: $spacing-md;
+    top: 50%;
+    transform: translateY(-50%);
+    color: $primary-color;
+    pointer-events: none;
+  }
+
+  &__input {
+    width: 100%;
+    height: 38px;
+    padding: 0 $spacing-md 0 38px;
+    font-family: $font-family;
+    font-size: $font-size-base;
+    color: $black;
+    background: $beige;
+    border: 1px solid $gray;
+    border-radius: $border-radius-md;
+    transition: border-color $transition-fast, background-color $transition-fast;
+
+    &:focus {
+      outline: none;
+      border-color: $primary-color;
+      background: $white;
+    }
+  }
+}
+
+.catalog-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-xs;
+  margin-bottom: $spacing-md;
+}
+
+.catalog-pill {
+  border: 1px solid $gray-light;
+  background: $white;
+  color: $black;
+  font-family: $font-family;
+  font-size: $font-size-small;
+  font-weight: $font-weight-semibold;
+  padding: 4px 12px;
+  border-radius: $border-radius-pill;
+  cursor: pointer;
+  transition: background-color $transition-fast, border-color $transition-fast, color $transition-fast;
+
+  &:hover:not(&--active) {
+    border-color: $primary-color;
+    background: $primary-bg-soft;
+  }
+
+  &--active {
+    background: $primary-color;
+    border-color: $primary-color;
+    color: $white;
+  }
+}
+
+.catalog-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-sm;
+  padding: $spacing-xl $spacing-md;
+}
+
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: $spacing-md;
+  align-items: start;
+  margin-bottom: $spacing-lg;
+}
+
+.catalog-card {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  padding: $spacing-md;
+  border: 1px solid $gray-light;
+  border-radius: $border-radius-lg;
+  background: $white;
+  box-shadow: $shadow-xs;
+  transition: border-color $transition-fast, box-shadow $transition-fast;
+
+  &:hover {
+    border-color: $primary-bg-medium;
+    box-shadow: $shadow-light;
+  }
+
+  &__head {
+    display: flex;
+    align-items: flex-start;
+    gap: $spacing-sm;
+  }
+
+  &__icon {
+    width: 40px;
+    height: 40px;
+    border-radius: $border-radius-md;
+    background: $primary-bg-light;
+    color: $primary-color;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+
+    i {
+      font-size: $font-size-h4;
+    }
+
+    &[data-color='terra-cotta'] {
+      background: rgba($secondary-terra-cotta, 0.14);
+      color: $secondary-terra-cotta;
+    }
+
+    &[data-color='salmon'] {
+      background: rgba($secondary-orange-salmon, 0.25);
+      color: $primary-color;
+    }
+
+    &[data-color='yellow'] {
+      background: rgba($secondary-yellow, 0.3);
+      color: $primary-color;
+    }
+  }
+
+  &__title-wrap {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $spacing-xxs $spacing-xs;
+  }
+
+  &__title {
+    color: $primary-color;
+    font-size: $font-size-base;
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $spacing-xxs;
+    margin-top: 2px;
+  }
+
+  &__desc {
+    margin: 0;
+    color: $black;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  &__details {
+    border: 1px solid $gray-light;
+    border-radius: $border-radius-md;
+    background: $beige;
+    overflow: hidden;
+
+    &[open] .catalog-card__chevron {
+      transform: rotate(180deg);
+    }
+  }
+
+  &__summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $spacing-xs;
+    padding: 6px 10px;
+    font-size: $font-size-small;
+    font-weight: $font-weight-bold;
+    color: $primary-color;
+    cursor: pointer;
+    user-select: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+  }
+
+  &__chevron {
+    transition: transform $transition-fast;
+  }
+
+  &__details-body {
+    padding: $spacing-sm;
+    border-top: 1px solid $gray-light;
+    background: $white;
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-xs;
+  }
+
+  &__highlights {
+    margin: 0;
+    padding-left: $spacing-md;
+    font-size: $font-size-small;
+    color: $black;
+  }
+
+  &__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  &__maintainer {
+    margin: 0;
+  }
+
+  &__footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: $spacing-xs;
+    padding-top: $spacing-xs;
+    border-top: 1px solid $gray-light;
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: $spacing-xxs;
+    }
+  }
+
+  &__install-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+.advanced-accordion {
+  border: 1px solid $gray-light;
+  border-radius: $border-radius-md;
+  background: $gray-lightest;
+  overflow: hidden;
+
+  &[open] .advanced-accordion__chevron {
+    transform: rotate(180deg);
+  }
+
+  &__summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: $spacing-sm $spacing-md;
+    font-size: $font-size-small;
+    font-weight: $font-weight-bold;
+    color: $primary-color;
+    cursor: pointer;
+    user-select: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    span {
+      display: inline-flex;
+      align-items: center;
+      gap: $spacing-xs;
+    }
+  }
+
+  &__chevron {
+    transition: transform $transition-fast;
+  }
+
+  &__body {
+    padding: $spacing-md;
+    border-top: 1px solid $gray-light;
+    background: $white;
+  }
+}

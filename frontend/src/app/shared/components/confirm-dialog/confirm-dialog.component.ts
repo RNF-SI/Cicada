@@ -37,6 +37,20 @@ export interface ConfirmDialogData {
    * pour un geste qui fait perdre le travail d'autres personnes.
    */
   acknowledgeText?: string;
+  /**
+   * Case à cocher optionnelle (ne bloque pas la confirmation, ex. « Supprimer
+   * également la base de données du module »). Lorsqu'elle est renseignée,
+   * le dialogue se ferme avec `{ confirmed: true, optionChecked: boolean }`.
+   */
+  optionCheckboxLabel?: string;
+  optionCheckboxMention?: string;
+  optionCheckboxDefault?: boolean;
+  optionCheckboxWarning?: string;
+}
+
+export interface ConfirmDialogOptionResult {
+  confirmed: true;
+  optionChecked: boolean;
 }
 
 @Component({
@@ -82,6 +96,24 @@ export interface ConfirmDialogData {
         </p>
       }
 
+      @if (data.optionCheckboxLabel) {
+        <div class="option-checkbox-block">
+          <app-checkbox
+            [checked]="optionChecked"
+            (checkedChange)="optionChecked = $event"
+            [label]="data.optionCheckboxLabel"
+            [mention]="data.optionCheckboxMention || ''"
+            data-testid="confirm-option-checkbox">
+          </app-checkbox>
+          @if (optionChecked && data.optionCheckboxWarning) {
+            <p class="warning-text option-warning-text" data-testid="confirm-option-warning">
+              <i class="fi fi-rr-exclamation"></i>
+              {{ data.optionCheckboxWarning }}
+            </p>
+          }
+        </div>
+      }
+
       @if (data.acknowledgeText) {
         <app-checkbox [checked]="compris" (checkedChange)="compris = $event"
                       [label]="data.acknowledgeText" data-testid="confirm-acknowledge"></app-checkbox>
@@ -105,17 +137,28 @@ export interface ConfirmDialogData {
 export class ConfirmDialogComponent {
   /** Case « J'ai compris » cochée (`acknowledgeText`). */
   compris = false;
+  /** Case optionnelle cochée (`optionCheckboxLabel`). */
+  optionChecked = false;
 
   constructor(
     public dialogRef: MatDialogRef<ConfirmDialogComponent>,
     @Inject(MAT_DIALOG_DATA) public data: ConfirmDialogData
-  ) {}
+  ) {
+    this.optionChecked = !!data.optionCheckboxDefault;
+  }
 
   onCancel(): void {
     this.dialogRef.close(false);
   }
 
   onConfirm(): void {
+    if (this.data.optionCheckboxLabel) {
+      this.dialogRef.close({
+        confirmed: true,
+        optionChecked: this.optionChecked,
+      } satisfies ConfirmDialogOptionResult);
+      return;
+    }
     this.dialogRef.close(true);
   }
 }

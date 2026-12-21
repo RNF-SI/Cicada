@@ -110,21 +110,74 @@ export interface DockerLocalImage {
 }
 
 /**
- * Charge utile d'installation d'un module Docker local.
+ * Charge utile d'installation d'un module Docker (locale ou 1-clic GHCR).
  */
 export interface DockerInstallModuleRequest {
   image_source: ModuleImageSource;
   image_ref: string;
+  code?: string;
+  name?: string;
+  description?: string;
+  icon?: string;
+  color?: Exclude<TileColor, 'pale-green'>;
+  container_port?: number;
+  module_version?: string;
+  requires_access?: boolean;
+  access_mode?: ModuleAccessMode;
+  auto_start?: boolean;
+}
+
+export interface CatalogCategory {
+  id: string;
+  label: string;
+}
+
+export interface CatalogArchive {
+  name: string;
+  url: string;
+  sha256_url?: string;
+  size_bytes?: number | null;
+}
+
+export interface CatalogModule {
   code: string;
   name: string;
-  description?: string;
+  description: string;
+  version: string;
+  published_at?: string | null;
+  official: boolean;
+  category: string;
+  category_label: string;
+  maintainer: string;
+  license: string;
+  min_cicada_version: string;
+  highlights?: string[];
+  repository_url: string;
+  release_url: string;
+  image_ref: string;
+  archive?: CatalogArchive | null;
   icon: string;
   color: Exclude<TileColor, 'pale-green'>;
-  container_port: number;
-  module_version?: string;
+  port: number;
   requires_access: boolean;
-  access_mode?: ModuleAccessMode;
-  auto_start: boolean;
+  access_mode: ModuleAccessMode;
+  database: string;
+  storage: string;
+  memory: string;
+  cpus: string;
+  installed: boolean;
+  installed_module_id: number | null;
+  installed_version: string;
+  installed_image_ref: string;
+  update_available: boolean;
+}
+
+export interface ModuleCatalogResponse {
+  enabled: boolean;
+  catalog_url: string;
+  generated_at?: string | null;
+  categories: CatalogCategory[];
+  modules: CatalogModule[];
 }
 
 /**

@@ -42,247 +42,487 @@
     }
   </div>
 
-  <!-- Contenu de l'onglet actif -->
-  @if (selectedSource() === 'url' || selectedSource() === 'ghcr') {
+  <!-- Onglet 3 : Registre personnalisé / URL (Bientôt) -->
+  @if (selectedSource() === 'url') {
     <div
       class="source-panel"
       role="tabpanel"
-      [id]="'source-panel-' + selectedSource()"
-      [attr.aria-labelledby]="'source-tab-' + selectedSource()"
+      id="source-panel-url"
+      aria-labelledby="source-tab-url"
     >
       <div class="info-block">
         <div class="info-block-icon"></div>
         <div class="info-block-content">
           <p class="info-block-content-title">
-            {{ (selectedSource() === 'ghcr' ? 'admin.modules.docker.sources.ghcrComingSoonTitle' : 'admin.modules.docker.sources.urlComingSoonTitle') | translate }}
+            {{ 'admin.modules.docker.sources.urlComingSoonTitle' | translate }}
           </p>
           <p class="info-block-content-text">
-            {{ (selectedSource() === 'ghcr' ? 'admin.modules.docker.sources.ghcrComingSoonText' : 'admin.modules.docker.sources.urlComingSoonText') | translate }}
+            {{ 'admin.modules.docker.sources.urlComingSoonText' | translate }}
           </p>
         </div>
       </div>
     </div>
-  } @else {
+  } @else if (selectedSource() === 'ghcr') {
+    <!-- Onglet 1 (par défaut) : Catalogue officiel CICADA (GHCR) -->
     <div
       class="source-panel"
       role="tabpanel"
-      [id]="'source-panel-' + selectedSource()"
-      [attr.aria-labelledby]="'source-tab-' + selectedSource()"
+      id="source-panel-ghcr"
+      aria-labelledby="source-tab-ghcr"
     >
-      <!-- Onglet 1 : Images locales détectées -->
-      @if (selectedSource() === 'local') {
-        <div class="detected-images">
-          <h3 class="subsection-title">{{ 'admin.modules.docker.detectedTitle' | translate }}</h3>
-          @if (localImages.length === 0) {
-            <div class="info-block">
-              <div class="info-block-icon"></div>
-              <div class="info-block-content">
-                <p class="info-block-content-text">{{ 'admin.modules.docker.detectedEmpty' | translate }}</p>
-              </div>
-            </div>
-          } @else {
-            <div class="detected-images__grid">
-              @for (img of localImages; track img.image_ref) {
-                <div
-                  class="detected-image-tile"
-                  [class.detected-image-tile--selected]="imageRef === img.image_ref"
-                >
-                  <div class="detected-image-tile__main">
-                    <span class="detected-image-tile__icon">
-                      <i class="fi" [class]="img.icon" aria-hidden="true"></i>
-                    </span>
-                    <div class="detected-image-tile__info">
-                      <strong>{{ img.name }}</strong>
-                      <span class="text-mention"><code>{{ img.image_ref }}</code> · v{{ img.version }}</span>
-                      @if (img.description) {
-                        <p class="text-small detected-image-tile__desc">{{ img.description }}</p>
-                      }
-                    </div>
-                  </div>
-                  <div class="detected-image-tile__actions">
-                    @if (estDejaInstalle(img.code)) {
-                      <app-tag
-                        variant="success"
-                        icon="fi-rr-check"
-                        size="sm"
-                        [label]="'admin.modules.docker.alreadyInstalled' | translate">
-                      </app-tag>
-                    } @else if (imageRef === img.image_ref) {
-                      <app-tag
-                        variant="primary"
-                        icon="fi-rr-check"
-                        size="sm"
-                        [label]="'admin.modules.docker.selectedImage' | translate">
-                      </app-tag>
-                    } @else {
-                      <button
-                        mat-stroked-button
-                        class="btn-sm"
-                        type="button"
-                        (click)="selectionnerImageDetectee(img)">
-                        {{ 'admin.modules.docker.useImage' | translate }}
-                      </button>
-                    }
-                  </div>
-                </div>
-              }
-            </div>
+      <div class="catalog-toolbar">
+        <div class="catalog-search">
+          <i class="fi fi-rr-search catalog-search__icon" aria-hidden="true"></i>
+          <input
+            type="search"
+            class="catalog-search__input"
+            [ngModel]="catalogSearch()"
+            (ngModelChange)="onCatalogSearchChange($event)"
+            [placeholder]="'admin.modules.docker.catalog.searchPlaceholder' | translate"
+            [attr.aria-label]="'admin.modules.docker.catalog.searchPlaceholder' | translate"
+          />
+        </div>
+
+        <div class="catalog-toolbar__actions">
+          <a
+            mat-button
+            class="btn-sm"
+            [href]="publicCatalogPageUrl"
+            target="_blank"
+            rel="noopener noreferrer">
+            <i class="fi fi-rr-arrow-up-right-from-square" aria-hidden="true"></i>
+            {{ 'admin.modules.docker.catalog.openPublicPage' | translate }}
+          </a>
+          <button
+            mat-stroked-button
+            type="button"
+            class="btn-sm"
+            (click)="chargerCatalogue(true)"
+            [disabled]="catalogLoading() || !!busyCatalogCode()">
+            <i class="fi fi-rr-refresh" aria-hidden="true"></i>
+            {{ 'admin.modules.docker.catalog.refresh' | translate }}
+          </button>
+        </div>
+      </div>
+
+      @if (activeCategories().length > 1) {
+        <div class="catalog-categories" role="group">
+          <button
+            type="button"
+            class="catalog-pill"
+            [class.catalog-pill--active]="catalogCategory() === 'all'"
+            (click)="choisirCategorieCatalogue('all')">
+            {{ 'admin.modules.docker.catalog.allCategories' | translate }}
+          </button>
+          @for (cat of activeCategories(); track cat.id) {
+            <button
+              type="button"
+              class="catalog-pill"
+              [class.catalog-pill--active]="catalogCategory() === cat.id"
+              (click)="choisirCategorieCatalogue(cat.id)">
+              {{ cat.label }}
+            </button>
           }
         </div>
       }
 
-      <!-- Onglet 2 : Note GHCR -->
-      @if (selectedSource() === 'ghcr') {
+      @if (catalogActionError()) {
+        <div class="info-block info-block-error mb-md">
+          <div class="info-block-icon"></div>
+          <div class="info-block-content">
+            <p class="info-block-content-text">{{ catalogActionError() }}</p>
+          </div>
+        </div>
+      }
+
+      @if (catalogLoading()) {
+        <div class="catalog-loading">
+          <mat-spinner diameter="28"></mat-spinner>
+          <span class="text-mention">{{ 'admin.modules.docker.catalog.loading' | translate }}</span>
+        </div>
+      } @else if (!catalogEnabled()) {
+        <div class="info-block mb-lg">
+          <div class="info-block-icon"></div>
+          <div class="info-block-content">
+            <p class="info-block-content-title">{{ 'admin.modules.docker.catalog.disabledTitle' | translate }}</p>
+            <p class="info-block-content-text">{{ 'admin.modules.docker.catalog.disabledText' | translate }}</p>
+          </div>
+        </div>
+      } @else if (catalogError()) {
+        <div class="info-block info-block-warning mb-lg">
+          <div class="info-block-icon"></div>
+          <div class="info-block-content">
+            <p class="info-block-content-title">{{ 'admin.modules.docker.catalog.errorTitle' | translate }}</p>
+            <p class="info-block-content-text">{{ catalogError() }}</p>
+          </div>
+        </div>
+      } @else if (filteredCatalogModules().length === 0) {
         <div class="info-block mb-lg">
           <div class="info-block-icon"></div>
           <div class="info-block-content">
             <p class="info-block-content-text">
-              {{ 'admin.modules.docker.sources.ghcrNotice' | translate }}
+              {{ (catalogModules().length === 0 ? 'admin.modules.docker.catalog.empty' : 'admin.modules.docker.catalog.emptySearch') | translate }}
             </p>
+          </div>
+        </div>
+      } @else {
+        <div class="catalog-grid">
+          @for (mod of filteredCatalogModules(); track mod.code) {
+            <article class="catalog-card">
+              <div class="catalog-card__head">
+                <span class="catalog-card__icon" [attr.data-color]="mod.color">
+                  <i class="fi" [class]="mod.icon" aria-hidden="true"></i>
+                </span>
+                <div class="catalog-card__title-wrap">
+                  <div class="catalog-card__title-row">
+                    <strong class="catalog-card__title">{{ mod.name }}</strong>
+                    @if (mod.official) {
+                      <app-tag
+                        variant="success"
+                        icon="fi-rr-check"
+                        size="sm"
+                        [label]="'admin.modules.docker.catalog.official' | translate">
+                      </app-tag>
+                    }
+                    <app-tag variant="info" size="sm" [label]="'v' + mod.version"></app-tag>
+                  </div>
+                  <div class="text-mention catalog-card__meta">
+                    <code>{{ mod.code }}</code>
+                    @if (mod.category_label) {
+                      <span>· {{ mod.category_label }}</span>
+                    }
+                  </div>
+                </div>
+              </div>
+
+              @if (mod.description) {
+                <p class="text-small catalog-card__desc">{{ mod.description }}</p>
+              }
+
+              <details class="catalog-card__details">
+                <summary class="catalog-card__summary">
+                  <span>
+                    <i class="fi fi-rr-list-check" aria-hidden="true"></i>
+                    {{ 'admin.modules.docker.catalog.detailsToggle' | translate }}
+                  </span>
+                  <i class="fi fi-rr-angle-small-down catalog-card__chevron" aria-hidden="true"></i>
+                </summary>
+                <div class="catalog-card__details-body">
+                  @if (mod.highlights && mod.highlights.length > 0) {
+                    <ul class="catalog-card__highlights">
+                      @for (pt of mod.highlights; track pt) {
+                        <li>{{ pt }}</li>
+                      }
+                    </ul>
+                  }
+                  <div class="catalog-card__tags">
+                    @if (mod.database === 'postgres') {
+                      <app-tag
+                        variant="info"
+                        size="sm"
+                        [label]="'admin.modules.docker.catalog.postgresBadge' | translate">
+                      </app-tag>
+                    }
+                    @if (mod.storage === 'volume') {
+                      <app-tag
+                        variant="warning"
+                        size="sm"
+                        [label]="'admin.modules.docker.catalog.volumeBadge' | translate">
+                      </app-tag>
+                    }
+                    @if (mod.requires_access) {
+                      <app-tag
+                        variant="warning"
+                        size="sm"
+                        [label]="(mod.access_mode === 'resource' ? 'admin.modules.docker.catalog.accessResourceBadge' : 'admin.modules.docker.catalog.accessModuleBadge') | translate">
+                      </app-tag>
+                    }
+                    <app-tag variant="muted" size="sm" [label]="mod.memory + ' · ' + mod.cpus + ' vCPU'"></app-tag>
+                  </div>
+                  @if (mod.maintainer) {
+                    <p class="text-mention catalog-card__maintainer">{{ mod.maintainer }}</p>
+                  }
+                </div>
+              </details>
+
+              <div class="catalog-card__footer">
+                @if (estInstalleCatalogue(mod) && mod.update_available && mod.installed_module_id) {
+                  <app-tag
+                    variant="muted"
+                    size="sm"
+                    [label]="'admin.modules.docker.catalog.installedVersion' | translate:{ version: mod.installed_version || '?' }">
+                  </app-tag>
+                  <button
+                    mat-flat-button
+                    color="primary"
+                    type="button"
+                    class="btn-sm"
+                    (click)="mettreAJourDepuisCatalogue(mod)"
+                    [disabled]="!!busyCatalogCode() || installing() || !dockerStatus?.available">
+                    <i class="fi fi-rr-refresh" aria-hidden="true"></i>
+                    @if (busyCatalogCode() === mod.code) {
+                      {{ 'admin.modules.docker.catalog.updatingBtn' | translate }}
+                    } @else {
+                      {{ 'admin.modules.docker.catalog.updateBtn' | translate:{ version: mod.version } }}
+                    }
+                  </button>
+                } @else if (estInstalleCatalogue(mod)) {
+                  <app-tag
+                    variant="success"
+                    icon="fi-rr-check"
+                    size="sm"
+                    [label]="'admin.modules.docker.alreadyInstalled' | translate">
+                  </app-tag>
+                } @else {
+                  <button
+                    mat-flat-button
+                    color="primary"
+                    type="button"
+                    class="btn-sm catalog-card__install-btn"
+                    (click)="installerDepuisCatalogue(mod)"
+                    [disabled]="!!busyCatalogCode() || installing() || !dockerStatus?.available">
+                    <i class="fi fi-rr-download" aria-hidden="true"></i>
+                    @if (busyCatalogCode() === mod.code) {
+                      {{ 'admin.modules.docker.catalog.downloadingBtn' | translate }}
+                    } @else {
+                      {{ 'admin.modules.docker.catalog.downloadInstallBtn' | translate }}
+                    }
+                  </button>
+                }
+              </div>
+            </article>
+          }
+        </div>
+      }
+
+      <!-- Accordéon avancé : saisie manuelle d'une référence GHCR hors catalogue -->
+      <details class="advanced-accordion">
+        <summary class="advanced-accordion__summary">
+          <span>
+            <i class="fi fi-rr-settings-sliders" aria-hidden="true"></i>
+            {{ 'admin.modules.docker.catalog.advancedToggle' | translate }}
+          </span>
+          <i class="fi fi-rr-angle-small-down advanced-accordion__chevron" aria-hidden="true"></i>
+        </summary>
+        <div class="advanced-accordion__body">
+          <p class="text-mention mb-md">
+            {{ 'admin.modules.docker.sources.ghcrNotice' | translate }}
+          </p>
+          <ng-container *ngTemplateOutlet="manualInstallForm"></ng-container>
+        </div>
+      </details>
+    </div>
+  } @else {
+    <!-- Onglet 2 : Images locales détectées (hors-ligne / développement) -->
+    <div
+      class="source-panel"
+      role="tabpanel"
+      id="source-panel-local"
+      aria-labelledby="source-tab-local"
+    >
+      <div class="detected-images">
+        <h3 class="subsection-title">{{ 'admin.modules.docker.detectedTitle' | translate }}</h3>
+        @if (localImages.length === 0) {
+          <div class="info-block">
+            <div class="info-block-icon"></div>
+            <div class="info-block-content">
+              <p class="info-block-content-text">{{ 'admin.modules.docker.detectedEmpty' | translate }}</p>
+            </div>
+          </div>
+        } @else {
+          <div class="detected-images__grid">
+            @for (img of localImages; track img.image_ref) {
+              <div
+                class="detected-image-tile"
+                [class.detected-image-tile--selected]="imageRef === img.image_ref"
+              >
+                <div class="detected-image-tile__main">
+                  <span class="detected-image-tile__icon">
+                    <i class="fi" [class]="img.icon" aria-hidden="true"></i>
+                  </span>
+                  <div class="detected-image-tile__info">
+                    <strong>{{ img.name }}</strong>
+                    <span class="text-mention"><code>{{ img.image_ref }}</code> · v{{ img.version }}</span>
+                    @if (img.description) {
+                      <p class="text-small detected-image-tile__desc">{{ img.description }}</p>
+                    }
+                  </div>
+                </div>
+                <div class="detected-image-tile__actions">
+                  @if (estDejaInstalle(img.code)) {
+                    <app-tag
+                      variant="success"
+                      icon="fi-rr-check"
+                      size="sm"
+                      [label]="'admin.modules.docker.alreadyInstalled' | translate">
+                    </app-tag>
+                  } @else if (imageRef === img.image_ref) {
+                    <app-tag
+                      variant="primary"
+                      icon="fi-rr-check"
+                      size="sm"
+                      [label]="'admin.modules.docker.selectedImage' | translate">
+                    </app-tag>
+                  } @else {
+                    <button
+                      mat-stroked-button
+                      class="btn-sm"
+                      type="button"
+                      (click)="selectionnerImageDetectee(img)">
+                      {{ 'admin.modules.docker.useImage' | translate }}
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <ng-container *ngTemplateOutlet="manualInstallForm"></ng-container>
+    </div>
+  }
+
+  <!-- Gabarit partagé : formulaire d'inspection et de configuration manuelle -->
+  <ng-template #manualInstallForm>
+    <form class="install-form" (ngSubmit)="installerModule()">
+      <div class="inspect-row">
+        <app-form-field
+          [label]="(selectedSource() === 'ghcr' ? 'admin.modules.docker.ghcrRefLabel' : 'admin.modules.docker.imageRefLabel') | translate"
+          [helpText]="(selectedSource() === 'ghcr' ? 'admin.modules.docker.ghcrRefHelp' : 'admin.modules.docker.imageRefHelp') | translate"
+          [required]="true">
+          <input
+            type="text"
+            name="imageRef"
+            [(ngModel)]="imageRef"
+            [placeholder]="(selectedSource() === 'ghcr' ? 'admin.modules.docker.ghcrRefPlaceholder' : 'admin.modules.docker.imageRefPlaceholder') | translate"
+          />
+        </app-form-field>
+        <button
+          mat-stroked-button
+          type="button"
+          class="inspect-row__btn"
+          (click)="inspecterImage()"
+          [disabled]="!imageRef.trim() || inspecting() || !dockerStatus?.available">
+          <i class="fi" [class]="selectedSource() === 'ghcr' ? 'fi-rr-download' : 'fi-rr-search'" aria-hidden="true"></i>
+          @if (inspecting()) {
+            {{ (selectedSource() === 'ghcr' ? 'admin.modules.docker.pullingBtn' : 'admin.modules.docker.inspectingBtn') | translate }}
+          } @else {
+            {{ (selectedSource() === 'ghcr' ? 'admin.modules.docker.pullInspectBtn' : 'admin.modules.docker.inspectBtn') | translate }}
+          }
+        </button>
+      </div>
+
+      <div class="config-divider">
+        <h3 class="subsection-title">{{ 'admin.modules.docker.configSectionTitle' | translate }}</h3>
+      </div>
+
+      <div class="form-row-aligned">
+        <app-form-field
+          [label]="'admin.modules.docker.nameLabel' | translate"
+          [required]="true">
+          <input type="text" name="name" [(ngModel)]="name" placeholder="Zonages réglementaires" />
+        </app-form-field>
+
+        <app-form-field
+          [label]="'admin.modules.docker.codeLabel' | translate"
+          [helpText]="'admin.modules.docker.codeHelp' | translate"
+          [required]="true">
+          <input type="text" name="code" [(ngModel)]="code" placeholder="zonages_reglementaires" />
+        </app-form-field>
+      </div>
+
+      <app-form-field [label]="'admin.modules.docker.descriptionLabel' | translate">
+        <textarea name="description" rows="2" [(ngModel)]="description"></textarea>
+      </app-form-field>
+
+      <div class="form-row-aligned">
+        <app-form-field [label]="'admin.modules.docker.portLabel' | translate" [required]="true">
+          <input type="number" name="containerPort" [(ngModel)]="containerPort" min="1" max="65535" />
+        </app-form-field>
+
+        <app-form-field [label]="'admin.modules.docker.versionLabel' | translate">
+          <input type="text" name="moduleVersion" [(ngModel)]="moduleVersion" />
+        </app-form-field>
+
+        <app-form-field [label]="'admin.modules.docker.iconLabel' | translate">
+          <div class="icon-select-wrapper">
+            <span class="icon-select-preview" aria-hidden="true">
+              <i class="fi" [class]="icon"></i>
+            </span>
+            <select name="icon" [(ngModel)]="icon">
+              @for (ic of iconOptions; track ic) {
+                <option [value]="ic">{{ ic }}</option>
+              }
+            </select>
+          </div>
+        </app-form-field>
+
+        <app-form-field [label]="'admin.modules.docker.colorLabel' | translate">
+          <select name="color" [(ngModel)]="color">
+            @for (col of colorOptions; track col.value) {
+              <option [value]="col.value">{{ col.labelKey | translate }}</option>
+            }
+          </select>
+        </app-form-field>
+      </div>
+
+      <div class="install-form__options">
+        <app-checkbox
+          [(checked)]="requiresAccess"
+          [label]="'admin.modules.docker.requiresAccessLabel' | translate"
+          [mention]="'admin.modules.docker.requiresAccessMention' | translate">
+        </app-checkbox>
+
+        @if (requiresAccess) {
+          <app-form-field
+            [label]="'admin.modules.docker.accessModeLabel' | translate"
+            [helpText]="'admin.modules.docker.accessModeHelp' | translate">
+            <select name="accessMode" [(ngModel)]="accessMode">
+              <option value="module">{{ 'admin.modules.docker.accessModes.module' | translate }}</option>
+              <option value="resource">{{ 'admin.modules.docker.accessModes.resource' | translate }}</option>
+            </select>
+          </app-form-field>
+        }
+
+        <app-checkbox
+          [(checked)]="autoStart"
+          [label]="'admin.modules.docker.autoStartLabel' | translate">
+        </app-checkbox>
+      </div>
+
+      @if (formError()) {
+        <div class="info-block info-block-error mb-md">
+          <div class="info-block-icon"></div>
+          <div class="info-block-content">
+            <p class="info-block-content-text">{{ formError() }}</p>
           </div>
         </div>
       }
 
-      <!-- Formulaire d'inspection et de configuration -->
-      <form class="install-form" (ngSubmit)="installerModule()">
-        <div class="inspect-row">
-          <app-form-field
-            [label]="(selectedSource() === 'ghcr' ? 'admin.modules.docker.ghcrRefLabel' : 'admin.modules.docker.imageRefLabel') | translate"
-            [helpText]="(selectedSource() === 'ghcr' ? 'admin.modules.docker.ghcrRefHelp' : 'admin.modules.docker.imageRefHelp') | translate"
-            [required]="true">
-            <input
-              type="text"
-              name="imageRef"
-              [(ngModel)]="imageRef"
-              [placeholder]="(selectedSource() === 'ghcr' ? 'admin.modules.docker.ghcrRefPlaceholder' : 'admin.modules.docker.imageRefPlaceholder') | translate"
-            />
-          </app-form-field>
+      <div class="install-form__footer">
+        @if (formulaireModifie()) {
           <button
-            mat-stroked-button
+            mat-button
             type="button"
-            class="inspect-row__btn"
-            (click)="inspecterImage()"
-            [disabled]="!imageRef.trim() || inspecting() || !dockerStatus?.available">
-            <i class="fi" [class]="selectedSource() === 'ghcr' ? 'fi-rr-download' : 'fi-rr-search'" aria-hidden="true"></i>
-            @if (inspecting()) {
-              {{ (selectedSource() === 'ghcr' ? 'admin.modules.docker.pullingBtn' : 'admin.modules.docker.inspectingBtn') | translate }}
-            } @else {
-              {{ (selectedSource() === 'ghcr' ? 'admin.modules.docker.pullInspectBtn' : 'admin.modules.docker.inspectBtn') | translate }}
-            }
+            (click)="reinitialiserFormulaire()"
+            [disabled]="installing()">
+            {{ 'admin.modules.docker.resetBtn' | translate }}
           </button>
-        </div>
-
-        <div class="config-divider">
-          <h3 class="subsection-title">{{ 'admin.modules.docker.configSectionTitle' | translate }}</h3>
-        </div>
-
-        <div class="form-row-aligned">
-          <app-form-field
-            [label]="'admin.modules.docker.nameLabel' | translate"
-            [required]="true">
-            <input type="text" name="name" [(ngModel)]="name" placeholder="Zonages réglementaires" />
-          </app-form-field>
-
-          <app-form-field
-            [label]="'admin.modules.docker.codeLabel' | translate"
-            [helpText]="'admin.modules.docker.codeHelp' | translate"
-            [required]="true">
-            <input type="text" name="code" [(ngModel)]="code" placeholder="zonages_reglementaires" />
-          </app-form-field>
-        </div>
-
-        <app-form-field [label]="'admin.modules.docker.descriptionLabel' | translate">
-          <textarea name="description" rows="2" [(ngModel)]="description"></textarea>
-        </app-form-field>
-
-        <div class="form-row-aligned">
-          <app-form-field [label]="'admin.modules.docker.portLabel' | translate" [required]="true">
-            <input type="number" name="containerPort" [(ngModel)]="containerPort" min="1" max="65535" />
-          </app-form-field>
-
-          <app-form-field [label]="'admin.modules.docker.versionLabel' | translate">
-            <input type="text" name="moduleVersion" [(ngModel)]="moduleVersion" />
-          </app-form-field>
-
-          <app-form-field [label]="'admin.modules.docker.iconLabel' | translate">
-            <div class="icon-select-wrapper">
-              <span class="icon-select-preview" aria-hidden="true">
-                <i class="fi" [class]="icon"></i>
-              </span>
-              <select name="icon" [(ngModel)]="icon">
-                @for (ic of iconOptions; track ic) {
-                  <option [value]="ic">{{ ic }}</option>
-                }
-              </select>
-            </div>
-          </app-form-field>
-
-          <app-form-field [label]="'admin.modules.docker.colorLabel' | translate">
-            <select name="color" [(ngModel)]="color">
-              @for (col of colorOptions; track col.value) {
-                <option [value]="col.value">{{ col.labelKey | translate }}</option>
-              }
-            </select>
-          </app-form-field>
-        </div>
-
-        <div class="install-form__options">
-          <app-checkbox
-            [(checked)]="requiresAccess"
-            [label]="'admin.modules.docker.requiresAccessLabel' | translate"
-            [mention]="'admin.modules.docker.requiresAccessMention' | translate">
-          </app-checkbox>
-
-          @if (requiresAccess) {
-            <app-form-field
-              [label]="'admin.modules.docker.accessModeLabel' | translate"
-              [helpText]="'admin.modules.docker.accessModeHelp' | translate">
-              <select name="accessMode" [(ngModel)]="accessMode">
-                <option value="module">{{ 'admin.modules.docker.accessModes.module' | translate }}</option>
-                <option value="resource">{{ 'admin.modules.docker.accessModes.resource' | translate }}</option>
-              </select>
-            </app-form-field>
-          }
-
-          <app-checkbox
-            [(checked)]="autoStart"
-            [label]="'admin.modules.docker.autoStartLabel' | translate">
-          </app-checkbox>
-        </div>
-
-        @if (formError()) {
-          <div class="info-block info-block-error mb-md">
-            <div class="info-block-icon"></div>
-            <div class="info-block-content">
-              <p class="info-block-content-text">{{ formError() }}</p>
-            </div>
-          </div>
         }
-
-        <div class="install-form__footer">
-          @if (formulaireModifie()) {
-            <button
-              mat-button
-              type="button"
-              (click)="reinitialiserFormulaire()"
-              [disabled]="installing()">
-              {{ 'admin.modules.docker.resetBtn' | translate }}
-            </button>
+        <button
+          mat-flat-button
+          color="primary"
+          type="submit"
+          [disabled]="!formulaireValide() || installing()">
+          <i class="fi fi-rr-plus" aria-hidden="true"></i>
+          @if (installing()) {
+            {{ 'admin.modules.docker.installingBtn' | translate }}
+          } @else {
+            {{ (selectedSource() === 'ghcr' ? 'admin.modules.docker.installGhcrBtn' : 'admin.modules.docker.installBtn') | translate }}
           }
-          <button
-            mat-flat-button
-            color="primary"
-            type="submit"
-            [disabled]="!formulaireValide() || installing()">
-            <i class="fi fi-rr-plus" aria-hidden="true"></i>
-            @if (installing()) {
-              {{ 'admin.modules.docker.installingBtn' | translate }}
-            } @else {
-              {{ (selectedSource() === 'ghcr' ? 'admin.modules.docker.installGhcrBtn' : 'admin.modules.docker.installBtn') | translate }}
-            }
-          </button>
-        </div>
-      </form>
-    </div>
-  }
+        </button>
+      </div>
+    </form>
+  </ng-template>
 </div>

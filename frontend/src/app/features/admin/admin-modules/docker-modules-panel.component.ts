@@ -2,17 +2,24 @@ import {
   Component,
   EventEmitter,
   Input,
+  OnInit,
   Output,
+  computed,
   inject,
   signal,
   ChangeDetectionStrategy,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import {
+  CatalogCategory,
+  CatalogModule,
   DockerInstallModuleRequest,
   DockerLocalImage,
   DockerStatus,
@@ -23,6 +30,7 @@ import {
 } from '../../../core/models/module.model';
 import { ModuleService } from '../../../core/services/module.service';
 import { CheckboxComponent } from '../../../shared/components/checkbox/checkbox.component';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
 import { TagComponent } from '../../../shared/components/tag/tag.component';
 import { messageErreur } from '../../../shared/utils/erreur-api';
@@ -41,8 +49,11 @@ interface SourceTab {
   selector: 'app-docker-modules-panel',
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     FormsModule,
     MatButtonModule,
+    MatDialogModule,
+    MatProgressSpinnerModule,
     MatSnackBarModule,
     TranslateModule,
     TagComponent,
@@ -53,30 +64,33 @@ interface SourceTab {
   styleUrl: './docker-modules-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
 })
-export class DockerModulesPanelComponent {
+export class DockerModulesPanelComponent implements OnInit {
   private readonly moduleService = inject(ModuleService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly translate = inject(TranslateService);
+  private readonly dialog = inject(MatDialog);
 
   @Input() dockerStatus: DockerStatus | null = null;
   @Input() localImages: DockerLocalImage[] = [];
   @Input() installedCodes: ReadonlySet<string> = new Set<string>();
 
   @Output() moduleInstalled = new EventEmitter<Module>();
+  @Output() moduleUpdated = new EventEmitter<Module>();
+
+  readonly publicCatalogPageUrl = 'https://rnf-si.github.io/cicada-catalogue-modules/';
 
   readonly sourceTabs: SourceTab[] = [
+    {
+      id: 'ghcr',
+      icon: 'fi-rr-apps',
+      labelKey: 'admin.modules.docker.sources.ghcr',
+      descKey: 'admin.modules.docker.sources.ghcrDesc',
+    },
     {
       id: 'local',
       icon: 'fi-rr-box',
       labelKey: 'admin.modules.docker.sources.local',
       descKey: 'admin.modules.docker.sources.localDesc',
-    },
-    {
-      id: 'ghcr',
-      icon: 'fi-rr-globe',
-      labelKey: 'admin.modules.docker.sources.ghcr',
-      descKey: 'admin.modules.docker.sources.ghcrDesc',
-      comingSoon: true,
     },
     {
       id: 'url',
@@ -87,10 +101,48 @@ export class DockerModulesPanelComponent {
     },
   ];
 
-  readonly selectedSource = signal<ModuleImageSource>('local');
+  // Onglet Catalogue (GHCR) actif par défaut
+  readonly selectedSource = signal<ModuleImageSource>('ghcr');
   readonly inspecting = signal(false);
   readonly installing = signal(false);
   readonly formError = signal<string | null>(null);
+
+  // État du catalogue distant (GitHub Pages -> GHCR)
+  readonly catalogLoading = signal(false);
+  readonly catalogEnabled = signal(true);
+  readonly catalogError = signal<string | null>(null);
+  readonly catalogModules = signal<CatalogModule[]>([]);
+  readonly catalogCategories = signal<CatalogCategory[]>([]);
+  readonly catalogSearch = signal('');
+  readonly catalogCategory = signal('all');
+  readonly busyCatalogCode = signal<string | null>(null);
+  readonly catalogActionError = signal<string | null>(null);
+
+  readonly activeCategories = computed(() => {
+    const used = new Set(this.catalogModules().map((m) => m.category));
+    return this.catalogCategories().filter((c) => used.has(c.id));
+  });
+
+  readonly filteredCatalogModules = computed(() => {
+    const q = this.catalogSearch().trim().toLowerCase();
+    const cat = this.catalogCategory();
+    return this.catalogModules().filter((mod) => {
+      if (cat !== 'all' && mod.category !== cat) return false;
+      if (!q) return true;
+      const haystack = [
+        mod.name,
+        mod.code,
+        mod.description,
+        mod.category_label,
+        mod.maintainer,
+        ...(mod.highlights || []),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  });
 
   readonly colorOptions: { value: TileColorOption; labelKey: string }[] = [
     { value: 'primary', labelKey: 'admin.modules.docker.colors.primary' },
@@ -110,7 +162,7 @@ export class DockerModulesPanelComponent {
     'fi-rr-settings',
   ];
 
-  // Champs du formulaire d'installation
+  // Champs du formulaire d'installation (image locale ou référence GHCR avancée)
   imageRef = '';
   code = '';
   name = '';
@@ -123,15 +175,155 @@ export class DockerModulesPanelComponent {
   accessMode: ModuleAccessMode = 'module';
   autoStart = true;
 
+  ngOnInit(): void {
+    this.chargerCatalogue(false);
+  }
+
   choisirSource(source: ModuleImageSource): void {
     if (this.selectedSource() === source) return;
     this.selectedSource.set(source);
     this.imageRef = '';
     this.formError.set(null);
+    this.catalogActionError.set(null);
+    if (source === 'ghcr' && this.catalogModules().length === 0 && !this.catalogLoading()) {
+      this.chargerCatalogue(false);
+    }
+  }
+
+  chargerCatalogue(refresh = false): void {
+    this.catalogLoading.set(true);
+    this.catalogError.set(null);
+    this.moduleService.getModuleCatalog(refresh).subscribe({
+      next: (res) => {
+        this.catalogEnabled.set(res.enabled);
+        this.catalogCategories.set(res.categories || []);
+        this.catalogModules.set(res.modules || []);
+        this.catalogLoading.set(false);
+      },
+      error: (err) => {
+        this.catalogLoading.set(false);
+        this.catalogError.set(
+          messageErreur(err, this.translate.instant('admin.modules.docker.catalog.errorDefault'))
+        );
+      },
+    });
+  }
+
+  onCatalogSearchChange(val: string): void {
+    this.catalogSearch.set(val);
+  }
+
+  choisirCategorieCatalogue(catId: string): void {
+    this.catalogCategory.set(catId);
   }
 
   estDejaInstalle(code: string): boolean {
     return this.installedCodes.has(code);
+  }
+
+  estInstalleCatalogue(mod: CatalogModule): boolean {
+    return mod.installed || this.installedCodes.has(mod.code);
+  }
+
+  installerDepuisCatalogue(mod: CatalogModule): void {
+    if (this.busyCatalogCode() || this.installing() || !this.dockerStatus?.available) {
+      return;
+    }
+    this.busyCatalogCode.set(mod.code);
+    this.catalogActionError.set(null);
+
+    this.moduleService
+      .installDockerModule({
+        image_source: 'ghcr',
+        image_ref: mod.image_ref,
+        auto_start: true,
+      })
+      .subscribe({
+        next: (created) => {
+          this.busyCatalogCode.set(null);
+          this.snackBar.open(
+            this.translate.instant('admin.modules.docker.messages.installSuccess', {
+              name: created.name,
+            }),
+            '',
+            { duration: 3500 }
+          );
+          this.chargerCatalogue(false);
+          this.moduleService.refreshAccessibleModules();
+          this.moduleInstalled.emit(created);
+        },
+        error: (err) => {
+          this.busyCatalogCode.set(null);
+          const msg = messageErreur(
+            err,
+            this.translate.instant('admin.modules.docker.messages.installError')
+          );
+          this.catalogActionError.set(msg);
+          this.snackBar.open(msg, '', { duration: 4500 });
+        },
+      });
+  }
+
+  mettreAJourDepuisCatalogue(mod: CatalogModule): void {
+    if (
+      !mod.installed_module_id ||
+      this.busyCatalogCode() ||
+      this.installing() ||
+      !this.dockerStatus?.available
+    ) {
+      return;
+    }
+
+    const ref = this.dialog.open(ConfirmDialogComponent, {
+      width: '560px',
+      maxWidth: '95vw',
+      data: {
+        title: this.translate.instant('admin.modules.docker.updateConfirm.title'),
+        message: this.translate.instant('admin.modules.docker.updateConfirm.message', {
+          name: mod.name,
+          image: mod.image_ref,
+        }),
+        warningText: this.translate.instant('admin.modules.docker.updateConfirm.warning'),
+        confirmText: this.translate.instant('admin.modules.docker.updateConfirm.confirm'),
+      },
+    });
+
+    ref.afterClosed().subscribe((confirmed) => {
+      if (!confirmed || !mod.installed_module_id) return;
+      this.busyCatalogCode.set(mod.code);
+      this.catalogActionError.set(null);
+
+      this.moduleService
+        .updateDockerModule(mod.installed_module_id, {
+          image_ref: mod.image_ref,
+          pull: true,
+        })
+        .subscribe({
+          next: (updated) => {
+            this.busyCatalogCode.set(null);
+            this.snackBar.open(
+              this.translate.instant('admin.modules.docker.messages.updateSuccess', {
+                name: updated.name,
+                version: updated.module_version || mod.version,
+              }),
+              '',
+              { duration: 3500 }
+            );
+            this.chargerCatalogue(false);
+            this.moduleService.refreshAccessibleModules();
+            this.moduleUpdated.emit(updated);
+          },
+          error: (err) => {
+            this.busyCatalogCode.set(null);
+            const msg = messageErreur(
+              err,
+              this.translate.instant('admin.modules.docker.messages.updateError')
+            );
+            this.catalogActionError.set(msg);
+            this.snackBar.open(msg, '', { duration: 4500 });
+          },
+        });
+    });
   }
 
   selectionnerImageDetectee(img: DockerLocalImage): void {
@@ -179,7 +371,7 @@ export class DockerModulesPanelComponent {
   }
 
   formulaireValide(): boolean {
-    if (this.selectedSource() !== 'local') return false;
+    if (this.selectedSource() === 'url') return false;
     return Boolean(
       this.dockerStatus?.available &&
       this.imageRef.trim() &&
@@ -223,6 +415,7 @@ export class DockerModulesPanelComponent {
           { duration: 3500 }
         );
         this.reinitialiserFormulaire();
+        this.chargerCatalogue(false);
         this.moduleService.refreshAccessibleModules();
         this.moduleInstalled.emit(created);
       },

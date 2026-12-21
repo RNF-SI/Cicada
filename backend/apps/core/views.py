@@ -30,6 +30,7 @@ from apps.users.models import CorRoleSite, CorOgSite
 from .models import Module, ErrorLog, ActivityLog, Nomenclature, SiteConfiguration
 from .docker_modules import (
     DockerModuleError,
+    RE_CODE_MODULE,
     arreter_conteneur,
     demarrer_conteneur,
     desactiver_role_module_pg,
@@ -40,8 +41,11 @@ from .docker_modules import (
     mesurer_stockage_module,
     mettre_a_jour_conteneur,
     nom_conteneur_pour,
+    recuperer_catalogue_modules,
     supprimer_conteneur,
+    supprimer_schema_module_pg,
     telecharger_image,
+    version_est_plus_recente,
 )
 from .parametres import entier_borne
 from .serializers import (
@@ -52,6 +56,7 @@ from .serializers import (
     DockerLocalImageSerializer,
     DockerInspectRequestSerializer,
     DockerInstallModuleSerializer,
+    DockerCatalogResponseSerializer,
     DockerUpdateModuleSerializer,
     DockerLogsResponseSerializer,
     DockerStorageUsageSerializer,
@@ -331,7 +336,7 @@ class ModuleViewSet(viewsets.ModelViewSet):
 
     SUPER_ADMIN_ACTIONS = frozenset({
         'create', 'update', 'partial_update', 'destroy', 'all',
-        'docker_status', 'local_images', 'inspect_image', 'install_docker',
+        'docker_status', 'local_images', 'catalog', 'inspect_image', 'install_docker',
         'start', 'stop', 'uninstall', 'logs', 'storage', 'update_docker',
     })
 
@@ -381,6 +386,15 @@ class ModuleViewSet(viewsets.ModelViewSet):
                 visibility='system',
             )
 
+    @staticmethod
+    def _demande_suppression_bdd(request) -> bool:
+        val = request.query_params.get('drop_database')
+        if val is None and isinstance(getattr(request, 'data', None), dict):
+            val = request.data.get('drop_database')
+        if isinstance(val, bool):
+            return val
+        return str(val or '').strip().lower() in ('1', 'true', 'yes', 'oui')
+
     def destroy(self, request, *args, **kwargs):
         """
         DELETE /api/modules/{id}/ — Empêche de laisser un conteneur ou un rôle
@@ -388,23 +402,28 @@ class ModuleViewSet(viewsets.ModelViewSet):
         """
         module = self.get_object()
         if module.module_type == Module.MODULE_TYPE_DOCKER:
+            drop_db = self._demande_suppression_bdd(request)
             try:
                 supprimer_conteneur(module.container_name)
+                if drop_db:
+                    supprimer_schema_module_pg(module.code)
+                else:
+                    desactiver_role_module_pg(module.code)
             except DockerModuleError as exc:
                 return Response({'detail': exc.message}, status=exc.status_code)
             nom = module.name
             code = module.code
             mod_id = module.id
-            desactiver_role_module_pg(code)
             module.delete()
+            detail_bdd = 'base PostgreSQL supprimée' if drop_db else 'base PostgreSQL conservée'
             ActivityService.log_activity(
                 entity_type='instance',
                 entity_id=mod_id,
                 entity_name=nom,
                 action='delete',
                 actor=request.user,
-                description=f"Module Docker désinstallé : {nom} ({code})",
-                metadata={'module_code': code},
+                description=f"Module Docker désinstallé ({detail_bdd}) : {nom} ({code})",
+                metadata={'module_code': code, 'drop_database': drop_db},
                 visibility='system',
             )
             return Response(status=status.HTTP_204_NO_CONTENT)
@@ -577,6 +596,53 @@ class ModuleViewSet(viewsets.ModelViewSet):
 
     @extend_schema(
         tags=['modules'],
+        summary='Catalogue officiel des modules externes CICADA disponibles sur GHCR',
+        parameters=[
+            OpenApiParameter(
+                name='refresh',
+                type=OpenApiTypes.BOOL,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description='Force le rafraîchissement du cache du catalogue distant.',
+            ),
+        ],
+        responses={200: DockerCatalogResponseSerializer, 403: REPONSE_403},
+    )
+    @action(detail=False, methods=['get'], url_path='catalog')
+    def catalog(self, request):
+        """GET /api/modules/catalog/ — Retourne le catalogue distant filtré + état d'installation local."""
+        force_refresh = str(request.query_params.get('refresh', '')).strip().lower() in ('1', 'true', 'yes')
+        try:
+            brut = recuperer_catalogue_modules(force_refresh=force_refresh)
+        except DockerModuleError as exc:
+            return Response({'detail': exc.message}, status=exc.status_code)
+
+        installes = {m.code: m for m in Module.objects.all()}
+        enrichis = []
+        for item in brut.get('modules') or []:
+            mod_db = installes.get(item['code'])
+            est_docker_installe = bool(mod_db and mod_db.module_type == Module.MODULE_TYPE_DOCKER)
+            ver_installee = (mod_db.module_version or '') if mod_db else ''
+            enrichis.append({
+                **item,
+                'installed': mod_db is not None,
+                'installed_module_id': mod_db.id if est_docker_installe else None,
+                'installed_version': ver_installee,
+                'installed_image_ref': (mod_db.image_ref or '') if est_docker_installe else '',
+                'update_available': bool(
+                    est_docker_installe
+                    and version_est_plus_recente(item['version'], ver_installee)
+                ),
+            })
+
+        payload = {
+            **brut,
+            'modules': enrichis,
+        }
+        return Response(DockerCatalogResponseSerializer(payload).data)
+
+    @extend_schema(
+        tags=['modules'],
         summary='Inspecter une image Docker (locale ou téléchargée depuis GHCR)',
         request=DockerInspectRequestSerializer,
         responses={200: DockerLocalImageSerializer, 400: ERREUR_SERIALIZER, 404: REPONSE_404},
@@ -588,18 +654,16 @@ class ModuleViewSet(viewsets.ModelViewSet):
         ser.is_valid(raise_exception=True)
         try:
             if ser.validated_data.get('pull'):
-                return Response(
-                    {'detail': _("Le téléchargement depuis un registre distant (GHCR) n'est pas encore activé dans cette version.")},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            meta = inspecter_image_locale(ser.validated_data['image_ref'])
+                meta = telecharger_image(ser.validated_data['image_ref'])
+            else:
+                meta = inspecter_image_locale(ser.validated_data['image_ref'])
         except DockerModuleError as exc:
             return Response({'detail': exc.message}, status=exc.status_code)
         return Response(DockerLocalImageSerializer(meta).data)
 
     @extend_schema(
         tags=['modules'],
-        summary='Installer un module externe depuis une image Docker locale',
+        summary='Installer un module externe depuis une image Docker (locale ou GHCR)',
         request=DockerInstallModuleSerializer,
         responses={201: ModuleSerializer, 400: ERREUR_SERIALIZER, 403: REPONSE_403},
     )
@@ -619,29 +683,58 @@ class ModuleViewSet(viewsets.ModelViewSet):
         except DockerModuleError as exc:
             return Response({'detail': exc.message}, status=exc.status_code)
 
-        code = donnees['code']
+        if donnees['image_source'] == Module.IMAGE_SOURCE_GHCR and not donnees.get('code') and not meta.get('has_cicada_labels'):
+            return Response(
+                {'detail': _("Cette image ne déclare pas le label OCI obligatoire « org.cicada.module.code ».")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        code = (donnees.get('code') or meta.get('code') or '').strip().lower()
+        if not RE_CODE_MODULE.match(code):
+            return Response(
+                {'detail': _("Code technique de module invalide (« %(code)s »).") % {'code': code}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if Module.objects.filter(code=code).exists():
+            msg_dup = _("Un module portant le code « %(code)s » existe déjà.") % {'code': code}
+            return Response({'code': [msg_dup], 'detail': msg_dup}, status=status.HTTP_400_BAD_REQUEST)
+
+        nom_resolu = (donnees.get('name') or meta.get('name') or code).strip()[:100]
+        desc_fournie = donnees.get('description')
+        desc_resolue = desc_fournie if desc_fournie is not None and desc_fournie != '' else meta.get('description', '')
+        icone_resolue = donnees.get('icon') or meta.get('icon') or 'fi-rr-box'
+        couleur_resolue = donnees.get('color') or meta.get('color') or 'primary'
+        port_resolu = donnees.get('container_port') or meta.get('port') or 8080
+        requires_access_resolu = (
+            donnees['requires_access']
+            if 'requires_access' in donnees
+            else bool(meta.get('requires_access', False))
+        )
+        access_mode_resolu = donnees.get('access_mode') or meta.get('access_mode') or Module.ACCESS_MODE_MODULE
+        version_resolue = donnees.get('module_version') or meta.get('version', '0.1.0')
+
         container_name = nom_conteneur_pour(code)
         prochain_ordre = (Module.objects.count() or 0) + 10
 
         with transaction.atomic():
             module = Module.objects.create(
                 code=code,
-                name=donnees['name'],
-                description=donnees.get('description') or meta.get('description', ''),
-                icon=donnees['icon'],
-                color=donnees['color'],
+                name=nom_resolu,
+                description=desc_resolue,
+                icon=icone_resolue,
+                color=couleur_resolue,
                 route=f'/modules/{code}',
-                requires_access=donnees['requires_access'],
-                access_mode=donnees.get('access_mode') or meta.get('access_mode') or Module.ACCESS_MODE_MODULE,
+                requires_access=requires_access_resolu,
+                access_mode=access_mode_resolu,
                 is_active=True,
                 display_order=prochain_ordre,
                 module_type=Module.MODULE_TYPE_DOCKER,
                 image_source=donnees['image_source'],
                 image_ref=donnees['image_ref'],
                 container_name=container_name,
-                container_port=donnees['container_port'],
+                container_port=port_resolu,
                 container_status=Module.CONTAINER_STATUS_INSTALLED,
-                module_version=donnees.get('module_version') or meta.get('version', '0.1.0'),
+                module_version=version_resolue,
                 last_error='',
             )
 
@@ -811,37 +904,51 @@ class ModuleViewSet(viewsets.ModelViewSet):
     @extend_schema(
         tags=['modules'],
         summary='Désinstaller un module Docker (arrête et supprime son conteneur)',
+        parameters=[
+            OpenApiParameter(
+                name='drop_database',
+                type=OpenApiTypes.BOOL,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description='Si true, supprime définitivement le schéma PostgreSQL mod_<code> et le rôle associé.',
+            ),
+        ],
         responses={204: OpenApiResponse(description='Module désinstallé'), 400: ERREUR_SERIALIZER},
     )
     @action(detail=True, methods=['delete'])
     def uninstall(self, request, pk=None):
-        """DELETE /api/modules/{id}/uninstall/ — Supprime le conteneur puis le module."""
+        """DELETE /api/modules/{id}/uninstall/ — Supprime le conteneur puis le module (et sa BDD si demandé)."""
         module = self.get_object()
         if module.module_type != Module.MODULE_TYPE_DOCKER:
             return Response(
                 {'detail': _("Impossible de désinstaller un module intégré à CICADA.")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        drop_db = self._demande_suppression_bdd(request)
         try:
             supprimer_conteneur(module.container_name)
+            if drop_db:
+                supprimer_schema_module_pg(module.code)
+            else:
+                desactiver_role_module_pg(module.code)
         except DockerModuleError as exc:
-            # Si le démon Docker est temporairement injoignable, on renvoie l'erreur
+            # Si Docker ou PostgreSQL échoue, on conserve l'entrée pour permettre de réessayer
             return Response({'detail': exc.message}, status=exc.status_code)
 
         nom = module.name
         code = module.code
         mod_id = module.id
-        desactiver_role_module_pg(code)
         module.delete()
 
+        detail_bdd = 'base PostgreSQL supprimée' if drop_db else 'base PostgreSQL conservée'
         ActivityService.log_activity(
             entity_type='instance',
             entity_id=mod_id,
             entity_name=nom,
             action='delete',
             actor=request.user,
-            description=f"Module Docker désinstallé : {nom} ({code})",
-            metadata={'module_code': code},
+            description=f"Module Docker désinstallé ({detail_bdd}) : {nom} ({code})",
+            metadata={'module_code': code, 'drop_database': drop_db},
             visibility='system',
         )
         return Response(status=status.HTTP_204_NO_CONTENT)

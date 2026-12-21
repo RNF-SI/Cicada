@@ -345,7 +345,11 @@ class DockerInspectRequestSerializer(serializers.Serializer):
 
 
 class DockerInstallModuleSerializer(serializers.Serializer):
-    """Installation d'un module externe à partir d'une image Docker."""
+    """
+    Installation d'un module externe à partir d'une image Docker (locale ou GHCR).
+    En mode GHCR (installation en un clic depuis le catalogue), les métadonnées
+    peuvent être omises et sont déduites des labels OCI de l'image téléchargée.
+    """
 
     image_source = serializers.ChoiceField(
         choices=Module.IMAGE_SOURCES,
@@ -355,6 +359,7 @@ class DockerInstallModuleSerializer(serializers.Serializer):
     code = serializers.RegexField(
         regex=r'^[a-z][a-z0-9_-]{1,49}$',
         max_length=50,
+        required=False,
         error_messages={
             'invalid': _(
                 "Le code doit commencer par une lettre minuscule et ne contenir que "
@@ -362,39 +367,104 @@ class DockerInstallModuleSerializer(serializers.Serializer):
             )
         },
     )
-    name = serializers.CharField(max_length=100)
-    description = serializers.CharField(required=False, allow_blank=True, default='')
+    name = serializers.CharField(max_length=100, required=False)
+    description = serializers.CharField(required=False, allow_blank=True)
     icon = serializers.RegexField(
         regex=r'^fi-rr-[a-z0-9-]+$',
         max_length=100,
-        default='fi-rr-box',
+        required=False,
     )
     color = serializers.ChoiceField(
         choices=[('primary', 'primary'), ('salmon', 'salmon'), ('terra-cotta', 'terra-cotta'), ('yellow', 'yellow')],
-        default='primary',
+        required=False,
     )
-    container_port = serializers.IntegerField(min_value=1, max_value=65535, default=8080)
-    module_version = serializers.CharField(max_length=50, required=False, allow_blank=True, default='')
-    requires_access = serializers.BooleanField(default=False)
+    container_port = serializers.IntegerField(min_value=1, max_value=65535, required=False)
+    module_version = serializers.CharField(max_length=50, required=False, allow_blank=True)
+    requires_access = serializers.BooleanField(required=False)
     access_mode = serializers.ChoiceField(
         choices=Module.ACCESS_MODES,
-        default=Module.ACCESS_MODE_MODULE,
+        required=False,
     )
     auto_start = serializers.BooleanField(default=True)
 
     def validate_image_source(self, value):
-        if value != Module.IMAGE_SOURCE_LOCAL:
+        if value not in (Module.IMAGE_SOURCE_LOCAL, Module.IMAGE_SOURCE_GHCR):
             raise serializers.ValidationError(
-                _("Seule la source « image locale Docker » est prise en charge dans cette version.")
+                _("Seules les sources « image locale Docker » et « GitHub Container Registry (GHCR) » sont prises en charge.")
             )
         return value
 
     def validate_code(self, value):
-        if Module.objects.filter(code=value).exists():
+        if value and Module.objects.filter(code=value).exists():
             raise serializers.ValidationError(
                 _("Un module portant le code « %(code)s » existe déjà.") % {'code': value}
             )
         return value
+
+    def validate(self, attrs):
+        source = attrs.get('image_source', Module.IMAGE_SOURCE_LOCAL)
+        if source == Module.IMAGE_SOURCE_LOCAL:
+            erreurs = {}
+            if not attrs.get('code'):
+                erreurs['code'] = _("Ce champ est obligatoire pour une image locale.")
+            if not attrs.get('name'):
+                erreurs['name'] = _("Ce champ est obligatoire pour une image locale.")
+            if erreurs:
+                raise serializers.ValidationError(erreurs)
+        return attrs
+
+
+class DockerCatalogCategorySerializer(serializers.Serializer):
+    id = serializers.CharField()
+    label = serializers.CharField()
+
+
+class DockerCatalogArchiveSerializer(serializers.Serializer):
+    name = serializers.CharField(allow_blank=True)
+    url = serializers.CharField()
+    sha256_url = serializers.CharField(allow_blank=True, required=False)
+    size_bytes = serializers.IntegerField(allow_null=True, required=False)
+
+
+class DockerCatalogModuleSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    name = serializers.CharField()
+    description = serializers.CharField(allow_blank=True)
+    version = serializers.CharField()
+    published_at = serializers.CharField(allow_null=True, required=False)
+    official = serializers.BooleanField()
+    category = serializers.CharField()
+    category_label = serializers.CharField(allow_blank=True)
+    maintainer = serializers.CharField(allow_blank=True)
+    license = serializers.CharField(allow_blank=True)
+    min_cicada_version = serializers.CharField(allow_blank=True)
+    highlights = serializers.ListField(child=serializers.CharField(), required=False)
+    repository_url = serializers.CharField(allow_blank=True)
+    release_url = serializers.CharField(allow_blank=True)
+    image_ref = serializers.CharField()
+    archive = DockerCatalogArchiveSerializer(allow_null=True, required=False)
+    icon = serializers.CharField()
+    color = serializers.CharField()
+    port = serializers.IntegerField()
+    requires_access = serializers.BooleanField()
+    access_mode = serializers.CharField()
+    database = serializers.CharField(allow_blank=True)
+    storage = serializers.CharField(allow_blank=True)
+    memory = serializers.CharField(allow_blank=True)
+    cpus = serializers.CharField(allow_blank=True)
+    installed = serializers.BooleanField()
+    installed_module_id = serializers.IntegerField(allow_null=True)
+    installed_version = serializers.CharField(allow_blank=True)
+    installed_image_ref = serializers.CharField(allow_blank=True)
+    update_available = serializers.BooleanField()
+
+
+class DockerCatalogResponseSerializer(serializers.Serializer):
+    enabled = serializers.BooleanField()
+    catalog_url = serializers.CharField(allow_blank=True)
+    generated_at = serializers.CharField(allow_null=True, required=False)
+    categories = DockerCatalogCategorySerializer(many=True)
+    modules = DockerCatalogModuleSerializer(many=True)
 
 
 class DockerUpdateModuleSerializer(serializers.Serializer):
