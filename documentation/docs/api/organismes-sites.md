@@ -17,7 +17,7 @@ Les **organismes** sont les structures gestionnaires (CEN, RNF, parcs…). Les *
 
 | Endpoint | Rôle |
 |----------|------|
-| `GET/POST /api/users/sites/` | Liste (filtres : type, organisme, actif…) et création avec workflow de validation |
+| `GET/POST /api/users/sites/` | Liste (filtres : type, organisme, actif… ; `?archives=1` pour y inclure les sites archivés) et création avec workflow de validation |
 | `GET/PUT/PATCH/DELETE /api/users/sites/{slug}/` | Détail, modification, suppression (avec avertissement sur les plans et utilisateurs rattachés) |
 | `GET /api/users/sites/{slug}/geojson/`, `GET /api/users/sites/geojson_list/` | Géométries en GeoJSON (`Feature` / `FeatureCollection`) |
 | `GET /api/users/sites/{slug}/export-geojson/`, `GET /api/users/sites/export-geojson/?ids=` | Fichier `.geojson` réimportable par l'import en masse : type en mnémonique, organismes par leur nom, sans identifiant local ni utilisateur |
@@ -26,6 +26,7 @@ Les **organismes** sont les structures gestionnaires (CEN, RNF, parcs…). Les *
 | `POST /api/users/sites/{slug}/assign_user/`, `DELETE …/users/{user_pk}/`, `GET …/users/` | Membres et référents du site |
 | `GET /api/users/sites/{slug}/organismes/`, `…/principal_organisme/`, `POST …/set_principal_organisme/` | Organismes gestionnaires et organisme principal |
 | `POST /api/users/sites/{slug}/invite_user/`, `…/invite_organisme/` | Invitations par un référent |
+| `POST /api/users/sites/{slug}/archiver/`, `…/desarchiver/` | Archiver un site qui a cessé d'exister (`date_fin` obligatoire, `motif` facultatif), ou annuler l'archivage |
 | `POST /api/users/sites/bulk_import_validate/`, `…/bulk_import_execute/`, `GET …/bulk_import_status/` | Import en masse (GeoJSON ou CSV, 10 Mo au maximum) en trois temps : validation, exécution, suivi du job |
 | `GET /api/users/sites/creation-validators/` | Qui validera une création de site, avant de la soumettre |
 | `GET /api/geo/zones/` | Arbre régions → départements (découpage administratif `ref_geo`) |
@@ -34,6 +35,7 @@ Les **organismes** sont les structures gestionnaires (CEN, RNF, parcs…). Les *
 
 - **Unicité du code INPN** : `id_inpn` est unique. Créer un site avec un code déjà utilisé renvoie `400` avec le site existant ; `check_duplicates` permet de le vérifier avant.
 - **Création soumise à validation** sauf pour le super administrateur : le site est créé mais sa validation suit le circuit des [demandes](notifications.md).
+- **Site archivé** : un site archivé garde sa fiche, ses utilisateurs et ses plans. Il porte `archive: true` et sa `date_fin` ; dans les plans, ses sites portent `archive_depuis`. Il est absent de `GET /api/users/sites/` et de `geojson_list` sans `?archives=1`, et ne se rattache plus à un plan (`400`, code `site_archive`) ni à un organisme. Réservé à qui gère le site (`403` sinon) ; la date de fin ne peut pas être dans le futur.
 - **Rattachement géographique** : les régions et départements d'un site sont calculés par intersection PostGIS à l'enregistrement de la géométrie ; ils alimentent les filtres de l'exploration.
 - **Géométries en écriture** : `geom` accepte un objet GeoJSON (`Polygon`, `MultiPolygon`) en WGS 84 ; un Shapefile zippé ou un GeoJSON peut aussi être téléversé à la création.
 

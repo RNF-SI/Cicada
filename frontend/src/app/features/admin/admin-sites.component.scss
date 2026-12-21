@@ -82,6 +82,9 @@
   flex-wrap: wrap;
 }
 
+// #961 — mention « Archivé » à la suite du nom du site
+.name-cell app-tag { margin-left: $spacing-xs; }
+
 // Table
 .table-container {
   position: relative;

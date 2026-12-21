@@ -1,4 +1,5 @@
 import { Component, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
+import { LowerCasePipe } from '@angular/common';
 
 import { FormsModule } from '@angular/forms';
 import { MatDialogModule, MatDialogRef, MAT_DIALOG_DATA, MatDialog } from '@angular/material/dialog';
@@ -38,6 +39,7 @@ interface SearchableSite extends AdminSite {
   selector: 'app-find-or-create-site-modal',
   standalone: true,
   imports: [
+    LowerCasePipe,
     FormsModule,
     MatDialogModule,
     MatFormFieldModule,

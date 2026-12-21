@@ -13,6 +13,7 @@
  * La carte SIG et les indicateurs de réponse seront ajoutés en itération suivante.
  */
 import { AvecSaisieNonEnregistree, avertirAvantFermeture, confirmerAbandonSaisie } from '../../../../shared/utils/saisie-non-enregistree';
+import { chargerPlansDuSuivi } from '../suivi-en-vigueur';
 import { SuiviPoursuiviBannerComponent } from '../suivi-poursuivi-banner/suivi-poursuivi-banner.component';
 import { SuiviPoursuiviDans } from '../../../../core/models/admin.model';
 import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
@@ -94,6 +95,8 @@ type ActionStatus = 'planned' | 'planned-realized' | 'planned-partial' | 'realiz
 export class SuiviSaisieComponent implements OnInit, AvecSaisieNonEnregistree {
   /** #803 — version du même rang qui porte désormais le suivi (renvoi). */
   suiteSuivi = signal<SuiviPoursuiviDans | null>(null);
+  /** Brouillon d'une nouvelle version : la version en vigueur qui porte le suivi jusqu'à la validation. */
+  suiviEnVigueur = signal<SuiviPoursuiviDans | null>(null);
 
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -1127,13 +1130,15 @@ export class SuiviSaisieComponent implements OnInit, AvecSaisieNonEnregistree {
     this.niveauReportePropose.set(false);
 
     // Plan (pour breadcrumb + sidebar) — slug → plan via AdminService
-    this.adminService.getPlanBySlug(slug).subscribe({
-      next: (plan) => {
+    // Brouillon d'une nouvelle version : suivi de la version en vigueur, en lecture.
+    chargerPlansDuSuivi(this.adminService, slug).subscribe({
+      next: ({ page, plan, enVigueur }) => {
         this.suiteSuivi.set(plan.suivi_poursuivi_dans ?? null);  // #803
+        this.suiviEnVigueur.set(enVigueur);
         this.planId.set(plan.id_pg);
-        this.planNom.set(plan.nom);
+        this.planNom.set(page.nom);
         this.planStatut.set(plan.statut ?? null);
-        this.lectureSeule.set(plan.peut_saisir_suivis === false);
+        this.lectureSeule.set(plan.peut_saisir_suivis === false || !!enVigueur);
         this.peutExporter.set(plan.peut_exporter === true);
         this.planYearStart.set(plan.annee_debut ?? null);
         this.planYearEnd.set(planEndYear(plan));  // #672

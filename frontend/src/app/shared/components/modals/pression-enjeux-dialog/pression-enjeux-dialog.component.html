@@ -1,0 +1,36 @@
+<h2 mat-dialog-title>{{ 'enjeux.repartition.pression.title' | translate }}</h2>
+
+<mat-dialog-content>
+  <p class="dialog-subtitle">
+    {{ 'enjeux.repartition.pression.subtitle' | translate:{ pression: data.pressionLibelle, facteur: data.facteurLibelle } }}
+  </p>
+
+  <div class="enjeux-a-cocher" role="group" [attr.aria-label]="'enjeux.repartition.pression.title' | translate">
+    @for (enjeu of data.enjeux; track enjeu.id_enjeu) {
+      <app-checkbox data-testid="pression-enjeu-case"
+                    [label]="enjeu.libelle"
+                    [checked]="estCoche(enjeu.id_enjeu)"
+                    (checkedChange)="basculer(enjeu.id_enjeu, $event)"></app-checkbox>
+    }
+  </div>
+  @if (aucun()) {
+    <p class="dialog-erreur" role="alert" data-testid="pression-enjeux-aucun">
+      {{ 'enjeux.repartition.pression.aucunEnjeu' | translate }}
+    </p>
+  }
+  <p class="dialog-aide">{{ 'enjeux.repartition.pression.aide' | translate }}</p>
+
+  <div class="apercus">
+    <app-arbo-apercu [titre]="'enjeux.repartition.apercu.actuelle' | translate" [lignes]="data.actuel"></app-arbo-apercu>
+    <app-arbo-apercu data-testid="apercu-propose"
+                     [titre]="'enjeux.repartition.apercu.proposee' | translate" [lignes]="propose()"></app-arbo-apercu>
+  </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-stroked-button (click)="cancel()">{{ 'common.actions.cancel' | translate }}</button>
+  <button mat-flat-button color="primary" data-testid="pression-enjeux-confirm"
+          [disabled]="aucun() || inchange()" (click)="confirm()">
+    {{ 'enjeux.repartition.confirmer' | translate }}
+  </button>
+</mat-dialog-actions>

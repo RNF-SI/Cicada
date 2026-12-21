@@ -72,6 +72,15 @@
         </app-filter-dropdown>
       }
     </app-filter-bar>
+
+    <!-- #961 — sites archivés : masqués par défaut -->
+    <app-checkbox
+      class="filters-archives"
+      data-testid="admin-sites-show-archived"
+      [checked]="showArchived()"
+      (checkedChange)="showArchived.set($event); onFilterChange()"
+      [label]="'sites.archive.showArchived' | translate">
+    </app-checkbox>
   </div>
 
   <!-- Loading -->
@@ -101,6 +110,15 @@
               <td class="name-cell">
                 <i class="fi fi-rr-marker site-icon"></i>
                 <span class="site-name">{{ site.nom }}</span>
+                @if (site.archiveDepuis) {
+                  <app-tag
+                    variant="neutral"
+                    size="sm"
+                    data-testid="admin-site-archive"
+                    [label]="'sites.archive.tag' | translate"
+                    [matTooltip]="'sites.archive.since' | translate: { date: (site.archiveDepuis | date:'dd/MM/yyyy') }">
+                  </app-tag>
+                }
               </td>
               <td>
                 <span class="type-badge">{{ site.type }}</span>

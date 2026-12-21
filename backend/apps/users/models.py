@@ -499,6 +499,14 @@ class Site(models.Model):
     marin = models.BooleanField(_("Milieu marin"), default=False)
     outre_mer = models.BooleanField(_("Outre-mer"), default=False)
     active = models.BooleanField(_("Actif"), default=True)
+    # #961 — Site archivé : l'espace protégé n'existe plus (classement échu,
+    # convention terminée) mais ses plans restent consultables. État distinct
+    # de ``active``, qui dit seulement que la création n'est pas encore validée.
+    date_fin = models.DateField(
+        _("Archivé depuis le"), null=True, blank=True,
+        help_text=_("Date à laquelle l'espace protégé a cessé d'exister. Vide : site en cours."),
+    )
+    motif_fin = models.TextField(_("Motif de l'archivage"), blank=True, default='')
 
     class Meta:
         db_table = '"referentiels"."t_espace_protege"'
@@ -508,6 +516,11 @@ class Site(models.Model):
 
     def __str__(self):
         return self.nom_site
+
+    @property
+    def est_archive(self):
+        """#961 — vrai quand le site porte une date de fin."""
+        return self.date_fin is not None
 
     def save(self, *args, **kwargs):
         """Génère automatiquement le slug à partir du nom du site."""

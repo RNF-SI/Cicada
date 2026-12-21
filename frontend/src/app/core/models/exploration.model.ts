@@ -60,6 +60,8 @@ export interface ExplorationSite {
   id_site: number;
   nom_site: string;
   slug: string;
+  /** #961 — date de fin d'un site archivé ; absente d'un index publié avant. */
+  archive_depuis?: string | null;
 }
 
 /**

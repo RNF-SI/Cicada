@@ -22,9 +22,10 @@ JETON = '0b6f8a52-1c1d-4f0e-9d3a-5f1f0a6f2b11'
 DEMANDE = {'structure': 'CEN Essai', 'contact_nom': 'Ada Martin', 'contact_email': 'ada@cen-essai.org'}
 
 
-def reponse(statut, corps=None):
+def reponse(statut, corps=None, type_contenu='application/json'):
     r = MagicMock()
     r.status_code = statut
+    r.headers = {'Content-Type': type_contenu}
     r.json.return_value = corps if corps is not None else {}
     return r
 
@@ -109,6 +110,11 @@ class TestLecture:
         corps = api_client.get(URL).json()
         assert corps['disponible'] is True and corps['declaree'] is False
 
+    def test_refus_d_un_proxy_rend_le_suivi_indisponible(self, api_client, super_admin, suivi):
+        suivi.return_value = reponse(403, type_contenu='text/html')
+        corps = api_client.get(URL).json()
+        assert corps['disponible'] is False and corps['raison'] == 'suivi_indisponible'
+
     def test_sans_jeton(self, api_client, super_admin, suivi, monkeypatch):
         monkeypatch.setattr(declaration, 'instance_token', lambda: None)
         corps = api_client.get(URL).json()
@@ -164,6 +170,15 @@ class TestDeclarer:
         suivi.side_effect = [reponse(403), reponse(200, {'status': 'already_registered'})]
         r = api_client.put(URL, DEMANDE, format='json')
         assert r.status_code == 409 and r.json()['erreur'] == 'instance_refusee'
+        assert not ActivityLog.objects.filter(entity_type='instance').exists()
+
+    def test_refus_d_un_proxy_n_est_pas_une_desactivation(self, api_client, super_admin, suivi):
+        # Page 403 d'Apache devant le suivi (méthode PATCH bloquée) : le suivi
+        # ne s'est pas prononcé, on ne tente pas d'enregistrement.
+        suivi.return_value = reponse(403, type_contenu='text/html; charset=iso-8859-1')
+        r = api_client.put(URL, DEMANDE, format='json')
+        assert r.status_code == 502 and r.json()['erreur'] == 'suivi_indisponible'
+        assert suivi.call_count == 1
         assert not ActivityLog.objects.filter(entity_type='instance').exists()
 
     def test_organisme_seul_sans_contact(self, api_client, super_admin, suivi):

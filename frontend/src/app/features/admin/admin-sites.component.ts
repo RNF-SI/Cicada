@@ -22,6 +22,8 @@ import {
 } from '../../shared/components/filters';
 import { createFilterSet } from '../../shared/utils/filter-set';
 import { SearchBarComponent } from '../../shared/components/search-bar/search-bar.component';
+import { CheckboxComponent } from '../../shared/components/checkbox/checkbox.component';
+import { TagComponent } from '../../shared/components/tag/tag.component';
 import {
   LinkUserSiteModalComponent,
   LinkSiteOrganismeModalComponent,
@@ -58,6 +60,8 @@ interface DisplaySite {
   departement?: string;
   nbPlans: number;
   isActive: boolean;
+  /** #961 — date de fin d'un site archivé, sinon `null`. */
+  archiveDepuis: string | null;
   organismes: DisplayOrganismeLie[];
   users: DisplayUserLie[];
 }
@@ -84,6 +88,8 @@ interface DisplayOrganisme {
     FilterDropdownComponent,
     FilterOptionListComponent,
     FilterPanelDirective,
+    CheckboxComponent,
+    TagComponent,
   ],
   templateUrl: './admin-sites.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -103,6 +109,8 @@ export class AdminSitesComponent implements OnInit, OnDestroy {
 
   // Filter state
   searchQuery = '';
+  /** #961 — case « Afficher les sites archivés » (masqués par défaut). */
+  readonly showArchived = signal(false);
   // #592 — mono-sélection stockée en tableau (contrat d'`app-filter-option-list`).
   readonly filters = createFilterSet({
     type: [] as string[],
@@ -184,7 +192,8 @@ export class AdminSitesComponent implements OnInit, OnDestroy {
       page: this.currentPage(),
       page_size: this.pageSize,
       type: this.filters.type()[0] || undefined,
-      organisme: this.filters.organisme()[0] ? parseInt(this.filters.organisme()[0]) : undefined
+      organisme: this.filters.organisme()[0] ? parseInt(this.filters.organisme()[0]) : undefined,
+      archives: this.showArchived(),
     }), {
       next: (response: any) => {
         const mapped = response.results.map((site: ApiSite) => this.mapSite(site));
@@ -279,6 +288,7 @@ export class AdminSitesComponent implements OnInit, OnDestroy {
       departement: undefined,
       nbPlans: site.plans_count ?? 0,
       isActive: site.active ?? true,
+      archiveDepuis: site.date_fin ?? null,
       organismes: [],
       users: []
     };

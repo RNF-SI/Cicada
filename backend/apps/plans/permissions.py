@@ -46,11 +46,25 @@ def _predicat(view):
     """Contenu du plan : ``user_can_write_plan``. Données de suivi (mesures,
     réalisations — vues marquées ``ecriture_de_suivi``) : périmètre de saisie
     des suivis, qui inclut les référents validés d'un site (#610, #740)."""
-    from .access import user_can_access_suivi, user_can_write_plan
+    from .access import user_can_write_plan
 
     if getattr(view, 'ecriture_de_suivi', False):
-        return user_can_access_suivi
+        return _peut_saisir_le_suivi
     return user_can_write_plan
+
+
+def _peut_saisir_le_suivi(user, plan):
+    """Périmètre de saisie des suivis. #803 — sur une version remplacée ou sur
+    le brouillon d'une nouvelle version, le refus dit où le suivi se saisit."""
+    from rest_framework.exceptions import PermissionDenied
+    from .access import saisie_du_suivi_ailleurs, user_can_access_suivi
+
+    if user_can_access_suivi(user, plan):
+        return True
+    motif = saisie_du_suivi_ailleurs(plan)
+    if motif:
+        raise PermissionDenied(motif)
+    return False
 
 
 def _peut_ecrire_les_plans_vises(request, view):

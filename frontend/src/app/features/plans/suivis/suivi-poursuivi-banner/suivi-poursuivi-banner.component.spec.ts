@@ -37,6 +37,33 @@ describe('SuiviPoursuiviBannerComponent (#803)', () => {
       '[data-testid="suivi-poursuivi-lien"]');
     expect(lien.getAttribute('href')).toBe('/plans/pg-v2/bilan');
   });
+
+  it("brouillon d'une nouvelle version : dit d'où vient le suivi, où il se saisit et ce qui changera", () => {
+    fixture.componentRef.setInput('suite', {
+      id_pg: 11, slug: 'pg-v1', nom: 'PG v1', version: '1', statut: 'valide',
+    });
+    fixture.componentRef.setInput('brouillon', true);
+    fixture.componentRef.setInput('page', 'suivi-actions/saisie/42/2026');
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('[data-testid="suivi-poursuivi"]')).toBeNull();
+    const bandeau = el.querySelector('[data-testid="suivi-en-vigueur"]')?.textContent ?? '';
+    expect(bandeau).toContain('plans.suivis.enVigueurBanner.title');
+    expect(bandeau).toContain('plans.suivis.enVigueurBanner.text');
+    expect(el.querySelector('[data-testid="suivi-en-vigueur-validation"]')?.textContent)
+      .toContain('plans.suivis.enVigueurBanner.validation');
+    // Même action, même année, sur la version en vigueur.
+    const lien = el.querySelector('[data-testid="suivi-en-vigueur-lien"]') as HTMLAnchorElement;
+    expect(lien.getAttribute('href')).toBe('/plans/pg-v1/suivi-actions/saisie/42/2026');
+  });
+
+  it("hors brouillon, pas de texte sur la validation", () => {
+    fixture.componentRef.setInput('suite', {
+      id_pg: 12, slug: 'pg-v2', nom: 'PG v2', version: '2', statut: 'modifie',
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="suivi-en-vigueur-validation"]')).toBeNull();
+  });
 });
 
 describe('Pages de suivi — renvoi vers la version qui porte le suivi (#803)', () => {
@@ -54,6 +81,28 @@ describe('Pages de suivi — renvoi vers la version qui porte le suivi (#803)', 
       expect(read(`${fichier}.html`)).toContain(
         `<app-suivi-poursuivi-banner [suite]="suiteSuivi()" page="${page}">`);
       expect(read(`${fichier}.ts`)).toContain('this.suiteSuivi.set(plan.suivi_poursuivi_dans ?? null)');
+    });
+  }
+});
+
+describe("Pages de suivi d'un brouillon — suivi de la version en vigueur, en lecture (#803)", () => {
+  const read = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8');
+  const pages = [
+    'plan-suivi-actions.component',
+    'plan-tableau-de-bord.component',
+    'plan-bilan.component',
+    'suivi-saisie/suivi-saisie.component',
+    'indicateur-saisie/indicateur-saisie.component',
+    'planification-annuelle/plan-planification-annuelle.component',
+    'planification-annuelle/ajustement/ajustement-annuel.component',
+    'action-global/action-global.component',
+    'indicateur-global/indicateur-global.component',
+  ];
+  for (const fichier of pages) {
+    it(`${fichier} lit le suivi de la version en vigueur et affiche le bandeau`, () => {
+      expect(read(`${fichier}.ts`)).toContain('chargerPlansDuSuivi(this.adminService, slug)');
+      expect(read(`${fichier}.ts`)).toContain('this.suiviEnVigueur.set(enVigueur)');
+      expect(read(`${fichier}.html`)).toContain('[suite]="suiviEnVigueur()" [brouillon]="true"');
     });
   }
 });

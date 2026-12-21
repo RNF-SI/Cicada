@@ -120,3 +120,20 @@ plans.0165_referentiel_enchainement : RunPython au retour vide
 # correctif, rattachements croisés reposés, référents prévenus. Le retour garde
 # ce contenu : c'est du contenu ordinaire du brouillon, supprimable à l'écran.
 plans.0166_completer_oo_directs_versions : RunPython au retour vide
+# #964 — actions restées sous un indicateur dont elles n'avaient plus de
+# métrique reclassées sous l'indicateur de leur première métrique. Le retour
+# garde ce rattachement : c'est l'affichage voulu.
+plans.0171_actions_indicateur_direct_delie : RunPython au retour vide
+# #953 — un groupe propre à chaque facteur d'influence existant (la colonne
+# naît avec la même valeur partout). Le retour retire la colonne : les lignes
+# d'un facteur aux pressions propres à certains enjeux restent, avec leurs
+# pressions liées, comme des facteurs de même intitulé indépendants.
+plans.0173_facteur_groupe : RunPython au retour vide
+# #803 — suivi gardé par une version validée puis repassée en brouillon rendu à
+# la version en vigueur du rang. Le retour le laisse là : c'est là qu'il se
+# saisit, et la prochaine validation du brouillon le lui redonne.
+plans.0174_suivi_rendu_aux_versions_en_vigueur : RunPython au retour vide
+# #970 — supprime les indicateurs de réponse restés sans action (leur action a
+# été supprimée), invisibles à l'écran. Seuls ceux sans aucun suivi partent :
+# ceux qui portent des mesures, un score ou une évaluation forcée restent.
+plans.0175_indicateurs_reponse_sans_action : RunPython au retour vide

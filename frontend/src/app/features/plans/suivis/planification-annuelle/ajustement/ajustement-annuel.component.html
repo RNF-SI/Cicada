@@ -42,7 +42,10 @@
       </div>
     </section>
 
-    @if (planNonValide()) {
+    @if (suiviEnVigueur()) {
+      <app-suivi-poursuivi-banner [suite]="suiviEnVigueur()" [brouillon]="true"
+                                  [page]="'planification-annuelle/' + operationId() + '/' + annee()"></app-suivi-poursuivi-banner>
+    } @else if (planNonValide()) {
       <div class="lock-banner" role="status">
         <i class="fi fi-rr-info"></i>
         <div class="lock-banner-content">

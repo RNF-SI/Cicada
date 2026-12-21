@@ -37,6 +37,8 @@ DELETE SiteViewSet.unassign_user          # vue : can_manage_site(site)
 POST SiteViewSet.set_principal_organisme  # vue : super admin seulement
 POST SiteViewSet.invite_organisme         # vue : super admin ou référent du site
 POST SiteViewSet.invite_user              # vue : super admin ou référent du site
+POST SiteViewSet.archiver                 # vue : _site_a_gerer → can_manage_site(site) (#961)
+POST SiteViewSet.desarchiver              # idem
 POST SiteViewSet.request_access           # crée une demande, validée par les validateurs
 POST SiteViewSet.request_org_link         # crée une demande, validée par les validateurs
 POST SiteViewSet.request_referent         # crée une demande, validée par les validateurs

@@ -488,16 +488,48 @@ export class EnjeuService {
   /**
    * Delete a facteur d'influence.
    */
-  deleteFacteurInfluence(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/facteurs-influence/${id}/`);
+  deleteFacteurInfluence(id: number, partout = false): Observable<void> {
+    // #953 — `partout` : sous tous ses enjeux, y compris là où ses pressions
+    // diffèrent (le serveur regroupe ses lignes avant de supprimer).
+    return this.http.delete<void>(`${this.apiUrl}/facteurs-influence/${id}/`, {
+      ...(partout ? { params: { variantes: '1' } } : {}),
+    });
   }
 
   /**
    * #552 — Lie (partage) ce facteur à un enjeu supplémentaire. Entité UNIQUE :
    * toute modification se répercute sous tous les enjeux liés.
    */
-  linkFacteurToEnjeu(id: number, enjeuId: number): Observable<FacteurInfluence> {
-    return this.http.post<FacteurInfluence>(`${this.apiUrl}/facteurs-influence/${id}/link/`, { enjeu_id: enjeuId });
+  linkFacteurToEnjeu(id: number, enjeuId: number, pressionIds?: number[]): Observable<FacteurInfluence> {
+    // #953 — `pressionIds` : les pressions du facteur qui le suivent sous cet
+    // enjeu (absent : toutes).
+    return this.http.post<FacteurInfluence>(`${this.apiUrl}/facteurs-influence/${id}/link/`, {
+      enjeu_id: enjeuId,
+      ...(pressionIds ? { pression_ids: pressionIds } : {}),
+    });
+  }
+
+  /**
+   * #953 — « Dupliquer pour cet enjeu » : sous `enjeuId`, le facteur devient un
+   * facteur à part, qui prend l'intitulé et la description donnés. Ses
+   * pressions restent les mêmes (liées), les autres enjeux ne changent pas.
+   */
+  detacherFacteur(
+    id: number, enjeuId: number, champs: { libelle?: string; description?: string | null },
+  ): Observable<FacteurInfluence> {
+    return this.http.post<FacteurInfluence>(`${this.apiUrl}/facteurs-influence/${id}/detacher/`, {
+      enjeu_id: enjeuId, ...champs,
+    });
+  }
+
+  /**
+   * #953 — Enjeux sous lesquels la pression apparaît, parmi ceux du facteur
+   * `facteurId`. C'est la même pression sous chacun.
+   */
+  repartirPression(id: number, facteurId: number, enjeuIds: number[]): Observable<Pression> {
+    return this.http.post<Pression>(`${this.apiUrl}/pressions/${id}/repartir/`, {
+      facteur_id: facteurId, enjeu_ids: enjeuIds,
+    });
   }
 
   /**
@@ -672,6 +704,27 @@ export class EnjeuService {
    */
   copyRaToOo(id: number, ooId: number): Observable<ResultatAttendu> {
     return this.http.post<ResultatAttendu>(`${this.apiUrl}/resultats-attendus/${id}/copy/`, { oo_id: ooId });
+  }
+
+  /**
+   * #963 — Partage ce niveau d'exigence avec un objectif à long terme de plus.
+   * C'est la MÊME entité, avec ses indicateurs, qui apparaît sous les deux.
+   */
+  linkNeToOlt(id: number, oltId: number): Observable<NiveauExigence> {
+    return this.http.post<NiveauExigence>(`${this.apiUrl}/niveaux-exigence/${id}/link/`, { olt_id: oltId });
+  }
+
+  /**
+   * #963 — Retire le partage de ce niveau d'exigence pour un OLT. L'OLT PORTEUR
+   * (celui sous lequel il a été créé) est refusé par le serveur.
+   */
+  unlinkNeFromOlt(id: number, oltId: number): Observable<NiveauExigence> {
+    return this.http.post<NiveauExigence>(`${this.apiUrl}/niveaux-exigence/${id}/unlink/`, { olt_id: oltId });
+  }
+
+  /** #963 — Copie ce niveau d'exigence (et ses indicateurs) vers un OLT : duplicata indépendant. */
+  copyNeToOlt(id: number, oltId: number): Observable<NiveauExigence> {
+    return this.http.post<NiveauExigence>(`${this.apiUrl}/niveaux-exigence/${id}/copy/`, { olt_id: oltId });
   }
 
   // ==========================================================================

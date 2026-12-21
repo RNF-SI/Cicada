@@ -216,6 +216,8 @@ export interface FicheSite {
   nom_site: string;
   slug: string;
   type_site: string | null;
+  /** #961 — date de fin d'un site archivé ; absente d'une fiche publiée avant. */
+  archive_depuis?: string | null;
 }
 
 export interface FichePlan {

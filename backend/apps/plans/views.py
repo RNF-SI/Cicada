@@ -155,6 +155,9 @@ DONNEES_ARBORESCENCE_REQUEST = inline_serializer(
 
 logger = logging.getLogger(__name__)
 
+# #961 — même refus par les deux gestes de rattachement direct
+SITE_ARCHIVE_NON_RATTACHABLE = "Ce site est archivé : il ne se rattache plus à un plan de gestion."
+
 
 class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
     """
@@ -772,6 +775,9 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 refus = self._lien_direct_refuse(request.user, site)
                 if refus is not None:
                     return refus
+                if site.est_archive:  # #961
+                    return Response({'error': SITE_ARCHIVE_NON_RATTACHABLE, 'code': 'site_archive'},
+                                    status=status.HTTP_400_BAD_REQUEST)
 
             # Créer ou mettre à jour la relation
             cor_site_pg, created = CorSitePg.objects.update_or_create(
@@ -1349,10 +1355,11 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         plan = self.get_object()
 
         from .models_enjeux import (
-            Enjeu, FacteurInfluence, Pression, pressions_du_facteur,
+            Enjeu, FacteurInfluence, Pression,
             ObjectifLongTerme, NiveauExigence,
             ObjectifOperationnel, ResultatAttendu
         )
+        from .strategie_enjeu import strategie
         from .models_indicateurs import Indicateur, Metrique, Mesure
         from .models_operations import (
             Operation, OperationAnnee, FinanceOperation,
@@ -1374,9 +1381,9 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 .select_related('id_categorie')
                 .prefetch_related(
                     'facteurs_influence__pressions',
-                    'objectifs_long_terme__niveaux_exigence__indicateurs__metriques__mesures',
-                    'objectifs_long_terme__niveaux_exigence__indicateurs__metriques__operations',
-                    'objectifs_long_terme__niveaux_exigence__indicateurs__operations',
+                    'objectifs_long_terme__niveaux_exigence_partages__indicateurs__metriques__mesures',
+                    'objectifs_long_terme__niveaux_exigence_partages__indicateurs__metriques__operations',
+                    'objectifs_long_terme__niveaux_exigence_partages__indicateurs__operations',
                     'facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__metriques__mesures',
                     'facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__metriques__operations',
                     'facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__operations',
@@ -1390,6 +1397,8 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                     'objectifs_operationnels_directs__resultats_attendus__indicateurs__metriques__mesures',
                     'objectifs_operationnels_directs__resultats_attendus__indicateurs__metriques__operations',
                     'objectifs_operationnels_directs__resultats_attendus__indicateurs__operations',
+                    # #948 — ordre des OO propre à l'enjeu.
+                    'cor_oos',
                 )
                 .order_by('id_enjeu')
             )
@@ -1497,77 +1506,59 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 # #416 — on construit d'abord les facteurs dans une liste, mais
                 # on les rattache APRÈS l'état de l'enjeu (état actuel en premier).
                 facteur_nodes = []
-                oo_ranges = set()
 
-                # #948 — un OO rattaché à plusieurs couples facteur / pression
-                # de cet enjeu n'est pas répété (avec tout son sous-arbre) sous
-                # chacun : il forme un nœud `liens_oo` qui porte ses couples,
-                # affichés à sa gauche, puis l'OO une seule fois.
-                couples = []  # (facteur, pression) dans l'ordre d'affichage
-                for facteur in enjeu.facteurs_influence.all():
-                    # #932 — et les pressions liées à ce facteur.
-                    pressions = list(pressions_du_facteur(facteur))
-                    couples.append((facteur, pressions))
-                liens_par_oo, oos = {}, {}
-                for facteur, pressions in couples:
-                    for pression in pressions:
-                        for oo in pression.objectifs_operationnels.all():
-                            oos.setdefault(oo.id_oo, oo)
-                            liens_par_oo.setdefault(oo.id_oo, []).append((facteur, pression))
-                partages = {i for i, liens in liens_par_oo.items() if len(liens) > 1}
-
+                # #948 — les OO guident l'ordre (`strategie_enjeu`) : chaque OO
+                # une seule fois, son facteur et sa pression à sa gauche. Deux
+                # OO qui se suivent sous le même couple partagent ses cases ;
+                # un facteur revient plus bas si un autre s'intercale. Un OO
+                # rattaché à plusieurs couples forme un nœud `liens_oo` (ses
+                # couples empilés à gauche) ; un OO rattaché directement à
+                # l'enjeu (#337, #931) est un enfant direct, que l'écran aligne
+                # sur la colonne des OO.
                 def noeud_simple(type_, objet, nom):
                     return {'name': nom, 'entityType': type_, 'id': objet, 'children': []}
 
-                for facteur, pressions in couples:
-                    facteur_node = noeud_simple('facteur', facteur.id_facteur_influence, facteur.libelle)
-                    for pression in pressions:
-                        pression_node = noeud_simple('pression', pression.id_pression, pression.libelle)
-                        oos_pression = list(pression.objectifs_operationnels.all())
-                        # OO branch (nested under pression)
-                        for oo in oos_pression:
-                            oo_ranges.add(oo.id_oo)
-                            if oo.id_oo not in partages:
-                                pression_node['children'].append(build_oo_node(oo))
-                        # Pression dont tous les OO sont partagés : elle figure
-                        # dans leurs groupes, pas une fois de plus vide ici.
-                        if oos_pression and not pression_node['children']:
+                plan_strategie = strategie(enjeu)
+                facteur_courant = pression_courante = None
+                for oo, liens in plan_strategie.objectifs:
+                    if len(liens) != 1:
+                        facteur_courant = pression_courante = None
+                        if not liens:
+                            facteur_nodes.append(build_oo_node(oo))
                             continue
-                        facteur_node['children'].append(pression_node)
-                    if pressions and not facteur_node['children']:
+                        facteur_nodes.append({
+                            'name': oo.libelle,
+                            'entityType': 'liens_oo',
+                            'id': oo.id_oo,
+                            'liens': [
+                                {
+                                    'facteur': noeud_simple('facteur', f.id_facteur_influence, f.libelle),
+                                    'pression': noeud_simple('pression', p.id_pression, p.libelle),
+                                }
+                                for f, p in liens
+                            ],
+                            'children': [build_oo_node(oo)],
+                        })
                         continue
-                    facteur_nodes.append(facteur_node)
+                    facteur, pression = liens[0]
+                    if not facteur_courant or facteur_courant['id'] != facteur.id_facteur_influence:
+                        facteur_courant = noeud_simple('facteur', facteur.id_facteur_influence, facteur.libelle)
+                        facteur_nodes.append(facteur_courant)
+                        pression_courante = None
+                    if not pression_courante or pression_courante['id'] != pression.id_pression:
+                        pression_courante = noeud_simple('pression', pression.id_pression, pression.libelle)
+                        facteur_courant['children'].append(pression_courante)
+                    pression_courante['children'].append(build_oo_node(oo))
 
-                for id_oo in liens_par_oo:  # ordre de première apparition
-                    if id_oo not in partages:
-                        continue
-                    facteur_nodes.append({
-                        'name': oos[id_oo].libelle,
-                        'entityType': 'liens_oo',
-                        'id': id_oo,
-                        'liens': [
-                            {
-                                'facteur': noeud_simple('facteur', f.id_facteur_influence, f.libelle),
-                                'pression': noeud_simple('pression', p.id_pression, p.libelle),
-                            }
-                            for f, p in liens_par_oo[id_oo]
-                        ],
-                        'children': [build_oo_node(oos[id_oo])],
-                    })
-
-                # #931 — OO rattachés directement à l'enjeu / FCR (#337) : un FCR
-                # se saisit sans facteur d'influence ni pression. Enfants directs
-                # de l'enjeu, après les facteurs ; l'écran les aligne sur la
-                # colonne des OO. Un OO déjà rangé sous une pression de cet
-                # enjeu n'est pas répété (même règle que l'export).
-                oo_directs_nodes = [
-                    build_oo_node(oo)
-                    for oo in sorted(
-                        enjeu.objectifs_operationnels_directs.all(),
-                        key=lambda o: (o.ordre, o.id_oo),
-                    )
-                    if oo.id_oo not in oo_ranges
-                ]
+                # Sans objectif (pression sans OO, facteur sans pression) : en
+                # fin d'enjeu, à la suite de la dernière ligne si c'est le
+                # même facteur.
+                for facteur, pressions in plan_strategie.sans_objectif:
+                    if not facteur_courant or facteur_courant['id'] != facteur.id_facteur_influence:
+                        facteur_courant = noeud_simple('facteur', facteur.id_facteur_influence, facteur.libelle)
+                        facteur_nodes.append(facteur_courant)
+                    facteur_courant['children'].extend(
+                        noeud_simple('pression', p.id_pression, p.libelle) for p in pressions)
 
                 # État de l'enjeu -> OLT branch
                 # Build a virtual "état de l'enjeu" node from the etat_enjeu text field
@@ -1586,7 +1577,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                     }
 
                     # Niveaux d'exigence -> Indicateurs -> Metriques/Mesures + Operations
-                    for ne in olt.niveaux_exigence.all():
+                    for ne in olt.niveaux_exigence_partages.all():  # #963 — NE partagés compris
                         ne_node = {
                             'name': ne.libelle,
                             'entityType': 'niveau_exigence',
@@ -1603,7 +1594,6 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
                 # #416 — état actuel d'abord, puis les facteurs d'influence
                 enjeu_node['children'].append(etat_node)
                 enjeu_node['children'].extend(facteur_nodes)
-                enjeu_node['children'].extend(oo_directs_nodes)
 
                 root['children'].append(enjeu_node)
 
@@ -2642,7 +2632,7 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
         # statut plateforme et conservées telles quelles.
 
         from django.db import transaction
-        from .suivi_version import transferer_suivi
+        from .suivi_version import rendre_suivi, transferer_suivi
         with transaction.atomic():
             if set_mi_parcours_flag:
                 # #838 — un seul mi-parcours par chaîne : contrôle refait sous
@@ -2661,6 +2651,10 @@ class PlanGestionViewSet(LectureExplorationMixin, viewsets.ModelViewSet):
             suivi_repris = {}
             if old_status == 'draft' and new_status in ('valide', 'modifie'):
                 suivi_repris = transferer_suivi(plan)
+            elif new_status == 'draft' and old_status in ('valide', 'modifie'):
+                # Repassé en brouillon : le suivi revient à la version en
+                # vigueur, où il se saisit ; il repassera ici à la validation.
+                rendre_suivi(plan, suppression=False)
 
         # Le changement de statut est journalisé par le signal post_save
         # (`log_plan_activity_on_save`, #837).
@@ -3749,6 +3743,10 @@ def bulk_assign_sites(request):
         plans = PlanGestion.objects.filter(id_pg__in=plan_ids)
         sites = Site.objects.filter(id_site__in=site_ids)
         
+        # #961 — un site archivé ne se rattache plus à un plan
+        if any(site.est_archive for site in sites):
+            return Response({'error': SITE_ARCHIVE_NON_RATTACHABLE, 'code': 'site_archive'},
+                            status=status.HTTP_400_BAD_REQUEST)
         # Vérifier les permissions sur tous les sites
         for site in sites:
             if not request.user.can_manage_site(site):

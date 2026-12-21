@@ -492,3 +492,50 @@ describe('PlansListComponent — bouton « Créer un plan de gestion » (#896)',
     expect((await setup(false)).canCreatePlan()).toBe(true);
   });
 });
+
+/**
+ * #961 — Les plans d'un site archivé restent rangés avec ceux de l'organisme :
+ * la liste des sites, qui sert à ce classement, est chargée archivés compris.
+ */
+describe('PlansListComponent — plan d\'un site archivé (#961)', () => {
+  it('reste parmi les plans de mon organisme', async () => {
+    const siteArchive = {
+      id_site: 9, slug: 'vallon', nom_site: 'Vallon des Sources', archive: true, date_fin: '2024-12-31',
+      organismes: [{ id_organisme: 7, nom_organisme: 'RNF' }],
+    };
+    const plan = {
+      id_pg: 1, nom: 'Plan du Vallon', statut: 'archive',
+      sites: [{ id_site: 9, nom_site: 'Vallon des Sources', archive_depuis: '2024-12-31' }],
+    };
+    // Comme le serveur : sans `archives`, la liste n'a pas les sites archivés.
+    const getSites = jest.fn((params?: { archives?: boolean }) =>
+      of({ results: params?.archives ? [siteArchive] : [] }));
+
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [PlansListComponent, HttpClientTestingModule, NoopAnimationsModule, RouterTestingModule,
+        TranslateModule.forRoot()],
+      providers: [
+        { provide: AdminService, useValue: { getPlans: () => of({ results: [plan] }), getSites } },
+        { provide: ValidationService, useValue: { getMyRequests: () => of([]) } },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ ...CURRENT_USER, organisme: { id_organisme: 7 } }), isSuperAdmin: signal(false),
+            isRedacteurPrincipal: signal(false), isRedacteur: signal(false), isAdminOrganisme: signal(true),
+          },
+        },
+      ],
+    })
+      .overrideComponent(PlansListComponent, {
+        remove: { imports: [HeaderComponent] },
+        add: { imports: [HeaderStubComponent] },
+      })
+      .compileComponents();
+    const fixture = TestBed.createComponent(PlansListComponent);
+    fixture.detectChanges();
+
+    expect(getSites).toHaveBeenCalledWith(expect.objectContaining({ archives: true }));
+    expect(fixture.componentInstance.organismePlans().map(p => p.id_pg)).toEqual([1]);
+  });
+});

@@ -11,7 +11,9 @@ export const authInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, ne
   const authService = inject(AuthService);
 
   // Skip authentication for public endpoints
-  const publicUrls = ['/api/auth/login/', '/api/auth/refresh/', '/api/auth/health/'];
+  // `/api/auth/mode/` : un jeton expiré ferait répondre 401 et la page de
+  // connexion perdrait le bouton du fournisseur d'identité.
+  const publicUrls = ['/api/auth/login/', '/api/auth/refresh/', '/api/auth/health/', '/api/auth/mode/'];
   const isPublicUrl = publicUrls.some(url => req.url.includes(url));
 
   // Le jeton ne part que vers l'API de cette instance (URL relative ou même

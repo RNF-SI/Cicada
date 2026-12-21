@@ -8,6 +8,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
 
+import { CheckboxComponent } from '../../checkbox/checkbox.component';
+
 /** Pression candidate (cible d'un partage/copie d'OO). */
 export interface SharePressionTarget {
   id_pression: number;
@@ -70,7 +72,7 @@ export interface ShareElementDialogData {
    * (#585) désignent les deux branches du partage d'indicateur : par niveau
    * d'exigence, ou par résultat attendu.
    */
-  elementType: 'facteur' | 'pression' | 'oo' | 'ra' | 'operation' | 'indicateurEtat' | 'indicateurPression';
+  elementType: 'facteur' | 'pression' | 'oo' | 'ra' | 'ne' | 'operation' | 'indicateurEtat' | 'indicateurPression';
   /** Libellé de l'élément source (affiché dans l'entête). */
   elementLabel: string;
   /** Mode présélectionné selon le bouton cliqué. */
@@ -87,6 +89,11 @@ export interface ShareElementDialogData {
    * soit une métrique, soit l'indicateur lui-même (rattachement direct #367).
    */
   indicateurs?: ShareIndicateurTarget[];
+  /**
+   * #953 — Pressions du facteur d'influence à lier : en mode « lier », on
+   * choisit celles qui le suivent sous l'enjeu retenu (toutes par défaut).
+   */
+  pressions?: { id_pression: number; libelle: string }[];
 }
 
 export interface ShareElementDialogResult {
@@ -100,6 +107,11 @@ export interface ShareElementDialogResult {
   targetMetriqueId?: number;
   /** #585 — Niveau d'exigence ou résultat attendu retenu (partage d'indicateur). */
   targetParentId?: number;
+  /**
+   * #953 — Facteur lié : pressions qui le suivent sous l'enjeu retenu. Absent
+   * quand toutes le suivent (le facteur est alors le même, pressions comprises).
+   */
+  pressionIds?: number[];
 }
 
 @Component({
@@ -112,7 +124,8 @@ export interface ShareElementDialogResult {
     MatFormFieldModule,
     MatInputModule,
     MatTooltipModule,
-    TranslateModule
+    TranslateModule,
+    CheckboxComponent,
 ],
   templateUrl: './share-element-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -136,6 +149,11 @@ export class ShareElementDialogComponent {
   readonly selectedIndicateurId = signal<number | null>(null);
   readonly selectedMetriqueId = signal<number | null>(null);
 
+  /** #953 — Pressions qui suivent le facteur sous l'enjeu retenu (mode « lier »). */
+  readonly pressionsCochees = signal<number[]>((this.data.pressions || []).map((p) => p.id_pression));
+  readonly choixDesPressions = computed(() =>
+    this.data.elementType === 'facteur' && this.mode() === 'link' && !!this.data.pressions?.length);
+
   readonly isOo = this.data.elementType === 'oo';
   readonly isRa = this.data.elementType === 'ra';
   readonly isOperation = this.data.elementType === 'operation';
@@ -154,11 +172,14 @@ export class ShareElementDialogComponent {
 
   /** #932 — Pression : on choisit un facteur d'influence sous chaque enjeu. */
   readonly isPression = this.data.elementType === 'pression';
+  /** #963 — Niveau d'exigence : on choisit un objectif à long terme sous chaque enjeu. */
+  readonly isNe = this.data.elementType === 'ne';
   /**
    * Cible choisie parmi les `parents` de chaque enjeu : niveau d'exigence ou
-   * résultat attendu (indicateur, #585), facteur d'influence (pression, #932).
+   * résultat attendu (indicateur, #585), facteur d'influence (pression, #932),
+   * objectif à long terme (niveau d'exigence, #963).
    */
-  readonly usesParents = this.isIndicateur || this.isPression;
+  readonly usesParents = this.isIndicateur || this.isPression || this.isNe;
 
   /** i18n racine des libellés selon le type d'élément. */
   readonly typeKey = this.data.elementType;
@@ -290,6 +311,16 @@ export class ShareElementDialogComponent {
     this.selectedParentId.set(this.selectedParentId() === id ? null : id);
   }
 
+  pressionCochee(id: number): boolean {
+    return this.pressionsCochees().includes(id);
+  }
+
+  basculerPression(id: number, cochee: boolean): void {
+    this.pressionsCochees.update((ids) => (cochee
+      ? [...ids.filter((autre) => autre !== id), id]
+      : ids.filter((autre) => autre !== id)));
+  }
+
   onSearchChange(value: string): void {
     this.searchTerm.set(value);
   }
@@ -311,6 +342,10 @@ export class ShareElementDialogComponent {
       result.targetParentId = this.selectedParentId()!;
     } else {
       result.targetEnjeuId = this.selectedEnjeuId()!;
+      const pressions = this.data.pressions || [];
+      if (this.choixDesPressions() && this.pressionsCochees().length < pressions.length) {
+        result.pressionIds = pressions.map((p) => p.id_pression).filter((id) => this.pressionCochee(id));
+      }
     }
     this.dialogRef.close(result);
   }

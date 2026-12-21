@@ -57,7 +57,8 @@ class SuppressionBloqueeParLeSuivi(APIException):
 def _orphelins_par_signal(lignes):
     """#832 — Ce que les signaux de nettoyage (`signals.py`) supprimeraient en
     plus de la cascade : facteurs d'influence dont toutes les liaisons à un
-    enjeu partent, OO dont toutes les pressions partent (sans enjeu direct). Le
+    enjeu partent, OO dont toutes les pressions partent (sans enjeu direct),
+    indicateurs de réponse dont toutes les actions partent (#970). Le
     ``Collector`` ne suit que les clés étrangères : sans ce relevé, la garde
     ne verrait pas le suivi du sous-arbre de ces objets."""
     from .models_enjeux import CorFacteurEnjeu, CorOoPression, FacteurInfluence, ObjectifOperationnel
@@ -78,6 +79,15 @@ def _orphelins_par_signal(lignes):
         restants = set(CorOoPression.objects.filter(id_oo_id__in=ids)
                        .exclude(pk__in=liaisons).values_list('id_oo_id', flat=True))
         nouveaux.extend(ObjectifOperationnel.objects.filter(pk__in=ids - restants, id_enjeu__isnull=True))
+    # #970 — indicateurs de réponse dont toutes les actions partent.
+    from .indicateurs_reponse import de_ces_actions
+    from .models_indicateurs import Indicateur
+    from .models_operations import Operation
+
+    actions = {o.pk for o in lignes.get(Operation, [])}
+    if actions:
+        deja = {i.pk for i in lignes.get(Indicateur, [])}
+        nouveaux.extend(de_ces_actions(actions).exclude(pk__in=deja))
     return nouveaux
 
 
@@ -228,10 +238,15 @@ def _elements(lignes, plan):
         n = len(mesures)
         annees = _annees(m.date_mesure.year for m in mesures if m.date_mesure)
         indicateur = met.id_indicateur
+        if (met.nom_metrique or '').strip() or not indicateur:
+            libelle = (f"Métrique « {met.nom_metrique} »"
+                       + (f" (indicateur « {indicateur.nom_indicateur} »)" if indicateur else ''))
+        else:
+            # #970 — la métrique d'un indicateur de réponse n'a souvent pas de nom.
+            libelle = f"Indicateur « {indicateur.nom_indicateur} »"
         elements.append({
             'type': 'metrique',
-            'libelle': f"Métrique « {met.nom_metrique} »"
-                       + (f" (indicateur « {indicateur.nom_indicateur} »)" if indicateur else ''),
+            'libelle': libelle,
             'suivi': f"{n} mesure{'s' if n > 1 else ''}" + (f" ({annees})" if annees else ''),
             'ou': OU_INDICATEUR,
         })
@@ -398,6 +413,8 @@ def reattacher_partages(instance):
     survit, change de porteur au lieu de partir avec lui.
 
     - un résultat attendu dont l'OO porteur part, lié (``CorRaOo``) à un OO qui reste ;
+    - un niveau d'exigence dont l'OLT porteur part, lié (``CorNeOlt``, #963) à
+      un OLT qui reste ;
     - un indicateur dont le NE ou le RA porteur part, lié à un NE ou un RA qui reste ;
     - un OO de FCR (``id_enjeu``) dont l'enjeu part, encore rattaché par des
       pressions qui restent : il perd son enjeu direct, pas son existence.
@@ -406,8 +423,8 @@ def reattacher_partages(instance):
     signal : le rattachement doit précéder l'appel à ``delete()``. Rend le nombre
     d'enfants rattachés ailleurs."""
     from .models_enjeux import (
-        CorOoPression, CorRaOo, Enjeu, NiveauExigence, ObjectifOperationnel, Pression,
-        ResultatAttendu,
+        CorNeOlt, CorOoPression, CorRaOo, Enjeu, NiveauExigence, ObjectifLongTerme,
+        ObjectifOperationnel, Pression, ResultatAttendu,
     )
     from .models_indicateurs import CorIndicateurNe, CorIndicateurRa, Indicateur
 
@@ -416,7 +433,7 @@ def reattacher_partages(instance):
         lignes = _lignes_emportees([instance])
         ids = {modele: {o.pk for o in lignes.get(modele, [])}
                for modele in (Enjeu, Pression, ObjectifOperationnel, ResultatAttendu,
-                              NiveauExigence, Indicateur)}
+                              ObjectifLongTerme, NiveauExigence, Indicateur)}
         faits = 0
         for ra in ResultatAttendu.objects.filter(pk__in=ids[ResultatAttendu],
                                                  id_oo__in=ids[ObjectifOperationnel]):
@@ -424,6 +441,13 @@ def reattacher_partages(instance):
                      .order_by('ordre', 'pk').first())
             if autre:
                 ResultatAttendu.objects.filter(pk=ra.pk).update(id_oo=autre.id_oo_id)
+                faits += 1
+        for ne in NiveauExigence.objects.filter(pk__in=ids[NiveauExigence],
+                                                id_olt__in=ids[ObjectifLongTerme]):
+            autre = (CorNeOlt.objects.filter(id_ne=ne).exclude(id_olt__in=ids[ObjectifLongTerme])
+                     .order_by('ordre', 'pk').first())
+            if autre:
+                NiveauExigence.objects.filter(pk=ne.pk).update(id_olt=autre.id_olt_id)
                 faits += 1
         for ind in Indicateur.objects.filter(pk__in=ids[Indicateur]):
             porteur_part = (ind.id_ne_id in ids[NiveauExigence]

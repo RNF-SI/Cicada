@@ -72,15 +72,18 @@ class TestTableauParEnjeux:
         assert _types(oo) == ['oo', 'resultat_attendu', 'indicateur', 'metrique', 'operation']
         assert _noeud(oo, 'indicateur', d['indicateur'].id_indicateur)['branche'] == 'pression'
 
-    def test_l_etat_reste_en_tete_et_l_oo_apres_les_facteurs(self, client, fcr_sans_pression):
+    def test_l_etat_reste_en_tete_et_le_facteur_sans_objectif_suit_l_oo(self, client, fcr_sans_pression):
+        """#948 (retour du 16/12) — les OO guident l'ordre : ce qui n'a pas
+        d'objectif (ici un facteur sans pression) vient après eux. Avant, les
+        facteurs passaient tous devant les OO rattachés à l'enjeu."""
         d = fcr_sans_pression
         facteur = FacteurInfluenceFactory(enjeux=[d['fcr']])
         arbre = client.get(f"/api/plans/plans/{d['plan'].id_pg}/mindmap/").data
         fcr = _noeud(arbre, 'fcr', d['fcr'].id_enjeu)
         assert [(n['entityType'], n['id']) for n in fcr['children']] == [
             ('etat_enjeu', d['fcr'].id_enjeu),
-            ('facteur', facteur.id_facteur_influence),
             ('oo', d['oo'].id_oo),
+            ('facteur', facteur.id_facteur_influence),
         ]
 
     def test_un_oo_deja_range_sous_une_pression_n_est_pas_repete(self, client, fcr_sans_pression):

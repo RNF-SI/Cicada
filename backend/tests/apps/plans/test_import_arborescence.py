@@ -141,7 +141,13 @@ def _build_source_plan(user):
     # Branche état : OLT → NE → Indicateur → Métrique
     olt = ObjectifLongTermeFactory(id_enjeu=enjeu, id_utilisateur_ajout=user)
     ne = NiveauExigenceFactory(id_olt=olt, id_utilisateur_ajout=user)
-    ind_etat = IndicateurFactory(id_ne=ne, id_utilisateur_ajout=user)
+    # Types fixés : la fabrique fait tourner ETAT / PRESSION / REPONSE, et un
+    # indicateur de réponse sans action n'est pas exporté (#970).
+    ind_etat = IndicateurFactory(
+        id_ne=ne, id_utilisateur_ajout=user,
+        type_indicateur=NomenclatureTypeIndicateurFactory(
+            cd_nomenclature="ETAT", mnemonique="ETAT", label="État"),
+    )
     MetriqueFactory(id_indicateur=ind_etat, id_utilisateur_ajout=user)
 
     # Branche opérationnelle : Facteur → Pression → OO → RA → Indicateur → Métrique
@@ -153,6 +159,8 @@ def _build_source_plan(user):
         id_ne=None,
         id_resultat_attendu=ra,
         id_utilisateur_ajout=user,
+        type_indicateur=NomenclatureTypeIndicateurFactory(
+            cd_nomenclature="PRESSION", mnemonique="PRESSION", label="Pression"),
     )
     MetriqueFactory(id_indicateur=ind_rep, id_utilisateur_ajout=user)
 

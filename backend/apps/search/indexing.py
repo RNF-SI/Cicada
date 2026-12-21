@@ -268,12 +268,23 @@ def _documents_facteurs(plan, facettes, branche):
         FacteurInfluence.objects.filter(enjeux__id_pg=plan)
         .distinct().prefetch_related('enjeux')
     )
+    # #953 — un facteur aux pressions propres à certains enjeux est porté par
+    # plusieurs lignes du même groupe : un seul résultat de recherche pour lui,
+    # rattaché à tous ses enjeux.
+    lignes_par_groupe = {}
+    for facteur in sorted(facteurs, key=lambda f: f.pk):
+        lignes_par_groupe.setdefault(facteur.groupe, []).append(facteur)
     documents = []
-    for facteur in facteurs:
-        enjeux = list(facteur.enjeux.all())
+    for lignes in lignes_par_groupe.values():
+        facteur = lignes[0]
+        enjeux = [enjeu for ligne in lignes for enjeu in ligne.enjeux.all()]
         parent = enjeux[0] if enjeux else None
         chemin, slug = _racine(branche, parent.pk if parent else None)
-        branche.facteurs[facteur.pk] = (chemin, slug)
+        for ligne in lignes:
+            ligne_enjeux = list(ligne.enjeux.all())
+            branche.facteurs[ligne.pk] = (
+                (chemin, slug) if ligne is facteur
+                else _racine(branche, ligne_enjeux[0].pk if ligne_enjeux else None))
         documents.append(ContenuIndexe(
             type_contenu=ContenuIndexe.TYPE_FACTEUR,
             id_objet=facteur.pk,

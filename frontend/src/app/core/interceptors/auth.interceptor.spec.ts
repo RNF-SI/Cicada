@@ -101,6 +101,16 @@ describe('AuthInterceptor', () => {
       expect(req.request.headers.has('Authorization')).toBe(false);
       req.flush({});
     });
+
+    it('ne joint pas le jeton à la lecture du mode de connexion (jeton expiré → 401)', () => {
+      mockAuthService.getAccessToken.mockReturnValue(mockAccessToken);
+
+      httpClient.get('/api/auth/mode/').subscribe();
+
+      const req = httpMock.expectOne('/api/auth/mode/');
+      expect(req.request.headers.has('Authorization')).toBe(false);
+      req.flush({ mode: 'local' });
+    });
   });
 
   describe('401 handling', () => {

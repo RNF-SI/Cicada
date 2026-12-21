@@ -1,4 +1,7 @@
 import { AvecSaisieNonEnregistree, avertirAvantFermeture } from '../../../../../shared/utils/saisie-non-enregistree';
+import { SuiviPoursuiviBannerComponent } from '../../suivi-poursuivi-banner/suivi-poursuivi-banner.component';
+import { chargerPlansDuSuivi } from '../../suivi-en-vigueur';
+import { SuiviPoursuiviDans } from '../../../../../core/models/admin.model';
 import {
   ChangeDetectionStrategy, Component, OnInit, computed, inject, signal,
 } from '@angular/core';
@@ -59,6 +62,7 @@ function copie<T>(valeur: T): T {
   selector: 'app-ajustement-annuel',
   standalone: true,
   imports: [
+    SuiviPoursuiviBannerComponent,
     CommonModule, FormsModule, RouterModule, MatButtonModule, MatProgressSpinnerModule,
     MatTooltipModule, TranslateModule, HeaderComponent, PlanSidebarComponent, TagComponent,
     CheckboxComponent,
@@ -125,7 +129,9 @@ export class AjustementAnnuelComponent implements OnInit, AvecSaisieNonEnregistr
     const s = this.planStatut();
     return !!s && !['valide', 'modifie', 'mi_parcours', 'archive'].includes(s);
   });
-  lectureSeule = computed(() => !this.detail()?.peut_saisir);
+  /** Brouillon d'une nouvelle version : la version en vigueur qui porte le suivi (lecture seule ici). */
+  suiviEnVigueur = signal<SuiviPoursuiviDans | null>(null);
+  lectureSeule = computed(() => !this.detail()?.peut_saisir || !!this.suiviEnVigueur());
   /** Action revue pour l'année : affichée en lecture tant que « Modifier »
    *  n'est pas cliqué. Une action pas encore revue s'ouvre en saisie. */
   enLecture = computed(() =>
@@ -153,10 +159,12 @@ export class AjustementAnnuelComponent implements OnInit, AvecSaisieNonEnregistr
       if (this.planId()) this.charger();
     });
     if (!slug) return;
-    this.adminService.getPlanBySlug(slug).subscribe({
-      next: (plan) => {
+    // Brouillon d'une nouvelle version : planification de la version en vigueur, en lecture.
+    chargerPlansDuSuivi(this.adminService, slug).subscribe({
+      next: ({ page, plan, enVigueur }) => {
+        this.suiviEnVigueur.set(enVigueur);
         this.planId.set(plan.id_pg);
-        this.planNom.set(plan.nom);
+        this.planNom.set(page.nom);
         this.planStatut.set(plan.statut ?? null);
         this.charger();
         this.chargerOrdre();

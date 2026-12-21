@@ -1,0 +1,30 @@
+@import 'variables';
+
+.title-icon {
+  margin-right: $spacing-xs;
+  color: $primary-color;
+}
+
+.message {
+  margin: 0 0 $spacing-md 0;
+  color: $black;
+}
+
+.effets {
+  margin: $spacing-xs 0 0 0;
+  padding-left: $spacing-md;
+  color: $black;
+
+  li + li { margin-top: $spacing-xxs; }
+}
+
+.champs {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  margin-top: $spacing-md;
+}
+
+.champ-date {
+  max-width: 260px;
+}

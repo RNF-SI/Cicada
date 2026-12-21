@@ -208,3 +208,14 @@
     grid-template-columns: 1fr;
   }
 }
+
+// #953 — pressions qui suivent un facteur lié.
+.pressions-a-cocher {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+.target-picker--pressions {
+  margin-top: $spacing-md;
+}

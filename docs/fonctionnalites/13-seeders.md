@@ -59,6 +59,7 @@ Mot de passe commun : **`Test123!`** (`DEFAULT_PASSWORD`, `users_seeder.py`).
 | Scandola | RNN | Parc des Écrins + OFB |
 | Lac de Remoray | RNN | RNF |
 | Forêt de Saou | ENSD, sans code INPN | CEN AURA |
+| Vallon des Sources | RNR, **site archivé** (#961) | RNF |
 
 ### Cas de recette
 
@@ -73,7 +74,7 @@ Mot de passe commun : **`Test123!`** (`DEFAULT_PASSWORD`, `users_seeder.py`).
 | Six évaluations mi-parcours (Camargue 2005 et 2025, Vercors-Écrins 2026, Lac de Remoray 2022 en avis CSRPN, Vercors 2020 en comité, Aiguilles Rouges 2023 `modifie` + `is_mi_parcours`) | Toutes les variantes de #276 |
 | *Plan complémentaire 2024-2034 - Littoral et zones humides*, *Lac de Remoray phase 2* | Plans sans membre direct, pour la demande d'accès : simple (Camargue + Scandola, validé) et combinée site + plan (Remoray, brouillon) |
 | *Lacs et zones humides continentales* (brouillon), FCR *Intégration dans les politiques territoriales* | Un OO relié à la pression du FCR, l'autre (*Siéger à la commission locale de l'eau du SAGE*) à aucune → alerte de « Stratégie opérationnelle » (#731) |
-| *Lacs et zones humides continentales* (brouillon), éléments partagés (#585) | Un facteur partagé entre deux enjeux, un résultat attendu entre deux objectifs (porteur : le premier objectif qui en porte un), un indicateur d'état entre deux niveaux d'exigence, un indicateur de pression entre deux résultats. Supprimer le porteur : l'enfant partagé reste sous son autre parent (#832) |
+| *Lacs et zones humides continentales* (brouillon), éléments partagés (#585) | Un facteur partagé entre deux enjeux, un résultat attendu entre deux objectifs (porteur : le premier objectif qui en porte un), un indicateur d'état entre deux niveaux d'exigence, un indicateur de pression entre deux résultats. Un niveau d'exigence entre deux objectifs à long terme de deux enjeux (#963). Sous le facteur partagé « Activités agricoles du bassin versant », la pression « Abreuvement direct du bétail dans les mares » n'apparaît que sous le premier enjeu (#953). Supprimer le porteur : l'enfant partagé reste sous son autre parent (#832) |
 | Camargue, indicateur *Surface des habitats humides en bon état de conservation*, métrique *Ratio d'espèces typiques (niveaux non utilisés)* (`enjeux`) | Grille numérique dont « mauvais » et « bon » sont décochés : limites 0,3 (incluse dans « moyen ») et 0,4 (incluse dans « très bon »). 0,3 se range en « moyen », 0,4 en « très bon » (#917, #918) |
 | Suivi autonome *Suivi des prairies humides* (`enjeux`) | Suivi sans plan, CS5, habitat EUNIS E3.4, deux protocoles : suivi partagé entre Inventaires et fiche action (#715) |
 
@@ -105,6 +106,17 @@ Deux chaînes construites depuis *Ventilation validée — par organisme, type d
 
 - *Suivi entre versions — à valider* : v1 validée, v2 brouillon. Valider la v2 fait passer le suivi.
 - *Suivi entre versions — déjà basculé* : v1 archivée (bandeau « Le suivi se poursuit… »), v2 `modifie` qui porte le suivi. L'année N−1 de CS1 ressaisie dans la v2 prime.
+
+#### Pressions propres à certains enjeux (`pressions_par_enjeu`, #953)
+
+Deux plans sans action ni suivi, construits avec les règles de l'écran (`facteur_variantes`). Un plan qui a déjà ses enjeux n'est pas reconstruit (les essais du testeur restent) ; `--reset` repart de zéro.
+
+- *Pressions par enjeu — estives et tourbières* (brouillon) : « Activité pastorale » est lié à quatre enjeux. « Chargement instantané inadapté » est commune aux quatre, « Piétinement autour des points d'abreuvement » aux deux premiers, « Abandon du pâturage… » et « Écobuage non maîtrisé » propres à un seul. « Changement climatique », lié à trois enjeux, garde les mêmes pressions partout. Tous les gestes restent à faire : « Enjeux concernés », ajout d'une pression, suppression d'une pression commune (retrait d'ici ou partout, avec le rappel de l'arborescence), modification du facteur, « Lier à un autre enjeu ».
+- *Pressions par enjeu — pelouses sèches et milieux aquatiques* (validé, lecture seule) : « Pastoralisme » n'a pas les mêmes pressions sous les pelouses et sous les mares ; « Fréquentation » a été dupliqué pour l'enjeu des mares (« Fréquentation des berges »), sa pression porte le badge « Élément lié ». Sert à l'export « Arborescence » et à l'affichage sans droit d'écriture.
+
+#### Site archivé (`sites`, `plans`, #961)
+
+*Réserve Naturelle Régionale du Vallon des Sources* (RNF) est archivée depuis le 31 décembre d'il y a deux ans, motif « Classement arrivé à échéance, non renouvelé. ». Son plan terminé, *Plan de gestion - Vallon des Sources (site archivé)*, dont `admin.rnf@test.fr` est référent, reste consultable. À recetter avec `admin.rnf@test.fr` (admin de l'organisme gestionnaire) ou `admin@test.fr` : le site est absent de « Mes sites » tant que « Afficher les sites archivés » n'est pas coché, sa fiche porte la mention et le bouton « Annuler l'archivage », il ne se propose pas à la création d'un plan. Relancer le seed ré-archive le site.
 
 #### Plans réalistes au niveau des derniers chantiers (`plans_complets`)
 
@@ -151,8 +163,9 @@ modules, groups, organismes
     │     │     └── realisations (enjeux)
     │     │           └── rh (minimal_plans, realisations)
     │     │                 └── plans_complets (realisations, rh, minimal_plans)
-    │     └── ventilation_plans (plans)
-    │           └── suivi_versions (ventilation_plans)
+    │     ├── ventilation_plans (plans)
+    │     │     └── suivi_versions (ventilation_plans)
+    │     └── pressions_par_enjeu (plans)
     ├── validation_requests (users, sites, plans, organismes)
     ├── notifications (… validation_requests)
     ├── error_logs (users)

@@ -99,6 +99,20 @@ def _json(reponse):
         return {}
 
 
+def _instance_refusee(reponse):
+    """Vrai si c'est le suivi lui-même qui refuse le jeton (401/403 de DRF, en JSON).
+
+    Un pare-feu ou un proxy placé devant le suivi répond aussi 403, mais par
+    une page HTML : la requête n'a pas atteint le suivi, qui ne s'est donc pas
+    prononcé sur l'instance. Les confondre faisait dire à l'écran que
+    l'instance était désactivée quand un proxy refusait la méthode PATCH.
+    """
+    if reponse is None or reponse.status_code not in (401, 403):
+        return False
+    type_contenu = reponse.headers.get('Content-Type') or ''
+    return type_contenu.split(';')[0].strip() == 'application/json'
+
+
 def _appel(methode, chemin, *, jeton=None, corps=None):
     """Appel au suivi ; `None` s'il ne répond pas (le motif est journalisé, sans jeton)."""
     try:
@@ -122,7 +136,7 @@ def etat(utilisateur):
         lu = _json(reponse)
         _noter_rappel(not lu.get('structure_name'))
         return _etat(utilisateur, lu=lu)
-    if reponse is not None and reponse.status_code in (401, 403):
+    if _instance_refusee(reponse):
         # Instance pas encore connue du suivi (enregistrement de l'installation
         # perdu, premier heartbeat pas encore passé) : la déclaration l'enregistre.
         return _etat(utilisateur)
@@ -209,6 +223,12 @@ def declarer(utilisateur, *, structure, contact_nom='', contact_email=''):
     if reponse is None:
         raise _suivi_indisponible()
 
+    if reponse.status_code in (401, 403) and not _instance_refusee(reponse):
+        logger.warning("Service de suivi : déclaration refusée avant d'atteindre le suivi (%s, proxy ?)",
+                       reponse.status_code)
+        raise ErreurDeclaration(
+            RAISON_SUIVI_INDISPONIBLE,
+            _("La déclaration a été bloquée avant d'atteindre le service de suivi RNF. Contactez RNF."), 502)
     if reponse.status_code in (401, 403):
         # Le jeton voyage ici dans le corps : c'est ainsi que le suivi enregistre.
         reponse = _appel('POST', '/instances/register/',

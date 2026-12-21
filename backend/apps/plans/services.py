@@ -429,7 +429,7 @@ class PlanDuplicationService:
             Indicateur, Metrique, MetriqueScoreBlock,
             CorIndicateurGeologie, CorIndicateurNe, CorIndicateurRa,
         )
-        from .models_enjeux import CorRaOo
+        from .models_enjeux import CorNeOlt, CorRaOo
 
         dup = PlanDuplicationService._dup
         indicateur_map = {}
@@ -443,6 +443,7 @@ class PlanDuplicationService:
         #   - OO partagé       → M2M `pressions`, un même OO pouvant être
         #     rattaché aux pressions de DEUX facteurs, donc de deux enjeux.
         facteur_map = {}
+        groupe_map = {}  # #953 — ancien groupe de facteur → groupe de la copie
         pression_map = {}  # #932 — pour reposer les liens pression ↔ facteur
         oo_map = {}
         # #552 — ancien enjeu → nouvel enjeu, pour recopier l'ordre des OO
@@ -452,6 +453,7 @@ class PlanDuplicationService:
         # #585 (un RA sous plusieurs OO, un indicateur sous plusieurs NE / RA).
         ra_map = {}
         ne_map = {}
+        olt_map = {}  # #963 — pour reposer les NE partagés entre OLT
 
         def _copy_indicateur(old_ind, **parent_override):
             # #803 — `origine` relie la copie à l'original : le suivi (mesures,
@@ -532,7 +534,10 @@ class PlanDuplicationService:
                     )
                     continue
 
-                new_fi = dup(old_fi, user)
+                # #953 — les lignes d'un même facteur (pressions propres à
+                # certains enjeux) restent groupées entre elles dans la copie,
+                # sans rester liées à celles du plan d'origine.
+                new_fi = dup(old_fi, user, groupe=groupe_map.setdefault(old_fi.groupe, uuid.uuid4()))
                 new_fi.save()
                 facteur_map[old_fi.pk] = new_fi
                 # L'ordre est porté par la liaison, propre à chaque enjeu (#552).
@@ -554,6 +559,7 @@ class PlanDuplicationService:
             for old_olt in ObjectifLongTerme.objects.filter(id_enjeu=old_enjeu):
                 new_olt = dup(old_olt, user, id_enjeu=new_enjeu)
                 new_olt.save()
+                olt_map[old_olt.pk] = new_olt
                 for old_ne in NiveauExigence.objects.filter(id_olt=old_olt):
                     new_ne = dup(old_ne, user, id_olt=new_olt)
                     new_ne.save()
@@ -603,6 +609,7 @@ class PlanDuplicationService:
         # parent, sont reposés entre les copies.
         for modele, enfant, parent, enfants, parents in (
             (CorRaOo, 'id_ra', 'id_oo', ra_map, oo_map),
+            (CorNeOlt, 'id_ne', 'id_olt', ne_map, olt_map),
             (CorIndicateurNe, 'id_indicateur', 'id_ne', indicateur_map, ne_map),
             (CorIndicateurRa, 'id_indicateur', 'id_resultat_attendu', indicateur_map, ra_map),
         ):

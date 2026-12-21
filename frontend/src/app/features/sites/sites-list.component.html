@@ -112,6 +112,17 @@
                 (cleared)="clearSearch()">
               </app-search-bar>
             }
+
+            <!-- #961 — sites archivés : masqués par défaut, la case les fait réapparaître -->
+            @if (archivedCount() > 0) {
+              <app-checkbox
+                class="show-archived"
+                data-testid="sites-show-archived"
+                [checked]="showArchived()"
+                (checkedChange)="onShowArchivedChange($event)"
+                [label]="'sites.archive.showArchivedCount' | translate: { count: archivedCount() }">
+              </app-checkbox>
+            }
           </div>
 
           @if (scopedSites().length === 0) {
@@ -162,6 +173,16 @@
                         (click)="selectSiteRow(site)">
                       <td class="col-name">
                         <span class="site-name">{{ site.nom_site }}</span>
+                        @if (site.archive) {
+                          <!-- #961 — état du site, sans icône -->
+                          <app-tag
+                            class="site-archive-tag"
+                            variant="neutral"
+                            size="sm"
+                            [label]="'sites.archive.tag' | translate"
+                            [matTooltip]="'sites.archive.since' | translate: { date: (site.date_fin | date:'dd/MM/yyyy') }">
+                          </app-tag>
+                        }
                       </td>
                       <td class="col-type">
                         <!-- Type d'aire protégée en texte simple, sans tag (Figma « 🧩 Tags ») :

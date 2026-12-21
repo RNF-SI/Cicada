@@ -26,6 +26,7 @@ from .models import BibOrganismes, Site, CorRoleSite, CorOgSite, Role
 from .serializers_org_sites import (
     OrganismeListSerializer, OrganismeDetailSerializer, OrganismeCreateUpdateSerializer,
     SiteListSerializer, SiteGeoJSONSerializer, SiteDetailSerializer, SiteCreateUpdateSerializer,
+    SiteArchivageSerializer,
     OrganismeSiteAssignmentSerializer, BulkSiteAssignmentSerializer
 )
 from .permissions import IsSuperAdmin, IsAdminOrganisme, IsReferent
@@ -54,6 +55,11 @@ PARAM_ID_ORGANISME = OpenApiParameter(
     description="Identifiant de l'organisme (id_organisme)",
 )
 from apps.core.parametres import entier_borne
+
+PARAM_ARCHIVES = OpenApiParameter(
+    'archives', OpenApiTypes.BOOL,
+    description="Vrai : la réponse contient aussi les sites archivés (#961), masqués par défaut.",
+)
 
 logger = logging.getLogger(__name__)
 _ORGANISME_DETAIL_ACTIONS = [
@@ -485,6 +491,7 @@ class OrganismeViewSet(viewsets.ModelViewSet):
                 'surf_off': site.surf_off,
                 'type_site': site.id_type_site.label if site.id_type_site else None,
                 'active': site.active,
+                'date_fin': site.date_fin,  # #961 — renseignée : site archivé
                 'principal': cor.principal
             })
 
@@ -529,6 +536,7 @@ class OrganismeViewSet(viewsets.ModelViewSet):
         })
 
 
+@extend_schema_view(list=extend_schema(parameters=[PARAM_ARCHIVES]))
 class SiteViewSet(viewsets.ModelViewSet):
     """
     ViewSet pour la gestion des sites.
@@ -609,9 +617,17 @@ class SiteViewSet(viewsets.ModelViewSet):
                 .distinct()
                 .select_related('id_type_site')
             )
+        # #961 — un site archivé reste consultable (fiche, plans), mais il ne
+        # figure dans la liste et sur sa carte que si on le demande : les
+        # sélecteurs de site, qui lisent cette liste, ne le proposent donc plus.
+        if self.action in ('list', 'geojson_list') and not self._avec_archives():
+            queryset = queryset.filter(date_fin__isnull=True)
         if self.action == 'list':
             queryset = self._prechargement_liste(queryset)
         return queryset
+
+    def _avec_archives(self):
+        return str(self.request.query_params.get('archives', '')).lower() in ('1', 'true', 'oui')
 
     @staticmethod
     def _prechargement_liste(queryset):
@@ -808,6 +824,82 @@ class SiteViewSet(viewsets.ModelViewSet):
         )
 
         return Response(status=204)
+
+    def _site_a_gerer(self, request):
+        """Le site de la route, pour qui le gère (`can_manage_site`), sinon 403."""
+        from rest_framework.exceptions import PermissionDenied
+        site = self.get_object()
+        if not request.user.can_manage_site(site):
+            raise PermissionDenied(
+                "Seuls les référents du site, les administrateurs de ses organismes "
+                "gestionnaires et les administrateurs de l'instance peuvent archiver un site.")
+        return site
+
+    @extend_schema(
+        summary="Archiver un site",
+        description=(
+            "Le site a cessé d'exister (classement échu, convention terminée) : il garde sa fiche, "
+            "ses plans de gestion et ses utilisateurs, mais il est masqué par défaut de la liste des "
+            "sites et ne se propose plus pour un nouveau plan. Réservé à qui gère le site. "
+            "S'annule par `desarchiver`."
+        ),
+        request=SiteArchivageSerializer, responses=SiteDetailSerializer,
+    )
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    def archiver(self, request, slug=None):
+        """#961 — POST /api/users/sites/{slug}/archiver/ {date_fin, motif?}."""
+        from apps.core.services import ActivityService
+
+        site = self._site_a_gerer(request)
+        if not site.active:
+            return Response(
+                {'error': "Ce site attend encore la validation de sa création : il ne s'archive pas.",
+                 'code': 'site_en_attente'},
+                status=status.HTTP_400_BAD_REQUEST)
+        saisie = SiteArchivageSerializer(data=request.data)
+        saisie.is_valid(raise_exception=True)
+        site.date_fin = saisie.validated_data['date_fin']
+        site.motif_fin = saisie.validated_data.get('motif', '')
+        site.save(update_fields=['date_fin', 'motif_fin'])
+
+        acteur = request.user.get_full_name() or request.user.email
+        ActivityService.log_site_activity(
+            site=site, action='status_change', actor=request.user,
+            description=(
+                f"{acteur} a archivé le site {site.nom_site} "
+                f"(depuis le {site.date_fin.strftime('%d/%m/%Y')})."),
+            changes={'date_fin': {'old': None, 'new': site.date_fin.isoformat()}},
+            metadata={'motif': site.motif_fin} if site.motif_fin else None,
+        )
+        return Response(SiteDetailSerializer(site, context=self.get_serializer_context()).data)
+
+    @extend_schema(
+        summary="Annuler l'archivage d'un site",
+        description="Le site redevient un site en cours : date de fin et motif sont effacés.",
+        request=None, responses=SiteDetailSerializer,
+    )
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    def desarchiver(self, request, slug=None):
+        """#961 — POST /api/users/sites/{slug}/desarchiver/."""
+        from apps.core.services import ActivityService
+
+        site = self._site_a_gerer(request)
+        if not site.est_archive:
+            return Response(
+                {'error': "Ce site n'est pas archivé.", 'code': 'site_non_archive'},
+                status=status.HTTP_400_BAD_REQUEST)
+        ancienne = site.date_fin
+        site.date_fin = None
+        site.motif_fin = ''
+        site.save(update_fields=['date_fin', 'motif_fin'])
+
+        acteur = request.user.get_full_name() or request.user.email
+        ActivityService.log_site_activity(
+            site=site, action='status_change', actor=request.user,
+            description=f"{acteur} a annulé l'archivage du site {site.nom_site}.",
+            changes={'date_fin': {'old': ancienne.isoformat(), 'new': None}},
+        )
+        return Response(SiteDetailSerializer(site, context=self.get_serializer_context()).data)
 
     @action(detail=False, methods=['get'], url_path='creation-validators')
     def creation_validators(self, request):
@@ -1320,6 +1412,8 @@ class SiteViewSet(viewsets.ModelViewSet):
                 'type_site_label': site.id_type_site.label if site.id_type_site else None,
                 'surf_off': site.surf_off,
                 'active': site.active,
+                'archive': site.est_archive,
+                'date_fin': site.date_fin,
                 'organismes': organismes,
                 'users': users,
                 'current_user_access': {'has_access': has_access} if has_access else None
@@ -1339,8 +1433,10 @@ class SiteViewSet(viewsets.ModelViewSet):
         de voir tous les sites qu'ils peuvent potentiellement ajouter.
         GET /api/users/sites/available_for_assignment/
         """
-        # Retourner tous les sites actifs sans filtrage par organisme
-        sites = Site.objects.filter(active=True).select_related('id_type_site').order_by('nom_site')
+        # Retourner tous les sites actifs sans filtrage par organisme ; un site
+        # archivé (#961) ne se rattache plus à un organisme.
+        sites = Site.objects.filter(
+            active=True, date_fin__isnull=True).select_related('id_type_site').order_by('nom_site')
 
         # Filtrage optionnel par recherche
         search = request.query_params.get('search', '')

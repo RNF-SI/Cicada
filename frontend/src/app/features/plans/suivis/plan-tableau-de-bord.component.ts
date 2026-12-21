@@ -1,3 +1,4 @@
+import { chargerPlansDuSuivi } from './suivi-en-vigueur';
 import { SuiviPoursuiviBannerComponent } from './suivi-poursuivi-banner/suivi-poursuivi-banner.component';
 import { SuiviPoursuiviDans } from '../../../core/models/admin.model';
 import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
@@ -83,6 +84,8 @@ interface IndicatorRow {
 export class PlanTableauDeBordComponent implements OnInit {
   /** #803 — version du même rang qui porte désormais le suivi (renvoi). */
   suiteSuivi = signal<SuiviPoursuiviDans | null>(null);
+  /** Brouillon d'une nouvelle version : la version en vigueur qui porte le suivi jusqu'à la validation. */
+  suiviEnVigueur = signal<SuiviPoursuiviDans | null>(null);
 
   private readonly route = inject(ActivatedRoute);
   private readonly adminService = inject(AdminService);
@@ -251,13 +254,15 @@ export class PlanTableauDeBordComponent implements OnInit {
     const slug = this.route.snapshot.paramMap.get('slug');
     if (slug) {
       this.planSlug.set(slug);
-      this.adminService.getPlanBySlug(slug).subscribe({
-        next: (plan) => {
-        this.suiteSuivi.set(plan.suivi_poursuivi_dans ?? null);  // #803
+      // Brouillon d'une nouvelle version : suivi de la version en vigueur, en lecture.
+      chargerPlansDuSuivi(this.adminService, slug).subscribe({
+        next: ({ page, plan, enVigueur }) => {
+          this.suiteSuivi.set(plan.suivi_poursuivi_dans ?? null);  // #803
+          this.suiviEnVigueur.set(enVigueur);
           this.planId.set(plan.id_pg);
-          this.planNom.set(plan.nom);
+          this.planNom.set(page.nom);
           this.planStatut.set(plan.statut ?? null);
-          this.lectureSeule.set(plan.peut_saisir_suivis === false);  // #740
+          this.lectureSeule.set(plan.peut_saisir_suivis === false || !!enVigueur);  // #740
           this.peutExporter.set(plan.peut_exporter === true);
           const fin = planEndYear(plan);  // #672 — prolongation comprise
           if (plan.annee_debut && fin) {

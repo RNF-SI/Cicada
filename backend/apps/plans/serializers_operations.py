@@ -2350,17 +2350,25 @@ class OperationCreateSerializer(SansValeurParDefautEnMiseAJourMixin, serializers
         # sont gérés séparément (create-indicator / suppression de l'indicateur)
         # et ne doivent pas être réécrits ici (#398).
         if metrique_ids is not None:
-            CorOperationMetrique.objects.filter(
+            remplaces = CorOperationMetrique.objects.filter(
                 id_operation=instance,
             ).exclude(
                 id_metrique__id_indicateur__type_indicateur__mnemonique='REPONSE',
-            ).delete()
+            )
+            indicateurs_quittes = set(
+                remplaces.exclude(id_metrique_id__in=metrique_ids)
+                .values_list('id_metrique__id_indicateur_id', flat=True))
+            remplaces.delete()
             from .models_indicateurs import Metrique
             for met in Metrique.objects.filter(id_metrique__in=metrique_ids):
                 CorOperationMetrique.objects.get_or_create(
                     id_operation=instance,
                     id_metrique=met,
                 )
+            # #964 — le formulaire renvoie l'ancien indicateur direct : s'il
+            # était celui d'une métrique retirée, l'action le quitte aussi.
+            from .indicateur_direct import recaler_apres_retrait
+            recaler_apres_retrait(instance, indicateurs_quittes)
 
         # Replace nested operation_annees (delete + recreate)
         if annees_data is not None:

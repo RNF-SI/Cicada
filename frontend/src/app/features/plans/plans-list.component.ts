@@ -434,7 +434,8 @@ export class PlansListComponent implements OnInit {
     // Charger en parallèle : plans, sites de l'utilisateur, et demandes
     forkJoin({
       plans: toutesLesPages((p) => this.adminService.getPlans(p), {}),
-      sites: toutesLesPages((p) => this.adminService.getSites(p), {}).pipe(catchError(() => of({ results: [] }))),
+      // #961 — sites archivés compris : ils servent à ranger les plans (mes plans, mon organisme), pas à en choisir un
+      sites: toutesLesPages((p) => this.adminService.getSites({ ...p, archives: true }), {}).pipe(catchError(() => of({ results: [] }))),
       requests: this.validationService.getMyRequests().pipe(catchError(() => of([])))
     }).subscribe({
       next: ({ plans, sites, requests }) => {

@@ -20,6 +20,8 @@ le même parti pris que la duplication de plan : les **entités indépendantes d
 plan** (sites, organismes, postes, suivis) sont **conservées par référence**, et
 les **données empiriques** (réalisations) ne sont **pas** copiées.
 """
+import uuid
+
 from django.db import transaction
 
 from .services import PlanDuplicationService
@@ -166,7 +168,9 @@ class ElementCopyService:
         from django.db.models import Max
 
         dup = PlanDuplicationService._dup
-        new_fi = dup(old_facteur, user)
+        # #953 — une copie est un autre facteur : elle ne suit plus les
+        # modifications de l'original (autre groupe).
+        new_fi = dup(old_facteur, user, groupe=uuid.uuid4())
         new_fi.save()
 
         max_ordre = CorFacteurEnjeu.objects.filter(
@@ -245,6 +249,24 @@ class ElementCopyService:
                 old_ind, user, id_ne=None, id_resultat_attendu=new_ra,
             )
         return new_ra
+
+    @staticmethod
+    @transaction.atomic
+    def copy_ne(old_ne, user, *, target_olt):
+        """
+        Copie un niveau d'exigence + ses indicateurs sous ``target_olt`` (#963).
+        Duplicata INDÉPENDANT, à la différence de ``link``.
+        """
+        from .models_indicateurs import Indicateur
+
+        new_ne = PlanDuplicationService._dup(old_ne, user, id_olt=target_olt)
+        new_ne.save()   # pose aussi le lien de liaison porteur (invariant #963)
+
+        for old_ind in Indicateur.objects.filter(id_ne=old_ne):
+            ElementCopyService._copy_indicateur(
+                old_ind, user, id_ne=new_ne, id_resultat_attendu=None,
+            )
+        return new_ne
 
     @staticmethod
     @transaction.atomic

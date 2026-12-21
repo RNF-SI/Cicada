@@ -92,7 +92,8 @@
                      [class.pending]="site.hasPendingRequest">
                   <div class="site-item-header">
                     <div class="site-info">
-                      <span class="site-name">{{ site.nom_site }}</span>
+                      <span class="site-name">{{ site.nom_site }}@if (site.archive) {
+                        <span class="site-archive-mention">({{ 'sites.archive.tag' | translate | lowercase }})</span>}</span>
                       @if (site.organismes && site.organismes.length > 0) {
                         <span class="site-org">
                           <i class="fi fi-rr-building"></i>
@@ -155,7 +156,8 @@
                      [class.expanded]="expandedOrgLinkSite() === site.id_site">
                   <div class="site-item-header">
                     <div class="site-info">
-                      <span class="site-name">{{ site.nom_site }}</span>
+                      <span class="site-name">{{ site.nom_site }}@if (site.archive) {
+                        <span class="site-archive-mention">({{ 'sites.archive.tag' | translate | lowercase }})</span>}</span>
                       @if (site.organismes && site.organismes.length > 0) {
                         <span class="site-org site-org-other">
                           <i class="fi fi-rr-globe"></i>

@@ -2945,3 +2945,27 @@ button.op-metrique-chip--lien {
     display: inline-flex;
   }
 }
+
+// #953 — pression propre à certains enjeux d'un facteur lié.
+.shared-badge--partielle {
+  background: $tag-orange;
+}
+
+.pression-enjeux {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  margin-top: $spacing-sm;
+}
+
+.pression-enjeux-titre {
+  margin: 0;
+  color: $black;
+  font-weight: $font-weight-bold;
+}
+
+.pression-enjeux-aide {
+  margin: 0;
+  color: $gray-dark;
+  font-size: $font-size-small;
+}

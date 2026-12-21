@@ -166,6 +166,15 @@ class TestPageDeConnexion:
         assert corps['fournisseurs'] == [{'code': 'rnf', 'libelle': 'Compte RNF'}]
         assert 'secret' not in str(corps) and 'client' not in str(corps)
 
+    def test_un_jeton_expire_n_empeche_pas_de_lire_le_mode(self, fournisseur):
+        # Jeton périmé resté dans le navigateur : sans cela, 401, et la page de
+        # connexion retombait sur le formulaire local, sans le bouton du fournisseur.
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION='Bearer jeton.expire.invalide')
+        reponse = client.get('/api/auth/mode/')
+        assert reponse.status_code == 200
+        assert reponse.json()['fournisseurs'] == [{'code': 'rnf', 'libelle': 'Compte RNF'}]
+
 
 # --------------------------------------------------------------------------- #
 # Le parcours

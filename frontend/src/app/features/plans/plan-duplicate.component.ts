@@ -202,7 +202,8 @@ export class PlanDuplicateComponent implements OnInit {
     this.loading.set(true);
     forkJoin({
       plans: toutesLesPages((p) => this.adminService.getPlans(p), {}),
-      sites: toutesLesPages((p) => this.adminService.getSites(p), {}).pipe(catchError(() => of({ results: [] }))),
+      // #961 — sites archivés compris : ils servent à ranger les plans à dupliquer
+      sites: toutesLesPages((p) => this.adminService.getSites({ ...p, archives: true }), {}).pipe(catchError(() => of({ results: [] }))),
     }).subscribe({
       next: ({ plans, sites }) => {
         this.allPlans.set(plans.results);

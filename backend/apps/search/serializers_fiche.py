@@ -83,6 +83,7 @@ SITE_PLAN = _inline('FicheSite', {
     'nom_site': serializers.CharField(),
     'slug': serializers.CharField(),
     'type_site': serializers.CharField(allow_null=True),
+    'archive_depuis': serializers.DateField(allow_null=True, required=False),  # #961
 })
 
 
@@ -647,6 +648,9 @@ class FichePubliqueSerializer(serializers.Serializer):
                 'type_site': (
                     lien.site.id_type_site.mnemonique
                     if lien.site.id_type_site_id else None
+                ),
+                'archive_depuis': (
+                    lien.site.date_fin.isoformat() if lien.site.date_fin else None
                 ),
             }
             for lien in plan.sites_ordonnes

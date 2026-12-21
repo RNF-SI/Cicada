@@ -321,3 +321,75 @@ describe('ShareElementDialogComponent — pression (#932)', () => {
     expect(component.filteredEnjeux()[0].parents).toEqual([{ id: 103, libelle: 'Abandon pastoral' }]);
   });
 });
+
+describe('ShareElementDialogComponent — niveau d\'exigence (#963)', () => {
+  const data: ShareElementDialogData = {
+    elementType: 'ne',
+    elementLabel: 'Bon état hydrique',
+    mode: 'link',
+    enjeux: [
+      { id_enjeu: 10, libelle: 'Cours d’eau', parents: [{ id: 502, libelle: 'Maintenir le Desman' }] },
+    ],
+  };
+
+  it('propose les OLT de chaque enjeu et rend celui choisi', () => {
+    const { component, fixture, dialogRef } = setup(data);
+    expect(component.showModeChoice).toBe(true);
+    const libelles = Array.from(fixture.nativeElement.querySelectorAll('.target-item-label'))
+      .map((el: any) => el.textContent.trim());
+    expect(libelles).toEqual(['Maintenir le Desman']);
+    component.selectParent(502);
+    component.confirm();
+    expect(dialogRef.close).toHaveBeenCalledWith({ mode: 'link', targetParentId: 502 } as ShareElementDialogResult);
+  });
+});
+
+describe('ShareElementDialogComponent — facteur lié, pressions qui le suivent (#953)', () => {
+  const data: ShareElementDialogData = {
+    elementType: 'facteur',
+    elementLabel: 'Pastoralisme',
+    mode: 'link',
+    enjeux: [{ id_enjeu: 10, libelle: 'Enjeu A' }],
+    pressions: [
+      { id_pression: 1, libelle: 'Piétinement' },
+      { id_pression: 2, libelle: 'Eutrophisation' },
+    ],
+  };
+
+  function cases(fixture: ComponentFixture<ShareElementDialogComponent>): NodeListOf<Element> {
+    return (fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="facteur-link-pression"]');
+  }
+
+  it('propose toutes les pressions cochées, et ne précise rien si toutes suivent', () => {
+    const { fixture, component, dialogRef } = setup(data);
+    expect(cases(fixture).length).toBe(2);
+    component.selectEnjeu(10);
+    component.confirm();
+    expect(dialogRef.close).toHaveBeenCalledWith({ mode: 'link', targetEnjeuId: 10 });
+  });
+
+  it('transmet les seules pressions restées cochées', () => {
+    const { component, dialogRef } = setup(data);
+    component.selectEnjeu(10);
+    component.basculerPression(1, false);
+    component.confirm();
+    expect(dialogRef.close).toHaveBeenCalledWith({ mode: 'link', targetEnjeuId: 10, pressionIds: [2] });
+  });
+
+  it('peut lier le facteur sans aucune de ses pressions', () => {
+    const { component, dialogRef } = setup(data);
+    component.selectEnjeu(10);
+    component.basculerPression(1, false);
+    component.basculerPression(2, false);
+    component.confirm();
+    expect(dialogRef.close).toHaveBeenCalledWith({ mode: 'link', targetEnjeuId: 10, pressionIds: [] });
+  });
+
+  it('ne propose pas ce choix pour une copie : elle emporte tout le sous-arbre', () => {
+    const { fixture, component, dialogRef } = setup({ ...data, mode: 'copy' });
+    expect(cases(fixture).length).toBe(0);
+    component.selectEnjeu(10);
+    component.confirm();
+    expect(dialogRef.close).toHaveBeenCalledWith({ mode: 'copy', targetEnjeuId: 10 });
+  });
+});

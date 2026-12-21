@@ -221,6 +221,21 @@ sudo systemctl start cicada-tracking-api
 > d'essais. `SECRET_KEY` doit être tirée au sort (`python3 -c "import secrets;print(secrets.token_urlsafe(50))"`) :
 > l'application refuse de démarrer avec la valeur par défaut hors `DEBUG`.
 
+> **Pare-feu applicatif devant le suivi.** Les instances déclarent leur structure par `PATCH /api/instances/me/` et
+> retirent leur contact par `DELETE` sur la même adresse. ModSecurity avec l'OWASP CRS n'accepte par défaut que
+> `GET HEAD POST OPTIONS` (règle 911100) et les refuse en 403 HTML. Ajouter ces deux méthodes pour ce seul chemin,
+> avant les règles CRS (`/etc/modsecurity/crs/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf`) : un
+> `SecRuleRemoveById` dans un `<Location>` ne suffit pas, la règle s'appliquant en phase 1.
+>
+> ```apache
+> SecRule REQUEST_HEADERS:Host "@streq tracking.cicada.reserves-naturelles.org" \
+>     "id:1000100,phase:1,pass,nolog,t:none,t:lowercase,chain"
+>     SecRule REQUEST_URI "@beginsWith /api/instances/me/" \
+>         "setvar:'tx.allowed_methods=GET HEAD POST OPTIONS PATCH DELETE'"
+> ```
+>
+> Vérification : `curl -si -X PATCH https://<hôte>/api/instances/me/ | grep Server` doit répondre `gunicorn`.
+
 ```bash
 sudo a2enmod proxy proxy_http headers
 sudo a2ensite cicada-tracking-api

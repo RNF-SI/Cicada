@@ -4,6 +4,7 @@
  */
 import { Component, inject, signal, OnInit, computed, ChangeDetectionStrategy } from '@angular/core';
 
+import { DatePipe } from '@angular/common';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
@@ -37,6 +38,11 @@ import { SiteFormModalComponent, SiteFormModalData } from '../../shared/componen
 import { ManageSiteUsersModalComponent, ManageSiteUsersModalData } from '../../shared/components/modals/manage-site-users-modal/manage-site-users-modal.component';
 import { InviteModalComponent, InviteModalData } from '../../shared/components/modals/invite-modal/invite-modal.component';
 import { SiteTypeDisplayPipe } from '../../shared/pipes/site-type-display.pipe';
+import { ConfirmDialogComponent, ConfirmDialogData } from '../../shared/components/confirm-dialog/confirm-dialog.component';
+import {
+  SiteArchiveDialogComponent, SiteArchiveDialogData, SiteArchiveDialogResult,
+} from '../../shared/components/modals/site-archive-dialog/site-archive-dialog.component';
+import { messageErreur } from '../../shared/utils/erreur-api';
 import {
   LinkPlanToSiteDialogComponent,
   LinkPlanToSiteDialogData,
@@ -65,6 +71,7 @@ interface SiteUserAssignment {
   selector: 'app-site-detail',
   standalone: true,
   imports: [
+    DatePipe,
     RouterLink,
     MatCardModule,
     MatButtonModule,
@@ -104,6 +111,8 @@ export class SiteDetailComponent implements OnInit {
   readonly loading = signal(false);
   readonly requestingReferent = signal(false);
   readonly exporting = signal(false);
+  /** #961 — archivage (ou annulation) en cours d'enregistrement. */
+  readonly archiving = signal(false);
   readonly hasPendingReferentRequest = signal(false);
   readonly pendingPlanRequests = signal<ValidationRequestListItem[]>([]);
 
@@ -413,6 +422,79 @@ export class SiteDetailComponent implements OnInit {
         );
       }
     });
+  }
+
+  /**
+   * #961 — Archive le site : il a cessé d'exister, ses plans restent consultables.
+   * La fenêtre demande la date de fin et un motif facultatif.
+   */
+  archiveSite(): void {
+    const s = this.site();
+    if (!s) return;
+
+    this.dialog.open<SiteArchiveDialogComponent, SiteArchiveDialogData, SiteArchiveDialogResult>(
+      SiteArchiveDialogComponent,
+      {
+        width: '640px',
+        maxWidth: '95vw',
+        maxHeight: '90vh',
+        data: { siteName: s.nom_site, plansCount: this.associatedPlans().length },
+      },
+    ).afterClosed().subscribe(saisie => {
+      if (!saisie) return;
+      this.archiving.set(true);
+      this.adminService.archiveSite(s.slug, saisie).subscribe({
+        next: site => this.apresArchivage(site, 'sites.archive.done'),
+        error: err => this.erreurArchivage(err),
+      });
+    });
+  }
+
+  /** #961 — Annule l'archivage, après confirmation. */
+  unarchiveSite(): void {
+    const s = this.site();
+    if (!s) return;
+
+    this.dialog.open<ConfirmDialogComponent, ConfirmDialogData, boolean>(ConfirmDialogComponent, {
+      width: '500px',
+      maxWidth: '95vw',
+      data: {
+        title: this.translate.instant('sites.archive.undoConfirmTitle'),
+        message: this.translate.instant('sites.archive.undoConfirmMessage', { name: s.nom_site }),
+        confirmText: this.translate.instant('sites.archive.undo'),
+        confirmColor: 'primary',
+      },
+    }).afterClosed().subscribe(confirme => {
+      if (!confirme) return;
+      this.archiving.set(true);
+      this.adminService.unarchiveSite(s.slug).subscribe({
+        next: site => this.apresArchivage(site, 'sites.archive.undone'),
+        error: err => this.erreurArchivage(err),
+      });
+    });
+  }
+
+  /** La réponse est la fiche à jour : seul l'état d'archivage en est repris. */
+  private apresArchivage(site: AdminSite, message: string): void {
+    this.archiving.set(false);
+    const actuel = this.site();
+    if (actuel) {
+      this.site.set({ ...actuel, archive: site.archive, date_fin: site.date_fin, motif_fin: site.motif_fin });
+    }
+    this.snackBar.open(
+      this.translate.instant(message),
+      this.translate.instant('common.actions.close'),
+      { duration: 4000 },
+    );
+  }
+
+  private erreurArchivage(err: unknown): void {
+    this.archiving.set(false);
+    this.snackBar.open(
+      messageErreur(err, this.translate.instant('sites.archive.error')),
+      this.translate.instant('common.actions.close'),
+      { duration: 6000 },
+    );
   }
 
   /**

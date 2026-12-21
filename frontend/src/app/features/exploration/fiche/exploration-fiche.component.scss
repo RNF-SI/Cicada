@@ -114,6 +114,12 @@
   color: $gray-dark;
 }
 
+// #961 — site archivé : mention à la suite du nom
+.fiche-site-archive {
+  margin-left: $spacing-xxs;
+  color: $gray-dark;
+}
+
 /**
  * Rappel du périmètre. Reprend le ton de la bannière de verrouillage des plans
  * validés (#248) : l'utilisateur doit comprendre du premier coup d'œil qu'il

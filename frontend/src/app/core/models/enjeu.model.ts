@@ -229,6 +229,13 @@ export interface FacteurInfluence {
    * répercute partout.
    */
   enjeu_ids?: number[];
+  /**
+   * #953 — Un facteur lié à plusieurs enjeux peut y avoir des pressions
+   * différentes : il est alors servi en plusieurs lignes du même `groupe`
+   * (même intitulé, pressions propres à leurs enjeux). Pour l'utilisateur,
+   * c'est le même facteur : voir `facteur-groupe.ts`.
+   */
+  groupe?: string;
   libelle: string;
   description?: string;
   pressions?: Pression[];
@@ -252,6 +259,8 @@ export interface FacteurInfluenceCreatePayload {
  */
 export interface PressionCreatePayload {
   id_facteur_influence: number;
+  /** #953 — À la création : enjeux du facteur sous lesquels la pression apparaît. */
+  enjeu_ids?: number[];
   id_type_pression?: number;
   /** #929 — Codes PressRef complémentaires (absent : inchangés). */
   types_pression_complementaires?: number[];
@@ -282,7 +291,13 @@ export interface ObjectifLongTerme {
  */
 export interface NiveauExigence {
   id_ne: number;
+  /** Objectif à long terme PORTEUR (celui sous lequel le NE a été créé). */
   id_olt: number;
+  /**
+   * #963 — Objectifs à long terme sous lesquels ce niveau d'exigence apparaît,
+   * porteur inclus. Plus d'un = partagé (badge « Lié à plusieurs OLT »).
+   */
+  olt_ids?: number[];
   libelle: string;
   description?: string;
   indicateurs?: Indicateur[];

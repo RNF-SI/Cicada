@@ -221,6 +221,7 @@ Fiche complète (statuts, versions, validations administratives, verrou, lecture
 - Lecture d'exploration (#683) : seulement les actions de `actions_exploration`, avec `scope_by_plan(..., exploration=True)`, réponse élaguée de `CLES_SENSIBLES` — jamais pour une écriture ni des données sensibles.
 - Suivis : `suivi_scope_q(user, lecture=…)` / `assert_suivi_access()` ; `lecture=True` sur les seuls GET.
 - **Parcourir l'arborescence** : un OO tient à son enjeu par ses pressions **ou** directement (`Enjeu.objectifs_operationnels_directs`, FCR sans facteur ni pression, #337) ; suivre les deux chemins, sinon l'OO et ses actions disparaissent (#931). Actions d'un plan : `plan_operation_ids()`. Voir [16-arborescence.md](docs/fonctionnalites/16-arborescence.md).
+- **Facteur lié à plusieurs enjeux** : ses pressions peuvent différer d'un enjeu à l'autre (#953) ; il est alors porté par plusieurs lignes `FacteurInfluence` du même `groupe`. Lier, délier, répartir une pression ou supprimer partout passe par `apps/plans/facteur_variantes.py`, jamais par une écriture directe de `CorFacteurEnjeu` ; « les enjeux du facteur » se lit par groupe (`enjeu_ids_du_groupe()`).
 
 **Versions et rangs**
 - Rang = autre plan ; version = itération dans un rang. La version repart à 1 à chaque rang : `get_next_version()`, `get_first_version_for_next_rang()`, `renumber_versions_per_rang()` après suppression.

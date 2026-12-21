@@ -1473,7 +1473,10 @@ Composants métier, à réutiliser plutôt qu'à réécrire : `app-plan-gauge`
 `app-taxon-autocomplete`, `app-taxon-detail`, `app-habitat-autocomplete`,
 `app-habitat-chip`, `app-reference-item-list`, métriques `app-metrique-block`,
 `app-metrique-form`, `app-metrique-grid-display`, `app-confirm-dialog`,
-`app-access-request-dialog`, `app-module-access-request-dialog`, et les
+`app-access-request-dialog`, `app-module-access-request-dialog`,
+`app-arbo-apercu` (un facteur d'influence sous chacun de ses enjeux, pour
+comparer l'arborescence actuelle et celle qu'une modification propose : ce qui
+change est écrit en toutes lettres, jamais porté par la seule couleur), et les
 modales de `modals/`.
 
 ---

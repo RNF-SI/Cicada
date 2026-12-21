@@ -380,36 +380,25 @@ def reponses_par_action(plan) -> dict:
     return resultat
 
 
-def _lignes_avec_reponses(leaf, rep, prefix, reponses=None, actions_du_plan=()):
+def _lignes_avec_reponses(leaf, prefix, reponses):
     """#937 — Place chaque indicateur de réponse en face de SON action.
 
     Un indicateur de réponse appartient à une action (``create-indicator``) et
     n'est rangé sous le niveau d'exigence ou le résultat attendu que pour le
     contexte. La colonne réunissait tous ceux du niveau dans une case fusionnée
     sur toutes ses lignes : on ne savait plus lequel répondait à quelle action.
-    Chaque ligne d'action porte maintenant les siens ; un indicateur dont
-    aucune action n'est affichée ici garde une ligne à lui, plutôt que de
-    disparaître de l'export ou de s'afficher en face d'une autre action.
+    Chaque ligne d'action porte maintenant les siens (``reponses`` :
+    ``reponses_par_action()``), où qu'ils soient rangés dans le plan.
+
+    Un indicateur de réponse sans action n'a pas de ligne : supprimer une
+    action laisse son indicateur en base, et aucun écran ne le montre. Le
+    classeur lui donnait une ligne à lui, soit une réponse sans action en face
+    (retour du 16/12).
     """
-    actions_de = [(i, _ids_actions_de(i)) for i in rep]
-    affichees = {r.get("op_id") for r in leaf} - {None}
+    reponses = reponses or {}
     for r in leaf:
         op_id = r.get("op_id")
-        if reponses is not None:
-            # Ceux de l'action, où qu'ils soient rangés dans le plan.
-            r["reponse"] = " ; ".join(reponses.get(op_id, [])) if op_id is not None else ""
-        else:
-            r["reponse"] = " ; ".join(
-                i.nom_indicateur for i, ids in actions_de if op_id is not None and op_id in ids)
-    for i, ids in actions_de:
-        # Déjà en face de son action, ici ou sous un autre parent du plan.
-        if ids & affichees or ids & set(actions_du_plan):
-            continue
-        leaf.append({
-            "path": prefix + (("r", i.id_indicateur),), "ind": "", "met": "",
-            "met_obj": None, "code": "", "action": "", "priorite": "",
-            "reponse": i.nom_indicateur,
-        })
+        r["reponse"] = " ; ".join(reponses.get(op_id, [])) if op_id is not None else ""
     if not leaf:
         leaf.append({
             "path": prefix, "ind": "", "met": "", "met_obj": None,
@@ -422,13 +411,12 @@ def _collect_top(enjeu, codes, reponses=None):
     """Bloc haut (vision long terme / état). Retourne les lignes."""
     rows = []
     for olt in enjeu.objectifs_long_terme.all():
-        for ne in olt.niveaux_exigence.all():
+        for ne in olt.niveaux_exigence_partages.all():  # #963 — NE partagés compris
             inds = list(ne.indicateurs.all())
-            non_rep, rep = _split_indicateurs(inds)
+            non_rep, _rep = _split_indicateurs(inds)
             prefix = (("o", olt.id_olt), ("n", ne.id_ne))
             leaf = _lignes_avec_reponses(
-                _leaf_rows_for_indicateurs(non_rep, prefix, codes), rep, prefix,
-                reponses, codes)
+                _leaf_rows_for_indicateurs(non_rep, prefix, codes), prefix, reponses)
             for r in leaf:
                 r["olt"] = olt.libelle
                 r["ne"] = ne.libelle
@@ -442,16 +430,14 @@ def _collect_bottom(enjeu, codes, reponses=None):
     from .models_enjeux import ObjectifOperationnel
 
     rows = []
-    seen_oo = set()
 
     def emit_oo(oo, facteur_lbl, pression_lbl, keyprefix):
         for ra in oo.resultats_attendus.all():
             inds = list(ra.indicateurs.all())
-            non_rep, rep = _split_indicateurs(inds)
+            non_rep, _rep = _split_indicateurs(inds)
             prefix = keyprefix + (("oo", oo.id_oo), ("ra", ra.id_ra))
             leaf = _lignes_avec_reponses(
-                _leaf_rows_for_indicateurs(non_rep, prefix, codes), rep, prefix,
-                reponses, codes)
+                _leaf_rows_for_indicateurs(non_rep, prefix, codes), prefix, reponses)
             for r in leaf:
                 r["facteur"] = facteur_lbl
                 r["pression"] = pression_lbl
@@ -466,55 +452,46 @@ def _collect_bottom(enjeu, codes, reponses=None):
                 "action": "", "priorite": "", "reponse": "",
             })
 
-    # Via facteurs → pressions → OO
     # #932 — une pression liée à plusieurs facteurs apparaît sous chacun,
-    # avec la mention « élément lié ».
-    from .models_enjeux import pressions_du_facteur
+    # avec la mention « élément lié ». #953 — comme à l'écran, les lignes d'un
+    # même facteur (pressions propres à certains enjeux) n'en font qu'un.
+    from . import facteur_variantes
+    from .strategie_enjeu import strategie
 
     def libelle_pression(pression):
-        if len(pression.facteur_ids()) > 1:
+        if facteur_variantes.nb_facteurs(pression) > 1:
             return f"{pression.libelle} ({ELEMENT_LIE})"
         return pression.libelle
 
-    # #960 — même règle qu'à l'écran (#948, vue `mindmap`) : un OO rattaché à
-    # plusieurs couples facteur / pression de l'enjeu n'est pas répété, avec
-    # tout son sous-arbre, sous chacun. Il forme un bloc à part, écrit une
-    # fois, dont les couples se répètent à gauche, une ligne par couple.
-    couples = [(f, list(pressions_du_facteur(f))) for f in enjeu.facteurs_influence.all()]
-    liens_par_oo, oos_par_id = {}, {}
-    for facteur, pressions in couples:
-        for pression in pressions:
-            for oo in pression.objectifs_operationnels.all():
-                oos_par_id.setdefault(oo.id_oo, oo)
-                liens_par_oo.setdefault(oo.id_oo, []).append((facteur, pression))
-    partages = {i for i, liens in liens_par_oo.items() if len(liens) > 1}
+    # OO rattachés directement à l'enjeu (cas FCR notamment, #337)
+    directs = ObjectifOperationnel.objects.filter(id_enjeu=enjeu).prefetch_related(
+        "resultats_attendus__indicateurs__metriques__operations",
+        "resultats_attendus__indicateurs__metriques__score_blocks",
+        "resultats_attendus__indicateurs__operations",
+        "resultats_attendus__indicateurs__type_indicateur",
+    )
 
-    for facteur, pressions in couples:
-        for pression in pressions:
-            pression_lbl = libelle_pression(pression)
-            oos = list(pression.objectifs_operationnels.all())
-            if not oos:
-                rows.append({
-                    "path": (("f", facteur.id_facteur_influence), ("p", pression.id_pression)),
-                    "facteur": facteur.libelle, "pression": pression_lbl,
-                    "oo": "", "ra": "", "ind": "", "met": "", "code": "",
-                    "action": "", "priorite": "", "reponse": "",
-                })
-                continue
-            # Une pression dont tous les OO sont partagés figure dans leurs
-            # blocs, pas une fois de plus ici.
-            for oo in oos:
-                seen_oo.add(oo.id_oo)
-                if oo.id_oo in partages:
-                    continue
-                emit_oo(oo, facteur.libelle, pression_lbl,
-                        (("f", facteur.id_facteur_influence), ("p", pression.id_pression)))
-
-    for id_oo, liens in liens_par_oo.items():  # ordre de première apparition
-        if id_oo not in partages:
+    # #960 — même règle qu'à l'écran (#948, vue `mindmap`), donnée par
+    # `strategie()` : les OO guident l'ordre des lignes. Chaque OO est écrit
+    # une fois, son facteur et sa pression à sa gauche ; les cases de deux OO
+    # qui se suivent sous le même couple fusionnent (clés de `path`), et un
+    # facteur se réécrit plus bas si un autre s'intercale.
+    plan_strategie = strategie(enjeu, directs=directs)
+    for oo, liens in plan_strategie.objectifs:
+        if not liens:
+            # Rattaché à l'enjeu : colonnes facteur et pression vides.
+            emit_oo(oo, "", "", (("direct", oo.id_oo), ("direct", oo.id_oo)))
             continue
+        if len(liens) == 1:
+            facteur, pression = liens[0]
+            emit_oo(oo, facteur.libelle, libelle_pression(pression),
+                    (("f", facteur.id_facteur_influence), ("p", pression.id_pression)))
+            continue
+        # OO rattaché à plusieurs couples facteur / pression : un bloc écrit
+        # une fois, dont les couples se répètent à gauche, une ligne par couple.
+        id_oo = oo.id_oo
         debut = len(rows)
-        emit_oo(oos_par_id[id_oo], "", "", (("lien", id_oo), ("lien", id_oo)))
+        emit_oo(oo, "", "", (("lien", id_oo), ("lien", id_oo)))
         bloc = rows[debut:]
         # Moins de lignes que de couples : le bloc s'allonge (lignes vides à
         # droite, fusionnées avec la dernière).
@@ -533,20 +510,17 @@ def _collect_bottom(enjeu, codes, reponses=None):
             r["key_f"] = ("lien", id_oo, "f", facteur.id_facteur_influence)
             r["key_p"] = ("lien", id_oo, "p", c)
 
-    # OO rattachés directement à l'enjeu (cas FCR notamment)
-    direct = ObjectifOperationnel.objects.filter(id_enjeu=enjeu).exclude(
-        id_oo__in=seen_oo
-    ).prefetch_related(
-        "resultats_attendus__indicateurs__metriques__operations",
-        "resultats_attendus__indicateurs__metriques__score_blocks",
-        "resultats_attendus__indicateurs__operations",
-        "resultats_attendus__indicateurs__type_indicateur",
-    )
-    for oo in direct:
-        if oo.id_oo in seen_oo:
-            continue
-        seen_oo.add(oo.id_oo)
-        emit_oo(oo, "", "", (("oo", oo.id_oo),))
+    # Sans objectif (pression sans OO, facteur sans pression) : en fin d'enjeu.
+    for facteur, pressions in plan_strategie.sans_objectif:
+        for pression in pressions or [None]:
+            rows.append({
+                "path": (("f", facteur.id_facteur_influence),
+                         ("p", pression.id_pression if pression else 0)),
+                "facteur": facteur.libelle,
+                "pression": libelle_pression(pression) if pression else "",
+                "oo": "", "ra": "", "ind": "", "met": "", "code": "",
+                "action": "", "priorite": "", "reponse": "",
+            })
 
     return rows
 
@@ -819,18 +793,19 @@ def _prefetched_enjeux(plan):
         Enjeu.objects.filter(id_pg=plan)
         .select_related("id_categorie", "id_categorie_fcr", "id_importance")
         .prefetch_related(
-            "objectifs_long_terme__niveaux_exigence__indicateurs__type_indicateur",
-            "objectifs_long_terme__niveaux_exigence__indicateurs__metriques__operations",
+            "objectifs_long_terme__niveaux_exigence_partages__indicateurs__type_indicateur",
+            "objectifs_long_terme__niveaux_exigence_partages__indicateurs__metriques__operations",
             # #619 — blocs de scoring complémentaires (grille multi-blocs)
-            "objectifs_long_terme__niveaux_exigence__indicateurs__metriques__score_blocks",
-            "objectifs_long_terme__niveaux_exigence__indicateurs__operations",
+            "objectifs_long_terme__niveaux_exigence_partages__indicateurs__metriques__score_blocks",
+            "objectifs_long_terme__niveaux_exigence_partages__indicateurs__operations",
             "facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__type_indicateur",
             "facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__metriques__operations",
             "facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__metriques__score_blocks",
             "facteurs_influence__pressions__objectifs_operationnels__resultats_attendus__indicateurs__operations",
             # #932 — pressions liées au facteur, et facteurs de chaque pression.
-            "facteurs_influence__pressions__cor_facteurs",
-            "facteurs_influence__cor_pressions__id_pression__cor_facteurs",
+            "facteurs_influence__pressions__cor_facteurs__id_facteur_influence",
+            "facteurs_influence__cor_pressions__id_pression__id_facteur_influence",
+            "facteurs_influence__cor_pressions__id_pression__cor_facteurs__id_facteur_influence",
             "facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__type_indicateur",
             "facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__metriques__operations",
             "facteurs_influence__cor_pressions__id_pression__objectifs_operationnels__resultats_attendus__indicateurs__metriques__score_blocks",

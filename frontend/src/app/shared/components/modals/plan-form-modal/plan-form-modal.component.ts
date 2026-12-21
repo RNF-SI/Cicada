@@ -437,11 +437,17 @@ export class PlanFormModalComponent implements OnInit {
     });
 
     // Load all accessible sites (backend filters by role, client filters by scope)
-    toutesLesPages((p) => this.adminService.getSites(p), {}).subscribe({
+    // #961 — un site archivé ne se propose plus, sauf s'il est déjà celui du
+    // plan : il reste alors affiché (et décochable), avec sa mention.
+    toutesLesPages((p) => this.adminService.getSites({ ...p, archives: true }), {}).subscribe({
       next: (response) => {
-        const sites = response.results.map(s => ({
+        const sites = response.results
+          .filter(s => !s.archive || this.selectedSiteIds().includes(s.id_site))
+          .map(s => ({
           id: s.id_site,
-          nom: s.nom_site,
+          nom: s.archive
+            ? `${s.nom_site} (${this.translate.instant('sites.archive.tag').toLowerCase()})`
+            : s.nom_site,
           type: s.type_site_label,
           selected: this.selectedSiteIds().includes(s.id_site),
           accessType: s.current_user_access?.access_type,

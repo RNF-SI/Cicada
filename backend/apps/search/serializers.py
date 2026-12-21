@@ -108,6 +108,9 @@ class SiteResumeSerializer(serializers.Serializer):
     id_site = serializers.IntegerField()
     nom_site = serializers.CharField()
     slug = serializers.CharField()
+    # #961 — date de fin d'un site archivé (« archivé depuis le … »), sinon vide.
+    # Absente d'une fiche publiée avant cette version : à lire comme vide.
+    archive_depuis = serializers.DateField(source='date_fin', allow_null=True, required=False)
 
 
 class PlanResumeSerializer(ProvenanceLocaleMixin, serializers.Serializer):

@@ -179,6 +179,115 @@ class TestBasculeALaValidation:
         assert pc.plan.suivi_poursuivi_dans_id is None
 
 
+class TestParcoursDeLEcran:
+    """Le parcours de recette, par les seuls appels de l'écran : un référent
+    saisit le suivi d'une action, crée une nouvelle version (« Modifier ce plan
+    de gestion »), la fait valider, puis relit le suivi de l'action. La saisie
+    ne doit être perdue à aucune étape : sur la version en vigueur tant que la
+    nouvelle est en brouillon, sur la nouvelle une fois celle-ci validée."""
+
+    def _realisations(self, api_client, action_id):
+        rep = api_client.get(f'/api/plans/realisations/by-operation/{action_id}/')
+        assert rep.status_code == 200, rep.content
+        return [r['commentaires'] for r in rep.json()['realisations']]
+
+    def test_la_saisie_d_une_action_suit_la_nouvelle_version(self, pc, api_client):
+        api_client.force_authenticate(user=pc.referent)
+
+        # 1. Saisie du suivi d'une action, sur la version en vigueur.
+        rep = api_client.post('/api/plans/realisations/upsert/', {
+            'id_operation': pc.action.pk, 'annee': pc.annee + 1,
+            'commentaires': 'Saisie de recette'}, format='json')
+        assert rep.status_code == 200, rep.content
+
+        # 2. Nouvelle version, avec les options envoyées par l'écran.
+        rep = api_client.post(f'/api/plans/plans/{pc.plan.pk}/duplicate/', {
+            'copy_sites': True, 'copy_referents': True, 'copy_fichiers': False,
+            'copy_enjeux': True, 'copy_sub_elements': True}, format='json')
+        assert rep.status_code in (200, 201), rep.content
+        v2 = PlanGestion.objects.get(pk=rep.json()['id_pg'])
+        action_v2 = _copie(pc.action, v2)
+
+        # 3. Brouillon : la saisie reste sur la version en vigueur, toujours
+        # saisissable ; la copie de l'action n'en porte pas encore.
+        assert 'Saisie de recette' in self._realisations(api_client, pc.action.pk)
+        assert 'Saisie de recette' not in self._realisations(api_client, action_v2.pk)
+        assert api_client.get(f'/api/plans/plans/{pc.plan.pk}/').json()['peut_saisir_suivis'] is True
+        # … et les pages de suivi du brouillon renvoient vers elle : sans ce
+        # renvoi, elles montraient les actions copiées, vides, comme si la
+        # saisie avait été perdue (recette du 16/12/2026).
+        detail_v2 = api_client.get(f'/api/plans/plans/{v2.pk}/').json()
+        assert detail_v2['suivi_en_vigueur_dans']['id_pg'] == pc.plan.pk
+        assert detail_v2['suivi_en_vigueur_dans']['slug'] == pc.plan.slug
+        assert detail_v2['suivi_poursuivi_dans'] is None
+        assert api_client.get(f'/api/plans/plans/{pc.plan.pk}/').json()['suivi_en_vigueur_dans'] is None
+        # Le suivi se saisit sur la version en vigueur, pas sur le brouillon.
+        assert detail_v2['peut_saisir_suivis'] is False
+        assert detail_v2['peut_voir_suivis'] is True
+        rep = api_client.post('/api/plans/realisations/upsert/', {
+            'id_operation': action_v2.pk, 'annee': pc.annee + 2,
+            'commentaires': 'Saisie sur le brouillon'}, format='json')
+        assert rep.status_code == 403, rep.content
+        assert 'version en vigueur' in rep.json()['detail']
+        assert not RealisationOperationAnnee.objects.filter(
+            commentaires='Saisie sur le brouillon').exists()
+
+        # 4. Validation de la nouvelle version : la saisie y passe.
+        rep = api_client.post(f'/api/plans/plans/{v2.pk}/change-status/',
+                              {'new_status': 'valide'}, format='json')
+        assert rep.status_code == 200, rep.content
+        assert rep.json()['statut'] == 'modifie'
+        assert rep.json()['suivi_repris']['actions'] >= 1
+
+        assert 'Saisie de recette' in self._realisations(api_client, action_v2.pk)
+        assert 'Saisie de recette' not in self._realisations(api_client, pc.action.pk)
+        realisations_v2 = api_client.get(f'/api/plans/realisations/by-plan/{v2.pk}/').json()
+        assert 'Saisie de recette' in [r['commentaires'] for r in realisations_v2['realisations']]
+        detail_v1 = api_client.get(f'/api/plans/plans/{pc.plan.pk}/').json()
+        assert detail_v1['suivi_poursuivi_dans']['id_pg'] == v2.pk
+        detail_v2 = api_client.get(f'/api/plans/plans/{v2.pk}/').json()
+        assert detail_v2['peut_saisir_suivis'] is True
+        assert detail_v2['suivi_en_vigueur_dans'] is None
+
+    def test_repassee_en_brouillon_la_version_rend_le_suivi_a_la_version_en_vigueur(
+            self, pc, v2, api_client):
+        _valider(api_client, v2, pc.admin)
+        action_v2 = _copie(pc.action, v2)
+        assert _rea(action_v2, pc.annee - 1) is not None
+
+        rep = api_client.post(f'/api/plans/plans/{v2.pk}/change-status/',
+                              {'new_status': 'draft'}, format='json')
+        assert rep.status_code == 200, rep.content
+        # Le suivi revient à la v1, qui se saisit de nouveau ; la v2 la désigne.
+        assert _rea(pc.action, pc.annee - 1) is not None
+        assert _rea(action_v2, pc.annee - 1) is None
+        pc.plan.refresh_from_db()
+        assert pc.plan.suivi_poursuivi_dans_id is None
+        api_client.force_authenticate(user=pc.referent)
+        assert api_client.get(f'/api/plans/plans/{pc.plan.pk}/').json()['peut_saisir_suivis'] is True
+        assert api_client.get(f'/api/plans/plans/{v2.pk}/').json()[
+            'suivi_en_vigueur_dans']['id_pg'] == pc.plan.pk
+
+        # Revalidée, la v2 le reprend.
+        _valider(api_client, v2, pc.admin)
+        assert _rea(action_v2, pc.annee - 1) is not None
+        assert _rea(pc.action, pc.annee - 1) is None
+
+    def test_le_brouillon_d_une_version_deja_remplacee_renvoie_vers_celle_qui_porte_le_suivi(
+            self, pc, v2, api_client):
+        _valider(api_client, v2, pc.admin)
+        v3 = PlanDuplicationService.duplicate_plan(v2, pc.admin)
+        detail = api_client.get(f'/api/plans/plans/{v3.pk}/').json()
+        assert detail['suivi_en_vigueur_dans']['id_pg'] == v2.pk
+
+    def test_un_brouillon_de_rang_suivant_demarre_son_propre_suivi(self, pc, api_client):
+        rang_suivant = PlanDuplicationService.duplicate_plan(pc.plan, pc.admin)
+        rang_suivant.rang = (pc.plan.rang or 1) + 1
+        rang_suivant.save(update_fields=['rang'])
+        api_client.force_authenticate(user=pc.admin)
+        assert api_client.get(f'/api/plans/plans/{rang_suivant.pk}/').json()['suivi_en_vigueur_dans'] is None
+
+
 class TestEvolutionDesActions:
     """Ce que devient la saisie quand l'action change entre les deux versions."""
 

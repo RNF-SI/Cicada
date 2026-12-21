@@ -14,6 +14,8 @@ Cette fiche détaille les informations générales du site, ses organismes gesti
 
 Vos demandes se suivent dans la page « Mes demandes » ([§ 3.3.4](en-tete.md#334-mes-demandes-daccès)).
 
+Un site qui a cessé d'exister (classement arrivé à échéance, convention terminée) peut être **archivé** par ses référents et par les administrateurs de son organisme gestionnaire ([§ 5.3.7](../../admin-organisme/sites.md#537-archiver-un-site)). Sa fiche affiche alors « Archivé depuis le … » et ses plans de gestion restent consultables. Un site archivé est masqué du tableau : cochez « **Afficher les sites archivés** », au-dessus du tableau, pour le retrouver.
+
 <figure markdown="span">
 ![Page détaillée d'un site](../../assets/figures/fig14.webp){ loading=lazy }
 <figcaption>Figure 14 : Page détaillée d'un site</figcaption>

@@ -334,13 +334,26 @@ def scope_suivi_by_plan(queryset, user, paths='', extra=None, lecture=False):
     return queryset.filter(scope).distinct()
 
 
+def _porteur_du_brouillon(plan):
+    """Version en vigueur qui porte le suivi d'un brouillon de nouvelle version
+    au même rang (``None`` sinon, ou pour un plan absent)."""
+    if plan is None or getattr(plan, 'statut', None) != 'draft':
+        return None
+    from .suivi_version import porteur_pendant_le_brouillon
+    return porteur_pendant_le_brouillon(plan)
+
+
 def user_can_access_suivi(user, plan, lecture=False) -> bool:
     """Vrai si ``user`` peut saisir les suivis du plan (#610) — ou les lire (#740).
 
     #803 — le suivi d'une version dont le rang se poursuit dans une version plus
     récente (``suivi_poursuivi_dans``) n'est plus saisissable : il se lit, et ses
-    pages renvoient vers la version qui le porte."""
+    pages renvoient vers la version qui le porte. De même, le brouillon d'une
+    nouvelle version au même rang : son suivi se saisit sur la version en
+    vigueur, il n'y passe qu'à la validation (:func:`_porteur_du_brouillon`)."""
     if not lecture and plan is not None and getattr(plan, 'suivi_poursuivi_dans_id', None):
+        return False
+    if not lecture and _porteur_du_brouillon(plan) is not None:
         return False
     if has_global_plan_access(user):
         return True
@@ -350,13 +363,29 @@ def user_can_access_suivi(user, plan, lecture=False) -> bool:
     return PlanGestion.objects.filter(pk=plan.pk).filter(suivi_scope_q(user, lecture)).exists()
 
 
+def saisie_du_suivi_ailleurs(plan):
+    """#803 — Pourquoi le suivi de ``plan`` ne s'y saisit pas, quels que soient
+    les droits : il se saisit sur une autre version du même rang. Message pour
+    l'utilisateur, ou ``None``."""
+    if plan is None:
+        return None
+    if getattr(plan, 'suivi_poursuivi_dans_id', None):
+        suite = plan.suivi_poursuivi_dans
+        return (f"Le suivi de ce plan se poursuit dans la version {suite.version} "
+                f"(« {suite.nom} ») : c'est là qu'il se saisit.")
+    porteur = _porteur_du_brouillon(plan)
+    if porteur is not None:
+        return (f"Ce plan est une nouvelle version en cours de rédaction : son suivi se saisit "
+                f"sur la version en vigueur, la version {porteur.version} (« {porteur.nom} »). "
+                f"Il passera dans cette version à sa validation.")
+    return None
+
+
 def assert_suivi_access(user, plan, lecture=False):
     """Lève une 403 si ``user`` n'a pas accès aux suivis du plan (#610, #740)."""
-    if not lecture and plan is not None and getattr(plan, 'suivi_poursuivi_dans_id', None):
-        suite = plan.suivi_poursuivi_dans
-        raise PermissionDenied(
-            f"Le suivi de ce plan se poursuit dans la version {suite.version} "
-            f"(« {suite.nom} ») : c'est là qu'il se saisit.")
+    motif = None if lecture else saisie_du_suivi_ailleurs(plan)
+    if motif:
+        raise PermissionDenied(motif)
     if not user_can_access_suivi(user, plan, lecture):
         raise PermissionDenied(
             "Les suivis de ce plan sont réservés aux utilisateurs liés au plan."

@@ -220,12 +220,13 @@ class NiveauExigenceSerializer(serializers.ModelSerializer):
         many=True, read_only=True, source='indicateurs_partages',
     )
     nb_indicateurs = serializers.SerializerMethodField()
+    olt_ids = serializers.SerializerMethodField()
     createur_nom = serializers.CharField(source='id_utilisateur_ajout.get_full_name', read_only=True)
 
     class Meta:
         model = NiveauExigence
         fields = [
-            'id_ne', 'id_olt',
+            'id_ne', 'id_olt', 'olt_ids',
             'libelle', 'description', 'ordre',
             'indicateurs', 'nb_indicateurs',
             'date_ajout', 'date_maj', 'createur_nom'
@@ -235,6 +236,14 @@ class NiveauExigenceSerializer(serializers.ModelSerializer):
     @extend_schema_field(OpenApiTypes.INT)
     def get_nb_indicateurs(self, obj):
         return _prefetched_count(obj, 'indicateurs_partages')
+
+    @extend_schema_field(serializers.ListField(child=serializers.IntegerField()))
+    def get_olt_ids(self, obj):
+        """#963 — objectifs à long terme sous lesquels ce NE apparaît (porteur
+        inclus). Plus d'un identifiant = niveau d'exigence partagé (badge)."""
+        ids = {olt.pk for olt in obj.objectifs_long_terme.all()}
+        ids.add(obj.id_olt_id)
+        return sorted(ids)
 
 
 class NiveauExigenceCreateSerializer(serializers.ModelSerializer):
@@ -627,7 +636,12 @@ class ObjectifOperationnelCreateSerializer(serializers.ModelSerializer):
 
 class ObjectifLongTermeSerializer(serializers.ModelSerializer):
     """Serializer détaillé pour un Objectif à Long Terme avec niveaux d'exigence imbriqués."""
-    niveaux_exigence = NiveauExigenceSerializer(many=True, read_only=True)
+    # #963 — les niveaux d'exigence PARTAGÉS avec cet objectif s'affichent sous
+    # lui au même titre que ceux qu'il porte : source = la liaison (qui contient
+    # toujours le porteur), pas la clé étrangère.
+    niveaux_exigence = NiveauExigenceSerializer(
+        many=True, read_only=True, source='niveaux_exigence_partages',
+    )
     nb_niveaux_exigence = serializers.SerializerMethodField()
     createur_nom = serializers.CharField(source='id_utilisateur_ajout.get_full_name', read_only=True)
 
@@ -643,7 +657,7 @@ class ObjectifLongTermeSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(OpenApiTypes.INT)
     def get_nb_niveaux_exigence(self, obj):
-        return _prefetched_count(obj, 'niveaux_exigence')
+        return _prefetched_count(obj, 'niveaux_exigence_partages')
 
 
 class ObjectifLongTermeListSerializer(serializers.ModelSerializer):
@@ -663,7 +677,7 @@ class ObjectifLongTermeListSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(OpenApiTypes.INT)
     def get_nb_niveaux_exigence(self, obj):
-        return _prefetched_count(obj, 'niveaux_exigence')
+        return _prefetched_count(obj, 'niveaux_exigence_partages')
 
 
 class ObjectifLongTermeCreateSerializer(serializers.ModelSerializer):
@@ -750,10 +764,16 @@ class PressionCreateSerializer(serializers.ModelSerializer):
         queryset=Nomenclature.objects.filter(id_type__mnemonique='TYPE_PRESSION'),
     )
 
+    # #953 — à la création : enjeux du facteur sous lesquels la pression
+    # apparaît. Absent : sous tous ceux de la ligne `id_facteur_influence`.
+    # Ensuite, la répartition se change par l'action `repartir`.
+    enjeu_ids = serializers.ListField(
+        child=serializers.IntegerField(), write_only=True, required=False)
+
     class Meta:
         model = Pression
         fields = [
-            'id_pression', 'id_facteur_influence', 'id_pressref',
+            'id_pression', 'id_facteur_influence', 'enjeu_ids', 'id_pressref',
             'id_type_pression', 'types_pression_complementaires', 'libelle', 'description', 'ordre'
         ]
         read_only_fields = ['id_pression']
@@ -767,14 +787,25 @@ class PressionCreateSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def create(self, validated_data):
+        from . import facteur_variantes
+
         types = validated_data.pop('types_pression_complementaires', [])
+        enjeux = validated_data.pop('enjeu_ids', None)
         pression = super().create(validated_data)
         self._poser_complementaires(pression, types)
+        if enjeux is not None:
+            try:
+                facteur_variantes.repartir(
+                    pression, pression.id_facteur_influence, enjeux,
+                    pression.id_utilisateur_ajout)
+            except facteur_variantes.RepartitionRefusee as refus:
+                raise serializers.ValidationError({'enjeu_ids': [str(refus)]})
         return pression
 
     @transaction.atomic
     def update(self, instance, validated_data):
         types = validated_data.pop('types_pression_complementaires', None)
+        validated_data.pop('enjeu_ids', None)  # #953 — action `repartir`
         pression = super().update(instance, validated_data)
         self._poser_complementaires(pression, types)
         return pression
@@ -810,12 +841,12 @@ class FacteurInfluenceSerializer(serializers.ModelSerializer):
     class Meta:
         model = FacteurInfluence
         fields = [
-            'id_facteur_influence', 'enjeu_ids',
+            'id_facteur_influence', 'enjeu_ids', 'groupe',
             'libelle', 'description', 'ordre',
             'pressions', 'nb_pressions',
             'date_ajout', 'date_maj', 'createur_nom'
         ]
-        read_only_fields = ['id_facteur_influence', 'date_ajout', 'date_maj']
+        read_only_fields = ['id_facteur_influence', 'groupe', 'date_ajout', 'date_maj']
 
     @extend_schema_field(PressionSerializer(many=True))
     def get_pressions(self, obj):
@@ -844,12 +875,12 @@ class FacteurInfluenceListSerializer(serializers.ModelSerializer):
     class Meta:
         model = FacteurInfluence
         fields = [
-            'id_facteur_influence', 'enjeu_ids',
+            'id_facteur_influence', 'enjeu_ids', 'groupe',
             'libelle', 'description', 'ordre',
             'nb_pressions',
             'date_ajout', 'date_maj', 'createur_nom'
         ]
-        read_only_fields = ['id_facteur_influence', 'date_ajout', 'date_maj']
+        read_only_fields = ['id_facteur_influence', 'groupe', 'date_ajout', 'date_maj']
 
     @extend_schema_field(OpenApiTypes.INT)
     def get_nb_pressions(self, obj):
@@ -911,6 +942,19 @@ class FacteurInfluenceCreateSerializer(serializers.ModelSerializer):
         # Le rattachement aux enjeux se gère via link/unlink (#552), pas ici.
         validated_data.pop('id_enjeu', None)
         return super().update(instance, validated_data)
+
+
+class FacteurDetacherSerializer(serializers.Serializer):
+    """#953 — Corps de `facteurs-influence/{id}/detacher/`."""
+    enjeu_id = serializers.IntegerField()
+    libelle = serializers.CharField(max_length=500, required=False)
+    description = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+
+
+class PressionRepartirSerializer(serializers.Serializer):
+    """#953 — Corps de `pressions/{id}/repartir/`."""
+    facteur_id = serializers.IntegerField()
+    enjeu_ids = serializers.ListField(child=serializers.IntegerField(), allow_empty=True)
 
 
 # =============================================================================

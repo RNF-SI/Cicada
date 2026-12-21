@@ -601,10 +601,18 @@
                                        (click)="$event.stopPropagation()"></i>
                                     @if (isPressionShared(pression)) {
                                       <span class="shared-badge" data-testid="pression-shared-badge"
-                                            [matTooltip]="'enjeux.share.pression.sharedBanner' | translate:{ count: pressionFacteurIds(pression).length }"
+                                            [matTooltip]="'enjeux.share.pression.sharedBanner' | translate:{ count: nbFacteursPression(pression) }"
                                             (click)="$event.stopPropagation()">
                                         <i class="fi fi-rr-link-alt"></i>
                                         {{ 'enjeux.share.pression.sharedBadge' | translate }}
+                                      </span>
+                                    }
+                                    <!-- #953 — pression propre à certains enjeux du facteur -->
+                                    @if (pressionPartielle(pression, facteur); as partielle) {
+                                      <span class="shared-badge shared-badge--partielle" data-testid="pression-partielle"
+                                            [matTooltip]="'enjeux.repartition.pression.partielleTooltip' | translate:{ enjeux: partielle.enjeux }"
+                                            (click)="$event.stopPropagation()">
+                                        {{ 'enjeux.repartition.pression.partielle' | translate:{ count: partielle.count, total: partielle.total } }}
                                       </span>
                                     }
                                   </h4>
@@ -627,6 +635,14 @@
                               </div>
                               <div class="pression-card-actions">
                                 @if (canEditPlan()) {
+                                  @if (isFacteurShared(facteur)) {
+                                    <button class="icon-btn-flat" data-testid="pression-enjeux"
+                                            (click)="openPressionEnjeux(pression, facteur); $event.stopPropagation()"
+                                            [title]="'enjeux.repartition.pression.action' | translate"
+                                            [attr.aria-label]="'enjeux.repartition.pression.action' | translate">
+                                      <i class="fi fi-rr-list-check"></i>
+                                    </button>
+                                  }
                                   <button class="icon-btn-flat" data-testid="pression-link" (click)="openSharePression(pression, 'link'); $event.stopPropagation()" [title]="'enjeux.share.pression.linkAction' | translate">
                                     <i class="fi fi-rr-link-alt"></i>
                                   </button>
@@ -727,9 +743,23 @@
                               <app-form-field [label]="'enjeux.pression.descriptionLabel' | translate">
   <textarea [(ngModel)]="newPressionDescription" rows="3"></textarea>
 </app-form-field>
+                              <!-- #953 — facteur lié : enjeux sous lesquels la pression apparaît -->
+                              @if (isFacteurShared(facteur)) {
+                                <div class="pression-enjeux" role="group" data-testid="pression-enjeux-a-cocher"
+                                     [attr.aria-label]="'enjeux.repartition.pression.nouvelle' | translate">
+                                  <p class="pression-enjeux-titre">{{ 'enjeux.repartition.pression.nouvelle' | translate }}</p>
+                                  <p class="pression-enjeux-aide">{{ 'enjeux.repartition.pression.nouvelleAide' | translate }}</p>
+                                  @for (e of enjeuxDuFacteur(facteur); track e.id_enjeu) {
+                                    <app-checkbox data-testid="pression-enjeu-a-cocher"
+                                                  [label]="e.intitule_court || e.libelle"
+                                                  [checked]="newPressionEnjeux().includes(e.id_enjeu)"
+                                                  (checkedChange)="basculerNewPressionEnjeu(e.id_enjeu, $event)"></app-checkbox>
+                                  }
+                                </div>
+                              }
                             </div>
                             <div class="inline-form-actions">
-                              <button mat-flat-button color="primary" (click)="savePression(facteur)" [disabled]="!newPressionLibelle.trim() || envoiEnCours('pression')">
+                              <button mat-flat-button color="primary" (click)="savePression(facteur)" [disabled]="newPressionIncomplete(facteur) || envoiEnCours('pression')">
                                 {{ 'common.actions.save' | translate }}
                               </button>
                               <button mat-stroked-button (click)="cancelAddPression()">
@@ -945,10 +975,29 @@
                                              [matTooltip]="'enjeux.niveauExigence.tooltip' | translate"
                                              matTooltipPosition="right"
                                              (click)="$event.stopPropagation()"></i>
+                                          @if (isNeShared(ne)) {
+                                            <span class="shared-badge" data-testid="ne-shared-badge"
+                                                  [matTooltip]="'enjeux.share.ne.sharedBanner' | translate:{ count: neOltIds(ne).length }"
+                                                  (click)="$event.stopPropagation()">
+                                              <i class="fi fi-rr-link-alt"></i>
+                                              {{ 'enjeux.share.ne.sharedBadge' | translate }}
+                                            </span>
+                                          }
                                         </h3>
                                       </div>
                                       <div class="ne-card-actions">
                                         @if (canEditPlan()) {
+                                          <button class="icon-btn-flat" data-testid="ne-link" (click)="openShareNe(ne, 'link'); $event.stopPropagation()" [title]="'enjeux.share.ne.linkAction' | translate">
+                                            <i class="fi fi-rr-link-alt"></i>
+                                          </button>
+                                          <button class="icon-btn-flat" data-testid="ne-copy" (click)="openShareNe(ne, 'copy'); $event.stopPropagation()" [title]="'enjeux.share.ne.copyAction' | translate">
+                                            <i class="fi fi-rr-copy-alt"></i>
+                                          </button>
+                                          @if (isNeSharedHere(ne, olt)) {
+                                            <button class="icon-btn-flat" data-testid="ne-unlink" (click)="unlinkNe(ne, olt); $event.stopPropagation()" [title]="'enjeux.share.ne.unlinkAction' | translate">
+                                              <i class="fi fi-rr-link-slash"></i>
+                                            </button>
+                                          }
                                           <button class="icon-btn-flat" (click)="startEditNe(ne); $event.stopPropagation()" [title]="'common.actions.edit' | translate">
                                             <i class="fi fi-rr-pencil"></i>
                                           </button>

@@ -15,7 +15,10 @@ import { EnjeuxListComponent } from './enjeux-list.component';
 import { EnjeuService } from '../../../../core/services/enjeu.service';
 import { AdminService } from '../../../../core/services/admin.service';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
-import { DeleteFacteurDialogComponent, DeleteOperationDialogComponent } from '../../../../shared/components/modals';
+import {
+  DeleteFacteurDialogComponent, DeleteOperationDialogComponent, FacteurPorteeDialogComponent,
+  PressionEnjeuxDialogComponent,
+} from '../../../../shared/components/modals';
 import {
   Enjeu, PlanEnjeuxResponse, FacteurInfluence, Pression,
   ObjectifLongTerme, NiveauExigence, Indicateur,
@@ -303,7 +306,14 @@ describe('EnjeuxListComponent', () => {
       deleteFacteurInfluence: jest.fn().mockReturnValue(of(void 0)),
       unlinkFacteurFromEnjeu: jest.fn().mockReturnValue(of(void 0)),
       unlinkPressionFromFacteur: jest.fn().mockReturnValue(of(void 0)),
+      repartirPression: jest.fn().mockReturnValue(of({})),
+      detacherFacteur: jest.fn().mockReturnValue(of({})),
+      linkFacteurToEnjeu: jest.fn().mockReturnValue(of({})),
+      copyFacteurToEnjeu: jest.fn().mockReturnValue(of({})),
       linkPressionToFacteur: jest.fn().mockReturnValue(of({})),
+      linkNeToOlt: jest.fn().mockReturnValue(of({})),
+      copyNeToOlt: jest.fn().mockReturnValue(of({})),
+      unlinkNeFromOlt: jest.fn().mockReturnValue(of({})),
       copyPressionToFacteur: jest.fn().mockReturnValue(of({})),
       // Pressions
       createPression: jest.fn().mockReturnValue(of({ id_pression: 888, id_facteur_influence: 101, libelle: 'Nouvelle', date_ajout: '', date_maj: '' })),
@@ -1367,7 +1377,8 @@ describe('EnjeuxListComponent', () => {
 
       it('supprime le facteur partout sur demande', () => {
         ouvrir({ action: 'delete' });
-        expect(mockEnjeuService.deleteFacteurInfluence).toHaveBeenCalledWith(101);
+        // #953 — sous tous ses enjeux, y compris là où ses pressions diffèrent.
+        expect(mockEnjeuService.deleteFacteurInfluence).toHaveBeenCalledWith(101, true);
         expect(mockEnjeuService['unlinkFacteurFromEnjeu']).not.toHaveBeenCalled();
       });
 
@@ -1439,6 +1450,7 @@ describe('EnjeuxListComponent', () => {
       const seule = { ...liee, id_pression: 502, facteur_ids: [101] };
 
       function supprimer(pression: any, resultat: unknown): void {
+        component['selectedEnjeuSlug'].set('protection-zones-humides');
         const ref = { afterClosed: () => of(resultat) } as MatDialogRef<any>;
         mockDialogOpen = jest.spyOn(MatDialog.prototype, 'open').mockReturnValue(ref);
         component.deletePression(pression, facteur);
@@ -1449,21 +1461,23 @@ describe('EnjeuxListComponent', () => {
         expect(component.isPressionShared(seule)).toBe(false);
       });
 
-      it('propose de la retirer du seul facteur affiché', () => {
+      it('propose de la retirer du seul endroit affiché', () => {
         supprimer(liee, { action: 'unlink' });
         expect(mockDialogOpen.mock.calls[0][0]).toBe(DeleteFacteurDialogComponent);
         expect(mockDialogOpen.mock.calls[0][1].data).toEqual(expect.objectContaining({
-          libelle: 'Piétinement', enjeuLibelle: 'Fréquentation', nbEnjeux: 2,
+          libelle: 'Piétinement', facteurLibelle: 'Fréquentation', nbEnjeux: 2,
           cle: 'enjeux.pression.deleteDialog',
         }));
-        expect(mockEnjeuService['unlinkPressionFromFacteur']).toHaveBeenCalledWith(501, 101);
+        // #953 — le retrait vaut pour ce facteur sous l'enjeu affiché : la
+        // pression n'y garde aucun enjeu, elle reste sous son autre facteur.
+        expect(mockEnjeuService['repartirPression']).toHaveBeenCalledWith(501, 101, []);
         expect(mockEnjeuService.deletePression).not.toHaveBeenCalled();
       });
 
       it('la supprime partout sur demande', () => {
         supprimer(liee, { action: 'delete' });
         expect(mockEnjeuService.deletePression).toHaveBeenCalledWith(501);
-        expect(mockEnjeuService['unlinkPressionFromFacteur']).not.toHaveBeenCalled();
+        expect(mockEnjeuService['repartirPression']).not.toHaveBeenCalled();
       });
 
       it('garde la confirmation simple pour une pression non liée', () => {
@@ -2000,6 +2014,233 @@ describe('EnjeuxListComponent', () => {
     const mockNe: NiveauExigence = {
       id_ne: 701, id_olt: 501, libelle: 'NE Test', date_ajout: '', date_maj: '',
     };
+
+    // #953 — Un facteur lié à plusieurs enjeux, aux pressions propres à certains.
+    describe('facteur lié, pressions propres à certains enjeux (#953)', () => {
+      const p1 = { id_pression: 601, id_facteur_influence: 10, facteur_ids: [10], libelle: 'P1', date_ajout: '', date_maj: '' } as Pression;
+      const p2 = { id_pression: 602, id_facteur_influence: 10, facteur_ids: [10, 11], libelle: 'P2', date_ajout: '', date_maj: '' } as Pression;
+      // Le même facteur : une ligne sous l'enjeu 1 (P1, P2), une autre sous l'enjeu 2 (P2).
+      const ligne1: FacteurInfluence = {
+        id_facteur_influence: 10, id_enjeu: 1, enjeu_ids: [1], groupe: 'g1',
+        libelle: 'Pastoralisme', description: 'Estive', pressions: [p1, p2], date_ajout: '', date_maj: '',
+      };
+      const ligne2: FacteurInfluence = {
+        id_facteur_influence: 11, id_enjeu: 2, enjeu_ids: [2], groupe: 'g1',
+        libelle: 'Pastoralisme', description: 'Estive', pressions: [p2], date_ajout: '', date_maj: '',
+      };
+
+      function dialogue(resultat: unknown): void {
+        const ref = { afterClosed: () => of(resultat) } as MatDialogRef<any>;
+        mockDialogOpen = jest.spyOn(MatDialog.prototype, 'open').mockReturnValue(ref);
+      }
+
+      beforeEach(() => {
+        component.planEnjeuxData.set({
+          ...mockPlanEnjeuxResponse,
+          enjeux: [
+            { ...mockEnjeu1, facteurs_influence: [ligne1] },
+            { ...mockEnjeu2, facteurs_influence: [ligne2] },
+          ],
+          fcr: [],
+        });
+        component['selectedEnjeuSlug'].set('protection-zones-humides');
+        jest.spyOn(component as any, 'canEditPlan').mockReturnValue(true);
+      });
+
+      it('retrouve le facteur sous tous ses enjeux, même là où ses pressions diffèrent', () => {
+        expect(component.facteurEnjeuIds(ligne1)).toEqual([mockEnjeu1.id_enjeu, mockEnjeu2.id_enjeu]);
+        expect(component.isFacteurShared(ligne2)).toBe(true);
+      });
+
+      it('signale la pression qui n\'apparaît pas sous tous les enjeux du facteur', () => {
+        expect(component.pressionPartielle(p1, ligne1)).toEqual(
+          expect.objectContaining({ count: 1, total: 2 }));
+        expect(component.pressionPartielle(p2, ligne1)).toBeNull();
+      });
+
+      it('ne dit pas « liée à plusieurs facteurs » une pression commune aux lignes du même facteur', () => {
+        expect(component.isPressionShared(p2)).toBe(false);
+      });
+
+      it('ajoute une pression sous l\'enjeu affiché seul, les autres se cochent', () => {
+        component.startAddPression(10);
+        expect(component.newPressionEnjeux()).toEqual([mockEnjeu1.id_enjeu]);
+        component.newPressionLibelle = 'P3';
+        component.basculerNewPressionEnjeu(mockEnjeu2.id_enjeu, true);
+        component.savePression(ligne1);
+        expect(mockEnjeuService.createPression).toHaveBeenCalledWith(expect.objectContaining({
+          id_facteur_influence: 10, libelle: 'P3', enjeu_ids: [mockEnjeu1.id_enjeu, mockEnjeu2.id_enjeu],
+        }));
+      });
+
+      it('n\'enregistre pas une pression sans enjeu coché', () => {
+        component.startAddPression(10);
+        component.newPressionLibelle = 'P3';
+        component.basculerNewPressionEnjeu(mockEnjeu1.id_enjeu, false);
+        expect(component.newPressionIncomplete(ligne1)).toBe(true);
+        component.savePression(ligne1);
+        expect(mockEnjeuService.createPression).not.toHaveBeenCalled();
+      });
+
+      it('« Enjeux concernés » : montre où la pression apparaît et enregistre les enjeux cochés', () => {
+        dialogue({ enjeuIds: [mockEnjeu1.id_enjeu, mockEnjeu2.id_enjeu] });
+        component.openPressionEnjeux(p1, ligne1);
+        expect(mockDialogOpen.mock.calls[0][0]).toBe(PressionEnjeuxDialogComponent);
+        const data = mockDialogOpen.mock.calls[0][1].data;
+        expect(data.presents).toEqual([mockEnjeu1.id_enjeu]);
+        expect(data.enjeux.map((e: any) => e.id_enjeu)).toEqual([mockEnjeu1.id_enjeu, mockEnjeu2.id_enjeu]);
+        expect(data.apercu([mockEnjeu1.id_enjeu, mockEnjeu2.id_enjeu])[1].pressions).toEqual([
+          { libelle: 'P2' }, { libelle: 'P1', etat: 'ajoutee' }]);
+        expect(mockEnjeuService['repartirPression']).toHaveBeenCalledWith(
+          601, 10, [mockEnjeu1.id_enjeu, mockEnjeu2.id_enjeu]);
+      });
+
+      it('suppression d\'une pression commune : rappelle l\'arborescence, avant et après', () => {
+        dialogue({ action: 'unlink' });
+        component.deletePression(p2, ligne1);
+        expect(mockDialogOpen.mock.calls[0][0]).toBe(DeleteFacteurDialogComponent);
+        const apercu = mockDialogOpen.mock.calls[0][1].data.apercu;
+        const retirees = (lignes: any[]) =>
+          lignes.map((a) => a.pressions.filter((p: any) => p.etat === 'retiree').map((p: any) => p.libelle));
+        expect(apercu.actuel.map((a: any) => a.pressions.map((p: any) => p.libelle)))
+          .toEqual([['P1', 'P2'], ['P2']]);
+        expect(retirees(apercu.unlink)).toEqual([['P2'], []]);
+        expect(retirees(apercu.delete)).toEqual([['P2'], ['P2']]);
+        // Retirée de l'enjeu affiché, elle reste sous l'autre enjeu du facteur.
+        expect(mockEnjeuService['repartirPression']).toHaveBeenCalledWith(602, 10, [mockEnjeu2.id_enjeu]);
+      });
+
+      it('suppression du facteur : rappelle sous quels enjeux il disparaît', () => {
+        dialogue({ action: 'cancel' });
+        component.deleteFacteur(ligne1);
+        const apercu = mockDialogOpen.mock.calls[0][1].data.apercu;
+        expect(apercu.unlink.map((a: any) => !!a.retire)).toEqual([true, false]);
+        expect(apercu.delete.map((a: any) => !!a.retire)).toEqual([true, true]);
+      });
+
+      it('modification : garder le même facteur le modifie partout', () => {
+        dialogue({ action: 'meme' });
+        component.startEditFacteur(ligne1);
+        component.editFacteurLibelle = 'Pâturage';
+        component.saveEditFacteur(ligne1);
+        expect(mockDialogOpen.mock.calls[0][0]).toBe(FacteurPorteeDialogComponent);
+        const data = mockDialogOpen.mock.calls[0][1].data;
+        expect(data.nbEnjeux).toBe(2);
+        expect(data.duplique.map((a: any) => a.facteur)).toEqual(['Pâturage', 'Pastoralisme']);
+        expect(mockEnjeuService.updateFacteurInfluence).toHaveBeenCalledWith(
+          10, { libelle: 'Pâturage', description: 'Estive' });
+        expect(mockEnjeuService['detacherFacteur']).not.toHaveBeenCalled();
+      });
+
+      it('modification : le dupliquer ne touche que l\'enjeu affiché', () => {
+        dialogue({ action: 'dupliquer' });
+        component.startEditFacteur(ligne1);
+        component.editFacteurLibelle = 'Pâturage';
+        component.saveEditFacteur(ligne1);
+        expect(mockEnjeuService['detacherFacteur']).toHaveBeenCalledWith(
+          10, mockEnjeu1.id_enjeu, { libelle: 'Pâturage', description: 'Estive' });
+        expect(mockEnjeuService.updateFacteurInfluence).not.toHaveBeenCalled();
+      });
+
+      it('modification annulée, ou sans changement : rien ne part au dialogue', () => {
+        dialogue(undefined);
+        component.startEditFacteur(ligne1);
+        component.editFacteurLibelle = 'Pâturage';
+        component.saveEditFacteur(ligne1);
+        expect(mockEnjeuService.updateFacteurInfluence).not.toHaveBeenCalled();
+
+        mockDialogOpen.mockClear();
+        component.startEditFacteur(ligne1);
+        component.saveEditFacteur(ligne1);
+        expect(mockDialogOpen).not.toHaveBeenCalled();
+        expect(mockEnjeuService.updateFacteurInfluence).toHaveBeenCalledWith(
+          10, { libelle: 'Pastoralisme', description: 'Estive' });
+      });
+
+      it('suppression d\'une pression présente sous deux enjeux : la retirer d\'ici la laisse sous l\'autre', () => {
+        dialogue({ action: 'unlink' });
+        component.deletePression(p2, ligne1);
+        expect(mockDialogOpen.mock.calls[0][0]).toBe(DeleteFacteurDialogComponent);
+        expect(mockDialogOpen.mock.calls[0][1].data).toEqual(expect.objectContaining({
+          libelle: 'P2', facteurLibelle: 'Pastoralisme', nbEnjeux: 2,
+        }));
+        expect(mockEnjeuService['repartirPression']).toHaveBeenCalledWith(602, 10, [mockEnjeu2.id_enjeu]);
+      });
+
+      it('lier le facteur : propose ses pressions, et transmet celles qui le suivent', () => {
+        dialogue({ mode: 'link', targetEnjeuId: 77, pressionIds: [602] });
+        component.openShareFacteur(ligne1, 'link');
+        const data = mockDialogOpen.mock.calls[0][1].data;
+        expect(data.pressions).toEqual([
+          { id_pression: 601, libelle: 'P1' }, { id_pression: 602, libelle: 'P2' }]);
+        // Les deux enjeux portent déjà le facteur : aucun n'est proposé.
+        expect(data.enjeux).toEqual([]);
+        expect(mockEnjeuService['linkFacteurToEnjeu']).toHaveBeenCalledWith(10, 77, [602]);
+      });
+    });
+
+    describe('niveau d\'exigence lié à plusieurs OLT (#963)', () => {
+      const autreOlt: ObjectifLongTerme = {
+        id_olt: 502, id_enjeu: 2, libelle: 'OLT accueil', date_ajout: '', date_maj: '',
+      };
+      const lie: NiveauExigence = { ...mockNe, olt_ids: [501, 502] };
+
+      function ouvrir(resultat: unknown): MatDialogRef<any> {
+        const ref = { afterClosed: () => of(resultat) } as MatDialogRef<any>;
+        mockDialogOpen = jest.spyOn(MatDialog.prototype, 'open').mockReturnValue(ref);
+        jest.spyOn(component as any, 'canEditPlan').mockReturnValue(true);
+        return ref;
+      }
+
+      it('signale le NE lié, et ne propose le retrait que sous l\'OLT d\'accueil', () => {
+        expect(component.isNeShared(lie)).toBe(true);
+        expect(component.isNeShared(mockNe)).toBe(false);
+        expect(component.isNeSharedHere(lie, autreOlt)).toBe(true);
+        expect(component.isNeSharedHere(lie, mockOlt)).toBe(false);
+      });
+
+      it('lier : propose les OLT de tous les enjeux, sauf ceux où il est déjà', () => {
+        jest.spyOn(component as any, 'allEnjeuxAndFcr').mockReturnValue([
+          { id_enjeu: 1, libelle: 'Tourbières', objectifs_long_terme: [mockOlt] },
+          { id_enjeu: 2, libelle: 'Cours d’eau', objectifs_long_terme: [
+            { id_olt: 503, libelle: 'OLT libre' },
+          ] },
+        ]);
+        ouvrir({ mode: 'link', targetParentId: 503 });
+        component.openShareNe(mockNe, 'link');
+
+        const data = mockDialogOpen.mock.calls[0][1].data;
+        expect(data.elementType).toBe('ne');
+        expect(data.enjeux).toEqual([
+          { id_enjeu: 2, libelle: 'Cours d’eau', parents: [{ id: 503, libelle: 'OLT libre' }] },
+        ]);
+        expect(mockEnjeuService['linkNeToOlt']).toHaveBeenCalledWith(701, 503);
+      });
+
+      it('copier : appelle la copie, pas le lien', () => {
+        jest.spyOn(component as any, 'allEnjeuxAndFcr').mockReturnValue([
+          { id_enjeu: 1, libelle: 'Tourbières', objectifs_long_terme: [mockOlt] },
+        ]);
+        ouvrir({ mode: 'copy', targetParentId: 501 });
+        component.openShareNe(mockNe, 'copy');
+
+        expect(mockEnjeuService['copyNeToOlt']).toHaveBeenCalledWith(701, 501);
+        expect(mockEnjeuService['linkNeToOlt']).not.toHaveBeenCalled();
+      });
+
+      it('retirer de l\'OLT d\'accueil après confirmation', () => {
+        ouvrir(true);
+        component.unlinkNe(lie, autreOlt);
+        expect(mockEnjeuService['unlinkNeFromOlt']).toHaveBeenCalledWith(701, 502);
+      });
+
+      it('ne retire jamais de l\'OLT porteur', () => {
+        ouvrir(true);
+        component.unlinkNe(lie, mockOlt);
+        expect(mockDialogOpen).not.toHaveBeenCalled();
+        expect(mockEnjeuService['unlinkNeFromOlt']).not.toHaveBeenCalled();
+      });
+    });
 
     it('should start adding NE', () => {
       component.startAddNe(501);

@@ -1,0 +1,48 @@
+<h2 mat-dialog-title>{{ 'enjeux.repartition.facteur.title' | translate }}</h2>
+
+<mat-dialog-content>
+  <p class="dialog-subtitle">
+    {{ 'enjeux.repartition.facteur.subtitle' | translate:{ libelle: data.libelle, count: data.nbEnjeux } }}
+  </p>
+
+  <div class="choice-list">
+    <button type="button" class="choice-card" data-testid="facteur-portee-meme"
+            [class.selected]="mode() === 'meme'" (click)="mode.set('meme')">
+      <div class="choice-radio">
+        <span class="radio-dot" [class.active]="mode() === 'meme'"></span>
+      </div>
+      <div class="choice-content">
+        <span class="choice-label">{{ 'enjeux.repartition.facteur.memeLabel' | translate }}</span>
+        <span class="choice-description">
+          {{ 'enjeux.repartition.facteur.memeDescription' | translate:{ count: data.nbEnjeux } }}
+        </span>
+      </div>
+    </button>
+
+    <button type="button" class="choice-card" data-testid="facteur-portee-dupliquer"
+            [class.selected]="mode() === 'dupliquer'" (click)="mode.set('dupliquer')">
+      <div class="choice-radio">
+        <span class="radio-dot" [class.active]="mode() === 'dupliquer'"></span>
+      </div>
+      <div class="choice-content">
+        <span class="choice-label">
+          {{ 'enjeux.repartition.facteur.dupliquerLabel' | translate:{ enjeu: data.enjeuLibelle } }}
+        </span>
+        <span class="choice-description">{{ 'enjeux.repartition.facteur.dupliquerDescription' | translate }}</span>
+      </div>
+    </button>
+  </div>
+
+  <div class="apercus">
+    <app-arbo-apercu [titre]="'enjeux.repartition.apercu.actuelle' | translate" [lignes]="data.actuel"></app-arbo-apercu>
+    <app-arbo-apercu data-testid="apercu-propose"
+                     [titre]="'enjeux.repartition.apercu.proposee' | translate" [lignes]="propose()"></app-arbo-apercu>
+  </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-stroked-button (click)="cancel()">{{ 'common.actions.cancel' | translate }}</button>
+  <button mat-flat-button color="primary" data-testid="facteur-portee-confirm" (click)="confirm()">
+    {{ 'enjeux.repartition.confirmer' | translate }}
+  </button>
+</mat-dialog-actions>

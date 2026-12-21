@@ -710,9 +710,15 @@ class OperationViewSet(SuppressionSansPerteDeSuiviMixin, LectureExplorationMixin
                 {'detail': 'metrique_id est requis.'},
                 status=status.HTTP_400_BAD_REQUEST
             )
-        CorOperationMetrique.objects.filter(
+        liens = CorOperationMetrique.objects.filter(
             id_operation=operation, id_metrique_id=metrique_id
-        ).delete()
+        )
+        indicateurs_quittes = set(liens.values_list('id_metrique__id_indicateur_id', flat=True))
+        liens.delete()
+        # #964 — l'action quitte aussi l'indicateur de cette métrique s'il
+        # était son indicateur direct.
+        from .indicateur_direct import recaler_apres_retrait
+        recaler_apres_retrait(operation, indicateurs_quittes)
         # Clear prefetch cache so serializer sees the updated M2M
         operation = Operation.objects.get(pk=operation.pk)
         return Response(OperationSerializer(operation).data)

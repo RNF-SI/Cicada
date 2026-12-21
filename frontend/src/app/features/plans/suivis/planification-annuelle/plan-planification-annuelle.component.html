@@ -37,6 +37,8 @@
 
     @if (suiteSuivi()) {
       <app-suivi-poursuivi-banner [suite]="suiteSuivi()" page="planification-annuelle"></app-suivi-poursuivi-banner>
+    } @else if (suiviEnVigueur()) {
+      <app-suivi-poursuivi-banner [suite]="suiviEnVigueur()" [brouillon]="true" page="planification-annuelle"></app-suivi-poursuivi-banner>
     } @else if (planNonValide()) {
       <div class="lock-banner" role="status">
         <i class="fi fi-rr-info"></i>
@@ -160,7 +162,7 @@
                     }
                     <a class="action-name" data-testid="planification-ajuster"
                        [routerLink]="['/plans', planSlug(), 'planification-annuelle', ligne.id_operation, t.annee]"
-                       [matTooltip]="(t.peut_saisir ? 'plans.suivis.planificationAnnuelle.ajuster' : 'plans.suivis.planificationAnnuelle.consulter') | translate">
+                       [matTooltip]="(t.peut_saisir && !lectureSeule() ? 'plans.suivis.planificationAnnuelle.ajuster' : 'plans.suivis.planificationAnnuelle.consulter') | translate">
                       {{ ligne.libelle }}
                     </a>
                   </td>

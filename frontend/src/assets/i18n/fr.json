@@ -3207,6 +3207,12 @@
         "text": "Ce plan a été remplacé par sa version {{version}} (« {{nom}} »), validée au même rang. Le suivi déjà saisi l'y a suivi : c'est là qu'il se consulte et se saisit.",
         "link": "Ouvrir le suivi de la version {{version}}"
       },
+      "enVigueurBanner": {
+        "title": "Suivi de la version en vigueur (version {{version}})",
+        "text": "Ce plan est une nouvelle version en cours de rédaction. Le suivi affiché ici est celui de la version en vigueur, la version {{version}} (« {{nom}} ») : les actions et les indicateurs affichés sont ceux de cette version, pas ceux du brouillon. Il se consulte ici mais se saisit sur la version {{version}}.",
+        "validation": "À la validation de cette nouvelle version, le suivi y passera et s'affichera sur ses actions : les actions ajoutées apparaîtront, sans suivi ; les actions supprimées disparaîtront (leur suivi restera consultable sur la version {{version}}) ; les actions modifiées garderont leur suivi.",
+        "link": "Saisir le suivi sur la version {{version}}"
+      },
       "readOnlyBanner": {
         "title": "Consultation seule",
         "text": "Vous consultez le suivi de ce plan. Sa saisie est réservée aux référents du plan et aux gestionnaires."
@@ -4754,6 +4760,41 @@
     "actions": {
       "view": "Voir le site",
       "back": "Retour à la liste"
+    },
+    "archive": {
+      "action": "Archiver le site",
+      "undo": "Annuler l'archivage",
+      "tag": "Archivé",
+      "since": "Archivé depuis le {{date}}",
+      "mention": "archivé depuis le {{date}}",
+      "showArchived": "Afficher les sites archivés",
+      "showArchivedCount": "Afficher les sites archivés ({{count}})",
+      "bannerTitle": "Site archivé depuis le {{date}}",
+      "bannerText": "Ce site a cessé d'exister. Sa fiche et ses plans de gestion restent consultables, mais il ne se propose plus pour un nouveau plan.",
+      "bannerMotif": "Motif : {{motif}}",
+      "fieldDateFin": "Archivé depuis le",
+      "done": "Le site est archivé.",
+      "undone": "L'archivage du site est annulé.",
+      "error": "L'archivage du site n'a pas pu être enregistré.",
+      "undoConfirmTitle": "Annuler l'archivage",
+      "undoConfirmMessage": "Le site « {{name}} » redeviendra un site en cours : il réapparaîtra dans la liste des sites et pourra de nouveau recevoir un plan de gestion. La date de fin et le motif seront effacés.",
+      "dialog": {
+        "title": "Archiver le site",
+        "intro": "Archivez le site « {{name}} » s'il a cessé d'exister (classement arrivé à échéance, convention terminée…).",
+        "effectsTitle": "Ce que cela change",
+        "effectKept": "La fiche du site, ses utilisateurs et ses organismes sont conservés.",
+        "effectPlans": "Ses plans de gestion ({{count}}) restent consultables et modifiables comme avant.",
+        "effectNoPlans": "Ce site n'a aucun plan de gestion.",
+        "effectHidden": "Le site est masqué de la liste des sites (la case « Afficher les sites archivés » le fait réapparaître) et ne se propose plus pour un nouveau plan.",
+        "effectReversible": "Vous pouvez annuler l'archivage à tout moment depuis la fiche du site.",
+        "dateLabel": "Date de fin du site",
+        "dateHelp": "Jour où le site a cessé d'exister. Elle s'affiche partout où le site apparaît.",
+        "dateRequired": "Indiquez la date de fin du site.",
+        "dateFuture": "La date de fin ne peut pas être dans le futur.",
+        "motifLabel": "Motif",
+        "motifHelp": "Facultatif. Visible sur la fiche du site.",
+        "motifPlaceholder": "Ex. : classement arrivé à échéance"
+      }
     }
   },
   "accessRequest": {
@@ -5888,6 +5929,43 @@
       "enregistrementRefuse": "L'action n'a pas été enregistrée et le serveur n'a pas donné de motif. Réessayez ; si l'erreur revient, signalez-la au support avec l'heure de l'essai.",
       "enregistrementRefuseReference": "L'action n'a pas été enregistrée et le serveur n'a pas donné de motif. Réessayez ; si l'erreur revient, signalez-la au support avec la référence {{reference}}."
     },
+    "repartition": {
+      "confirmer": "Enregistrer",
+      "apercu": {
+        "actuelle": "Arborescence actuelle",
+        "proposee": "Arborescence proposée",
+        "ajoutee": "ajoutée",
+        "retiree": "retirée",
+        "modifie": "modifié",
+        "duplique": "dupliqué",
+        "retire": "retiré",
+        "aucunePression": "Aucune pression"
+      },
+      "pression": {
+        "action": "Enjeux concernés",
+        "title": "Enjeux concernés par cette pression",
+        "subtitle": "« {{pression}} » — cochez les enjeux du facteur d'influence « {{facteur}} » sous lesquels cette pression doit apparaître.",
+        "aide": "C'est la même pression sous chaque enjeu coché : ses objectifs opérationnels et ses actions ne sont pas copiés. Le facteur d'influence garde son intitulé sous tous ses enjeux.",
+        "aucunEnjeu": "Cochez au moins un enjeu. Pour retirer la pression de tous les enjeux, supprimez-la.",
+        "success": "Enjeux de la pression mis à jour.",
+        "error": "Erreur lors de la mise à jour des enjeux de la pression.",
+        "partielle": "Sous {{count}} des {{total}} enjeux du facteur",
+        "partielleTooltip": "Cette pression n'apparaît pas sous tous les enjeux de son facteur d'influence. Elle apparaît sous : {{enjeux}}.",
+        "nouvelle": "Enjeux concernés",
+        "nouvelleAide": "Ce facteur d'influence est lié à plusieurs enjeux. Cochez ceux sous lesquels la nouvelle pression doit apparaître."
+      },
+      "facteur": {
+        "title": "Modifier un facteur d'influence lié",
+        "subtitle": "Le facteur d'influence « {{libelle}} » est lié à {{count}} enjeux. Que souhaitez-vous faire ?",
+        "memeLabel": "Garder le même facteur d'influence",
+        "memeDescription": "La modification s'applique sous ses {{count}} enjeux.",
+        "dupliquerLabel": "Le dupliquer pour l'enjeu « {{enjeu}} »",
+        "dupliquerDescription": "Sous cet enjeu, il devient un facteur d'influence à part, que vous modifiez sans toucher aux autres enjeux. Ses pressions ne sont pas copiées : ce sont les mêmes.",
+        "dupliquerSuccess": "Facteur d'influence dupliqué pour cet enjeu.",
+        "pressionsLiees": "Pressions qui suivent le facteur d'influence",
+        "pressionsLieesAide": "Décochez les pressions qui ne concernent pas cet enjeu. Vous pourrez ensuite en ajouter d'autres, propres à cet enjeu."
+      }
+    },
     "share": {
       "linkOption": "Lier",
       "copyOption": "Copier",
@@ -5900,7 +5978,7 @@
       "facteur": {
         "title": "Partager ou copier ce facteur d'influence",
         "subtitle": "« {{label}} » — choisissez de le lier à un autre enjeu (élément unique partagé) ou d'en créer une copie indépendante.",
-        "linkDescription": "Le facteur reste UN SEUL élément, affiché sous plusieurs enjeux. Toute modification (nom, pressions, objectifs, actions…) se répercute partout.",
+        "linkDescription": "Le facteur reste UN SEUL élément, affiché sous plusieurs enjeux, avec le même intitulé. Vous choisissez les pressions qui le suivent : ce sont les mêmes pressions sous chaque enjeu, pas des copies.",
         "copyDescription": "Crée un duplicata indépendant du facteur et de tout son sous-arbre, rattaché à l'enjeu choisi. Modifiable séparément, sans impacter l'original.",
         "targetLabel": "Enjeu de destination",
         "noTarget": "Aucun autre enjeu disponible dans ce plan.",
@@ -5922,6 +6000,27 @@
         "copySuccess": "Objectif copié vers la pression (copie indépendante).",
         "copyError": "Erreur lors de la copie de l'objectif.",
         "sharedBadge": "Lié à plusieurs enjeux"
+      },
+      "ne": {
+        "title": "Lier ou copier ce niveau d'exigence",
+        "subtitle": "« {{label}} » — choisissez de le lier à un autre objectif à long terme (élément unique partagé) ou d'en créer une copie indépendante.",
+        "linkDescription": "Le niveau d'exigence reste UN SEUL élément, affiché sous plusieurs objectifs à long terme. Ses indicateurs suivent, et toute modification se répercute partout.",
+        "copyDescription": "Crée un duplicata indépendant du niveau d'exigence et de ses indicateurs, rattaché à l'objectif choisi. Modifiable séparément, sans impacter l'original.",
+        "targetLabel": "Objectif à long terme de destination",
+        "noTarget": "Aucun autre objectif à long terme disponible dans ce plan.",
+        "linkAction": "Lier à un autre objectif à long terme",
+        "copyAction": "Copier vers un autre objectif à long terme",
+        "linkSuccess": "Niveau d'exigence lié à l'objectif à long terme (élément partagé).",
+        "linkError": "Erreur lors de la liaison du niveau d'exigence.",
+        "copySuccess": "Niveau d'exigence copié vers l'objectif à long terme (copie indépendante).",
+        "copyError": "Erreur lors de la copie du niveau d'exigence.",
+        "sharedBadge": "Lié à plusieurs OLT",
+        "sharedBanner": "Ce niveau d'exigence est lié à {{count}} objectifs à long terme. Toute modification s'applique partout.",
+        "unlinkAction": "Retirer de cet objectif à long terme",
+        "unlinkConfirmTitle": "Retirer ce niveau d'exigence de l'objectif à long terme ?",
+        "unlinkConfirmMessage": "« {{label}} » restera rattaché à ses autres objectifs à long terme. Ses indicateurs et ses actions ne sont pas supprimés.",
+        "unlinkSuccess": "Niveau d'exigence retiré de cet objectif à long terme.",
+        "unlinkError": "Erreur lors du retrait du niveau d'exigence."
       },
       "ra": {
         "title": "Partager ou copier ce résultat attendu",
@@ -5961,7 +6060,7 @@
         "copyError": "Erreur lors de la copie de l'action.",
         "sharedBadge": "Liée à plusieurs métriques"
       },
-      "sharedBannerFacteur": "Ce facteur est partagé entre {{count}} enjeux. Toute modification s'applique partout.",
+      "sharedBannerFacteur": "Ce facteur est partagé entre {{count}} enjeux. Son intitulé est le même partout ; ses pressions peuvent différer d'un enjeu à l'autre.",
       "sharedBannerOo": "Cet objectif est partagé entre {{count}} enjeux. Toute modification s'applique partout.",
       "indicateurEtat": {
         "title": "Partager cet indicateur d'état",
@@ -6067,15 +6166,15 @@
       "pressrefComplementairesShort": "Codes complémentaires :",
       "pressrefDefinition": "DÉFINITION PRESSREF",
       "pressrefExamples": "EXEMPLES EN AIRES PROTÉGÉES",
-      "unlinkSuccess": "Pression retirée de ce facteur d'influence",
+      "unlinkSuccess": "Pression retirée de cet endroit",
       "deleteDialog": {
         "title": "Supprimer la pression",
-        "subtitle": "La pression « {{libelle}} » est liée à {{count}} facteurs d'influence. Que souhaitez-vous faire ?",
-        "unlinkLabel": "La retirer du facteur « {{enjeu}} » seulement",
-        "unlinkDescription": "La pression et ses objectifs opérationnels restent sous les autres facteurs d'influence.",
-        "deleteLabel": "La supprimer de tous les facteurs ({{count}})",
-        "deleteDescription": "La pression est supprimée définitivement, avec ses objectifs opérationnels, sous chacun des facteurs.",
-        "confirmUnlink": "Retirer de ce facteur",
+        "subtitle": "La pression « {{libelle}} » apparaît à {{count}} endroits de l'arborescence. Que souhaitez-vous faire ?",
+        "unlinkLabel": "La retirer du facteur « {{facteur}} » sous l'enjeu « {{enjeu}} » seulement",
+        "unlinkDescription": "La pression et ses objectifs opérationnels restent aux autres endroits.",
+        "deleteLabel": "La supprimer partout ({{count}} endroits)",
+        "deleteDescription": "La pression est supprimée définitivement, avec ses objectifs opérationnels, sous tous ses enjeux et facteurs d'influence.",
+        "confirmUnlink": "Retirer d'ici",
         "confirmDelete": "Supprimer partout"
       }
     },

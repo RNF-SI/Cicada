@@ -35,6 +35,7 @@ import { BulkSiteImportModalComponent, BulkSiteImportModalResult } from '../../s
 import { HeaderComponent } from '../../shared/components/header/header.component';
 import { SearchBarComponent } from '../../shared/components/search-bar/search-bar.component';
 import { TagComponent } from '../../shared/components/tag/tag.component';
+import { CheckboxComponent } from '../../shared/components/checkbox/checkbox.component';
 import { LeafletMapComponent } from '../../shared/components/leaflet-map/leaflet-map.component';
 import { ViewScopeToggleComponent, ViewScope } from '../../shared/components/view-scope-toggle/view-scope-toggle.component';
 import { SiteTypeDisplayPipe } from '../../shared/pipes/site-type-display.pipe';
@@ -83,6 +84,7 @@ interface SiteWithAccess extends SiteWithUsers {
     SiteTypeDisplayPipe,
     SearchBarComponent,
     TagComponent,
+    CheckboxComponent,
   ],
   templateUrl: './sites-list.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -149,8 +151,11 @@ export class SitesListComponent implements OnInit {
     return this.allSites().filter(s => s.accessStatus === 'pending');
   });
 
-  // Sites affiches selon le scope selectionne
-  readonly scopedSites = computed(() => {
+  /** #961 — case « Afficher les sites archivés » : ils sont masqués par défaut. */
+  readonly showArchived = signal(false);
+
+  // Sites du scope selectionne, archivés compris
+  private readonly sitesDuScope = computed(() => {
     const scope = this.viewScope();
     switch (scope) {
       case 'mine':
@@ -163,6 +168,20 @@ export class SitesListComponent implements OnInit {
         return this.mySites();
     }
   });
+
+  /** #961 — nombre de sites archivés du scope : la case ne s'affiche que s'il y en a. */
+  readonly archivedCount = computed(() => this.sitesDuScope().filter(s => s.archive).length);
+
+  // Sites affiches selon le scope selectionne (sans les archivés, sauf demande)
+  readonly scopedSites = computed(() => {
+    const sites = this.sitesDuScope();
+    return this.showArchived() ? sites : sites.filter(s => !s.archive);
+  });
+
+  onShowArchivedChange(affiches: boolean): void {
+    this.showArchived.set(affiches);
+    this.currentPage.set(1);
+  }
 
   // Sites affiches (filtrés par recherche)
   readonly displayedMySites = computed(() => {
@@ -268,8 +287,10 @@ export class SitesListComponent implements OnInit {
     this.loading.set(true);
 
     forkJoin({
-      sites: toutesLesPages((p) => this.adminService.getSites(p), {}),
-      geojson: this.adminService.getSitesGeoJSON().pipe(catchError(() => of(null))),
+      // #961 — les sites archivés sont chargés aussi : la case « Afficher les
+      // sites archivés » les montre sans nouvel appel.
+      sites: toutesLesPages((p) => this.adminService.getSites({ ...p, archives: true }), {}),
+      geojson: this.adminService.getSitesGeoJSON({ archives: true }).pipe(catchError(() => of(null))),
       requests: this.validationService.getMyRequests().pipe(catchError(() => of([])))
     }).subscribe({
       next: ({ sites, geojson, requests }) => {

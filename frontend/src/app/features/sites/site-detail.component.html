@@ -45,6 +45,14 @@
                   [label]="'sites.detail.inactive' | translate">
                 </app-tag>
               }
+              <!-- #961 — site archivé : état du site, sans icône (ce n'est pas un statut de plan). -->
+              @if (site()!.archive) {
+                <app-tag
+                  variant="neutral"
+                  data-testid="site-archive-tag"
+                  [label]="'sites.archive.since' | translate: { date: (site()!.date_fin | date:'dd/MM/yyyy') }">
+                </app-tag>
+              }
               <!-- Rôle de l'utilisateur courant : référent (étoile) ou simple accès (utilisateur). -->
               @if (site()!.current_user_access) {
                 <app-tag
@@ -67,6 +75,20 @@
                 <i class="fi fi-rr-edit"></i>
                 <span>{{ 'common.actions.edit' | translate }}</span>
               </button>
+              <!-- #961 — archiver un site qui a cessé d'exister, ou annuler l'archivage -->
+              @if (site()!.archive) {
+                <button class="btn-edit" (click)="unarchiveSite()" [disabled]="archiving()"
+                        data-testid="site-unarchive">
+                  <i class="fi fi-rr-undo"></i>
+                  <span>{{ 'sites.archive.undo' | translate }}</span>
+                </button>
+              } @else if (site()!.active !== false) {
+                <button class="btn-edit" (click)="archiveSite()" [disabled]="archiving()"
+                        data-testid="site-archive">
+                  <i class="fi fi-rr-archive"></i>
+                  <span>{{ 'sites.archive.action' | translate }}</span>
+                </button>
+              }
             }
             @if (canRequestReferent()) {
               @if (hasPendingReferentRequest()) {
@@ -127,6 +149,22 @@
         </app-anchor-nav>
 
         <div class="content-panel">
+          @if (site()!.archive) {
+            <div class="info-block info-block-warning site-archive-banner" data-testid="site-archive-banner">
+              <div class="info-block-icon"></div>
+              <div class="info-block-content">
+                <p class="info-block-content-title">
+                  {{ 'sites.archive.bannerTitle' | translate: { date: (site()!.date_fin | date:'dd/MM/yyyy') } }}
+                </p>
+                <p class="info-block-content-text">{{ 'sites.archive.bannerText' | translate }}</p>
+                @if (site()!.motif_fin) {
+                  <p class="info-block-content-text" data-testid="site-archive-motif-affiche">
+                    {{ 'sites.archive.bannerMotif' | translate: { motif: site()!.motif_fin } }}
+                  </p>
+                }
+              </div>
+            </div>
+          }
           <section id="site-info" class="info-section">
               <h2 class="section-title">
                 <i class="fi fi-rr-info"></i>
@@ -257,10 +295,13 @@
                 </h2>
                 <div class="section-actions">
                   @if (canLinkPlan()) {
-                    <button class="btn-manage" (click)="linkPlanToSite()">
-                      <i class="fi fi-rr-plus"></i>
-                      <span>{{ 'sites.detail.linkPlan' | translate }}</span>
-                    </button>
+                    <!-- #961 — un site archivé ne reçoit plus de plan -->
+                    @if (!site()!.archive) {
+                      <button class="btn-manage" (click)="linkPlanToSite()">
+                        <i class="fi fi-rr-plus"></i>
+                        <span>{{ 'sites.detail.linkPlan' | translate }}</span>
+                      </button>
+                    }
                   } @else {
                     <button class="btn-manage btn-manage--secondary" (click)="requestPlanAccess()">
                       <i class="fi fi-rr-lock"></i>

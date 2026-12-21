@@ -192,6 +192,8 @@ class _CodeAllocator:
     def __init__(self):
         self._counters: dict[str, int] = {}
         self._codes: dict[tuple[str, int], str] = {}
+        # #970 — indicateurs à ne pas écrire (réponse sans action).
+        self.indicateurs_exclus: set[int] = set()
 
     def code(self, kind: str, pk: int) -> str:
         existing = self._codes.get((kind, pk))
@@ -235,6 +237,14 @@ def _extract_plan(plan) -> _PlanRows:
     """
     alloc = _CodeAllocator()
     rows = _PlanRows()
+    # #970 — un indicateur de réponse sans action (gardé pour son suivi) ne
+    # sort pas : aucun écran ne le montre, et sa métrique sans nom bloquerait
+    # l'import (#969).
+    from .access import ids_indicateurs_reponse
+    from .indicateurs_reponse import sans_action
+
+    alloc.indicateurs_exclus = set(
+        sans_action(ids=ids_indicateurs_reponse(plan)).values_list("pk", flat=True))
 
     enjeux = list(plan.enjeux.all().order_by("ordre", "id_enjeu"))
 
@@ -399,6 +409,8 @@ def _emit_bio(rows, cible_code: str, obj) -> None:
 
 
 def _emit_indicateur(alloc, rows, ind, parent_code: str) -> None:
+    if ind.id_indicateur in alloc.indicateurs_exclus:
+        return
     i_code = alloc.code("indicateur", ind.id_indicateur)
     rows.indicateurs.append(
         {
@@ -2545,11 +2557,20 @@ def validate_import(
         _nomenclature("indicateurs", row, "type", "TYPE_INDICATEUR", "type")
 
     # --- Métriques ---
+    # #969 — la métrique d'un indicateur de réponse est enregistrée sans nom
+    # (#398) : seul l'indicateur est nommé.
+    indicateurs_reponse = {
+        _cell_str(r.get("code"))
+        for r in parsed.get("indicateurs", [])
+        if getattr(resolver.resolve("TYPE_INDICATEUR", _cell_str(r.get("type"))),
+                   "mnemonique", None) == "REPONSE"
+    }
     for row in parsed.get("metriques", []):
         # #339 — comme à la saisie, une métrique « Indéterminé » peut rester
         # sans intitulé (sinon son plan ne se réimporterait pas, #787).
         type_met = resolver.resolve("TYPE_METRIQUE", _cell_str(row.get("type_metrique")))
-        if getattr(type_met, "mnemonique", None) != "INDETERMINE":
+        if (getattr(type_met, "mnemonique", None) != "INDETERMINE"
+                and _cell_str(row.get("indicateur")) not in indicateurs_reponse):
             _req("metriques", row, "nom_metrique", "nom")
         _ref("metriques", row, "indicateur", "indicateurs", "indicateur")
         _nomenclature("metriques", row, "type_metrique", "TYPE_METRIQUE", "type")

@@ -333,7 +333,8 @@ describe('PlanDuplicateComponent', () => {
       setup();
       // #840 — toutes les pages sont chargées (plus de troncature à 500).
       expect(mockAdminService.getPlans).toHaveBeenCalledWith({ page: 1, page_size: 500 });
-      expect(mockAdminService.getSites).toHaveBeenCalledWith({ page: 1, page_size: 500 });
+      // #961 — sites archivés compris : ils servent à ranger les plans à dupliquer.
+      expect(mockAdminService.getSites).toHaveBeenCalledWith({ page: 1, page_size: 500, archives: true });
     });
 
     it('should set loading to false after data loads', () => {

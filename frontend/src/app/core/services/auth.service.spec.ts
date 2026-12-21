@@ -218,6 +218,21 @@ describe('AuthService', () => {
       tick();
       expect(quitter).not.toHaveBeenCalled();
     }));
+
+    it('un échec de lecture du mode ne reste pas : la page de connexion suivante le relit', () => {
+      const lus: string[] = [];
+      service.getLoginMode().subscribe(m => lus.push(m.mode));
+      httpMock.expectOne('/api/auth/mode/').flush({}, { status: 401, statusText: 'Unauthorized' });
+      expect(lus).toEqual(['local']);
+
+      service.getLoginMode().subscribe(m => lus.push(`${m.mode}:${m.fournisseurs?.length}`));
+      httpMock.expectOne('/api/auth/mode/').flush({ mode: 'local', mot_de_passe: false, fournisseurs: [{ code: 'rnf', libelle: 'Compte RNF' }] });
+      expect(lus).toEqual(['local', 'local:1']);
+
+      // Une réponse obtenue, elle, se garde.
+      service.getLoginMode().subscribe();
+      httpMock.expectNone('/api/auth/mode/');
+    });
   });
 
   describe('refreshToken', () => {

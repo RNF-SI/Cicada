@@ -106,11 +106,12 @@ Deux chemins dans `PlanDuplicationService` (`apps/plans/services.py`), tous deux
 
 Une nouvelle version au même rang est le même plan qui continue : son suivi ne vit qu'à un endroit.
 
-- Pendant la rédaction du brouillon, le suivi continue sur la version en vigueur.
+- Pendant la rédaction du brouillon, le suivi reste sur la version en vigueur et s'y saisit. Le détail du brouillon la désigne (`suivi_en_vigueur_dans`, `porteur_pendant_le_brouillon()`) ; le serveur refuse toute saisie de suivi sur le brouillon (`assert_suivi_access()`). Ses pages Suivis affichent en lecture seule le suivi de la version en vigueur, avec ses actions et ses indicateurs (`chargerPlansDuSuivi()`, `frontend/…/suivis/suivi-en-vigueur.ts`), sous `SuiviPoursuiviBannerComponent` en mode `brouillon`. Sans cela, elles montraient les actions copiées, vides, comme si le suivi avait été perdu.
 - À la validation, `transferer_suivi()` **déplace** (sans copier) le suivi des versions antérieures du même rang ; elles sont marquées `suivi_poursuivi_dans` (toujours la version qui porte le suivi). Leur suivi n'est plus saisissable, même par un super admin, et leurs pages Suivis affichent `SuiviPoursuiviBannerComponent`.
 - Correspondance par `origine`. Une action supprimée garde son suivi sur l'ancienne version ; une action ajoutée part vide ; une année déjà saisie sur la nouvelle version prime. Un poste supprimé dans la nouvelle version y est recréé (`_poste_cible()`, comme `_financeur_cible()`) : son temps réalisé garde un coût (#834).
 - Une version qui porte du suivi sans aucun objet apparié n'est pas marquée `suivi_poursuivi_dans` (`porte_du_suivi()`, #834) : son suivi reste saisissable.
 - Supprimer une version : `rendre_suivi()` (appelé par `destroy` et `delete-version`) rattache d'abord les copies de ses objets à leurs originaux (`reporter_origines()`, `origine` étant en `SET_NULL`), puis rend le suivi qu'elle porte à la précédente.
+- Une version repassée en brouillon rend le suivi qu'elle porte à la version précédente du rang (`rendre_suivi(…, suppression=False)`, appelé par `change-status`) : un brouillon ne porte jamais le suivi de son rang. La migration `plans.0174` a rendu celui des brouillons qui le gardaient.
 - Un nouveau rang ne reprend rien.
 
 Règles dans `apps/plans/suivi_version.py` (paramétrable par modèles, pour la migration de rattrapage `plans.0153` qui apparie les anciennes versions par code et libellé). Ce que le suivi contient : [18. Suivi](18-suivi.md).

@@ -24,3 +24,6 @@ export { DeleteFacteurDialogComponent, DeleteFacteurDialogData, DeleteFacteurDia
 export { DeleteOperationDialogComponent, DeleteOperationDialogData, DeleteOperationDialogResult, DeleteOperationDialogMetrique } from './delete-operation-dialog/delete-operation-dialog.component';
 export { ExportFicheActionDialogComponent, ExportFicheActionDialogData, ExportFicheActionDialogResult, FicheActionExportFormat, FicheActionExportSection } from './export-fiche-action-dialog/export-fiche-action-dialog.component';
 export { ShareElementDialogComponent, ShareElementDialogData, ShareElementDialogResult, ShareEnjeuTarget, ShareOoTarget, ShareParentTarget, SharePressionTarget, ShareIndicateurTarget, ShareMetriqueTarget } from './share-element-dialog/share-element-dialog.component';
+export { FacteurPorteeDialogComponent, FacteurPorteeDialogData, FacteurPorteeDialogResult } from './facteur-portee-dialog/facteur-portee-dialog.component';
+export { PressionEnjeuxDialogComponent, PressionEnjeuxDialogData, PressionEnjeuxDialogResult } from './pression-enjeux-dialog/pression-enjeux-dialog.component';
+export { SiteArchiveDialogComponent, SiteArchiveDialogData, SiteArchiveDialogResult } from './site-archive-dialog/site-archive-dialog.component';
