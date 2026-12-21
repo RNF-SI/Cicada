@@ -39,6 +39,7 @@ import { getModuleContainerStatusTag } from '../../../shared/utils/tag-icons';
 import { toutesLesPages } from '../../../shared/utils/toutes-les-pages';
 import { DockerModulesPanelComponent } from './docker-modules-panel.component';
 import { ModuleLogsDialogComponent } from './module-logs-dialog.component';
+import { AllowedRegistriesDialogComponent } from './allowed-registries-dialog.component';
 
 interface UserWithModuleAccess {
   user: AdminUser;
@@ -86,6 +87,7 @@ export class AdminModulesComponent implements OnInit {
   readonly allModules = signal<Module[]>([]);
   readonly busyModuleId = signal<number | null>(null);
   readonly togglingAccessId = signal<number | null>(null);
+  readonly registriesVersion = signal(0);
 
   readonly dockerModules = computed(() =>
     this.allModules().filter((m) => m.module_type === 'docker')
@@ -290,6 +292,21 @@ export class AdminModulesComponent implements OnInit {
     });
   }
 
+  ouvrirOrganisationsAutorisees(): void {
+    const ref = this.dialog.open(AllowedRegistriesDialogComponent, {
+      width: '680px',
+      maxWidth: '95vw',
+      maxHeight: '90vh',
+    });
+
+    ref.afterClosed().subscribe((changed) => {
+      if (changed) {
+        this.registriesVersion.update((v) => v + 1);
+        this.chargerEtatDockerEtModules();
+      }
+    });
+  }
+
   mettreAJour(mod: Module): void {
     const ref = this.dialog.open(ConfirmDialogComponent, {
       width: '560px',
@@ -308,7 +325,7 @@ export class AdminModulesComponent implements OnInit {
     ref.afterClosed().subscribe((confirmed) => {
       if (!confirmed) return;
       this.busyModuleId.set(mod.id);
-      const doPull = mod.image_source === 'ghcr';
+      const doPull = mod.image_source === 'ghcr' || mod.image_source === 'url';
       this.moduleService.updateDockerModule(mod.id, { image_ref: mod.image_ref || '', pull: doPull }).subscribe({
         next: (updated) => {
           this.busyModuleId.set(null);

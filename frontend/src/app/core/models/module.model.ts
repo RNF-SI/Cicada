@@ -83,6 +83,7 @@ export interface DockerStatus {
   available: boolean;
   docker_version: string;
   api_version: string;
+  allowed_registries?: string[];
   message: string;
 }
 
@@ -155,6 +156,8 @@ export interface CatalogModule {
   repository_url: string;
   release_url: string;
   image_ref: string;
+  registry_prefix: string;
+  registry_trusted: boolean;
   archive?: CatalogArchive | null;
   icon: string;
   color: Exclude<TileColor, 'pale-green'>;
@@ -176,8 +179,16 @@ export interface ModuleCatalogResponse {
   enabled: boolean;
   catalog_url: string;
   generated_at?: string | null;
+  registries_locked?: boolean;
   categories: CatalogCategory[];
   modules: CatalogModule[];
+}
+
+export interface AllowedRegistriesState {
+  locked: boolean;
+  system_registries: string[];
+  extra_registries: string[];
+  effective_registries: string[];
 }
 
 /**

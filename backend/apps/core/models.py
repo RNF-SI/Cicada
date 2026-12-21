@@ -629,6 +629,16 @@ class SiteConfiguration(models.Model):
     version_maj_annoncee = models.CharField(
         _("Dernière version annoncée aux super admins"), max_length=32, blank=True, default='')
 
+    # Préfixes d'organisations / registres Docker supplémentaires autorisés par
+    # le super administrateur depuis l'interface (ex. ["ghcr.io/reseau-cen/"]).
+    # S'ajoutent à CICADA_ALLOWED_MODULE_REGISTRIES (sauf si verrouillé par
+    # CICADA_LOCK_MODULE_REGISTRIES=true). Jamais exposé publiquement.
+    extra_module_registries = models.JSONField(
+        _("Organisations / registres Docker supplémentaires autorisés"),
+        default=list,
+        blank=True,
+    )
+
     updated_at = models.DateTimeField(
         _('Mis à jour le'),
         auto_now=True

@@ -123,17 +123,13 @@ def test_installation_refuse_source_url_et_registre_non_autorise():
     client = APIClient()
     client.force_authenticate(admin)
 
+    # Registre personnalisé / URL hors liste blanche -> refusé en 403
     resp_url = client.post('/api/modules/install-docker/', {
         'image_source': 'url',
-        'image_ref': 'https://example.com/mod.tar',
-        'code': 'test_url',
-        'name': 'Test URL',
-        'icon': 'fi-rr-box',
-        'color': 'primary',
-        'container_port': 8080,
+        'image_ref': 'https://example.com/mod:1.0.0',
+        'auto_start': False,
     }, format='json')
-    assert resp_url.status_code == 400
-    assert 'image_source' in resp_url.data
+    assert resp_url.status_code == 403
 
     # GHCR est autorisé mais strictement soumis à la liste blanche des registres
     resp_hors_allowlist = client.post('/api/modules/install-docker/', {
@@ -142,6 +138,40 @@ def test_installation_refuse_source_url_et_registre_non_autorise():
         'auto_start': False,
     }, format='json')
     assert resp_hors_allowlist.status_code == 403
+
+
+@patch('apps.core.views.demarrer_conteneur', return_value=('cicada_mod_custom_reg', 'running'))
+@patch('apps.core.views.telecharger_image')
+def test_installation_registre_personnalise_url_normalise_https(mock_pull, mock_start, monkeypatch):
+    """La source `url` autorise un registre personnalisé configuré et retire `https://`."""
+    monkeypatch.setenv('CICADA_ALLOWED_MODULE_REGISTRIES', 'ghcr.io/rnf-si/,registry.cen.fr/cicada/')
+    mock_pull.return_value = {
+        'image_ref': 'registry.cen.fr/cicada/custom-reg:1.2.0',
+        'has_cicada_labels': True,
+        'code': 'custom_reg',
+        'name': 'Module CEN',
+        'description': 'Module hébergé sur registre privé CEN',
+        'version': '1.2.0',
+        'icon': 'fi-rr-map',
+        'color': 'salmon',
+        'port': 8080,
+        'requires_access': False,
+        'access_mode': 'module',
+    }
+    admin = SuperAdminFactory()
+    client = APIClient()
+    client.force_authenticate(admin)
+
+    resp = client.post('/api/modules/install-docker/', {
+        'image_source': 'url',
+        'image_ref': 'https://registry.cen.fr/cicada/custom-reg:1.2.0',
+        'auto_start': True,
+    }, format='json')
+    assert resp.status_code == 201
+    assert resp.data['code'] == 'custom_reg'
+    assert resp.data['image_source'] == 'url'
+    assert resp.data['image_ref'] == 'registry.cen.fr/cicada/custom-reg:1.2.0'
+    mock_start.assert_called_once()
 
 
 @override_settings(DEBUG=True)
@@ -2277,11 +2307,18 @@ def test_catalogue_modules_filtrage_cache_maj_et_desactivation(monkeypatch):
                 },
             },
             {
-                # Doit être filtré silencieusement car hors liste blanche ghcr.io/rnf-si/
-                'code': 'module_externe_non_autorise',
-                'name': 'Module Externe',
+                # Organisation externe valide -> affichée avec registry_trusted=False (tant que non verrouillé)
+                'code': 'module_externe_partenaire',
+                'name': 'Module Partenaire',
                 'version': '1.0.0',
-                'image_ref': 'ghcr.io/autre-org/module-externe:1.0.0',
+                'image_ref': 'ghcr.io/autre-org/module-partenaire:1.0.0',
+            },
+            {
+                # Entrée dangereuse (IP privée / sans organisation publique) -> rejetée silencieusement
+                'code': 'module_ip_interne',
+                'name': 'Module IP',
+                'version': '1.0.0',
+                'image_ref': '192.168.1.10/interne/mod:1.0.0',
             },
         ],
     }
@@ -2296,13 +2333,19 @@ def test_catalogue_modules_filtrage_cache_maj_et_desactivation(monkeypatch):
         r1 = client.get('/api/modules/catalog/')
         assert r1.status_code == 200
         assert r1.data['enabled'] is True
-        assert len(r1.data['modules']) == 1
+        assert len(r1.data['modules']) == 2
         item = r1.data['modules'][0]
         assert item['code'] == 'zonages_reglementaires'
+        assert item['registry_trusted'] is True
         assert item['installed'] is True
         assert item['installed_module_id'] == mod_existant.id
         assert item['installed_version'] == '0.2.0'
         assert item['update_available'] is True
+
+        externe = r1.data['modules'][1]
+        assert externe['code'] == 'module_externe_partenaire'
+        assert externe['registry_prefix'] == 'ghcr.io/autre-org/'
+        assert externe['registry_trusted'] is False
         assert mock_get.call_count == 1
 
         # Second appel servi depuis le cache sans requête HTTP
@@ -2417,3 +2460,89 @@ def test_desinstallation_conserve_ou_supprime_base_postgresql_selon_option(
     assert r_drop.status_code == 204
     mock_drop_pg.assert_called_once_with('mod_drop_db')
     assert mock_rm_container.call_count == 2
+
+
+def test_gestion_organisations_autorisees_ui_et_garde_fous_agent(monkeypatch):
+    """Ajout/retrait d'organisations depuis l'UI + rejet strict des jokers, registres racines et IP."""
+    import importlib.util
+    from pathlib import Path
+
+    user = RoleFactory()
+    user_client = APIClient()
+    user_client.force_authenticate(user)
+    assert user_client.get('/api/modules/allowed-registries/').status_code == 403
+
+    admin = SuperAdminFactory()
+    client = APIClient()
+    client.force_authenticate(admin)
+
+    # 1. Ajout par simple nom d'orga GitHub et URL github.com
+    r_add1 = client.post('/api/modules/allowed-registries/', {'registry': 'reseau-cen'}, format='json')
+    assert r_add1.status_code == 200
+    assert 'ghcr.io/reseau-cen/' in r_add1.data['extra_registries']
+
+    r_add2 = client.post('/api/modules/allowed-registries/', {'registry': 'https://github.com/ofb-biodiv'}, format='json')
+    assert r_add2.status_code == 200
+    assert 'ghcr.io/ofb-biodiv/' in r_add2.data['extra_registries']
+
+    # 2. Rejet des saisies dangereuses (joker, registre racine, library, localhost, IP privées)
+    for dangereux in (
+        '*',
+        'ghcr.io/*',
+        'ghcr.io',
+        'ghcr.io/',
+        'docker.io/',
+        'docker.io/library/',
+        'localhost/org',
+        '127.0.0.1/org',
+        '192.168.1.50/org',
+        '169.254.169.254/org',
+        'host.docker.internal/org',
+    ):
+        r_bad = client.post('/api/modules/allowed-registries/', {'registry': dangereux}, format='json')
+        assert r_bad.status_code == 400, dangereux
+
+    # 3. Impossible de supprimer le socle système ghcr.io/rnf-si/
+    r_sys = client.delete('/api/modules/allowed-registries/?registry=ghcr.io/rnf-si/')
+    assert r_sys.status_code == 400
+
+    # 4. Suppression d'une organisation ajoutée
+    r_del = client.delete('/api/modules/allowed-registries/?registry=reseau-cen')
+    assert r_del.status_code == 200
+    assert 'ghcr.io/reseau-cen/' not in r_del.data['extra_registries']
+
+    # 5. Verrouillage serveur CICADA_LOCK_MODULE_REGISTRIES=true
+    monkeypatch.setenv('CICADA_LOCK_MODULE_REGISTRIES', 'true')
+    assert client.post('/api/modules/allowed-registries/', {'registry': 'reseau-cen'}, format='json').status_code == 403
+    assert client.get('/api/modules/allowed-registries/').data['extra_registries'] == []
+
+    # 6. Validation indépendante côté cicada-module-agent
+    agent_path = Path(__file__).resolve().parents[4] / 'docker' / 'module-agent' / 'cicada_module_agent.py'
+    spec = importlib.util.spec_from_file_location('cicada_module_agent_reg_test', agent_path)
+    agent = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(agent)
+    agent.ALLOWED_REGISTRIES = ('ghcr.io/rnf-si/',)
+    agent.LOCK_REGISTRIES = False
+
+    assert agent.valider_image_ref(
+        'ghcr.io/reseau-cen/mod:1.0',
+        require_allowlist=True,
+        extra_registries=['ghcr.io/reseau-cen/'],
+    ) == 'ghcr.io/reseau-cen/mod:1.0'
+
+    # Même si cicada_web passait un préfixe interdit, l'agent le rejette
+    with pytest.raises(agent.AgentError) as exc_agent:
+        agent.valider_image_ref(
+            'docker.io/library/ubuntu:latest',
+            require_allowlist=True,
+            extra_registries=['docker.io/', 'docker.io/library/', '*', '127.0.0.1/x/'],
+        )
+    assert exc_agent.value.status_code == 403
+
+    agent.LOCK_REGISTRIES = True
+    with pytest.raises(agent.AgentError):
+        agent.valider_image_ref(
+            'ghcr.io/reseau-cen/mod:1.0',
+            require_allowlist=True,
+            extra_registries=['ghcr.io/reseau-cen/'],
+        )

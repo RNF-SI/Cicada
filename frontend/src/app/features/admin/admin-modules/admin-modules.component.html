@@ -20,6 +20,14 @@
         mat-stroked-button
         class="btn-sm"
         type="button"
+        (click)="ouvrirOrganisationsAutorisees()">
+        <i class="fi fi-rr-shield-check" aria-hidden="true"></i>
+        {{ 'admin.modules.docker.registries.manageBtn' | translate }}
+      </button>
+      <button
+        mat-stroked-button
+        class="btn-sm"
+        type="button"
         (click)="chargerEtatDockerEtModules()"
         [disabled]="dockerLoading()">
         <i class="fi fi-rr-refresh" aria-hidden="true"></i>
@@ -253,8 +261,10 @@
           [dockerStatus]="dockerStatus()"
           [localImages]="localImages()"
           [installedCodes]="installedCodes()"
+          [registriesVersion]="registriesVersion()"
           (moduleInstalled)="onModuleInstalled($event)"
-          (moduleUpdated)="onModuleUpdated($event)">
+          (moduleUpdated)="onModuleUpdated($event)"
+          (registriesChanged)="chargerEtatDockerEtModules()">
         </app-docker-modules-panel>
       </div>
     </mat-tab>

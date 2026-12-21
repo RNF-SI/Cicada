@@ -27,6 +27,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import http.client
+import ipaddress
 import json
 import logging
 import os
@@ -59,6 +60,18 @@ DEFAULT_CPUS = 1.0
 MIN_CPUS = 0.25
 DEFAULT_MAX_CPUS = 2.0
 DEFAULT_ALLOWED_REGISTRIES = ('ghcr.io/rnf-si/',)
+MAX_EXTRA_REGISTRIES = 20
+RE_GITHUB_ORG_SIMPLE = re.compile(r'^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$')
+RE_PUBLIC_REGISTRY_HOST = re.compile(
+    r'^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,}$'
+)
+RE_REGISTRY_NAMESPACE = re.compile(r'^[a-z0-9][a-z0-9._-]*(?:/[a-z0-9][a-z0-9._-]*)*$')
+FORBIDDEN_REGISTRY_HOST_SUFFIXES = ('.local', '.internal', '.localhost', '.lan')
+FORBIDDEN_REGISTRY_PREFIXES = (
+    'docker.io/library/',
+    'registry-1.docker.io/library/',
+    'index.docker.io/library/',
+)
 DEFAULT_MODULE_CATALOG_URL = 'https://rnf-si.github.io/cicada-catalogue-modules/catalog.json'
 CATALOG_CACHE_KEY_PREFIX = 'cicada_module_catalog_v1'
 CATALOG_CACHE_TTL_S = 600
@@ -297,12 +310,247 @@ def _extraire_message_erreur(payload: object, defaut: str) -> str:
     return defaut
 
 
-def registres_autorises() -> tuple[str, ...]:
-    """Liste blanche de préfixes de registres Docker autorisés (ex. `ghcr.io/rnf-si/`)."""
+def registres_verrouilles() -> bool:
+    """Indique si la modification UI des organisations autorisées est verrouillée par le serveur."""
+    if hasattr(settings, 'CICADA_LOCK_MODULE_REGISTRIES'):
+        val = getattr(settings, 'CICADA_LOCK_MODULE_REGISTRIES')
+        if isinstance(val, bool):
+            return val
+        return str(val or '').strip().lower() in ('1', 'true', 'yes', 'oui')
+    return os.environ.get('CICADA_LOCK_MODULE_REGISTRIES', '').strip().lower() in (
+        '1', 'true', 'yes', 'oui',
+    )
+
+
+def registres_autorises_systeme() -> tuple[str, ...]:
+    """Liste blanche système immuable issue de `CICADA_ALLOWED_MODULE_REGISTRIES`."""
     brut = os.environ.get('CICADA_ALLOWED_MODULE_REGISTRIES', '').strip()
     if brut:
-        return tuple(p.strip().rstrip('/') + '/' for p in brut.split(',') if p.strip())
+        return tuple(p.strip().lower().rstrip('/') + '/' for p in brut.split(',') if p.strip())
     return DEFAULT_ALLOWED_REGISTRIES
+
+
+def normaliser_et_valider_prefixe_organisation(saisie: str) -> str:
+    """
+    Normalise et valide strictement un préfixe d'organisation / registre Docker :
+    - accepte un simple nom d'organisation GitHub (`reseau-cen` -> `ghcr.io/reseau-cen/`)
+      ou une URL `https://github.com/reseau-cen` -> `ghcr.io/reseau-cen/` ;
+    - accepte un préfixe complet (`ghcr.io/reseau-cen/`, `registry.mon-parc.fr/cicada/`) ;
+    - interdit tout joker (`*`), tout registre racine sans organisation (`ghcr.io/`,
+      `docker.io/`), `docker.io/library/` ainsi que `localhost` et toute adresse IP (anti-SSRF).
+    """
+    brut = (saisie or '').strip().lower()
+    if brut.startswith('https://'):
+        brut = brut[8:].strip()
+    elif brut.startswith('http://'):
+        brut = brut[7:].strip()
+    brut = brut.strip().strip('/')
+
+    if not brut or len(brut) > 180:
+        raise DockerModuleError(
+            _("Veuillez saisir un nom d'organisation GitHub (ex. « reseau-cen ») ou un registre valide."),
+            status_code=400,
+        )
+    if any(ch in brut for ch in ('*', '?', '@', ' ', '\t', '\n', '\r')) or '..' in brut or '//' in brut:
+        raise DockerModuleError(
+            _("Format d'organisation invalide : les jokers (*) et caractères spéciaux sont interdits."),
+            status_code=400,
+        )
+
+    # Saisie simplifiée : simple nom d'organisation GitHub -> ghcr.io/<org>/
+    if '/' not in brut and '.' not in brut and ':' not in brut:
+        if not RE_GITHUB_ORG_SIMPLE.match(brut):
+            raise DockerModuleError(
+                _("Nom d'organisation GitHub invalide (« %(val)s »).") % {'val': brut},
+                status_code=400,
+            )
+        return f'ghcr.io/{brut}/'
+
+    # Saisie d'une URL github.com/<org>[/...] -> conversion automatique en ghcr.io/<org>/
+    if brut.startswith('github.com/'):
+        reste = brut[len('github.com/'):].split('/', 1)[0].strip()
+        if not reste or not RE_GITHUB_ORG_SIMPLE.match(reste):
+            raise DockerModuleError(
+                _("Précisez le nom de l'organisation GitHub (ex. « ghcr.io/mon-organisation/ »)."),
+                status_code=400,
+            )
+        return f'ghcr.io/{reste}/'
+
+    host_port, sep, ns = brut.partition('/')
+    if not sep or len(ns) < 2:
+        raise DockerModuleError(
+            _(
+                "Vous devez préciser une organisation après le domaine du registre "
+                "(ex. « ghcr.io/mon-organisation/ ») ; autoriser un registre entier est interdit."
+            ),
+            status_code=400,
+        )
+
+    host, port_sep, port_str = host_port.partition(':')
+    if port_sep and (not port_str.isdigit() or not (1 <= int(port_str) <= 65535)):
+        raise DockerModuleError(_("Port de registre invalide."), status_code=400)
+
+    if host == 'localhost' or host.endswith(FORBIDDEN_REGISTRY_HOST_SUFFIXES):
+        raise DockerModuleError(
+            _("Les hôtes locaux ou internes ne sont pas autorisés comme registre de modules."),
+            status_code=400,
+        )
+    try:
+        ipaddress.ip_address(host.strip('[]'))
+        raise DockerModuleError(
+            _("Les adresses IP directes ne sont pas autorisées ; utilisez un nom de domaine public."),
+            status_code=400,
+        )
+    except ValueError:
+        pass
+
+    if not RE_PUBLIC_REGISTRY_HOST.match(host):
+        raise DockerModuleError(
+            _("Nom de domaine de registre invalide (« %(host)s »).") % {'host': host},
+            status_code=400,
+        )
+    if not RE_REGISTRY_NAMESPACE.match(ns):
+        raise DockerModuleError(
+            _("Chemin d'organisation invalide (« %(ns)s »).") % {'ns': ns},
+            status_code=400,
+        )
+
+    normalise = f'{host_port}/{ns}/'
+    if normalise in FORBIDDEN_REGISTRY_PREFIXES:
+        raise DockerModuleError(
+            _("L'espace public générique « %(reg)s » ne peut pas être autorisé.") % {'reg': normalise},
+            status_code=400,
+        )
+    return normalise
+
+
+def extraire_prefixe_organisation_image(image_ref: str) -> str | None:
+    """
+    Déduit le préfixe `domaine/organisation/` d'une référence d'image complète
+    (ex. `ghcr.io/reseau-cen/cicada-module-flore:1.0.0` -> `ghcr.io/reseau-cen/`).
+    """
+    ref = normaliser_reference_registre(image_ref)
+    if not ref or not RE_IMAGE_REF.match(ref) or '..' in ref:
+        return None
+    repo, _tag = _separer_repo_tag(ref)
+    repo = repo.split('@', 1)[0]
+    morceaux = repo.split('/')
+    if len(morceaux) < 3:
+        return None
+    candidat = '/'.join(morceaux[:-1])
+    try:
+        return normaliser_et_valider_prefixe_organisation(candidat)
+    except DockerModuleError:
+        return None
+
+
+def registres_autorises_supplementaires() -> tuple[str, ...]:
+    """Préfixes d'organisations ajoutés par le super administrateur dans `SiteConfiguration`."""
+    if registres_verrouilles():
+        return ()
+    try:
+        from .models import SiteConfiguration
+        bruts = SiteConfiguration.get_instance().extra_module_registries or []
+    except Exception:
+        return ()
+    if not isinstance(bruts, list):
+        return ()
+
+    systeme = set(registres_autorises_systeme())
+    valides: list[str] = []
+    for item in bruts[:MAX_EXTRA_REGISTRIES]:
+        try:
+            norm = normaliser_et_valider_prefixe_organisation(str(item))
+        except DockerModuleError:
+            continue
+        if norm not in systeme and norm not in valides:
+            valides.append(norm)
+    return tuple(valides)
+
+
+def registres_autorises() -> tuple[str, ...]:
+    """Liste blanche complète (préfixes système `.env` + organisations autorisées dans l'UI)."""
+    return registres_autorises_systeme() + registres_autorises_supplementaires()
+
+
+def etat_registres_autorises() -> dict:
+    sys_regs = list(registres_autorises_systeme())
+    extra_regs = list(registres_autorises_supplementaires())
+    return {
+        'locked': registres_verrouilles(),
+        'system_registries': sys_regs,
+        'extra_registries': extra_regs,
+        'effective_registries': sys_regs + extra_regs,
+    }
+
+
+def ajouter_registre_supplementaire(saisie: str, user=None) -> tuple[str, dict]:
+    """Ajoute une organisation / un registre autorisé dans `SiteConfiguration`."""
+    if registres_verrouilles():
+        raise DockerModuleError(
+            _("La liste des organisations autorisées est verrouillée par la configuration serveur."),
+            status_code=403,
+        )
+    prefix = normaliser_et_valider_prefixe_organisation(saisie)
+    from .models import SiteConfiguration
+
+    cfg = SiteConfiguration.get_instance()
+    actuels = list(registres_autorises_supplementaires())
+    systeme = set(registres_autorises_systeme())
+    if prefix not in systeme and prefix not in actuels:
+        if len(actuels) >= MAX_EXTRA_REGISTRIES:
+            raise DockerModuleError(
+                _("Nombre maximal d'organisations supplémentaires atteint (%(max)s).")
+                % {'max': MAX_EXTRA_REGISTRIES},
+                status_code=400,
+            )
+        actuels.append(prefix)
+        cfg.extra_module_registries = actuels
+        if user is not None and getattr(user, 'is_authenticated', False):
+            cfg.updated_by = user
+        cfg.save(update_fields=['extra_module_registries', 'updated_by', 'updated_at'])
+    return prefix, etat_registres_autorises()
+
+
+def retirer_registre_supplementaire(saisie: str, user=None) -> tuple[str, dict]:
+    """Retire une organisation supplémentaire précédemment ajoutée depuis l'interface."""
+    if registres_verrouilles():
+        raise DockerModuleError(
+            _("La liste des organisations autorisées est verrouillée par la configuration serveur."),
+            status_code=403,
+        )
+    prefix = normaliser_et_valider_prefixe_organisation(saisie)
+    actuels = list(registres_autorises_supplementaires())
+    if prefix not in actuels:
+        if prefix in registres_autorises_systeme():
+            raise DockerModuleError(
+                _("L'organisation par défaut « %(reg)s » fait partie du socle CICADA et ne peut pas être retirée.")
+                % {'reg': prefix},
+                status_code=400,
+            )
+        raise DockerModuleError(
+            _("L'organisation « %(reg)s » ne figure pas dans la liste supplémentaire.") % {'reg': prefix},
+            status_code=404,
+        )
+    actuels = [p for p in actuels if p != prefix]
+    from .models import SiteConfiguration
+
+    cfg = SiteConfiguration.get_instance()
+    cfg.extra_module_registries = actuels
+    if user is not None and getattr(user, 'is_authenticated', False):
+        cfg.updated_by = user
+    cfg.save(update_fields=['extra_module_registries', 'updated_by', 'updated_at'])
+    return prefix, etat_registres_autorises()
+
+
+def normaliser_reference_registre(image_ref: str) -> str:
+    """Retire un éventuel préfixe `https://` ou `http://` saisi devant une référence de registre."""
+    ref = (image_ref or '').strip()
+    if ref.lower().startswith('https://'):
+        ref = ref[8:].strip()
+    elif ref.lower().startswith('http://'):
+        ref = ref[7:].strip()
+    return ref.lstrip('/')
 
 
 def verifier_registre_autorise(image_ref: str, *, require_allowlist: bool = False) -> str:
@@ -311,7 +559,7 @@ def verifier_registre_autorise(image_ref: str, *, require_allowlist: bool = Fals
     - pour tout téléchargement (`require_allowlist=True`), la liste blanche est obligatoire ;
     - en production (`not settings.DEBUG`), seules les images de la liste blanche sont admises.
     """
-    ref = (image_ref or '').strip()
+    ref = normaliser_reference_registre(image_ref) if require_allowlist else (image_ref or '').strip()
     if not ref or not RE_IMAGE_REF.match(ref) or '..' in ref:
         raise DockerModuleError(
             _("Référence d'image Docker invalide (ex. ghcr.io/rnf-si/cicada-module-zonages:0.2.0)."),
@@ -340,6 +588,7 @@ def docker_disponible() -> dict:
                     'docker_version': str(data.get('docker_version', '')),
                     'api_version': str(data.get('api_version', '')),
                     'mode': 'agent',
+                    'allowed_registries': list(data.get('allowed_registries') or registres_autorises()),
                     'message': str(data.get('message') or _("Agent Docker cloisonné opérationnel.")),
                 }
             return {
@@ -347,6 +596,7 @@ def docker_disponible() -> dict:
                 'docker_version': '',
                 'api_version': '',
                 'mode': 'agent',
+                'allowed_registries': list(registres_autorises()),
                 'message': _extraire_message_erreur(data, _("L'agent Docker n'a pas répondu correctement.")),
             }
         except DockerModuleError as exc:
@@ -355,6 +605,7 @@ def docker_disponible() -> dict:
                 'docker_version': '',
                 'api_version': '',
                 'mode': 'agent',
+                'allowed_registries': list(registres_autorises()),
                 'message': exc.message,
             }
 
@@ -367,6 +618,7 @@ def docker_disponible() -> dict:
                 'docker_version': version_info.get('Version', '') if isinstance(version_info, dict) else '',
                 'api_version': version_info.get('ApiVersion', '') if isinstance(version_info, dict) else '',
                 'mode': 'socket',
+                'allowed_registries': list(registres_autorises()),
                 'message': _("Démon Docker opérationnel (mode socket locale dev)."),
             }
         return {
@@ -374,6 +626,7 @@ def docker_disponible() -> dict:
             'docker_version': '',
             'api_version': '',
             'mode': 'socket',
+            'allowed_registries': list(registres_autorises()),
             'message': _("Le démon Docker n'a pas répondu correctement."),
         }
     except DockerModuleError as exc:
@@ -382,6 +635,7 @@ def docker_disponible() -> dict:
             'docker_version': '',
             'api_version': '',
             'mode': 'socket',
+            'allowed_registries': list(registres_autorises()),
             'message': exc.message,
         }
 
@@ -576,7 +830,15 @@ def inspecter_image_locale(image_ref: str) -> dict:
     ref = verifier_registre_autorise(image_ref, require_allowlist=False)
 
     if _utilise_agent():
-        st, data = _agent_request('POST', '/v1/images/inspect', body={'image_ref': ref}, timeout=5)
+        st, data = _agent_request(
+            'POST',
+            '/v1/images/inspect',
+            body={
+                'image_ref': ref,
+                'extra_registries': list(registres_autorises_supplementaires()),
+            },
+            timeout=5,
+        )
         if st != 200 or not isinstance(data, dict):
             raise DockerModuleError(
                 _extraire_message_erreur(data, _("Impossible d'inspecter l'image Docker.")),
@@ -677,7 +939,15 @@ def telecharger_image(image_ref: str) -> dict:
     ref = verifier_registre_autorise(image_ref, require_allowlist=True)
 
     if _utilise_agent():
-        st, data = _agent_request('POST', '/v1/images/pull', body={'image_ref': ref}, timeout=180)
+        st, data = _agent_request(
+            'POST',
+            '/v1/images/pull',
+            body={
+                'image_ref': ref,
+                'extra_registries': list(registres_autorises_supplementaires()),
+            },
+            timeout=180,
+        )
         if st != 200 or not isinstance(data, dict):
             raise DockerModuleError(
                 _extraire_message_erreur(data, _("Impossible de télécharger l'image Docker.")),
@@ -758,13 +1028,19 @@ def _url_https_sure(valeur: object) -> str:
 
 
 def _normaliser_entree_catalogue(item: object) -> dict | None:
-    """Valide et nettoie une entrée de `catalog.json` (rejette tout registre hors allowlist)."""
+    """
+    Valide et nettoie une entrée de `catalog.json`.
+    Exige une référence d'image valide avec domaine public + organisation explicite ;
+    le statut `registry_trusted` par rapport aux organisations autorisées sur l'instance
+    est évalué dynamiquement à la lecture.
+    """
     if not isinstance(item, dict):
         return None
-    image_ref = str(item.get('image_ref') or '').strip()
-    try:
-        image_ref = verifier_registre_autorise(image_ref, require_allowlist=True)
-    except DockerModuleError:
+    image_ref = normaliser_reference_registre(str(item.get('image_ref') or ''))
+    if not image_ref or not RE_IMAGE_REF.match(image_ref) or '..' in image_ref:
+        return None
+    registry_prefix = extraire_prefixe_organisation_image(image_ref)
+    if not registry_prefix:
         return None
 
     code = _normaliser_code(str(item.get('code') or ''))
@@ -833,6 +1109,7 @@ def _normaliser_entree_catalogue(item: object) -> dict | None:
         'repository_url': _url_https_sure(item.get('repository_url')),
         'release_url': _url_https_sure(item.get('release_url')),
         'image_ref': image_ref,
+        'registry_prefix': registry_prefix,
         'archive': archive,
         'icon': icone,
         'color': couleur,
@@ -870,9 +1147,7 @@ def recuperer_catalogue_modules(*, force_refresh: bool = False) -> dict:
             status_code=400,
         )
 
-    empreinte_cfg = hashlib.sha256(
-        f"{url}|{'|'.join(registres_autorises())}".encode('utf-8')
-    ).hexdigest()[:16]
+    empreinte_cfg = hashlib.sha256(url.encode('utf-8')).hexdigest()[:16]
     cle_cache = f'{CATALOG_CACHE_KEY_PREFIX}:{empreinte_cfg}'
 
     if not force_refresh:
@@ -1408,6 +1683,7 @@ def demarrer_conteneur(
                 'memory_mb': meta.get('memory_mb', DEFAULT_MEMORY_MB),
                 'cpus': meta.get('cpus', DEFAULT_CPUS),
                 'needs_db': needs_db,
+                'extra_registries': list(registres_autorises_supplementaires()),
             },
             timeout=25,
         )

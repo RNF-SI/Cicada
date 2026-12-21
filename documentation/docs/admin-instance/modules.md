@@ -32,21 +32,30 @@ La section « **Modules disponibles** » présente les modules sur demande, avec
 2. Pour accorder l'accès, recherchez l'utilisateur (nom, prénom ou email), puis cliquez sur « **Donner l'accès** ». Un utilisateur qui a déjà accès porte la mention « A déjà accès », une demande en cours la mention « Demande en cours ».
 3. Pour retirer l'accès, cliquez sur l'icône « Retirer l'accès » en face de son nom, dans la liste « Utilisateurs avec accès ».
 
-## 6.4.4. Installer un module externe (image Docker)
+## 6.4.4. Installer, mettre à jour ou désinstaller un module externe
 
-La section « **Modules externes** » permet d'installer un module autonome empaqueté dans une image Docker locale et de l'intégrer directement à la page d'accueil de CICADA.
+L'onglet « **Installer un module** » propose trois provenances pour ajouter un module autonome à la page d'accueil de CICADA :
 
-1. Vérifiez que le badge « **Docker actif** » s'affiche en haut de la section.
-2. Dans « **Images CICADA détectées localement** », cliquez sur « **Sélectionner** » sur une image reconnue, ou saisissez une « **Référence de l'image Docker** » puis cliquez sur « **Inspecter l'image** » pour préremplir les champs.
-3. Ajustez si besoin le nom, la couleur de tuile ou l'option « **Accès sur demande** », puis cliquez sur « **Installer le module** ».
-4. Le module apparaît dans « **Modules installés** » et sa tuile s'affiche sur la page d'accueil. Depuis le tableau, cliquez sur « **Ouvrir** », « **Démarrer** », « **Arrêter** », « **Mettre à jour** », « **Journaux** » ou « **Désinstaller** ».
+1. **Catalogue officiel** *(onglet par défaut)* : liste les modules référencés sur le [catalogue public CICADA](https://rnf-si.github.io/cicada-catalogue-modules/).
+   - Cliquez sur « **Télécharger et installer** » : CICADA télécharge l'image, configure automatiquement le module depuis ses métadonnées OCI et démarre son conteneur.
+   - Si une nouvelle version est disponible pour un module déjà installé, le bouton « **Mettre à jour** » apparaît directement sur sa carte (les données PostgreSQL et les accès sont conservés).
+   - Si un module du catalogue est publié par une autre organisation partenaire (badge *Externe*), un clic sur « **Autoriser l'organisation et installer** » vous demande confirmation avant d'ajouter cette organisation à votre liste de confiance et de lancer l'installation.
+2. **Image locale** *(environnements hors-ligne ou développement)* : après avoir chargé une archive `.tar.gz` téléchargée depuis le catalogue public (`docker load -i <archive>.tar.gz`), sélectionnez l'image détectée dans « **Images CICADA détectées localement** » (ou inspectez sa référence), puis cliquez sur « **Installer le module** ».
+3. **Registre personnalisé / URL** : permet de télécharger un module hébergé sur un registre Docker d'une organisation autorisée (avec ou sans préfixe `https://`).
+
+Depuis le tableau « **Modules installés** », cliquez sur « **Ouvrir** », « **Démarrer** », « **Arrêter** », « **Mettre à jour** », « **Journaux** » ou « **Désinstaller** ».
+
+### Gérer les organisations autorisées
+
+Le bouton « **Organisations autorisées** » (en haut à droite de la page, à côté d'« **Actualiser** ») permet au super administrateur d'ajouter ou retirer une organisation partenaire (par exemple un simple nom d'organisation GitHub ou l'adresse d'un registre privé `domaine.tld/organisation/`) sans modifier la configuration serveur.
+
+- Par défaut, `ghcr.io/rnf-si/` est autorisée et ne peut pas être retirée.
+- Par sécurité, les jokers (`*`), les registres entiers sans organisation et les adresses locales/IP privées sont toujours refusés.
+- Un hébergeur peut verrouiller cette liste côté serveur via `CICADA_LOCK_MODULE_REGISTRIES=true`.
 
 !!! info "Prérequis d'exploitation en production et effet de « Désinstaller »"
-    - **Production** : l'instance doit disposer d'une origine dédiée même-site pour les modules (`CICADA_MODULES_ORIGIN`, ex. `https://modules.<domaine>` ou second port HTTPS `https://<domaine>:8443`), ou activer explicitement le mode même-origine (`CICADA_ALLOW_SAME_ORIGIN_MODULES=true`, réservé aux déploiements sans accès DNS ni proxy et aux modules de confiance uniquement), du service d'isolation `cicada-module-agent` et d'images publiées sur un registre autorisé (`CICADA_ALLOWED_MODULE_REGISTRIES`) exécutées sous un utilisateur **non-root**.
-    - **Désinstaller** supprime le conteneur et le réseau isolé du module puis verrouille son rôle PostgreSQL (`NOLOGIN`), tout en **préservant** le schéma de base de données (`mod_<code>`) et le volume persistant (`cicada_mod_data_<code>`) afin d'éviter toute perte de données accidentelle.
+    - **Production** : l'instance doit disposer d'une origine dédiée même-site pour les modules (`CICADA_MODULES_ORIGIN`, ex. `https://modules.<domaine>` ou second port HTTPS `https://<domaine>:8443`), ou activer explicitement le mode même-origine (`CICADA_ALLOW_SAME_ORIGIN_MODULES=true`, réservé aux déploiements sans accès DNS ni proxy et aux modules de confiance uniquement), du service d'isolation `cicada-module-agent` et d'images exécutées sous un utilisateur **non-root**.
+    - **Désinstaller** arrête et supprime le conteneur et le réseau isolé du module. Par défaut, son rôle PostgreSQL est verrouillé (`NOLOGIN`) tout en **conservant** son schéma de base de données (`mod_<code>`) en cas de réinstallation ultérieure. Si vous souhaitez repartir à zéro, cochez l'option « **Supprimer également la base de données du module** » dans la fenêtre de confirmation (action irréversible).
 
-!!! note "Vous souhaitez développer votre propre module externe ?"
-    La procédure complète de création d'un module Docker (labels OCI, base PostgreSQL cloisonnée, pont lecture seule, contrôle d'accès par ressource, contraintes d'iframe et mise en production) est détaillée dans la partie Développement : [Créer un module externe (Docker)](../developpement/creer-module.md).
-
-!!! tip "Pourquoi les sources GHCR et URL sont-elles marquées « Bientôt » ?"
-    Dans cette version, seule l'installation à partir d'une « **Image locale Docker** » est activée. Les sources distantes (GHCR et registre privé / URL) seront activées dans une prochaine version.
+!!! note "Vous souhaitez développer ou proposer un module externe ?"
+    La procédure complète de création et de référencement au catalogue d'un module Docker (labels OCI, base PostgreSQL cloisonnée, pont lecture seule, contrôle d'accès par ressource, contraintes d'iframe et mise en production) est détaillée dans la partie Développement : [Créer un module externe (Docker)](../developpement/creer-module.md).

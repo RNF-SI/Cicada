@@ -2,8 +2,10 @@ import {
   Component,
   EventEmitter,
   Input,
+  OnChanges,
   OnInit,
   Output,
+  SimpleChanges,
   computed,
   inject,
   signal,
@@ -64,7 +66,7 @@ interface SourceTab {
   styleUrl: './docker-modules-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
 })
-export class DockerModulesPanelComponent implements OnInit {
+export class DockerModulesPanelComponent implements OnInit, OnChanges {
   private readonly moduleService = inject(ModuleService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly translate = inject(TranslateService);
@@ -73,9 +75,11 @@ export class DockerModulesPanelComponent implements OnInit {
   @Input() dockerStatus: DockerStatus | null = null;
   @Input() localImages: DockerLocalImage[] = [];
   @Input() installedCodes: ReadonlySet<string> = new Set<string>();
+  @Input() registriesVersion = 0;
 
   @Output() moduleInstalled = new EventEmitter<Module>();
   @Output() moduleUpdated = new EventEmitter<Module>();
+  @Output() registriesChanged = new EventEmitter<void>();
 
   readonly publicCatalogPageUrl = 'https://rnf-si.github.io/cicada-catalogue-modules/';
 
@@ -97,7 +101,6 @@ export class DockerModulesPanelComponent implements OnInit {
       icon: 'fi-rr-link',
       labelKey: 'admin.modules.docker.sources.url',
       descKey: 'admin.modules.docker.sources.urlDesc',
-      comingSoon: true,
     },
   ];
 
@@ -179,6 +182,12 @@ export class DockerModulesPanelComponent implements OnInit {
     this.chargerCatalogue(false);
   }
 
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['registriesVersion'] && !changes['registriesVersion'].firstChange) {
+      this.chargerCatalogue(false);
+    }
+  }
+
   choisirSource(source: ModuleImageSource): void {
     if (this.selectedSource() === source) return;
     this.selectedSource.set(source);
@@ -229,9 +238,54 @@ export class DockerModulesPanelComponent implements OnInit {
     if (this.busyCatalogCode() || this.installing() || !this.dockerStatus?.available) {
       return;
     }
+
+    // Si le module provient d'une organisation externe non encore autorisée sur l'instance,
+    // demander confirmation explicite puis l'autoriser automatiquement avant d'installer.
+    if (!mod.registry_trusted) {
+      const ref = this.dialog.open(ConfirmDialogComponent, {
+        width: '560px',
+        maxWidth: '95vw',
+        data: {
+          title: this.translate.instant('admin.modules.docker.registries.confirmCatalogTitle'),
+          message: this.translate.instant('admin.modules.docker.registries.confirmCatalogMessage', {
+            name: mod.name,
+            org: mod.registry_prefix,
+          }),
+          warningText: this.translate.instant('admin.modules.docker.registries.confirmAddWarning'),
+          confirmText: this.translate.instant('admin.modules.docker.registries.confirmCatalogBtn'),
+        },
+      });
+
+      ref.afterClosed().subscribe((confirmed) => {
+        if (!confirmed) return;
+        this.busyCatalogCode.set(mod.code);
+        this.catalogActionError.set(null);
+
+        this.moduleService.addAllowedRegistry(mod.registry_prefix).subscribe({
+          next: () => {
+            this.registriesChanged.emit();
+            this.lancerInstallationCatalogue(mod);
+          },
+          error: (err) => {
+            this.busyCatalogCode.set(null);
+            const msg = messageErreur(
+              err,
+              this.translate.instant('admin.modules.docker.registries.addError')
+            );
+            this.catalogActionError.set(msg);
+            this.snackBar.open(msg, '', { duration: 4500 });
+          },
+        });
+      });
+      return;
+    }
+
     this.busyCatalogCode.set(mod.code);
     this.catalogActionError.set(null);
+    this.lancerInstallationCatalogue(mod);
+  }
 
+  private lancerInstallationCatalogue(mod: CatalogModule): void {
     this.moduleService
       .installDockerModule({
         image_source: 'ghcr',
@@ -340,20 +394,24 @@ export class DockerModulesPanelComponent implements OnInit {
     this.formError.set(null);
   }
 
+  estSourceDistante(): boolean {
+    return this.selectedSource() === 'ghcr' || this.selectedSource() === 'url';
+  }
+
   inspecterImage(): void {
     const ref = this.imageRef.trim();
     if (!ref || this.inspecting()) return;
-    const isGhcr = this.selectedSource() === 'ghcr';
+    const isRemote = this.estSourceDistante();
     this.inspecting.set(true);
     this.formError.set(null);
 
-    this.moduleService.inspectLocalDockerImage(ref, isGhcr).subscribe({
+    this.moduleService.inspectLocalDockerImage(ref, isRemote).subscribe({
       next: (meta) => {
         this.selectionnerImageDetectee(meta);
         this.inspecting.set(false);
         this.snackBar.open(
           this.translate.instant(
-            isGhcr
+            isRemote
               ? 'admin.modules.docker.pullInspectSuccess'
               : 'admin.modules.docker.inspectSuccess'
           ),
@@ -371,10 +429,13 @@ export class DockerModulesPanelComponent implements OnInit {
   }
 
   formulaireValide(): boolean {
-    if (this.selectedSource() === 'url') return false;
+    if (!this.dockerStatus?.available || !this.imageRef.trim()) return false;
+    // Pour une source distante (GHCR ou registre perso/URL), les métadonnées OCI peuvent
+    // être résolues automatiquement côté serveur après téléchargement si laissées vides.
+    if (this.estSourceDistante()) {
+      return this.containerPort >= 1 && this.containerPort <= 65535;
+    }
     return Boolean(
-      this.dockerStatus?.available &&
-      this.imageRef.trim() &&
       this.code.trim() &&
       this.name.trim() &&
       this.containerPort >= 1 &&
@@ -394,17 +455,20 @@ export class DockerModulesPanelComponent implements OnInit {
     const payload: DockerInstallModuleRequest = {
       image_source: this.selectedSource(),
       image_ref: this.imageRef.trim(),
-      code: this.code.trim().toLowerCase(),
-      name: this.name.trim(),
-      description: this.description.trim(),
-      icon: this.icon,
-      color: this.color,
-      container_port: Number(this.containerPort) || 8080,
-      module_version: this.moduleVersion.trim(),
-      requires_access: this.requiresAccess,
-      access_mode: this.accessMode,
       auto_start: this.autoStart,
     };
+
+    if (this.code.trim()) payload.code = this.code.trim().toLowerCase();
+    if (this.name.trim()) payload.name = this.name.trim();
+    if (this.description.trim()) payload.description = this.description.trim();
+    if (!this.estSourceDistante() || this.code.trim()) {
+      payload.icon = this.icon;
+      payload.color = this.color;
+      payload.container_port = Number(this.containerPort) || 8080;
+      payload.module_version = this.moduleVersion.trim();
+      payload.requires_access = this.requiresAccess;
+      payload.access_mode = this.accessMode;
+    }
 
     this.moduleService.installDockerModule(payload).subscribe({
       next: (created) => {

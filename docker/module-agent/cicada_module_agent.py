@@ -63,11 +63,13 @@ CICADA_DB_RELAY_CONTAINER = os.environ.get('CICADA_DB_RELAY_CONTAINER', '').stri
 MODULES_SUBNET_POOL = os.environ.get('MODULES_SUBNET_POOL', '10.247.0.0/16').strip()
 ALLOW_MODULE_EGRESS = os.environ.get('ALLOW_MODULE_EGRESS', 'false').strip().lower() in ('1', 'true', 'yes', 'oui')
 ALLOW_LOCAL_IMAGES = os.environ.get('ALLOW_LOCAL_IMAGES', 'false').strip().lower() in ('1', 'true', 'yes', 'oui')
+LOCK_REGISTRIES = os.environ.get('LOCK_REGISTRIES', 'false').strip().lower() in ('1', 'true', 'yes', 'oui')
 ALLOWED_REGISTRIES = tuple(
     p.strip().rstrip('/') + '/'
     for p in os.environ.get('ALLOWED_REGISTRIES', 'ghcr.io/rnf-si/').split(',')
     if p.strip()
 )
+MAX_EXTRA_REGISTRIES = 20
 MAX_MEMORY_MB = max(128, int(os.environ.get('MAX_MEMORY_MB', '2048')))
 MIN_MEMORY_MB = 128
 DEFAULT_MEMORY_MB = min(512, MAX_MEMORY_MB)
@@ -92,6 +94,12 @@ RE_CONTAINER_NAME = re.compile(r'^cicada_mod_[a-z][a-z0-9_-]{1,49}$')
 RE_VOLUME_NAME = re.compile(r'^cicada_mod_data_[a-z][a-z0-9_-]{1,49}$')
 RE_CODE_MODULE = re.compile(r'^[a-z][a-z0-9_-]{1,49}$')
 RE_IMAGE_REF = re.compile(r'^[a-zA-Z0-9][a-zA-Z0-9._/:@-]{0,250}$')
+RE_PUBLIC_HOST = re.compile(
+    r'^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,}$'
+)
+RE_NAMESPACE_PATH = re.compile(r'^[a-z0-9][a-z0-9._-]*(?:/[a-z0-9][a-z0-9._-]*)*$')
+FORBIDDEN_HOST_SUFFIXES = ('.local', '.internal', '.localhost', '.lan')
+FORBIDDEN_PREFIXES = ('docker.io/library/', 'registry-1.docker.io/library/', 'index.docker.io/library/')
 RE_MEMORY_LABEL = re.compile(r'^(\d+(?:\.\d+)?)\s*([mMgG])?[bBoO]?$')
 ALLOWED_ENV_PREFIXES = ('CICADA_', 'MODULE_DB_', 'DATABASE_URL=', 'PORT=')
 MAX_BODY_BYTES = 64 * 1024
@@ -215,18 +223,68 @@ def handle_volume_usage(name: str) -> dict[str, Any]:
     return {'volume_name': clean, 'exists': size is not None, 'size_bytes': size}
 
 
-def valider_image_ref(image_ref: str, *, require_allowlist: bool = False) -> str:
+def valider_prefixe_registre_dynamique(raw: Any) -> str | None:
+    """
+    Valide strictement un préfixe d'organisation transmis par `cicada_web` :
+    interdit les jokers, les adresses IP / localhost (anti-SSRF) et les registres
+    racines sans organisation explicite (ex. `ghcr.io/` ou `docker.io/`).
+    """
+    cand = str(raw or '').strip().lower()
+    if not cand or len(cand) > 180 or '..' in cand or '//' in cand:
+        return None
+    if any(ch in cand for ch in ('*', '?', '@', ' ', '\t', '\n', '\r')):
+        return None
+    cand = cand.strip('/')
+    host_port, sep, ns = cand.partition('/')
+    if not sep or len(ns) < 2 or not RE_NAMESPACE_PATH.match(ns):
+        return None
+    host, port_sep, port_str = host_port.partition(':')
+    if port_sep:
+        if not port_str.isdigit() or not (1 <= int(port_str) <= 65535):
+            return None
+    if host == 'localhost' or host.endswith(FORBIDDEN_HOST_SUFFIXES):
+        return None
+    try:
+        ipaddress.ip_address(host.strip('[]'))
+        return None
+    except ValueError:
+        pass
+    if not RE_PUBLIC_HOST.match(host):
+        return None
+    normalise = f'{host_port}/{ns}/'
+    if normalise in FORBIDDEN_PREFIXES:
+        return None
+    return normalise
+
+
+def compiler_registres_effectifs(extra_registries: Any = None) -> tuple[str, ...]:
+    effectifs = list(ALLOWED_REGISTRIES)
+    if not LOCK_REGISTRIES and isinstance(extra_registries, (list, tuple)):
+        for item in list(extra_registries)[:MAX_EXTRA_REGISTRIES]:
+            valide = valider_prefixe_registre_dynamique(item)
+            if valide and valide not in effectifs:
+                effectifs.append(valide)
+    return tuple(effectifs)
+
+
+def valider_image_ref(
+    image_ref: str,
+    *,
+    require_allowlist: bool = False,
+    extra_registries: Any = None,
+) -> str:
     ref = (image_ref or '').strip()
     if not ref or not RE_IMAGE_REF.match(ref) or '..' in ref:
         raise AgentError("Référence d'image Docker invalide.", status_code=400)
 
-    in_allowlist = any(ref.startswith(prefix) for prefix in ALLOWED_REGISTRIES)
+    registres = compiler_registres_effectifs(extra_registries)
+    in_allowlist = any(ref.startswith(prefix) for prefix in registres)
     if require_allowlist or not ALLOW_LOCAL_IMAGES:
-        if not ALLOWED_REGISTRIES:
+        if not registres:
             raise AgentError('Aucun registre de confiance configuré sur cet agent.', status_code=403)
         if not in_allowlist:
             raise AgentError(
-                f"Image « {ref} » refusée : seuls les préfixes {', '.join(ALLOWED_REGISTRIES)} sont autorisés.",
+                f"Image « {ref} » refusée : seuls les préfixes {', '.join(registres)} sont autorisés.",
                 status_code=403,
             )
     return ref
@@ -491,6 +549,7 @@ def handle_status() -> dict[str, Any]:
         'api_version': vinfo.get('ApiVersion', '') if isinstance(vinfo, dict) else '',
         'mode': 'agent',
         'allow_local_images': ALLOW_LOCAL_IMAGES,
+        'lock_registries': LOCK_REGISTRIES,
         'allowed_registries': list(ALLOWED_REGISTRIES),
         'max_memory_mb': MAX_MEMORY_MB,
         'max_cpus': MAX_CPUS,
@@ -521,8 +580,8 @@ def handle_list_images() -> list[dict[str, Any]]:
     return out
 
 
-def handle_inspect_image(image_ref: str) -> dict[str, Any]:
-    ref = valider_image_ref(image_ref, require_allowlist=False)
+def handle_inspect_image(image_ref: str, extra_registries: Any = None) -> dict[str, Any]:
+    ref = valider_image_ref(image_ref, require_allowlist=False, extra_registries=extra_registries)
     st, data = docker_json('GET', f'/images/{quote(ref, safe="")}/json', timeout=5)
     if st == 404:
         raise AgentError(f"Image « {ref} » introuvable localement.", status_code=404)
@@ -583,8 +642,8 @@ def _analyser_erreur_pull_docker(st: int, raw: bytes, ref: str) -> tuple[str, in
     return (f"Échec du téléchargement de « {ref} » : {brut}", 502)
 
 
-def handle_pull_image(image_ref: str) -> dict[str, Any]:
-    ref = valider_image_ref(image_ref, require_allowlist=True)
+def handle_pull_image(image_ref: str, extra_registries: Any = None) -> dict[str, Any]:
+    ref = valider_image_ref(image_ref, require_allowlist=True, extra_registries=extra_registries)
     repo, tag = _split_image_tag(ref)
     query = f'fromImage={quote(repo, safe="")}'
     if tag:
@@ -594,7 +653,7 @@ def handle_pull_image(image_ref: str) -> dict[str, Any]:
     if err is not None:
         msg, code = err
         raise AgentError(msg, status_code=code)
-    return handle_inspect_image(ref)
+    return handle_inspect_image(ref, extra_registries=extra_registries)
 
 
 def handle_start_container(payload: dict[str, Any]) -> dict[str, Any]:
@@ -602,8 +661,13 @@ def handle_start_container(payload: dict[str, Any]) -> dict[str, Any]:
     if not RE_CODE_MODULE.match(code):
         raise AgentError('Code de module invalide.', status_code=400)
     container_name = valider_nom_conteneur(f'{CONTAINER_PREFIX}{code}')
-    ref = valider_image_ref(str(payload.get('image_ref') or ''), require_allowlist=False)
-    meta = handle_inspect_image(ref)
+    extra_regs = payload.get('extra_registries')
+    ref = valider_image_ref(
+        str(payload.get('image_ref') or ''),
+        require_allowlist=False,
+        extra_registries=extra_regs,
+    )
+    meta = handle_inspect_image(ref, extra_registries=extra_regs)
     labels = meta.get('labels') or {}
     raw_label_code = str(labels.get(f'{LABEL_PREFIX}code') or '').strip()
     if not raw_label_code:
@@ -887,10 +951,20 @@ class AgentHandler(BaseHTTPRequestHandler):
         try:
             data = self._read_json()
             if path == '/v1/images/inspect':
-                self._send_json(handle_inspect_image(str(data.get('image_ref') or '')))
+                self._send_json(
+                    handle_inspect_image(
+                        str(data.get('image_ref') or ''),
+                        extra_registries=data.get('extra_registries'),
+                    )
+                )
                 return
             if path == '/v1/images/pull':
-                self._send_json(handle_pull_image(str(data.get('image_ref') or '')))
+                self._send_json(
+                    handle_pull_image(
+                        str(data.get('image_ref') or ''),
+                        extra_registries=data.get('extra_registries'),
+                    )
+                )
                 return
             if path == '/v1/containers/start':
                 self._send_json(handle_start_container(data))

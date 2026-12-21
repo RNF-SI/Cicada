@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateLoader, TranslateModule, TranslationObject } from '@ngx-translate/core';
 import { Observable, of } from 'rxjs';
@@ -10,6 +10,7 @@ import {
   ModuleCatalogResponse,
 } from '../../../core/models/module.model';
 import { ModuleService } from '../../../core/services/module.service';
+import { AllowedRegistriesDialogComponent } from './allowed-registries-dialog.component';
 import { DockerModulesPanelComponent } from './docker-modules-panel.component';
 
 class FakeTranslateLoader implements TranslateLoader {
@@ -33,6 +34,8 @@ const SAMPLE_CATALOG_MODULE: CatalogModule = {
   repository_url: 'https://github.com/RNF-SI/cicada-module-zonage-reglementaire',
   release_url: 'https://github.com/RNF-SI/cicada-module-zonage-reglementaire/releases/tag/v0.3.0',
   image_ref: 'ghcr.io/rnf-si/cicada-module-zonage-reglementaire:0.3.0',
+  registry_prefix: 'ghcr.io/rnf-si/',
+  registry_trusted: true,
   icon: 'fi-rr-layers',
   color: 'primary',
   port: 8080,
@@ -69,6 +72,9 @@ const CREATED_MODULE: Module = {
 describe('DockerModulesPanelComponent (Catalogue GHCR 1-clic)', () => {
   let moduleServiceMock: {
     getModuleCatalog: jest.Mock;
+    getAllowedRegistries: jest.Mock;
+    addAllowedRegistry: jest.Mock;
+    removeAllowedRegistry: jest.Mock;
     installDockerModule: jest.Mock;
     updateDockerModule: jest.Mock;
     inspectLocalDockerImage: jest.Mock;
@@ -87,6 +93,30 @@ describe('DockerModulesPanelComponent (Catalogue GHCR 1-clic)', () => {
 
     moduleServiceMock = {
       getModuleCatalog: jest.fn().mockReturnValue(of(catalogResp)),
+      getAllowedRegistries: jest.fn().mockReturnValue(
+        of({
+          locked: false,
+          system_registries: ['ghcr.io/rnf-si/'],
+          extra_registries: [],
+          effective_registries: ['ghcr.io/rnf-si/'],
+        })
+      ),
+      addAllowedRegistry: jest.fn().mockReturnValue(
+        of({
+          locked: false,
+          system_registries: ['ghcr.io/rnf-si/'],
+          extra_registries: ['ghcr.io/reseau-cen/'],
+          effective_registries: ['ghcr.io/rnf-si/', 'ghcr.io/reseau-cen/'],
+        })
+      ),
+      removeAllowedRegistry: jest.fn().mockReturnValue(
+        of({
+          locked: false,
+          system_registries: ['ghcr.io/rnf-si/'],
+          extra_registries: [],
+          effective_registries: ['ghcr.io/rnf-si/'],
+        })
+      ),
       installDockerModule: jest.fn().mockReturnValue(of(CREATED_MODULE)),
       updateDockerModule: jest.fn().mockReturnValue(of(CREATED_MODULE)),
       inspectLocalDockerImage: jest.fn(),
@@ -182,5 +212,81 @@ describe('DockerModulesPanelComponent (Catalogue GHCR 1-clic)', () => {
       pull: true,
     });
     expect(updatedEmitted).toEqual(CREATED_MODULE);
+  });
+
+  it('autorise l’installation depuis l’onglet Registre personnalisé / URL sans saisie manuelle des métadonnées', () => {
+    const fixture = TestBed.createComponent(DockerModulesPanelComponent);
+    const comp = fixture.componentInstance;
+    comp.dockerStatus = {
+      available: true,
+      docker_version: '27.0',
+      api_version: '1.46',
+      allowed_registries: ['ghcr.io/rnf-si/', 'registry.cen.fr/cicada/'],
+      message: 'OK',
+    };
+    fixture.detectChanges();
+
+    comp.choisirSource('url');
+    comp.imageRef = 'https://registry.cen.fr/cicada/mon-module:1.0.0';
+    expect(comp.formulaireValide()).toBe(true);
+
+    comp.installerModule();
+    expect(moduleServiceMock.installDockerModule).toHaveBeenCalledWith({
+      image_source: 'url',
+      image_ref: 'https://registry.cen.fr/cicada/mon-module:1.0.0',
+      auto_start: true,
+    });
+  });
+
+  it('demande confirmation puis autorise l’organisation avant d’installer un module externe du catalogue', () => {
+    const fixture = TestBed.createComponent(DockerModulesPanelComponent);
+    const comp = fixture.componentInstance;
+    comp.dockerStatus = {
+      available: true,
+      docker_version: '27.0',
+      api_version: '1.46',
+      message: 'OK',
+    };
+    fixture.detectChanges();
+
+    comp.installerDepuisCatalogue({
+      ...SAMPLE_CATALOG_MODULE,
+      code: 'suivi_flore',
+      name: 'Suivi Flore CEN',
+      image_ref: 'ghcr.io/reseau-cen/cicada-module-flore:1.0.0',
+      registry_prefix: 'ghcr.io/reseau-cen/',
+      registry_trusted: false,
+    });
+
+    expect(dialogMock.open).toHaveBeenCalled();
+    expect(moduleServiceMock.addAllowedRegistry).toHaveBeenCalledWith('ghcr.io/reseau-cen/');
+    expect(moduleServiceMock.installDockerModule).toHaveBeenCalledWith({
+      image_source: 'ghcr',
+      image_ref: 'ghcr.io/reseau-cen/cicada-module-flore:1.0.0',
+      auto_start: true,
+    });
+  });
+
+  it('AllowedRegistriesDialogComponent permet d’ajouter et supprimer une organisation autorisée', () => {
+    const closeSpy = jest.fn();
+    TestBed.overrideProvider(MatDialogRef, { useValue: { close: closeSpy } });
+
+    const fixture = TestBed.createComponent(AllowedRegistriesDialogComponent);
+    const comp = fixture.componentInstance;
+    fixture.detectChanges();
+
+    expect(moduleServiceMock.getAllowedRegistries).toHaveBeenCalled();
+
+    comp.newRegistryInput = 'reseau-cen';
+    comp.ajouter();
+    expect(dialogMock.open).toHaveBeenCalled();
+    expect(moduleServiceMock.addAllowedRegistry).toHaveBeenCalledWith('reseau-cen');
+    expect(comp.state()?.extra_registries).toContain('ghcr.io/reseau-cen/');
+
+    comp.retirer('ghcr.io/reseau-cen/');
+    expect(moduleServiceMock.removeAllowedRegistry).toHaveBeenCalledWith('ghcr.io/reseau-cen/');
+
+    comp.fermer();
+    expect(closeSpy).toHaveBeenCalledWith(true);
   });
 });

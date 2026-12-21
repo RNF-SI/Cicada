@@ -31,10 +31,12 @@ from .models import Module, ErrorLog, ActivityLog, Nomenclature, SiteConfigurati
 from .docker_modules import (
     DockerModuleError,
     RE_CODE_MODULE,
+    ajouter_registre_supplementaire,
     arreter_conteneur,
     demarrer_conteneur,
     desactiver_role_module_pg,
     docker_disponible,
+    etat_registres_autorises,
     inspecter_image_locale,
     lire_journaux_conteneur,
     lister_images_locales,
@@ -42,6 +44,9 @@ from .docker_modules import (
     mettre_a_jour_conteneur,
     nom_conteneur_pour,
     recuperer_catalogue_modules,
+    registres_autorises,
+    registres_verrouilles,
+    retirer_registre_supplementaire,
     supprimer_conteneur,
     supprimer_schema_module_pg,
     telecharger_image,
@@ -57,6 +62,8 @@ from .serializers import (
     DockerInspectRequestSerializer,
     DockerInstallModuleSerializer,
     DockerCatalogResponseSerializer,
+    DockerAllowedRegistriesSerializer,
+    DockerAllowedRegistryMutationSerializer,
     DockerUpdateModuleSerializer,
     DockerLogsResponseSerializer,
     DockerStorageUsageSerializer,
@@ -336,7 +343,8 @@ class ModuleViewSet(viewsets.ModelViewSet):
 
     SUPER_ADMIN_ACTIONS = frozenset({
         'create', 'update', 'partial_update', 'destroy', 'all',
-        'docker_status', 'local_images', 'catalog', 'inspect_image', 'install_docker',
+        'docker_status', 'local_images', 'catalog', 'allowed_registries',
+        'inspect_image', 'install_docker',
         'start', 'stop', 'uninstall', 'logs', 'storage', 'update_docker',
     })
 
@@ -618,13 +626,20 @@ class ModuleViewSet(viewsets.ModelViewSet):
             return Response({'detail': exc.message}, status=exc.status_code)
 
         installes = {m.code: m for m in Module.objects.all()}
+        prefixes_actifs = registres_autorises()
+        verrouille = registres_verrouilles()
         enrichis = []
         for item in brut.get('modules') or []:
+            est_autorise = any(item['image_ref'].startswith(p) for p in prefixes_actifs)
+            # Si le serveur verrouille strictement les registres, on ne montre que ceux autorisés
+            if verrouille and not est_autorise:
+                continue
             mod_db = installes.get(item['code'])
             est_docker_installe = bool(mod_db and mod_db.module_type == Module.MODULE_TYPE_DOCKER)
             ver_installee = (mod_db.module_version or '') if mod_db else ''
             enrichis.append({
                 **item,
+                'registry_trusted': est_autorise,
                 'installed': mod_db is not None,
                 'installed_module_id': mod_db.id if est_docker_installe else None,
                 'installed_version': ver_installee,
@@ -637,9 +652,94 @@ class ModuleViewSet(viewsets.ModelViewSet):
 
         payload = {
             **brut,
+            'registries_locked': verrouille,
             'modules': enrichis,
         }
         return Response(DockerCatalogResponseSerializer(payload).data)
+
+    @extend_schema(
+        methods=['GET'],
+        tags=['modules'],
+        summary='Lister les organisations et registres Docker autorisés sur cette instance',
+        responses={200: DockerAllowedRegistriesSerializer, 403: REPONSE_403},
+    )
+    @extend_schema(
+        methods=['POST'],
+        tags=['modules'],
+        summary='Autoriser une nouvelle organisation ou un registre Docker sur cette instance',
+        request=DockerAllowedRegistryMutationSerializer,
+        responses={200: DockerAllowedRegistriesSerializer, 400: ERREUR_SERIALIZER, 403: REPONSE_403},
+    )
+    @extend_schema(
+        methods=['DELETE'],
+        tags=['modules'],
+        summary='Retirer une organisation supplémentaire de la liste des registres autorisés',
+        parameters=[
+            OpenApiParameter(
+                name='registry',
+                type=OpenApiTypes.STR,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description="Préfixe de l'organisation à retirer (ex. ghcr.io/reseau-cen/).",
+            ),
+        ],
+        responses={200: DockerAllowedRegistriesSerializer, 400: ERREUR_SERIALIZER, 403: REPONSE_403},
+    )
+    @action(detail=False, methods=['get', 'post', 'delete'], url_path='allowed-registries')
+    def allowed_registries(self, request):
+        """GET/POST/DELETE /api/modules/allowed-registries/ — Gère les organisations Docker de confiance."""
+        if request.method == 'GET':
+            return Response(DockerAllowedRegistriesSerializer(etat_registres_autorises()).data)
+
+        if request.method == 'POST':
+            ser = DockerAllowedRegistryMutationSerializer(data=request.data)
+            ser.is_valid(raise_exception=True)
+            try:
+                prefix, etat = ajouter_registre_supplementaire(
+                    ser.validated_data['registry'],
+                    user=request.user,
+                )
+            except DockerModuleError as exc:
+                return Response({'detail': exc.message}, status=exc.status_code)
+
+            ActivityService.log_activity(
+                entity_type='instance',
+                entity_id=1,
+                entity_name='Modules Docker',
+                action='update',
+                actor=request.user,
+                description=f"Organisation / registre de modules autorisé : {prefix}",
+                metadata={'registry': prefix},
+                visibility='system',
+            )
+            return Response(DockerAllowedRegistriesSerializer(etat).data)
+
+        cible = (
+            request.query_params.get('registry')
+            or (request.data.get('registry') if isinstance(request.data, dict) else '')
+            or ''
+        ).strip()
+        if not cible:
+            return Response(
+                {'detail': _("Veuillez préciser l'organisation à retirer (paramètre « registry »).")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            prefix, etat = retirer_registre_supplementaire(cible, user=request.user)
+        except DockerModuleError as exc:
+            return Response({'detail': exc.message}, status=exc.status_code)
+
+        ActivityService.log_activity(
+            entity_type='instance',
+            entity_id=1,
+            entity_name='Modules Docker',
+            action='update',
+            actor=request.user,
+            description=f"Organisation / registre de modules retiré : {prefix}",
+            metadata={'registry': prefix},
+            visibility='system',
+        )
+        return Response(DockerAllowedRegistriesSerializer(etat).data)
 
     @extend_schema(
         tags=['modules'],
@@ -674,20 +774,24 @@ class ModuleViewSet(viewsets.ModelViewSet):
         ser.is_valid(raise_exception=True)
         donnees = ser.validated_data
 
-        # Télécharge depuis GHCR (liste blanche) ou vérifie l'image locale avant toute écriture en base
+        # Télécharge depuis un registre distant (GHCR ou registre personnalisé soumis à liste blanche)
+        # ou vérifie l'image locale avant toute écriture en base
+        est_distant = donnees['image_source'] in (Module.IMAGE_SOURCE_GHCR, Module.IMAGE_SOURCE_URL)
         try:
-            if donnees['image_source'] == Module.IMAGE_SOURCE_GHCR:
+            if est_distant:
                 meta = telecharger_image(donnees['image_ref'])
             else:
                 meta = inspecter_image_locale(donnees['image_ref'])
         except DockerModuleError as exc:
             return Response({'detail': exc.message}, status=exc.status_code)
 
-        if donnees['image_source'] == Module.IMAGE_SOURCE_GHCR and not donnees.get('code') and not meta.get('has_cicada_labels'):
+        if est_distant and not donnees.get('code') and not meta.get('has_cicada_labels'):
             return Response(
                 {'detail': _("Cette image ne déclare pas le label OCI obligatoire « org.cicada.module.code ».")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
+        image_ref_resolue = meta.get('image_ref') or donnees['image_ref']
 
         code = (donnees.get('code') or meta.get('code') or '').strip().lower()
         if not RE_CODE_MODULE.match(code):
@@ -730,7 +834,7 @@ class ModuleViewSet(viewsets.ModelViewSet):
                 display_order=prochain_ordre,
                 module_type=Module.MODULE_TYPE_DOCKER,
                 image_source=donnees['image_source'],
-                image_ref=donnees['image_ref'],
+                image_ref=image_ref_resolue,
                 container_name=container_name,
                 container_port=port_resolu,
                 container_status=Module.CONTAINER_STATUS_INSTALLED,
@@ -863,7 +967,9 @@ class ModuleViewSet(viewsets.ModelViewSet):
         ser = DockerUpdateModuleSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         nouvelle_ref = (ser.validated_data.get('image_ref') or '').strip() or module.image_ref
-        do_pull = bool(ser.validated_data.get('pull')) or (module.image_source == Module.IMAGE_SOURCE_GHCR)
+        do_pull = bool(ser.validated_data.get('pull')) or (
+            module.image_source in (Module.IMAGE_SOURCE_GHCR, Module.IMAGE_SOURCE_URL)
+        )
 
         try:
             container_name, etat, meta = mettre_a_jour_conteneur(

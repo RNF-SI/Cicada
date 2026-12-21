@@ -312,6 +312,11 @@ class DockerStatusSerializer(serializers.Serializer):
     available = serializers.BooleanField()
     docker_version = serializers.CharField(allow_blank=True)
     api_version = serializers.CharField(allow_blank=True)
+    allowed_registries = serializers.ListField(
+        child=serializers.CharField(),
+        required=False,
+        default=list,
+    )
     message = serializers.CharField()
 
 
@@ -388,9 +393,9 @@ class DockerInstallModuleSerializer(serializers.Serializer):
     auto_start = serializers.BooleanField(default=True)
 
     def validate_image_source(self, value):
-        if value not in (Module.IMAGE_SOURCE_LOCAL, Module.IMAGE_SOURCE_GHCR):
+        if value not in (Module.IMAGE_SOURCE_LOCAL, Module.IMAGE_SOURCE_GHCR, Module.IMAGE_SOURCE_URL):
             raise serializers.ValidationError(
-                _("Seules les sources « image locale Docker » et « GitHub Container Registry (GHCR) » sont prises en charge.")
+                _("Source d'image Docker non reconnue.")
             )
         return value
 
@@ -442,6 +447,8 @@ class DockerCatalogModuleSerializer(serializers.Serializer):
     repository_url = serializers.CharField(allow_blank=True)
     release_url = serializers.CharField(allow_blank=True)
     image_ref = serializers.CharField()
+    registry_prefix = serializers.CharField()
+    registry_trusted = serializers.BooleanField()
     archive = DockerCatalogArchiveSerializer(allow_null=True, required=False)
     icon = serializers.CharField()
     color = serializers.CharField()
@@ -463,8 +470,20 @@ class DockerCatalogResponseSerializer(serializers.Serializer):
     enabled = serializers.BooleanField()
     catalog_url = serializers.CharField(allow_blank=True)
     generated_at = serializers.CharField(allow_null=True, required=False)
+    registries_locked = serializers.BooleanField()
     categories = DockerCatalogCategorySerializer(many=True)
     modules = DockerCatalogModuleSerializer(many=True)
+
+
+class DockerAllowedRegistriesSerializer(serializers.Serializer):
+    locked = serializers.BooleanField()
+    system_registries = serializers.ListField(child=serializers.CharField())
+    extra_registries = serializers.ListField(child=serializers.CharField())
+    effective_registries = serializers.ListField(child=serializers.CharField())
+
+
+class DockerAllowedRegistryMutationSerializer(serializers.Serializer):
+    registry = serializers.CharField(max_length=200)
 
 
 class DockerUpdateModuleSerializer(serializers.Serializer):

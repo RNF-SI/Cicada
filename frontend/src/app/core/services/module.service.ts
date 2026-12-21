@@ -14,6 +14,7 @@ import {
   DockerInstallModuleRequest,
   DockerUpdateModuleRequest,
   DockerLogsResponse,
+  AllowedRegistriesState,
   ModuleCatalogResponse,
   ModuleLaunchSessionResponse,
 } from '../models/module.model';
@@ -170,6 +171,31 @@ export class ModuleService {
   getModuleCatalog(refresh = false): Observable<ModuleCatalogResponse> {
     const params: Record<string, string> = refresh ? { refresh: '1' } : {};
     return this.http.get<ModuleCatalogResponse>(`${this.apiUrl}/catalog/`, { params });
+  }
+
+  /**
+   * Liste les organisations / registres Docker autorisés sur l'instance (super_admin).
+   */
+  getAllowedRegistries(): Observable<AllowedRegistriesState> {
+    return this.http.get<AllowedRegistriesState>(`${this.apiUrl}/allowed-registries/`);
+  }
+
+  /**
+   * Autorise une nouvelle organisation GitHub ou un registre Docker (super_admin).
+   */
+  addAllowedRegistry(registry: string): Observable<AllowedRegistriesState> {
+    return this.http.post<AllowedRegistriesState>(`${this.apiUrl}/allowed-registries/`, {
+      registry,
+    });
+  }
+
+  /**
+   * Retire une organisation supplémentaire de la liste blanche (super_admin).
+   */
+  removeAllowedRegistry(registry: string): Observable<AllowedRegistriesState> {
+    return this.http.delete<AllowedRegistriesState>(`${this.apiUrl}/allowed-registries/`, {
+      params: { registry },
+    });
   }
 
   /**

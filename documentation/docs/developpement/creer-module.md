@@ -415,11 +415,10 @@ Vérifiez que tous vos labels `org.cicada.module.*` apparaissent bien, notamment
 ### 2. Installer dans CICADA
 
 1. Connectez-vous en **super administrateur** et ouvrez **Administration › Accès modules** (`/administration/modules`).
-2. Vérifiez que le badge **Docker actif** s'affiche en haut de la page.
-3. Ouvrez l'onglet **Installer un module** (source **Image locale Docker**).
-4. Votre image apparaît dans **Images CICADA détectées localement** : cliquez sur **Sélectionner** (ou saisissez son nom puis cliquez sur **Inspecter l'image**).
-5. Vérifiez les champs préremplis (nom, code, port, couleur, icône, option **Accès sur demande**), puis cliquez sur **Installer le module**.
-6. Le conteneur `cicada_mod_<code>` démarre et la tuile apparaît immédiatement sur la page d'accueil.
+2. Ouvrez l'onglet **Installer un module** :
+   - **En développement local** : choisissez **Image locale**, cliquez sur **Utiliser** face à votre image détectée (ou saisissez son nom puis cliquez sur **Inspecter l'image**), puis cliquez sur **Installer le module**.
+   - **Depuis le catalogue officiel** : dans l'onglet **Catalogue officiel** (actif par défaut), cliquez directement sur **Télécharger et installer**.
+3. Le conteneur `cicada_mod_<code>` démarre et la tuile apparaît immédiatement sur la page d'accueil.
 
 ### 3. Consulter les journaux et diagnostiquer
 
@@ -435,14 +434,22 @@ CICADA recrée le conteneur avec la nouvelle image tout en **conservant intégra
 
 ---
 
-## 9. Préparer la mise en production
+## 9. Publier au catalogue et préparer la mise en production
 
-En environnement de production (`DEBUG=False` et `ALLOW_LOCAL_IMAGES=false` sur `cicada-module-agent`), les images locales non vérifiées sont **refusées** : l'image doit être publiée sur un registre figurant dans la liste blanche de l'instance (`CICADA_ALLOWED_MODULE_REGISTRIES`, par défaut `ghcr.io/rnf-si/`).
+En environnement de production (`DEBUG=False` et `ALLOW_LOCAL_IMAGES=false` sur `cicada-module-agent`), les images locales non vérifiées sont **refusées** : l'image doit être publiée sur un registre autorisé (`CICADA_ALLOWED_MODULE_REGISTRIES`, par défaut `ghcr.io/rnf-si/`, complétable par les super administrateurs via **Organisations autorisées** sauf si `CICADA_LOCK_MODULE_REGISTRIES=true`).
 
 ```bash
 docker build -t ghcr.io/rnf-si/cicada-module-mon-module:0.1.0 .
 docker push ghcr.io/rnf-si/cicada-module-mon-module:0.1.0
 ```
+
+### Référencer le module dans le catalogue officiel CICADA
+
+Le catalogue public est publié sur [rnf-si.github.io/cicada-catalogue-modules](https://rnf-si.github.io/cicada-catalogue-modules/) (et son index `catalog.json` est consommé directement par l'onglet **Catalogue officiel** de CICADA) :
+
+1. Publiez votre dépôt GitHub et son package GHCR en visibilité **Public**.
+2. Créez une **GitHub Release** contenant l'archive hors-ligne `.tar.gz` (`docker save … | gzip -9`) et son empreinte `.sha256`.
+3. Soumettez votre module via le [formulaire « Proposer un module »](https://github.com/RNF-SI/cicada-catalogue-modules/issues/new?template=proposer-module.yml). Une fois validé dans `registry.json`, les nouvelles releases sont synchronisées automatiquement chaque jour.
 
 ### Paramètres serveur de l'instance (`.env`)
 
@@ -454,7 +461,9 @@ L'exploitant de l'instance peut ajuster les limites et la politique des modules 
 | `CICADA_MODULE_AGENT_TOKEN` | *(secret généré)* | Jeton partagé entre `cicada_web` et `cicada-module-agent`. |
 | `CICADA_MODULES_ORIGIN` | `https://modules.<domaine>` | **Recommandé en production** : origine dédiée sur laquelle le proxy sert les iframes des modules (isole le `localStorage` et le DOM de CICADA via la *Same-Origin Policy*). Supporte un sous-domaine mutualisé (`https://modules.<domaine>`), un gabarit wildcard par module (`https://{code}.modules.<domaine>`), ou un **second port HTTPS sur le même domaine** (`https://<domaine>:8443`, sans création DNS, en réutilisant le même certificat TLS). Doit rester **même-site** (*same-site*) par rapport au domaine principal afin que le cookie `SameSite=Lax` (`cicada_mod_session`) soit transmis dans l'iframe. |
 | `CICADA_ALLOW_SAME_ORIGIN_MODULES` | `false` | **Mode opt-in même-origine** pour les déploiements sans accès DNS ni reverse proxy (domaine et port `443` uniques). Lorsque vaut `true` (et que `CICADA_MODULES_ORIGIN` est vide ou égal à `SITE_URL`), les modules sont servis sur `/api/modules/proxy/<code>/` sur la même origine que CICADA (`X-Frame-Options: SAMEORIGIN`, `CSP frame-ancestors 'self'`). **À réserver exclusivement aux instances n'exécutant que des modules internes/audités de confiance** (ex. `ghcr.io/rnf-si/`), car le `localStorage` et le DOM ne sont plus isolés entre CICADA et l'iframe. |
-| `CICADA_ALLOWED_MODULE_REGISTRIES` | `ghcr.io/rnf-si/` | Liste (séparée par des virgules) des préfixes de registres Docker autorisés. |
+| `CICADA_ALLOWED_MODULE_REGISTRIES` | `ghcr.io/rnf-si/` | Liste système (séparée par des virgules) des préfixes de registres Docker autorisés par défaut. |
+| `CICADA_LOCK_MODULE_REGISTRIES` | `false` | Mis à `true`, interdit l'ajout ou le retrait d'organisations autorisées depuis l'interface d'administration (seul `CICADA_ALLOWED_MODULE_REGISTRIES` fait foi). |
+| `CICADA_MODULE_CATALOG_URL` | `https://rnf-si.github.io/cicada-catalogue-modules/catalog.json` | URL de l'index JSON du catalogue affiché dans **Administration › Modules**. Laisser vide (`CICADA_MODULE_CATALOG_URL=`) ou `none` sur une instance hors-ligne. |
 | `CICADA_ALLOW_LOCAL_MODULE_IMAGES` | `false` en prod (`true` en dev) | Autorise ou non l'utilisation d'images construites localement hors registre. |
 | `CICADA_MODULE_MAX_MEMORY_MB` | `2048` | Plafond maximal de RAM (Mo) qu'un module peut obtenir via son label `memory`. |
 | `CICADA_MODULE_MAX_CPUS` | `2.0` | Plafond maximal de vCPU qu'un module peut obtenir via son label `cpus`. |

@@ -42,7 +42,7 @@
     }
   </div>
 
-  <!-- Onglet 3 : Registre personnalisé / URL (Bientôt) -->
+  <!-- Onglet 3 : Registre personnalisé / URL -->
   @if (selectedSource() === 'url') {
     <div
       class="source-panel"
@@ -50,17 +50,24 @@
       id="source-panel-url"
       aria-labelledby="source-tab-url"
     >
-      <div class="info-block">
+      <div class="info-block mb-lg">
         <div class="info-block-icon"></div>
         <div class="info-block-content">
           <p class="info-block-content-title">
-            {{ 'admin.modules.docker.sources.urlComingSoonTitle' | translate }}
+            {{ 'admin.modules.docker.sources.urlNoticeTitle' | translate }}
           </p>
           <p class="info-block-content-text">
-            {{ 'admin.modules.docker.sources.urlComingSoonText' | translate }}
+            {{ 'admin.modules.docker.sources.urlNoticeText' | translate }}
+            @if (dockerStatus?.allowed_registries?.length) {
+              <br />
+              <strong>{{ 'admin.modules.docker.sources.urlAllowedLabel' | translate }}</strong>
+              <code>{{ dockerStatus!.allowed_registries!.join(', ') }}</code>
+            }
           </p>
         </div>
       </div>
+
+      <ng-container *ngTemplateOutlet="manualInstallForm"></ng-container>
     </div>
   } @else if (selectedSource() === 'ghcr') {
     <!-- Onglet 1 (par défaut) : Catalogue officiel CICADA (GHCR) -->
@@ -184,6 +191,13 @@
                         [label]="'admin.modules.docker.catalog.official' | translate">
                       </app-tag>
                     }
+                    @if (!mod.registry_trusted) {
+                      <app-tag
+                        variant="warning"
+                        size="sm"
+                        [label]="'admin.modules.docker.registries.untrustedTag' | translate:{ org: mod.registry_prefix }">
+                      </app-tag>
+                    }
                     <app-tag variant="info" size="sm" [label]="'v' + mod.version"></app-tag>
                   </div>
                   <div class="text-mention catalog-card__meta">
@@ -284,6 +298,8 @@
                     <i class="fi fi-rr-download" aria-hidden="true"></i>
                     @if (busyCatalogCode() === mod.code) {
                       {{ 'admin.modules.docker.catalog.downloadingBtn' | translate }}
+                    } @else if (!mod.registry_trusted) {
+                      {{ 'admin.modules.docker.registries.authorizeAndInstallBtn' | translate }}
                     } @else {
                       {{ 'admin.modules.docker.catalog.downloadInstallBtn' | translate }}
                     }
@@ -388,14 +404,14 @@
     <form class="install-form" (ngSubmit)="installerModule()">
       <div class="inspect-row">
         <app-form-field
-          [label]="(selectedSource() === 'ghcr' ? 'admin.modules.docker.ghcrRefLabel' : 'admin.modules.docker.imageRefLabel') | translate"
-          [helpText]="(selectedSource() === 'ghcr' ? 'admin.modules.docker.ghcrRefHelp' : 'admin.modules.docker.imageRefHelp') | translate"
+          [label]="(selectedSource() === 'url' ? 'admin.modules.docker.urlRefLabel' : (selectedSource() === 'ghcr' ? 'admin.modules.docker.ghcrRefLabel' : 'admin.modules.docker.imageRefLabel')) | translate"
+          [helpText]="(selectedSource() === 'url' ? 'admin.modules.docker.urlRefHelp' : (selectedSource() === 'ghcr' ? 'admin.modules.docker.ghcrRefHelp' : 'admin.modules.docker.imageRefHelp')) | translate"
           [required]="true">
           <input
             type="text"
             name="imageRef"
             [(ngModel)]="imageRef"
-            [placeholder]="(selectedSource() === 'ghcr' ? 'admin.modules.docker.ghcrRefPlaceholder' : 'admin.modules.docker.imageRefPlaceholder') | translate"
+            [placeholder]="(selectedSource() === 'url' ? 'admin.modules.docker.urlRefPlaceholder' : (selectedSource() === 'ghcr' ? 'admin.modules.docker.ghcrRefPlaceholder' : 'admin.modules.docker.imageRefPlaceholder')) | translate"
           />
         </app-form-field>
         <button
@@ -404,11 +420,11 @@
           class="inspect-row__btn"
           (click)="inspecterImage()"
           [disabled]="!imageRef.trim() || inspecting() || !dockerStatus?.available">
-          <i class="fi" [class]="selectedSource() === 'ghcr' ? 'fi-rr-download' : 'fi-rr-search'" aria-hidden="true"></i>
+          <i class="fi" [class]="estSourceDistante() ? 'fi-rr-download' : 'fi-rr-search'" aria-hidden="true"></i>
           @if (inspecting()) {
-            {{ (selectedSource() === 'ghcr' ? 'admin.modules.docker.pullingBtn' : 'admin.modules.docker.inspectingBtn') | translate }}
+            {{ (estSourceDistante() ? 'admin.modules.docker.pullingBtn' : 'admin.modules.docker.inspectingBtn') | translate }}
           } @else {
-            {{ (selectedSource() === 'ghcr' ? 'admin.modules.docker.pullInspectBtn' : 'admin.modules.docker.inspectBtn') | translate }}
+            {{ (estSourceDistante() ? 'admin.modules.docker.pullInspectBtn' : 'admin.modules.docker.inspectBtn') | translate }}
           }
         </button>
       </div>
@@ -420,14 +436,14 @@
       <div class="form-row-aligned">
         <app-form-field
           [label]="'admin.modules.docker.nameLabel' | translate"
-          [required]="true">
+          [required]="!estSourceDistante()">
           <input type="text" name="name" [(ngModel)]="name" placeholder="Zonages réglementaires" />
         </app-form-field>
 
         <app-form-field
           [label]="'admin.modules.docker.codeLabel' | translate"
           [helpText]="'admin.modules.docker.codeHelp' | translate"
-          [required]="true">
+          [required]="!estSourceDistante()">
           <input type="text" name="code" [(ngModel)]="code" placeholder="zonages_reglementaires" />
         </app-form-field>
       </div>
@@ -519,7 +535,7 @@
           @if (installing()) {
             {{ 'admin.modules.docker.installingBtn' | translate }}
           } @else {
-            {{ (selectedSource() === 'ghcr' ? 'admin.modules.docker.installGhcrBtn' : 'admin.modules.docker.installBtn') | translate }}
+            {{ (estSourceDistante() ? 'admin.modules.docker.installGhcrBtn' : 'admin.modules.docker.installBtn') | translate }}
           }
         </button>
       </div>
