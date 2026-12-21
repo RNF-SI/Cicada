@@ -9,6 +9,7 @@ import { trigger, state, style, transition, animate } from '@angular/animations'
 import { AuthService } from '../../../core/services/auth.service';
 import { ImpersonationGuardService } from '../../../core/services/impersonation-guard.service';
 import { ModuleService } from '../../../core/services/module.service';
+import { Module } from '../../../core/models/module.model';
 import { SettingsService } from '../../../core/services/settings.service';
 import { ReferentielActionsService } from '../../../core/services/referentiel-actions.service';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -102,8 +103,40 @@ export class HeaderComponent implements OnInit {
     { code: 'exploration', name: 'Exploration des données', icon: 'fi-rr-search', route: '/exploration', requiresAccess: false, isDeveloped: true },
   ];
 
-  // Modules the user has access to (from API)
-  private readonly _accessibleModuleCodes = signal<Set<string>>(new Set());
+  // Modules accessibles retournés par l'API (pour droits + modules externes installés)
+  private readonly _accessibleModules = signal<Module[]>([]);
+
+  // Codes des modules accessibles (calculé depuis les modules API)
+  private readonly _accessibleModuleCodes = computed<Set<string>>(() =>
+    new Set(this._accessibleModules().map(m => m.code))
+  );
+
+  // Ensemble des modules affichés dans la barre latérale : modules externes insérés juste après « Sites »
+  readonly displayedSidebarModules = computed<SidebarModule[]>(() => {
+    const staticCodes = new Set(this.sidebarModules.map(m => m.code));
+    const externalModules: SidebarModule[] = this._accessibleModules()
+      .filter(m => !staticCodes.has(m.code) && (m.module_type === 'docker' || Boolean(m.route)))
+      .map(m => ({
+        code: m.code,
+        name: m.name,
+        icon: m.icon || 'fi-rr-box',
+        route: m.route || `/modules/${m.code}`,
+        requiresAccess: Boolean(m.requires_access),
+        isDeveloped: true,
+      }));
+    if (externalModules.length === 0) {
+      return this.sidebarModules;
+    }
+    const sitesIndex = this.sidebarModules.findIndex(m => m.code === 'sites');
+    if (sitesIndex === -1) {
+      return [...this.sidebarModules, ...externalModules];
+    }
+    return [
+      ...this.sidebarModules.slice(0, sitesIndex + 1),
+      ...externalModules,
+      ...this.sidebarModules.slice(sitesIndex + 1),
+    ];
+  });
 
   // Track current route to detect home page
   private readonly currentUrl = toSignal(
@@ -138,6 +171,15 @@ export class HeaderComponent implements OnInit {
   });
 
   constructor() {
+    // Synchronise le cache réactif du service (ex. après installation/désinstallation dans l'admin)
+    if (typeof this.moduleService.accessibleModules === 'function') {
+      effect(() => {
+        if (this.isAuthenticated()) {
+          this._accessibleModules.set(this.moduleService.accessibleModules());
+        }
+      });
+    }
+
     // Load accessible modules when authentication state changes
     effect(() => {
       if (this.isAuthenticated()) {
@@ -145,7 +187,7 @@ export class HeaderComponent implements OnInit {
         // #751 — actions dont le type d'action est à actualiser (bandeau).
         this.referentielActions.rafraichirCompte();
       } else {
-        this._accessibleModuleCodes.set(new Set());
+        this._accessibleModules.set([]);
         this.referentielActions.oublierCompte();
       }
     });
@@ -160,13 +202,12 @@ export class HeaderComponent implements OnInit {
   }
 
   private loadAccessibleModules(): void {
-    // Load modules the user has explicit access to (for modules requiring access like zonages)
+    // Load accessible modules (for modules requiring access and installed external modules)
     this.moduleService.getMyAccessibleModules().subscribe({
       next: (modules) => {
-        const codes = new Set(modules.map(m => m.code));
-        this._accessibleModuleCodes.set(codes);
+        this._accessibleModules.set(modules ?? []);
       },
-      error: () => this._accessibleModuleCodes.set(new Set())
+      error: () => this._accessibleModules.set([])
     });
   }
 
@@ -221,7 +262,10 @@ export class HeaderComponent implements OnInit {
     if (path === '/accueil') {
       return currentUrl === '/' || currentUrl === '/accueil' || currentUrl.startsWith('/accueil?');
     }
-    return currentUrl.startsWith(path);
+    return currentUrl === path
+      || currentUrl.startsWith(`${path}/`)
+      || currentUrl.startsWith(`${path}?`)
+      || currentUrl.startsWith(`${path}#`);
   }
 
   toggleMenu(): void {

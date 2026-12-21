@@ -161,7 +161,7 @@
     </a>
 
     <!-- Modules dynamiques -->
-    @for (module of sidebarModules; track module.code) {
+    @for (module of displayedSidebarModules(); track module.code) {
       @if (shouldShowModule(module)) {
         @if (module.isDeveloped && hasModuleAccess(module)) {
           <!-- Module accessible et développé -->

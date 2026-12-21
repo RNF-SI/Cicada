@@ -7,12 +7,13 @@ import { of, throwError } from 'rxjs';
 
 // Dummy component for routes
 @Component({ template: '' })
-class DummyComponent {}
+class DummyComponent { }
 import { HeaderComponent } from './header.component';
 import { AuthService } from '../../../core/services/auth.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { ImpersonationGuardService } from '../../../core/services/impersonation-guard.service';
 import { ModuleService } from '../../../core/services/module.service';
+import { Module } from '../../../core/models/module.model';
 import { NotificationService } from '../../../core/services/notification.service';
 import { User } from '../../../core/models/user.model';
 
@@ -28,6 +29,7 @@ describe('HeaderComponent', () => {
   let isImpersonatingSignal: WritableSignal<boolean>;
   let impersonationInfoSignal: WritableSignal<any>;
   let isReadOnlySignal: WritableSignal<boolean>;
+  let accessibleModulesSignal: WritableSignal<Module[]>;
 
   // Mock functions
   let logoutMock: jest.Mock;
@@ -52,6 +54,7 @@ describe('HeaderComponent', () => {
     isImpersonatingSignal = signal(false);
     impersonationInfoSignal = signal(null);
     isReadOnlySignal = signal(false);
+    accessibleModulesSignal = signal<Module[]>([]);
 
     // Create mock functions
     logoutMock = jest.fn().mockReturnValue(of(undefined));
@@ -78,7 +81,8 @@ describe('HeaderComponent', () => {
     };
 
     const moduleServiceMock = {
-      getMyAccessibleModules: getMyAccessibleModulesMock
+      getMyAccessibleModules: getMyAccessibleModulesMock,
+      accessibleModules: accessibleModulesSignal.asReadonly()
     };
 
     // Mock NotificationService for NotificationBellComponent
@@ -115,6 +119,7 @@ describe('HeaderComponent', () => {
           { path: '', component: DummyComponent },
           { path: 'accueil', component: DummyComponent },
           { path: 'plans', component: DummyComponent },
+          { path: 'modules/:code', component: DummyComponent },
           { path: 'administration', component: DummyComponent },
           { path: 'administration/utilisateurs', component: DummyComponent }
         ]),
@@ -266,6 +271,134 @@ describe('HeaderComponent', () => {
       const restrictedModule = { code: 'zonages', name: 'Zonages', icon: 'fi-rr-layers', route: '/modules/zonages', requiresAccess: true, isDeveloped: true };
       expect(component.hasModuleAccess(restrictedModule)).toBe(false);
     }));
+
+    it('should include installed external Docker modules in the sidebar without duplicating builtin ones', fakeAsync(() => {
+      getMyAccessibleModulesMock.mockReturnValue(of([
+        {
+          id: 1,
+          code: 'plans',
+          name: 'Mes plans de gestion',
+          icon: 'fi-rr-document',
+          color: 'primary',
+          route: '/plans',
+          requires_access: false,
+          display_order: 0,
+          module_type: 'builtin',
+        },
+        {
+          id: 10,
+          code: 'zonages_reglementaires',
+          name: 'Zonages réglementaires',
+          icon: 'fi-rr-layers',
+          color: 'terra-cotta',
+          route: '/modules/zonages_reglementaires',
+          requires_access: true,
+          access_mode: 'resource',
+          display_order: 10,
+          module_type: 'docker',
+          container_status: 'running',
+        },
+        {
+          id: 11,
+          code: 'test-langage',
+          name: 'Test langage',
+          icon: 'fi-rr-terminal',
+          color: 'primary',
+          route: '/modules/test-langage',
+          requires_access: false,
+          display_order: 11,
+          module_type: 'docker',
+          container_status: 'running',
+        },
+      ]));
+
+      fixture.detectChanges();
+      tick();
+      fixture.detectChanges();
+
+      const displayed = component.displayedSidebarModules();
+      expect(displayed.map(m => m.code)).toEqual([
+        'plans',
+        'sites',
+        'zonages_reglementaires',
+        'test-langage',
+        'inventaires',
+        'exploration',
+      ]);
+
+      const sidebarLinks = Array.from(
+        fixture.nativeElement.querySelectorAll('.sidebar-menu a.sidebar-item')
+      ) as HTMLAnchorElement[];
+      const hrefs = sidebarLinks.map(a => a.getAttribute('href'));
+      expect(hrefs).toEqual([
+        '/accueil',
+        '/plans',
+        '/sites',
+        '/modules/zonages_reglementaires',
+        '/modules/test-langage',
+        '/inventaires',
+        '/exploration',
+        null,
+      ]);
+      expect(sidebarLinks.find(a => a.getAttribute('href') === '/modules/test-langage')?.textContent)
+        .toContain('Test langage');
+    }));
+
+    it('should reactively update sidebar modules when ModuleService.accessibleModules changes', fakeAsync(() => {
+      getMyAccessibleModulesMock.mockReturnValue(of([]));
+      fixture.detectChanges();
+      tick();
+      fixture.detectChanges();
+
+      expect(component.displayedSidebarModules().length).toBe(4);
+
+      accessibleModulesSignal.set([
+        {
+          id: 12,
+          code: 'nouveau_module',
+          name: 'Nouveau module externe',
+          icon: 'fi-rr-box',
+          color: 'primary',
+          route: '/modules/nouveau_module',
+          requires_access: false,
+          display_order: 10,
+          module_type: 'docker',
+          container_status: 'running',
+        },
+      ]);
+      fixture.detectChanges();
+
+      expect(component.displayedSidebarModules().map(m => m.code)).toContain('nouveau_module');
+
+      // Uninstall / clear
+      accessibleModulesSignal.set([]);
+      fixture.detectChanges();
+
+      expect(component.displayedSidebarModules().map(m => m.code)).not.toContain('nouveau_module');
+    }));
+
+    it('should clear external modules from sidebar on logout', fakeAsync(() => {
+      getMyAccessibleModulesMock.mockReturnValue(of([
+        {
+          id: 10,
+          code: 'test-langage',
+          name: 'Test langage',
+          icon: 'fi-rr-terminal',
+          color: 'primary',
+          route: '/modules/test-langage',
+          requires_access: false,
+          display_order: 10,
+          module_type: 'docker',
+        },
+      ]));
+      fixture.detectChanges();
+      tick();
+      expect(component.displayedSidebarModules().map(m => m.code)).toContain('test-langage');
+
+      isAuthenticatedSignal.set(false);
+      fixture.detectChanges();
+      expect(component.displayedSidebarModules().map(m => m.code)).not.toContain('test-langage');
+    }));
   });
 
   // ==================== MENU OPERATIONS ====================
@@ -323,6 +456,14 @@ describe('HeaderComponent', () => {
       fixture.detectChanges();
 
       expect(component.isActiveRoute('/accueil')).toBe(true);
+    });
+
+    it('should match external module routes exactly without prefix collision', async () => {
+      await router.navigate(['/modules/test-langage']);
+      fixture.detectChanges();
+
+      expect(component.isActiveRoute('/modules/test-langage')).toBe(true);
+      expect(component.isActiveRoute('/modules/test')).toBe(false);
     });
   });
 
@@ -438,7 +579,7 @@ describe('HeaderComponent', () => {
     it('should stop impersonation and reload to admin page', fakeAsync(() => {
       fixture.detectChanges();
       // Le rechargement complet de la page n'est pas exécutable sous jsdom
-      const reloadSpy = jest.spyOn(component as any, 'reloadTo').mockImplementation(() => {});
+      const reloadSpy = jest.spyOn(component as any, 'reloadTo').mockImplementation(() => { });
 
       component.stopImpersonation();
       tick();
@@ -450,7 +591,7 @@ describe('HeaderComponent', () => {
     it('should reload to home on stop impersonation error', fakeAsync(() => {
       stopImpersonationMock.mockReturnValue(throwError(() => new Error('Error')));
       fixture.detectChanges();
-      const reloadSpy = jest.spyOn(component as any, 'reloadTo').mockImplementation(() => {});
+      const reloadSpy = jest.spyOn(component as any, 'reloadTo').mockImplementation(() => { });
 
       component.stopImpersonation();
       tick();
