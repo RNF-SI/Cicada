@@ -23,6 +23,7 @@ from .signals import signals_disabled, disconnect_all_signals, reconnect_all_sig
 
 # Import des seeders individuels
 from .modules_seeder import ModulesSeeder
+from .types_action_seeder import TypesActionSeeder
 from .groups_seeder import GroupsSeeder
 from .organismes_seeder import OrganismesSeeder
 from .sites_seeder import SitesSeeder
@@ -36,6 +37,7 @@ from .ventilation_plans_seeder import VentilationPlansSeeder
 from .suivi_versions_seeder import SuiviVersionsSeeder
 from .pressions_par_enjeu_seeder import PressionsParEnjeuSeeder
 from .plans_complets_seeder import PlansCompletsSeeder
+from .plans_conserves_seeder import PlansConservesSeeder
 from .pending_users_seeder import PendingUsersSeeder
 from .validation_requests_seeder import ValidationRequestsSeeder
 from .notifications_seeder import NotificationsSeeder
@@ -48,6 +50,8 @@ from .referentiels_seeder import ReferentielsSeeder
 # Les seeders sans dependances sont en premier
 SEEDER_CLASSES: List[Type[BaseSeeder]] = [
     # Phase 1: Seeders independants
+    # Gestref livré en service avant toute action (une base neuve est en Eden 62).
+    TypesActionSeeder,
     ModulesSeeder,
     GroupsSeeder,
     OrganismesSeeder,
@@ -55,7 +59,7 @@ SEEDER_CLASSES: List[Type[BaseSeeder]] = [
     # Phase 2: Seeders avec dependances simples
     SitesSeeder,         # deps: organismes
     UsersSeeder,         # deps: organismes, sites, groups
-    PlansSeeder,         # deps: users, sites
+    PlansSeeder,         # deps: users, sites, types_action
     EnjeuxSeeder,        # deps: plans
     MinimalPlansSeeder,  # deps: enjeux (chaîne minimale pour Brouage, Scandola, Remoray)
     RealisationsSeeder,  # deps: enjeux (utilise les OperationAnnee seedées)
@@ -71,6 +75,8 @@ SEEDER_CLASSES: List[Type[BaseSeeder]] = [
     PlansCompletsSeeder,     # deps: realisations, rh, minimal_plans
     # #953 — pressions propres à certains enjeux sous un facteur lié.
     PressionsParEnjeuSeeder,  # deps: plans
+    # Plans saisis en recette, rechargés de leurs classeurs réimportables.
+    PlansConservesSeeder,     # deps: users, types_action
     PendingUsersSeeder,  # deps: organismes
     # #835 — passage TaxRef de recette : taxons « à actualiser ».
     ReferentielsSeeder,  # deps: enjeux
@@ -173,6 +179,7 @@ __all__ = [
     'get_seeder_by_name',
     'get_seeders_with_dependencies',
     # Seeders individuels
+    'TypesActionSeeder',
     'ModulesSeeder',
     'GroupsSeeder',
     'OrganismesSeeder',
@@ -184,6 +191,7 @@ __all__ = [
     'SuiviVersionsSeeder',
     'PlansCompletsSeeder',
     'PressionsParEnjeuSeeder',
+    'PlansConservesSeeder',
     'PendingUsersSeeder',
     'ValidationRequestsSeeder',
     'NotificationsSeeder',

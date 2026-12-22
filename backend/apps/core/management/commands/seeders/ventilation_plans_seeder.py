@@ -297,7 +297,7 @@ _ACTIONS = [
             'habitat_ref': 'Prairies humides méditerranéennes (Molinio-Holoschoenion)',
             'taxon_taxref': '',
             'statut': 'EN_COURS',
-            'type_action': 'CS3',
+            'type_action': 'CS.8.3',
             'frequence': (1, 'an'),
             'outil_bancarisation': 'BDD_INTERNE',
             'outil_saisie': 'ADAPTE',
@@ -476,7 +476,7 @@ class VentilationPlansSeeder(BaseSeeder):
     def _nomenclature(self, type_mnemonique: str, mnemonique: str):
         return Nomenclature.objects.filter(
             id_type__mnemonique=type_mnemonique, mnemonique=mnemonique,
-        ).first()
+        ).order_by('-actif', 'id_nomenclature').first()
 
     def _fonction(self, libelle: str) -> Fonction:
         fonction = Fonction.objects.filter(libelle__iexact=libelle).first()
@@ -670,7 +670,7 @@ class VentilationPlansSeeder(BaseSeeder):
         noms['type_action'] = {
             cat: self._nomenclature('TYPE_ACTION', mn)
             # #763 — l'action CS prend le type de son suivi (#715).
-            for cat, mn in (('CS', 'CS3'), ('IP', 'IP1'), ('PA', 'PA1'))
+            for cat, mn in (('CS', 'CS.8.3'), ('IP', 'IP.2.8'), ('PA', 'CO.1.1'))
         }
         noms['finance'] = {
             code: self._nomenclature('CATEGORIE_FINANCE', code)

@@ -64,11 +64,12 @@ class EnjeuxSeeder(BaseSeeder):
     dependencies = ['plans']
 
     def _get_nomenclature(self, type_mnemonique: str, mnemonique: str) -> Nomenclature:
-        """Récupère une nomenclature par type et mnémonique."""
+        """Récupère une nomenclature par type et mnémonique (la ligne active
+        d'abord : un code de Gestref peut exister aussi dans une version passée)."""
         return Nomenclature.objects.filter(
             id_type__mnemonique=type_mnemonique,
             mnemonique=mnemonique
-        ).first()
+        ).order_by('-actif', 'id_nomenclature').first()
 
     def _get_pressref(self, cd_nomenclature: str) -> Nomenclature:
         """Récupère une nomenclature PressRef par son code."""
@@ -5076,14 +5077,15 @@ class EnjeuxSeeder(BaseSeeder):
         # ============================================
         self.log_header('Enrichissement des opérations avec données détaillées')
 
-        # Codification Eden 62 - codes hiérarchiques (IP1, CS2, etc.)
-        type_action_cs3 = self._get_nomenclature('TYPE_ACTION', 'CS3')    # Suivi des végétations
-        type_action_cs8 = self._get_nomenclature('TYPE_ACTION', 'CS8')    # Inventaire de la faune
-        type_action_ip2 = self._get_nomenclature('TYPE_ACTION', 'IP2')    # Entretien d'habitats naturels
-        type_action_cc1 = self._get_nomenclature('TYPE_ACTION', 'CC1')    # Création de supports de communication
-        type_action_ip1 = self._get_nomenclature('TYPE_ACTION', 'IP1')    # Restauration d'habitats naturels
-        type_action_sp1 = self._get_nomenclature('TYPE_ACTION', 'SP1')    # Surveillance et police
-        type_action_pa1 = self._get_nomenclature('TYPE_ACTION', 'PA1')    # Éducation à la nature
+        # Gestref V1 (seeder `types_action`). Les noms des variables gardent
+        # l'ancien code Eden 62 dont le type est l'équivalent.
+        type_action_cs3 = self._get_nomenclature('TYPE_ACTION', 'CS.8.3')  # Dynamiques des communautés végétales
+        type_action_cs8 = self._get_nomenclature('TYPE_ACTION', 'CS.4.13')  # Faune multigroupe
+        type_action_ip2 = self._get_nomenclature('TYPE_ACTION', 'IP.2.1')  # Interventions mécaniques sur la végétation
+        type_action_cc1 = self._get_nomenclature('TYPE_ACTION', 'CO.2.1')  # Outils de communication
+        type_action_ip1 = self._get_nomenclature('TYPE_ACTION', 'IP.2.8')  # Autres interventions de génie écologique
+        type_action_sp1 = self._get_nomenclature('TYPE_ACTION', 'SP.1.1')  # Tournées de surveillance et police
+        type_action_pa1 = self._get_nomenclature('TYPE_ACTION', 'CO.1.1')  # Information et sensibilisation
         cat_finance_region = self._get_nomenclature('CATEGORIE_FINANCE', 'REGION')
         cat_finance_dept = self._get_nomenclature('CATEGORIE_FINANCE', 'DEPARTEMENT')
         cat_finance_etat = self._get_nomenclature('CATEGORIE_FINANCE', 'ETAT')
@@ -5379,15 +5381,15 @@ class EnjeuxSeeder(BaseSeeder):
         _statut_a_venir = self._get_nomenclature('STATUT_SUIVI', 'A_VENIR')
 
         # Get TYPE_ACTION CS nomenclatures for operation-linked suivis
-        _ta_cs3 = self._get_nomenclature('TYPE_ACTION', 'CS3')       # Suivi des végétations
-        _ta_cs3_2 = self._get_nomenclature('TYPE_ACTION', 'CS3_2')   # Suivi évolution habitats
-        _ta_cs3_3 = self._get_nomenclature('TYPE_ACTION', 'CS3_3')   # Suivi évolution états conservation
-        _ta_cs9_2 = self._get_nomenclature('TYPE_ACTION', 'CS9_2')   # Suivi des oiseaux
-        _ta_cs9_6 = self._get_nomenclature('TYPE_ACTION', 'CS9_6')   # Suivi des insectes
-        _ta_cs12_op = self._get_nomenclature('TYPE_ACTION', 'CS12')   # Suivi photographique
-        _ta_cs14 = self._get_nomenclature('TYPE_ACTION', 'CS14')     # Suivi facteurs abiotiques
-        _ta_cs14_1_op = self._get_nomenclature('TYPE_ACTION', 'CS14_1')  # Suivi qualité eau
-        _ta_cs14_2 = self._get_nomenclature('TYPE_ACTION', 'CS14_2') # Suivi niveaux eau
+        _ta_cs3 = self._get_nomenclature('TYPE_ACTION', 'CS.8.3')     # Dynamiques des communautés végétales
+        _ta_cs3_2 = self._get_nomenclature('TYPE_ACTION', 'CS.8.1')   # Distribution des habitats
+        _ta_cs3_3 = self._get_nomenclature('TYPE_ACTION', 'CS.8.2')   # État des habitats et végétations
+        _ta_cs9_2 = self._get_nomenclature('TYPE_ACTION', 'CS.4.7')   # Oiseaux
+        _ta_cs9_6 = self._get_nomenclature('TYPE_ACTION', 'CS.4.3')   # Insectes
+        _ta_cs12_op = self._get_nomenclature('TYPE_ACTION', 'CS.8.1')  # Suivi photographique des milieux
+        _ta_cs14 = self._get_nomenclature('TYPE_ACTION', 'CS.1.3')    # Facteurs abiotiques (qualité des eaux)
+        _ta_cs14_1_op = self._get_nomenclature('TYPE_ACTION', 'CS.1.3')  # Qualité des eaux
+        _ta_cs14_2 = self._get_nomenclature('TYPE_ACTION', 'CS.1.1')  # Niveaux d'eau (hydrologie)
 
         suivi_configs = [
             {
@@ -6083,13 +6085,13 @@ class EnjeuxSeeder(BaseSeeder):
         statut_termine = self._get_nomenclature('STATUT_SUIVI', 'TERMINE')
         statut_a_venir = self._get_nomenclature('STATUT_SUIVI', 'A_VENIR')
         # Type d'action CS pour les suivis/inventaires
-        ta_cs5 = self._get_nomenclature('TYPE_ACTION', 'CS5')     # Suivi de la flore
-        ta_cs8_1 = self._get_nomenclature('TYPE_ACTION', 'CS8_1')  # Inventaire des mammifères
-        ta_cs14_1 = self._get_nomenclature('TYPE_ACTION', 'CS14_1') # Suivi qualité d'eau
-        ta_cs6_2 = self._get_nomenclature('TYPE_ACTION', 'CS6_2')  # Inventaire des bryophytes
-        ta_cs9_4 = self._get_nomenclature('TYPE_ACTION', 'CS9_4')  # Suivi des amphibiens
-        ta_cs12 = self._get_nomenclature('TYPE_ACTION', 'CS12')    # Suivi photographique
-        ta_cs8_6 = self._get_nomenclature('TYPE_ACTION', 'CS8_6')  # Inventaire des insectes
+        ta_cs5 = self._get_nomenclature('TYPE_ACTION', 'CS.5.3')    # Plantes vasculaires
+        ta_cs8_1 = self._get_nomenclature('TYPE_ACTION', 'CS.4.6')  # Mammifères
+        ta_cs14_1 = self._get_nomenclature('TYPE_ACTION', 'CS.1.3')  # Qualité des eaux
+        ta_cs6_2 = self._get_nomenclature('TYPE_ACTION', 'CS.5.2')  # Bryophytes
+        ta_cs9_4 = self._get_nomenclature('TYPE_ACTION', 'CS.4.5')  # Amphibiens
+        ta_cs12 = self._get_nomenclature('TYPE_ACTION', 'CS.8.1')   # Suivi photographique des milieux
+        ta_cs8_6 = self._get_nomenclature('TYPE_ACTION', 'CS.4.3')  # Insectes
 
         # Reference to first plan for some suivis
         plan_ref = plans[0] if plans else None

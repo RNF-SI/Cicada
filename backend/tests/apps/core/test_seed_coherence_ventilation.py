@@ -14,7 +14,8 @@ passe chaque action au crible des règles de la programmation et du suivi :
 - temps réalisé par poste selon la déclinaison du suivi (#760) ;
 - programmation globale : une ligne de période, des années sans montant (#735) ;
 - suivis : rattachés à une action CS, du même type d'action, avec protocole (#715) ;
-- emprise réalisée distincte de la prévue sur les suivis saisis (carte #727).
+- emprise réalisée distincte de la prévue sur les suivis saisis (carte #727) ;
+- types d'action de Gestref V1, le référentiel des instances (seeder `types_action`).
 
 Il vérifie aussi que les plans composites couvrent les combinaisons attendues.
 """
@@ -24,12 +25,18 @@ from decimal import Decimal
 import pytest
 from django.core.management import call_command
 
+from apps.core.management.commands.seeders.plans_conserves_seeder import (
+    PLANS as PLANS_CONSERVES,
+)
 from apps.core.models import Nomenclature
+from apps.plans.access import plan_operation_ids
 from apps.plans.models import PlanGestion
 from apps.plans.models_operations import (
-    Operation, OperationAnnee, OperationAnneeOrganisme, RealisationOperationAnnee,
-    RealisationOperationAnneeOrganisme,
+    CorOperationTypeAction, Operation, OperationAnnee, OperationAnneeOrganisme,
+    RealisationOperationAnnee, RealisationOperationAnneeOrganisme, SuiviInventaire,
 )
+from apps.plans.models_referentiel import AppariementTypeAction
+from apps.plans.referentiel_actions import version_courante
 from apps.plans.rh_total import est_temps_total_unique
 from apps.plans.serializers_operations import OperationCreateSerializer
 from tests.factories.enjeux import (
@@ -172,7 +179,22 @@ def test_jeu_d_essai_coherent_et_idempotent():
     hors_seed.refresh_from_db()
     assert hors_seed.id_suivi_id is not None
 
-    assert incoherences(Operation.objects.exclude(pk=hors_seed.pk)) == []
+    # Les plans conservés sont recopiés tels que saisis en recette (un suivi
+    # sans protocole y est permis, comme à l'écran) : hors de ces règles.
+    conserves = set()
+    for plan in PlanGestion.objects.filter(nom__in=[d['nom'] for d in PLANS_CONSERVES]):
+        conserves |= plan_operation_ids(plan)
+    assert conserves
+    assert incoherences(
+        Operation.objects.exclude(pk=hors_seed.pk).exclude(pk__in=conserves)) == []
+
+    # Gestref V1 en service, et aucun type d'une autre version (rien « à actualiser »).
+    assert version_courante().code == 'GESTREF_V1'
+    perime = {'id_type_action__actif': False}
+    assert not Operation.objects.exclude(pk=hors_seed.pk).filter(**perime).exists()
+    assert not SuiviInventaire.objects.exclude(pk=hors_seed.id_suivi_id).filter(**perime).exists()
+    assert not CorOperationTypeAction.objects.filter(**perime).exists()
+    assert not AppariementTypeAction.objects.filter(**perime).exists()
 
     # Composite de programmation : toutes les variantes dans un même plan.
     prog = PlanGestion.objects.get(nom=PLAN_COMPOSITE_PROG)
@@ -265,8 +287,6 @@ def test_jeu_d_essai_coherent_et_idempotent():
     assert len(resumes) == 1
 
     # #803 — un seul suivi par rang : deux chaînes v1 → v2 au même rang.
-    from apps.plans.access import plan_operation_ids
-
     def _suivi(plan, fin_du_code):
         op = Operation.objects.get(
             pk__in=plan_operation_ids(plan), code_operation__endswith=fin_du_code)

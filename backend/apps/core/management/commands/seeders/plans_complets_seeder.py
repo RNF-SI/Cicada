@@ -77,10 +77,10 @@ FINANCEUR_AJUSTE_SEUL = ('AR-CS01', ("Agence de l'eau Rhône-Méditerranée-Cors
 
 #: #792 — type complémentaire selon la famille du type principal.
 COMPLEMENTAIRES = {
-    'SP': ('CC1',),          # surveillance → sensibilisation
-    'IP2': ('PA1',),         # entretien → animation
-    'IP1': ('IP2', 'PA1'),   # restauration → entretien, animation
-    'CC': ('PA1',),          # communication → animation
+    'SP': ('CO.2.1',),               # surveillance → outils de communication
+    'IP.2.1': ('CO.1.1',),           # entretien → sensibilisation
+    'IP.2.8': ('IP.2.1', 'CO.1.1'),  # restauration → entretien, sensibilisation
+    'CO.2': ('CO.1.1',),             # supports de communication → sensibilisation
 }
 
 #: #794 — scénario de l'année en cours, par code d'action.
@@ -119,18 +119,18 @@ COMMENTAIRES = {
 #: #770 — référentiel propre des structures, apparié à Gestref.
 APPARIEMENTS = {
     0: [  # RNF
-        ('Suivi scientifique flore', 'CS3'),
-        ('Inventaire faune', 'CS8'),
-        ('Surveillance / police', 'SP1'),
-        ('Animation grand public', 'PA1'),
-        ('Travaux de restauration', 'IP1'),
+        ('Suivi scientifique flore', 'CS.5.3'),
+        ('Inventaire faune', 'CS.4.13'),
+        ('Surveillance / police', 'SP.1.1'),
+        ('Animation grand public', 'CO.1.1'),
+        ('Travaux de restauration', 'IP.2.8'),
     ],
     1: [  # CEN AURA
-        ('GH - entretien par fauche', 'IP2_1'),
-        ('GH - pâturage', 'IP2_2'),
-        ('SE - suivi végétation', 'CS3'),
-        ('FA - accueil du public', 'PA1'),
-        ('AD - communication', 'CC1'),
+        ('GH - entretien par fauche', 'IP.2.1'),
+        ('GH - pâturage', 'IP.2.2'),
+        ('SE - suivi végétation', 'CS.8.3'),
+        ('FA - accueil du public', 'CO.1.1'),
+        ('AD - communication', 'CO.2.1'),
     ],
 }
 

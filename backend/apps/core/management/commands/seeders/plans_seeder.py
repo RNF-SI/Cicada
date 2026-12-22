@@ -156,7 +156,7 @@ class PlansSeeder(BaseSeeder):
     """
 
     name = 'plans'
-    dependencies = ['users', 'sites']
+    dependencies = ['users', 'sites', 'types_action']
 
     def _get_plans_data(self, users: List[Role], sites: List[Site]) -> List[Dict]:
         """Retourne les données des plans de gestion."""

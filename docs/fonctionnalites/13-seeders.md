@@ -19,7 +19,7 @@ docker compose exec web python manage.py seed_testdata --dry-run          # pré
 docker compose exec web python manage.py seed_testdata --only=users,plans # sélectif
 ```
 
-Les nomenclatures ne sont pas un seeder : elles sont importées au démarrage (`import_nomenclatures`). Les E2E relancent eux-mêmes `--reset` puis le seed, sauf avec `E2E_SEED_DATA=false` (voir [TESTING.md § 4](../guides/TESTING.md#4-e2e-playwright)).
+Les nomenclatures ne sont pas un seeder : elles sont importées au démarrage (`import_nomenclatures`). Le référentiel des types d'action, lui, l'est (`types_action`, ci-dessous). Les E2E relancent eux-mêmes `--reset` puis le seed, sauf avec `E2E_SEED_DATA=false` (voir [TESTING.md § 4](../guides/TESTING.md#4-e2e-playwright)).
 
 ### Comptes de test
 
@@ -60,8 +60,13 @@ Mot de passe commun : **`Test123!`** (`DEFAULT_PASSWORD`, `users_seeder.py`).
 | Lac de Remoray | RNN | RNF |
 | Forêt de Saou | ENSD, sans code INPN | CEN AURA |
 | Vallon des Sources | RNR, **site archivé** (#961) | RNF |
+| Val de Loire Bourbonnais (FR3600112) | RNN, site du plan conservé *PG test 4* (`plans_conserves`) | RNF |
 
 ### Cas de recette
+
+#### Types d'action : Gestref V1 (`types_action`)
+
+Une base neuve démarre sur la codification Eden 62, la nomenclature d'origine ; les instances sont sur Gestref. Le seeder `types_action` applique d'abord le passage vers la version livrée (le seul dossier de `nomenclatures_data/referentiels_types_action/`, aujourd'hui Gestref V1), comme la page *Administration › Référentiels*, sans e-mail : toutes les actions, suivis, types complémentaires et appariements du jeu d'essai portent des types Gestref V1, et rien n'est « à actualiser ». Rien n'est fait si la version est déjà en service ; `--reset` ne revient pas à Eden 62. Sur une base qui a déjà des actions (base de développement ancienne), le passage les convertit comme sur une instance : les actions « à arbitrer » restent alors à actualiser, `--reset` puis le seed repartent propres. Un seeder qui pose un type d'action le désigne par son code Gestref V1 (`CS.4.13`…).
 
 #### Plans réalistes et cycle de vie (`plans`, `enjeux`, `minimal_plans`, `realisations`, `rh`)
 
@@ -114,6 +119,14 @@ Deux plans sans action ni suivi, construits avec les règles de l'écran (`facte
 - *Pressions par enjeu — estives et tourbières* (brouillon) : « Activité pastorale » est lié à quatre enjeux. « Chargement instantané inadapté » est commune aux quatre, « Piétinement autour des points d'abreuvement » aux deux premiers, « Abandon du pâturage… » et « Écobuage non maîtrisé » propres à un seul. « Changement climatique », lié à trois enjeux, garde les mêmes pressions partout. Tous les gestes restent à faire : « Enjeux concernés », ajout d'une pression, suppression d'une pression commune (retrait d'ici ou partout, avec le rappel de l'arborescence), modification du facteur, « Lier à un autre enjeu ».
 - *Pressions par enjeu — pelouses sèches et milieux aquatiques* (validé, lecture seule) : « Pastoralisme » n'a pas les mêmes pressions sous les pelouses et sous les mares ; « Fréquentation » a été dupliqué pour l'enjeu des mares (« Fréquentation des berges »), sa pression porte le badge « Élément lié ». Sert à l'export « Arborescence » et à l'affichage sans droit d'écriture.
 
+#### Plans conservés (`plans_conserves`)
+
+Des plans saisis sur une instance de recette, recopiés dans le jeu d'essai pour ne jamais les perdre. Chacun est rangé dans `seeders/plans_conserves/` sous la forme de ses deux classeurs réimportables (« Exporter le contenu de ce plan (Excel) » et « Exporter les actions (format réimportable, Excel) ») et rechargé par l'import de l'écran : le test d'aller-retour garantit qu'il revient à l'identique. Sa fiche (nom, années, statut, site) est décrite dans `PLANS` du seeder. Un plan qui a déjà ses enjeux n'est pas rechargé (les essais du testeur restent) ; `--reset` le supprime, le seed suivant le recharge, sous la même adresse.
+
+- *PG test 4 Val de Loire Bourbonnais* (brouillon, 2026-2031), recopié de cicadamandine le 21/12/2026 : 8 enjeux et FCR, 120 indicateurs, 70 actions avec programmation, budgets, financements, suivis et protocoles ; aucun suivi saisi. Deux indicateurs homonymes (« Fermeture des milieux ») sous le même enjeu.
+
+Ajouter un plan : vérifier qu'il n'a pas de suivi saisi (les classeurs ne le portent pas : colonnes « Réalisé » des exports de suivi budgétaire et RH vides), déposer ses deux classeurs sous `<nom>-arborescence.xlsx` et `<nom>-actions.xlsx`, ajouter sa fiche à `PLANS`. Un type d'action inconnu du référentiel en service (classeur venu d'une instance restée sur une autre version de Gestref) est laissé vide, avec un avertissement.
+
 #### Site archivé (`sites`, `plans`, #961)
 
 *Réserve Naturelle Régionale du Vallon des Sources* (RNF) est archivée depuis le 31 décembre d'il y a deux ans, motif « Classement arrivé à échéance, non renouvelé. ». Son plan terminé, *Plan de gestion - Vallon des Sources (site archivé)*, dont `admin.rnf@test.fr` est référent, reste consultable. À recetter avec `admin.rnf@test.fr` (admin de l'organisme gestionnaire) ou `admin@test.fr` : le site est absent de « Mes sites » tant que « Afficher les sites archivés » n'est pas coché, sa fiche porte la mention et le bouton « Annuler l'archivage », il ne se propose pas à la création d'un plan. Relancer le seed ré-archive le site.
@@ -153,11 +166,13 @@ Aucune version de TaxRef n'est livrée : ce seeder pose un passage TaxRef **déj
 #### Graphe de dépendances
 
 ```
+types_action
 modules, groups, organismes
     ├── sites (organismes)
     ├── users (organismes, sites, groups)
     ├── pending_users (organismes)
-    ├── plans (users, sites)
+    ├── plans_conserves (users, types_action)
+    ├── plans (users, sites, types_action)
     │     ├── enjeux (plans)
     │     │     ├── minimal_plans (enjeux)
     │     │     └── realisations (enjeux)
@@ -205,6 +220,8 @@ modules, groups, organismes
 
 - `tests/apps/core/test_seed_coherence_ventilation.py` : idempotence et cohérence de chaque action avec les règles en vigueur
 - `tests/apps/core/test_seed_plans_complets.py`, `test_seed_chaines_prolongation.py`, `test_seed_redacteur_externe.py`, `test_seed_cgu.py`
+- `tests/apps/core/test_seed_types_action.py` : Gestref V1 mis en service une seule fois, gardé après `--reset`
+- `tests/apps/core/test_seed_plans_conserves.py` : plans conservés rechargés de leurs classeurs, idempotence, retour après `--reset`
 
 ## Page d'aide liée
 

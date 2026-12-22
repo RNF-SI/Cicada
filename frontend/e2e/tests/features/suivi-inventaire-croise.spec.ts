@@ -17,11 +17,14 @@ import { apiGet, apiPost, apiDelete, findPlan, findFirstMetrique } from '../../h
 
 type Page = import('@playwright/test').Page;
 
+const TYPE_CS = 'CS.4.13';
+
 async function typeActionCS(page: Page): Promise<number> {
   const { data } = await apiGet(page, 'nomenclatures/', { type: 'TYPE_ACTION', prefix: 'CS' });
   const list = data?.results ?? data ?? [];
-  const cs8 = list.find((n: any) => n.cd_nomenclature === 'CS8') ?? list[0];
-  return cs8.id_nomenclature;
+  // Gestref V1, mis en service par le seed : inventaires et suivis de la faune multigroupe.
+  const type = list.find((n: any) => n.cd_nomenclature === TYPE_CS) ?? list[0];
+  return type.id_nomenclature;
 }
 
 /** Suivi complet, tel qu'on le saisit dans le module Inventaires. */
@@ -104,7 +107,7 @@ test.describe('Suivi partagé entre le module Inventaires et la fiche action (#7
       expectSuiviIntact((await apiGet(page, `inventaires/suivis/${suiviId}/`)).data, avant);
 
       // 3. Le suivi est bien proposé aux autres actions de son type.
-      const proposes = (await apiGet(page, 'inventaires/suivis/', { type_action_prefix: 'CS8', page_size: '200' })).data;
+      const proposes = (await apiGet(page, 'inventaires/suivis/', { type_action_prefix: TYPE_CS, page_size: '200' })).data;
       expect((proposes.results ?? []).map((s: any) => s.id_suivi_inventaire)).toContain(suiviId);
     } finally {
       if (opId) await apiDelete(page, `plans/operations/${opId}/`).catch(() => {});

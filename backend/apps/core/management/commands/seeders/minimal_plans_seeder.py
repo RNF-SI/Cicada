@@ -221,7 +221,7 @@ class MinimalPlansSeeder(BaseSeeder):
         return Nomenclature.objects.filter(
             id_type__mnemonique=type_mnemonique,
             mnemonique=mnemonique,
-        ).first()
+        ).order_by('-actif', 'id_nomenclature').first()
 
     def _find_plan(self, keyword: str, fallback_id: int, nom: str = None) -> PlanGestion:
         if nom:
@@ -274,8 +274,8 @@ class MinimalPlansSeeder(BaseSeeder):
         types_action = {
             cat: self._get_nomenclature('TYPE_ACTION', mn)
             for cat, mn in (
-                ('CS', 'CS8'), ('IP', 'IP1'), ('SP', 'SP1'),
-                ('CC', 'CC1'), ('PA', 'PA1'), ('MS', 'IP2'),
+                ('CS', 'CS.4.13'), ('IP', 'IP.2.8'), ('SP', 'SP.1.1'),
+                ('CC', 'CO.2.1'), ('PA', 'CO.1.1'), ('MS', 'IP.2.1'),
             )
         }
 
