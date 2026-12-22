@@ -208,12 +208,18 @@ export class OperationFormPage {
     await this.intituleSuiviInput.fill(text);
   }
 
-  /** Select the first available type d'action option from the autocomplete. */
+  /**
+   * Choisit le premier type d'action **hors CS** de la liste. Un type CS
+   * (le premier de Gestref V1) masque le libellé au profit de l'intitulé du
+   * suivi et exige objectif, cible et protocole : il ne fait pas un minimum.
+   */
   async selectFirstTypeAction() {
     await this.typeActionInput.click();
     await this.typeActionInput.fill('');
-    await this.page.locator('.type-action-autocomplete mat-option').first().waitFor({ state: 'visible', timeout: 5000 });
-    await this.page.locator('.type-action-autocomplete mat-option').first().click();
+    const option = this.page.locator('.type-action-autocomplete mat-option')
+      .filter({ hasNotText: /^\s*CS/ }).first();
+    await option.waitFor({ state: 'visible', timeout: 5000 });
+    await option.click();
   }
 
   /** Search and select a type d'action by text. */

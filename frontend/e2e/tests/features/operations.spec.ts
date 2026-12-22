@@ -49,12 +49,14 @@ async function avecActionPropre(
   corps: (op: { id_operation: number; libelle: string }) => Promise<void>,
 ): Promise<void> {
   const metrique = await findFirstMetrique(page, planId);
-  // Le type d'action est obligatoire au formulaire (#588) : celui de la
-  // première action du plan.
-  const premiere = await findFirstOperation(page, planId);
-  const { data: modele } = await apiGet(page, `plans/operations/${premiere.id_operation}/`);
+  // Le type d'action est obligatoire au formulaire (#588) : le premier type
+  // hors CS (un type CS masque le libellé au profit de l'intitulé du suivi).
+  const { data: types } = await apiGet(page, 'nomenclatures/', { type: 'TYPE_ACTION' });
+  const type = (Array.isArray(types) ? types : types.results)
+    .find((t: { cd_nomenclature?: string }) => !t.cd_nomenclature?.startsWith('CS'));
+  if (!type) jeuDEssaiManquant('aucun type d\'action hors CS');
   const { ok, data } = await apiPost(page, 'plans/operations/', {
-    libelle, metrique_ids: [metrique.id_metrique], id_type_action: modele.id_type_action,
+    libelle, metrique_ids: [metrique.id_metrique], id_type_action: type.id_nomenclature,
   });
   if (!ok) throw new Error(`Action de test non créée : ${JSON.stringify(data).slice(0, 200)}`);
   const id = data.id_operation as number;
