@@ -127,6 +127,12 @@ def depuis_cellule(raw, genre, resolver=None):
             return date.fromisoformat(text[:10]), None
         except ValueError:
             return None, "date attendue (AAAA-MM-JJ)"
+    if genre == "nom:TYPE_ACTION" and hasattr(resolver, "type_action"):
+        # Même lecture que la colonne « type d'action » de l'onglet Actions
+        # (#786) : un type d'une autre version du référentiel y est rapproché
+        # de celui en service, sinon le suivi refuserait ce que l'action accepte.
+        importe = resolver.type_action(text)
+        return (importe.type, None) if importe else (None, f"valeur « {text} » non reconnue")
     if genre.startswith("nom:"):
         nom = resolver.resolve(genre[4:], text) if resolver else None
         return (nom, None) if nom is not None else (None, f"valeur « {text} » non reconnue")
@@ -511,6 +517,14 @@ def resoudre_references(plan, parsed, report):
     indicateurs = _plan_indicateurs(plan)
     ids = {ind.id_indicateur for ind, _ in indicateurs}
     noms = parsed.get("indicateurs_noms", {})
+    # Homonymes : deux indicateurs de même nom sous le même enjeu (un par
+    # résultat attendu, par exemple). L'onglet les liste dans l'ordre de
+    # ``_plan_indicateurs`` du plan d'origine, que l'import de l'arborescence
+    # redonne : le n-ième code homonyme est le n-ième indicateur homonyme.
+    homonymes = {}
+    for code in parsed.get("indicateurs", {}):
+        nom, enjeu = noms.get(code, ("", ""))
+        homonymes.setdefault((_norm(nom), _norm(enjeu)), []).append(code)
     resolu = {}
     for code, ident in parsed.get("indicateurs", {}).items():
         if ident in ids:
@@ -521,6 +535,9 @@ def resoudre_references(plan, parsed, report):
         if len(candidats) > 1 and enjeu:
             candidats = [i for i, e in indicateurs
                          if _norm(i.nom_indicateur) == _norm(nom) and _norm(e) == _norm(enjeu)]
+        rang = homonymes.get((_norm(nom), _norm(enjeu)), [])
+        if len(candidats) > 1 and len(rang) == len(candidats):
+            candidats = [candidats[rang.index(code)]]
         # Introuvable : l'identifiant d'origine reste, la validation le signale
         # (avec le nom, cf. ``nom_reference``).
         resolu[code] = candidats[0].id_indicateur if len(candidats) == 1 else ident

@@ -14,7 +14,9 @@ perdait à l'import :
 - patrimoine géologique et nom vernaculaire des taxons d'un enjeu ;
 - deux métriques homonymes (« Surface (ha) ») sous deux indicateurs, l'action
   rattachée à celle qui n'est pas sous son indicateur ;
-- un indicateur de réponse sans action (#970), absent des deux classeurs.
+- un indicateur de réponse sans action (#970), absent des deux classeurs ;
+- deux indicateurs homonymes sous le même enjeu, un par résultat attendu,
+  l'action rattachée au second.
 """
 
 import io
@@ -23,6 +25,7 @@ from decimal import Decimal
 import pytest
 from openpyxl import load_workbook
 
+from apps.plans.access import plan_operation_ids
 from apps.plans.facteur_variantes import (
     lier_a_un_enjeu,
     nb_facteurs,
@@ -146,6 +149,15 @@ def source(user, noms):
         id_indicateur=ind_pression, id_resultat_attendu=stations, ordre=1
     )
 
+    # Deux indicateurs homonymes sous le même enjeu, un par résultat attendu.
+    for ra in (chargement, stations):
+        IndicateurFactory(
+            id_ne=None,
+            id_resultat_attendu=ra,
+            nom_indicateur="Fermeture des milieux",
+            type_indicateur=noms["pression"],
+        )
+
     # #963 — niveau d'exigence partagé entre deux OLT ; indicateur entre deux NE.
     olt_prairies = ObjectifLongTermeFactory(
         id_enjeu=prairies, libelle="Prairies en bon état"
@@ -216,6 +228,18 @@ def source(user, noms):
         # Comme la fiche action : une ligne par année de la période.
         for annee, budget in ((2024, Decimal("1500")), (2025, Decimal("800"))):
             OperationAnneeFactory(id_operation=op, annee=annee, budget=budget, etp=None)
+    # A3 suit le second « Fermeture des milieux » : le nom et l'enjeu ne
+    # suffisent pas à le retrouver.
+    op = OperationFactory(
+        code_operation="A3",
+        libelle="Débroussaillage",
+        id_indicateur=Indicateur.objects.get(
+            nom_indicateur="Fermeture des milieux", id_resultat_attendu=stations
+        ),
+        annee_min=2024,
+        annee_max=2024,
+    )
+    OperationAnneeFactory(id_operation=op, annee=2024, budget=Decimal("300"), etp=None)
     return plan
 
 
@@ -306,6 +330,16 @@ def test_elements_partages_retrouves(cible):
         "Chargement < 0,8 UGB/ha",
         "Stations piétinées en recul",
     ]
+
+
+def test_indicateurs_homonymes_departages(cible):
+    action = Operation.objects.get(
+        pk__in=plan_operation_ids(cible), code_operation="A3"
+    )
+    assert action.id_indicateur.nom_indicateur == "Fermeture des milieux"
+    assert action.id_indicateur.id_resultat_attendu.libelle == (
+        "Stations piétinées en recul"
+    )
 
 
 def test_oo_garde_sa_pression_et_son_enjeu_direct(cible):
